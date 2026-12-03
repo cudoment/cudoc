@@ -28,7 +28,7 @@ Markdown 옵션은 사이트와 수집기가 함께 가져오는 모듈 하나�
 // markdown.mjs
 import cudoc from "cudoc-vitepress"
 
-export const syntax = { headingAnchor: "both", callout: "both" }
+export const syntax = { headingAnchor: "both", callout: "cudoc" }
 
 /** The `markdown` options of the site, and of the collector's renderer. */
 export const markdown = (library) => ({
@@ -48,7 +48,7 @@ export default defineConfig({
 })
 ```
 
-여기서는 `both`로 시작하기를 권합니다. VitePress 사이트에는 대개 `{#id}` 앵커와 `::: warning` 컨테이너가 이미 들어 있는데, `both`로 두면 기존 문서를 고치지 않고도 cudoc이 그것들을 자체 문법과 함께 정규화합니다.
+`callout: "cudoc"`은 VitePress 컨테이너를 VitePress가 그리는 그대로 두고, `> [!NOTE]`는 cudoc 콜아웃으로 바꿉니다. 제목 없는 `::: info`는 INFO 제목을, `::: danger`는 DANGER를 유지하고 `::: details`는 상자를 유지합니다. 대신 cudoc이 이 컨테이너를 읽지 않으므로 임베드와 내보내기에서는 콜아웃으로 옮겨지지 않습니다. `callout: "both"`는 이 컨테이너를 콜아웃으로 읽고 cudoc 콜아웃으로 그리므로 `info`는 NOTE, `danger`는 CAUTION이 되며 `details`는 상자를 유지합니다. `headingAnchor: "both"`는 VitePress 사이트에 대개 있는 `{#id}` 앵커를 cudoc 앵커와 함께 읽습니다.
 
 ## 3단계 — 스타일시트 가져오기
 

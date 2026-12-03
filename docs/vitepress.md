@@ -28,7 +28,7 @@ Keep the Markdown options in one module that the site and the collector both imp
 // markdown.mjs
 import cudoc from "cudoc-vitepress"
 
-export const syntax = { headingAnchor: "both", callout: "both" }
+export const syntax = { headingAnchor: "both", callout: "cudoc" }
 
 /** The `markdown` options of the site, and of the collector's renderer. */
 export const markdown = (library) => ({
@@ -48,7 +48,7 @@ export default defineConfig({
 })
 ```
 
-`both` is the recommended starting point here: VitePress sites usually already contain `{#id}` anchors and `::: warning` containers, and `both` lets cudoc normalize those alongside its own syntax rather than making you rewrite them.
+`callout: "cudoc"` keeps VitePress's containers as VitePress draws them, and `> [!NOTE]` still becomes a cudoc callout. An untitled `::: info` keeps its INFO title, `::: danger` stays DANGER and `::: details` keeps its box. The trade-off is that cudoc does not read those containers, so an embed or an export does not carry them as callouts. `callout: "both"` reads them as callouts and draws them as cudoc callouts, `info` as a NOTE and `danger` as a CAUTION; `details` keeps its box. `headingAnchor: "both"` reads the `{#id}` anchors a VitePress site usually has beside cudoc's own.
 
 ## Step 3 — Import the stylesheet
 
