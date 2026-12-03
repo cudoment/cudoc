@@ -246,14 +246,21 @@ suite("host demos in the browser", () => {
         return page
       }
 
+      /** The theme the page says it shows, `light` or `dark`. */
+      const themeOf = async (page: Page) => {
+        const [attribute, dark] = host.themeState!
+        const value = await page.getAttribute("html", attribute)
+        if (attribute === "class")
+          return value?.split(/\s+/).includes(dark) ? "dark" : "light"
+        return value === dark ? "dark" : value
+      }
+
       for (const [label, width] of WIDTHS)
         for (const scheme of SCHEMES)
           it(`draws the tour at ${width}px in the ${scheme} theme`, async () => {
             const page = await open(host.tourUrl, width, scheme)
             try {
-              expect(await page.getAttribute("html", host.themeState[0])).toBe(
-                scheme === "dark" ? host.themeState[1] : "light",
-              )
+              if (host.themeState) expect(await themeOf(page)).toBe(scheme)
               const measured = await page.evaluate(measure, {
                 content: host.content,
                 codeTitle: host.codeTitle,
@@ -338,31 +345,39 @@ suite("host demos in the browser", () => {
         }
       })
 
-      it("switches the theme from its control", async () => {
-        const page = await open(host.homeUrl, 1280, "light")
-        try {
-          const [attribute, dark] = host.themeState
-          // A control may cycle through the system setting first, as
-          // Docusaurus's does: system, light, dark.
-          const seen = [await page.getAttribute("html", attribute)]
-          expect(seen[0], "the page opens in the light theme").not.toBe(dark)
-          // A select, as Starlight's is, is set rather than clicked.
-          const select = await page.$eval(
-            host.themeToggle,
-            (control) => control.tagName === "SELECT",
-          )
-          for (let click = 0; click < 3 && seen.at(-1) !== dark; click++) {
-            if (select) await page.selectOption(host.themeToggle, dark)
-            else await page.click(host.themeToggle)
-            await page.waitForTimeout(100)
-            seen.push(await page.getAttribute("html", attribute))
+      // A starter without the theme control or the phone menu has no such
+      // case, rather than a skipped one, which `CUDOC_STRICT` would fail.
+      const itWhen = (present: unknown) => (present ? it : () => undefined)
+
+      itWhen(host.themeToggle)(
+        "switches the theme from its control",
+        async () => {
+          const page = await open(host.homeUrl, 1280, "light")
+          const toggle = host.themeToggle!
+          try {
+            const [, dark] = host.themeState!
+            // A control may cycle through the system setting first, as
+            // Docusaurus's does: system, light, dark.
+            const seen = [await themeOf(page)]
+            expect(seen[0], "the page opens in the light theme").toBe("light")
+            // A select, as Starlight's is, is set rather than clicked.
+            const select = await page.$eval(
+              toggle,
+              (control) => control.tagName === "SELECT",
+            )
+            for (let click = 0; click < 3 && seen.at(-1) !== "dark"; click++) {
+              if (select) await page.selectOption(toggle, dark)
+              else await page.click(toggle)
+              await page.waitForTimeout(100)
+              seen.push(await themeOf(page))
+            }
+            report[`${demo.name} theme control`] = seen
+            expect(seen.at(-1)).toBe("dark")
+          } finally {
+            await page.context().close()
           }
-          report[`${demo.name} theme control`] = seen
-          expect(seen.at(-1)).toBe(dark)
-        } finally {
-          await page.context().close()
-        }
-      })
+        },
+      )
 
       // The search reads its index at run time and prefixes each result with
       // the base the page was built for, so it is tried on the build the
@@ -403,17 +418,17 @@ suite("host demos in the browser", () => {
           }
         })
 
-      it("opens the menu on a phone", async () => {
+      itWhen(host.menuButton)("opens the menu on a phone", async () => {
         const page = await open(host.menuUrl ?? host.homeUrl, 390, "light")
         try {
-          await page.click(host.menuButton)
-          await page.waitForSelector(host.menu, { state: "visible" })
+          await page.click(host.menuButton!)
+          await page.waitForSelector(host.menu!, { state: "visible" })
           // Once it has slid in, the menu lies on the screen.
           await page.waitForFunction((menu) => {
             const box = document.querySelector(menu)!.getBoundingClientRect()
             return box.left >= 0 && box.right <= window.innerWidth
-          }, host.menu)
-          const box = await page.locator(host.menu).boundingBox()
+          }, host.menu!)
+          const box = await page.locator(host.menu!).boundingBox()
           report[`${demo.name} phone menu`] = box
           expect(box!.width).toBeGreaterThan(200)
         } finally {

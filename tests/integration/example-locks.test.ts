@@ -66,6 +66,7 @@ const DEMO_HOSTS: Record<string, { example: string; host: string[] }> = {
     example: "starlight",
     host: ["@astrojs/starlight", "astro", "@astrojs/markdown-remark"],
   },
+  vitepress: { example: "vitepress", host: ["vitepress"] },
   // TODO(demos): a row for each host demo added under demos/.
 }
 

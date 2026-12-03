@@ -4,7 +4,7 @@
 
 Set up cudoc in a VitePress site: the Markdown extensions first, then document embedding, and an optional HTML export at the end.
 
-**See it first:** the [VitePress demo](https://cudoment.github.io/cudoc/demos/vitepress/portable.html) is the [runnable example](../examples/vitepress/docs/.vitepress/config.mjs) built by VitePress 1.6.4, with links to the Markdown it was built from. → [Host demos](./README.md#host-demos)
+**See it first:** the [VitePress demo](https://cudoment.github.io/cudoc/demos/vitepress/) is the `vitepress init` default theme with this guide's setup, built by VitePress 1.6.4, with [its source](../demos/vitepress/docs/.vitepress/config.mjs) beside it. → [Host demos](./README.md#host-demos)
 
 Follow the steps in order. Steps 1–3 enable the Markdown extensions; steps 4–6 add document embedding, which lets one document reuse another; step 7 is optional.
 
@@ -137,6 +137,8 @@ Add the scripts to `package.json`:
   }
 }
 ```
+
+These replace the `docs:dev` and `docs:build` scripts that `vitepress init` writes. Those start VitePress without collecting, so a first run stops with `ENOENT` on `.cudoc/documents/manifest.json`. Every collection rewrites `.cudoc/`, so add it to `.gitignore`.
 
 `cudoc check` runs after `collect` with the same configuration: it reads the library the collector published and collects nothing. `cudoc lsp` and the VS Code extension read it too, and collect as you save.
 

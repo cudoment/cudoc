@@ -28,14 +28,14 @@
 
 나머지 데모는 같은 Markdown 파일 두 개를 렌더링합니다. [`portable.md`](../examples/fixtures/portable.md)는 문법 확장을 사용하고 [`reference.md`](../examples/fixtures/reference.md)를 세 가지 모습으로 임베드합니다. 제목을 모은 요약 표, 문구를 바꾼 절 하나, 문서 구조도입니다. 이런 데모를 두 파일과 나란히 열면 작성자가 쓴 내용과 호스트가 그린 결과를 비교할 수 있습니다.
 
-| 호스트            | 호스트가 빌드한 데모                                                                 | 가이드                           | 실행 가능한 예제                                                         |
-| ----------------- | ------------------------------------------------------------------------------------ | -------------------------------- | ------------------------------------------------------------------------ |
-| Next.js 16.4.2    | [Portable documents](https://cudoment.github.io/cudoc/demos/next/portable/)          | [Next.js](./next.ko.md)          | [`examples/next-mdx`](../examples/next-mdx/next.config.mjs)              |
-| Docusaurus 3.10.2 | [Handbook and feature tour](https://cudoment.github.io/cudoc/demos/docusaurus/)      | [Docusaurus](./docusaurus.ko.md) | [`demos/docusaurus`](../demos/docusaurus/docusaurus.config.js)           |
-| Nextra 4.6.0      | [Portable documents](https://cudoment.github.io/cudoc/demos/nextra/portable)         | [Nextra](./nextra.ko.md)         | [`examples/nextra`](../examples/nextra/next.config.mjs)                  |
-| VitePress 1.6.4   | [Portable documents](https://cudoment.github.io/cudoc/demos/vitepress/portable.html) | [VitePress](./vitepress.ko.md)   | [`examples/vitepress`](../examples/vitepress/docs/.vitepress/config.mjs) |
-| Eleventy 3.1.7    | [Portable documents](https://cudoment.github.io/cudoc/demos/eleventy/portable/)      | [Eleventy](./eleventy.ko.md)     | [`examples/eleventy`](../examples/eleventy/eleventy.config.mjs)          |
-| Starlight 0.43.2  | [Handbook and feature tour](https://cudoment.github.io/cudoc/demos/starlight/)       | [Starlight](./starlight.ko.md)   | [`demos/starlight`](../demos/starlight/astro.config.mjs)                 |
+| 호스트            | 호스트가 빌드한 데모                                                            | 가이드                           | 실행 가능한 예제                                                   |
+| ----------------- | ------------------------------------------------------------------------------- | -------------------------------- | ------------------------------------------------------------------ |
+| Next.js 16.4.2    | [Portable documents](https://cudoment.github.io/cudoc/demos/next/portable/)     | [Next.js](./next.ko.md)          | [`examples/next-mdx`](../examples/next-mdx/next.config.mjs)        |
+| Docusaurus 3.10.2 | [Handbook and feature tour](https://cudoment.github.io/cudoc/demos/docusaurus/) | [Docusaurus](./docusaurus.ko.md) | [`demos/docusaurus`](../demos/docusaurus/docusaurus.config.js)     |
+| Nextra 4.6.0      | [Portable documents](https://cudoment.github.io/cudoc/demos/nextra/portable)    | [Nextra](./nextra.ko.md)         | [`examples/nextra`](../examples/nextra/next.config.mjs)            |
+| VitePress 1.6.4   | [Handbook and feature tour](https://cudoment.github.io/cudoc/demos/vitepress/)  | [VitePress](./vitepress.ko.md)   | [`demos/vitepress`](../demos/vitepress/docs/.vitepress/config.mjs) |
+| Eleventy 3.1.7    | [Portable documents](https://cudoment.github.io/cudoc/demos/eleventy/portable/) | [Eleventy](./eleventy.ko.md)     | [`examples/eleventy`](../examples/eleventy/eleventy.config.mjs)    |
+| Starlight 0.43.2  | [Handbook and feature tour](https://cudoment.github.io/cudoc/demos/starlight/)  | [Starlight](./starlight.ko.md)   | [`demos/starlight`](../demos/starlight/astro.config.mjs)           |
 
 데모는 자체 잠금파일로 설치하며, 이 잠금파일은 다음 표의 검증한 버전을 고정합니다. 데모의 탐색 영역에는 가이드와 소스로 가는 링크가 있고, 예제로 빌드한 데모에는 두 Markdown 파일로 가는 링크도 있습니다. 데모는 릴리스가 끝나면 이 문서 사이트와 함께 배포됩니다. 이 문서 사이트 자체는 호스트 데모가 아닙니다. 사이트 생성기 없이 `cudoc-export`가 README와 `docs/`로 만든 사이트이며, `cudoc-export`가 만드는 다른 결과물은 [내보내기](./export.ko.md#완성-예시)에서 볼 수 있습니다.
 

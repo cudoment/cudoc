@@ -35,7 +35,7 @@ Each of `headingAnchor`, `badge`, `tableCellList`, `tableCellSpan`, `tableNote`,
 
 Tested with VitePress 1.6.4 and markdown-it 14; VitePress 2, which vitepress.dev's Getting Started installs as `vitepress@next`, and markdown-it 15 are not supported yet. → [Supported versions](https://github.com/cudoment/cudoc/tree/main/docs/README.md#supported-versions)
 
-- [Demo](https://cudoment.github.io/cudoc/demos/vitepress/portable.html): the shared example documents as VitePress 1.6.4 renders them
+- [Demo](https://cudoment.github.io/cudoc/demos/vitepress/): the `vitepress init` default theme with a Markdown handbook and a feature tour, as VitePress 1.6.4 renders them
 - [Usage guide](https://github.com/cudoment/cudoc/tree/main/docs/vitepress.md) · [한국어 가이드](https://github.com/cudoment/cudoc/tree/main/docs/vitepress.ko.md)
 - [Markdown syntax](https://github.com/cudoment/cudoc/tree/main/docs/syntax.md)
 - [Embedding](https://github.com/cudoment/cudoc/tree/main/docs/embedding.md)

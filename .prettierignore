@@ -52,3 +52,9 @@ demos/starlight/.astro/
 demos/starlight/.vscode/
 demos/starlight/src/
 demos/starlight/astro.config.mjs
+demos/vitepress/docs/.vitepress/cache/
+demos/vitepress/docs/.vitepress/dist/
+demos/vitepress/docs/handbook/
+demos/vitepress/docs/index.md
+demos/vitepress/docs/markdown-examples.md
+demos/vitepress/docs/.vitepress/config.mjs

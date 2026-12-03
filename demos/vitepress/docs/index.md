@@ -3,23 +3,17 @@
 layout: home
 
 hero:
-  name: "My Awesome Project"
-  text: "A VitePress Site"
-  tagline: My great project tagline
+  name: "cudoc on VitePress"
+  text: "One Markdown handbook"
+  tagline: Sections reused across pages, richer tables and checked links, built by VitePress.
   actions:
     - theme: brand
-      text: Markdown Examples
-      link: /markdown-examples
+      text: Take the feature tour
+      link: /handbook/tour
     - theme: alt
-      text: API Examples
-      link: /api-examples
+      text: Read the handbook
+      link: /handbook/
 
-features:
-  - title: Feature A
-    details: Lorem ipsum dolor sit amet, consectetur adipiscing elit
-  - title: Feature B
-    details: Lorem ipsum dolor sit amet, consectetur adipiscing elit
-  - title: Feature C
-    details: Lorem ipsum dolor sit amet, consectetur adipiscing elit
+# The three cudoc features every host demo shows come from
+# demos/content/features.json; .vitepress/config.mjs puts them here.
 ---
-

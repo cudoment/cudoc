@@ -39,13 +39,20 @@ export type DemoHost = {
   codeTitle: string
   /** A highlighted code line, or nothing where the host draws none. */
   highlighted?: string
-  /** The control that switches between light and dark. */
-  themeToggle: string
-  /** How the page says which theme it shows: `[attribute, dark value]`. */
-  themeState: [string, string]
-  /** The button that opens the menu on a phone, and the menu it opens. */
-  menuButton: string
-  menu: string
+  /**
+   * The control that switches between light and dark, and how the page says
+   * which theme it shows: `[attribute, dark value]`, where a `class` holds the
+   * dark value among other names and lacks it in the light theme. A starter
+   * that only follows the system setting has neither.
+   */
+  themeToggle?: string
+  themeState?: [string, string]
+  /**
+   * The button that opens the menu on a phone, and the menu it opens. A
+   * starter whose menu stays on the page at every width has neither.
+   */
+  menuButton?: string
+  menu?: string
   /** The page that has that button, where the home page has none. */
   menuUrl?: string
   /**
@@ -96,6 +103,21 @@ export const HOSTS: Record<string, DemoHost> = {
       input: "site-search input",
       result: "site-search a.pagefind-ui__result-link",
     },
+  },
+  vitepress: {
+    out: "docs/.vitepress/dist",
+    home: "index.html",
+    tour: "handbook/tour.html",
+    homeUrl: "/",
+    tourUrl: "/handbook/tour.html",
+    landmark: ".VPHome",
+    content: ".vp-doc > div",
+    codeTitle: ".cudoc-code-title",
+    highlighted: ".line.highlighted",
+    themeToggle: ".VPNavBarAppearance .VPSwitchAppearance",
+    themeState: ["class", "dark"],
+    menuButton: "button.VPNavBarHamburger",
+    menu: ".VPNavScreen",
   },
   // TODO(demos): a row for each host demo added to DEMOS.
 }

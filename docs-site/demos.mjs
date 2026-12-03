@@ -44,6 +44,14 @@ export const DEMOS = [
     build: (out) => ["run", "build", "--", "--out-dir", out],
     moved: ["docs/portable/index.html"],
   },
+  {
+    name: "vitepress",
+    dir: "demos/vitepress",
+    page: "index.html",
+    tour: "handbook/tour.html",
+    build: (out) => ["run", "build", "--", "--outDir", out],
+    moved: ["portable.html"],
+  },
   // TODO(demos): each entry below is the host's test example, published as
   // it was before the host demos. Replace it with the host's demo under
   // demos/<name>/ as the Docusaurus entry above is written, with the
@@ -61,12 +69,6 @@ export const DEMOS = [
     page: "portable.html",
     exported: "out",
     build: () => ["run", "build"],
-  },
-  {
-    name: "vitepress",
-    dir: "examples/vitepress",
-    page: "portable.html",
-    build: (out) => ["run", "build", "--", "--outDir", out],
   },
   {
     name: "eleventy",
