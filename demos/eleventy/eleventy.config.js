@@ -1,14 +1,37 @@
 import { IdAttributePlugin, InputPathToUrlTransformPlugin, HtmlBasePlugin } from "@11ty/eleventy";
-import { feedPlugin } from "@11ty/eleventy-plugin-rss";
 import pluginSyntaxHighlight from "@11ty/eleventy-plugin-syntaxhighlight";
 import pluginNavigation from "@11ty/eleventy-navigation";
 import { eleventyImageTransformPlugin } from "@11ty/eleventy-img";
 
+import { loadLibrary } from "@cudoment/cudoc/node/library";
+import { demoBase } from "../content/site.mjs";
+import { createRenderer } from "./markdown.mjs";
+
 import pluginFilters from "./_config/filters.js";
-import metadata from "./_data/metadata.js";
 
 /** @param {import("@11ty/eleventy").UserConfig} eleventyConfig */
 export default async function(eleventyConfig) {
+	// cudoc: the renderer from markdown.mjs, with the library collect.mjs
+	// wrote, and the cudoc stylesheet at /cudoc.css.
+	eleventyConfig.setLibrary(
+		"md",
+		createRenderer(loadLibrary(".cudoc/documents")),
+	);
+	eleventyConfig.addPassthroughCopy({
+		"node_modules/@cudoment/cudoc/styles.css": "cudoc.css",
+	});
+	// The handbook that ../content/sync.mjs copies in is gitignored, and
+	// Eleventy skips gitignored input by default.
+	eleventyConfig.setUseGitIgnore(false);
+
+	// The handbook's pages in reading order, for the home page's contents.
+	eleventyConfig.addCollection("handbook", (collectionsApi) =>
+		collectionsApi
+			.getFilteredByGlob("content/handbook/**/*.md")
+			.filter((item) => item.data.order >= 0)
+			.sort((a, b) => a.data.order - b.data.order),
+	);
+
 	// Drafts, see also _data/eleventyDataSchema.js
 	eleventyConfig.addPreprocessor("drafts", "*", (data, content) => {
 		if (data.draft) {
@@ -25,8 +48,7 @@ export default async function(eleventyConfig) {
 	eleventyConfig
 		.addPassthroughCopy({
 			"./public/": "/"
-		})
-		.addPassthroughCopy("./content/feed/pretty-atom-feed.js");
+		});
 
 	// Run Eleventy when these files change:
 	// https://www.11ty.dev/docs/watch-serve/#add-your-own-watch-targets
@@ -60,29 +82,6 @@ export default async function(eleventyConfig) {
 	eleventyConfig.addPlugin(pluginNavigation);
 	eleventyConfig.addPlugin(HtmlBasePlugin);
 	eleventyConfig.addPlugin(InputPathToUrlTransformPlugin);
-
-	eleventyConfig.addPlugin(feedPlugin, {
-		type: "atom", // or "rss", "json"
-		outputPath: "/feed/feed.xml",
-		script: "pretty-atom-feed.js",
-		templateData: {
-			eleventyNavigation: {
-				key: "Feed",
-				order: 4
-			}
-		},
-		collection: {
-			name: "posts",
-			limit: 10,
-		},
-		metadata: {
-			language: metadata.language,
-			title: metadata.title,
-			subtitle: metadata.description,
-			base: metadata.url,
-			author: metadata.author,
-		}
-	});
 
 	// Image optimization: https://www.11ty.dev/docs/plugins/image/#eleventy-transform
 	eleventyConfig.addPlugin(eleventyImageTransformPlugin, {
@@ -139,7 +138,9 @@ export const config = {
 	],
 
 	// Pre-process *.md files with: (default: `liquid`)
-	markdownTemplateEngine: "njk",
+	// cudoc reads source positions out of the token stream, so markdown-it
+	// has to receive each file's own text rather than another engine's output.
+	markdownTemplateEngine: false,
 
 	// Pre-process *.html files with: (default: `liquid`)
 	htmlTemplateEngine: "njk",
@@ -163,5 +164,7 @@ export const config = {
 	// it will transform any absolute URLs in your HTML to include this
 	// folder name and does **not** affect where things go in the output folder.
 
-	// pathPrefix: "/",
+	// The documentation site publishes this demo under a path of its own
+	// (`docs-site/demos.mjs` sets `CUDOC_DEMO_BASE`).
+	pathPrefix: demoBase,
 };

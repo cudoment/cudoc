@@ -1,29 +1,18 @@
----js
-const eleventyNavigation = {
-	key: "Home",
-	order: 1
-};
-
-const numberOfLatestPostsToShow = 3;
 ---
-{% set postsCount = collections.posts | length %}
-{% set latestPostsCount = postsCount | min(numberOfLatestPostsToShow) %}
-<h1>Latest {{ latestPostsCount }} Post{% if latestPostsCount != 1 %}s{% endif %}</h1>
+eleventyNavigation:
+  key: Home
+  order: 1
+---
+<h1>Northlight handbook</h1>
 
-{% set postslist = collections.posts | head(-1 * numberOfLatestPostsToShow) %}
-{% set postslistCounter = postsCount %}
-{% include "postslist.njk" %}
+{#- The starter's post list, counting up from the first page #}
+<style>.handbook-list .postlist-item { counter-increment: start-from 1; }</style>
+<ol class="postlist handbook-list" style="--postlist-index: 0">
+{%- for doc in collections.handbook %}
+	<li class="postlist-item">
+		<a href="{{ doc.url }}" class="postlist-link">{{ doc.data.title }}</a>
+	</li>
+{%- endfor %}
+</ol>
 
-{% set morePosts = postsCount - numberOfLatestPostsToShow %}
-{% if morePosts > 0 %}
-<p>{{ morePosts }} more post{% if morePosts != 1 %}s{% endif %} can be found in <a href="blog.njk">the archive</a>.</p>
-{% endif %}
-
-{# List every content page in the project #}
-{#
-<ul>
-	{%- for entry in collections.all %}
-	<li><a href="{{ entry.url }}"><code>{{ entry.url }}</code></a></li>
-	{%- endfor %}
-</ul>
-#}
+<p>The <a href="/handbook/tour/">feature tour</a> shows each cudoc feature as Markdown and as what Eleventy made of it.</p>

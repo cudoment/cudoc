@@ -1,8 +1,8 @@
 export default {
-	title: "Eleventy Base Blog v9",
-	url: "https://example.com/",
+	title: "cudoc on Eleventy",
+	url: "https://cudoment.github.io/",
 	language: "en",
-	description: "I am writing about my experiences as a naval navel-gazer.",
+	description: "One Markdown handbook, with sections reused across pages, richer tables and checked links, built by Eleventy.",
 	author: {
 		name: "Your Name Here",
 		email: "youremailaddress@example.com",

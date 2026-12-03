@@ -1,3 +1,9 @@
 _site/
 node_modules/
 .cache
+
+# cudoc: the collected library, and the shared documents ../content/sync.mjs
+# copies in before every build; the folder's data file is the demo's own.
+/.cudoc
+/content/handbook/*
+!/content/handbook/handbook.11tydata.js

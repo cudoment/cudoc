@@ -106,15 +106,15 @@ When an agent writes the docs, `cudoc check --format json` hands back every brok
 
 Each guide is a numbered walkthrough (install, configure, wire up collection, build). Every step is a copy-pasteable command or file, so you can work through one yourself or hand it to a coding agent and have it set the project up for you.
 
-| Your site            | Guide                                              | Demo                                                                           | Install                                         |
-| -------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------- |
-| **Next.js**          | [Set up Next.js →](./docs/next.md)                 | [Built by Next.js](https://cudoment.github.io/cudoc/demos/next/portable/)      | `@cudoment/cudoc cudoc-remark`                  |
-| **Docusaurus**       | [Set up Docusaurus →](./docs/docusaurus.md)        | [Built by Docusaurus](https://cudoment.github.io/cudoc/demos/docusaurus/)      | `@cudoment/cudoc cudoc-remark cudoc-docusaurus` |
-| **Nextra**           | [Set up Nextra →](./docs/nextra.md)                | [Built by Nextra](https://cudoment.github.io/cudoc/demos/nextra/portable)      | `@cudoment/cudoc cudoc-remark cudoc-nextra`     |
-| **VitePress**        | [Set up VitePress →](./docs/vitepress.md)          | [Built by VitePress](https://cudoment.github.io/cudoc/demos/vitepress/)        | `@cudoment/cudoc cudoc-vitepress`               |
-| **Eleventy**         | [Set up Eleventy →](./docs/eleventy.md)            | [Built by Eleventy](https://cudoment.github.io/cudoc/demos/eleventy/portable/) | `@cudoment/cudoc cudoc-eleventy`                |
-| **Starlight**        | [Set up Starlight →](./docs/starlight.md)          | [Built by Starlight](https://cudoment.github.io/cudoc/demos/starlight/)        | `@cudoment/cudoc cudoc-starlight`               |
-| **No generator yet** | [Export quickstart →](./docs/export-quickstart.md) | [This README as a site](https://cudoment.github.io/cudoc/index.html)           | `@cudoment/cudoc cudoc-export`                  |
+| Your site            | Guide                                              | Demo                                                                      | Install                                         |
+| -------------------- | -------------------------------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------- |
+| **Next.js**          | [Set up Next.js →](./docs/next.md)                 | [Built by Next.js](https://cudoment.github.io/cudoc/demos/next/portable/) | `@cudoment/cudoc cudoc-remark`                  |
+| **Docusaurus**       | [Set up Docusaurus →](./docs/docusaurus.md)        | [Built by Docusaurus](https://cudoment.github.io/cudoc/demos/docusaurus/) | `@cudoment/cudoc cudoc-remark cudoc-docusaurus` |
+| **Nextra**           | [Set up Nextra →](./docs/nextra.md)                | [Built by Nextra](https://cudoment.github.io/cudoc/demos/nextra/portable) | `@cudoment/cudoc cudoc-remark cudoc-nextra`     |
+| **VitePress**        | [Set up VitePress →](./docs/vitepress.md)          | [Built by VitePress](https://cudoment.github.io/cudoc/demos/vitepress/)   | `@cudoment/cudoc cudoc-vitepress`               |
+| **Eleventy**         | [Set up Eleventy →](./docs/eleventy.md)            | [Built by Eleventy](https://cudoment.github.io/cudoc/demos/eleventy/)     | `@cudoment/cudoc cudoc-eleventy`                |
+| **Starlight**        | [Set up Starlight →](./docs/starlight.md)          | [Built by Starlight](https://cudoment.github.io/cudoc/demos/starlight/)   | `@cudoment/cudoc cudoc-starlight`               |
+| **No generator yet** | [Export quickstart →](./docs/export-quickstart.md) | [This README as a site](https://cudoment.github.io/cudoc/index.html)      | `@cudoment/cudoc cudoc-export`                  |
 
 Each host demo is a site that host built with cudoc, and [Host demos](./docs/README.md#host-demos) says what each one shows. With no generator yet, the last row starts from an empty directory: two commands and two documents give you a complete site. → [Export quickstart](./docs/export-quickstart.md)
 

@@ -1,116 +1,45 @@
-# eleventy-base-blog v9
+# cudoc on Eleventy
 
-A starter repository showing how to build a blog with the [Eleventy](https://www.11ty.dev/) site generator (using the [v3.0 release](https://github.com/11ty/eleventy/releases/tag/v3.0.0)).
+The official `eleventy-base-blog` starter with cudoc set up as the [Eleventy guide](../../docs/eleventy.md) says. It shows the Northlight handbook and the cudoc feature tour from [`demos/content/`](../content/).
 
-## Getting Started
+The documentation site publishes it at [cudoment.github.io/cudoc/demos/eleventy/](https://cudoment.github.io/cudoc/demos/eleventy/). [`demos/README.md`](../README.md) explains how the demos are put together.
 
-* [Want a more generic/detailed getting started guide?](https://www.11ty.dev/docs/getting-started/)
+## Run it
 
-1. Make a directory and navigate to it:
+Build the packages at the repository root first, since the demo links them from `packages/`:
 
-```
-mkdir my-blog-name
-cd my-blog-name
-```
-
-2. Clone this Repository
-
-```
-git clone https://github.com/11ty/eleventy-base-blog.git .
+```sh
+npm ci && npm run build
+cd demos/eleventy
+npm ci
+npm run dev      # sync, collect, then the development server
+npm run build    # sync, collect, check, then _site/
 ```
 
-_Optional:_ Review `eleventy.config.js` and `_data/metadata.js` to configure the site’s options and data.
+## Where it comes from
 
-3. Install dependencies
+The starter is [`11ty/eleventy-base-blog`](https://github.com/11ty/eleventy-base-blog) at commit `abe400c749ac50bb9cb982e9eaa8bf1bd660934d` of `main` (2026-12-01), with Eleventy pinned at 3.1.7. The starter is MIT licensed, © 2017–2024 Zach Leatherman, and its `LICENSE` stays here.
 
-```
-npm install
-```
+The Prism plugin does not mark the lines a code fence's `{…}` names, so the tour's highlighted line shows no mark here; the tour says so in its last section. The starter follows the system's light or dark setting, with no control of its own, and its menu stays in the header at every width.
 
-4. Run Eleventy
+These files differ from the starter:
 
-Generate a production-ready build to the `_site` folder:
-
-```
-npx @11ty/eleventy
-```
-
-Or build and host on a local development server:
-
-```
-npx @11ty/eleventy --serve
-```
-
-Or you can run [debug mode](https://www.11ty.dev/docs/debugging/) to see all the internals.
-
-## Features
-
-- Using [Eleventy v3](https://github.com/11ty/eleventy/releases/tag/v3.0.0) with zero-JavaScript output.
-	- Content is exclusively pre-rendered (this is a static site).
-	- Can easily [deploy to a subfolder without changing any content](https://www.11ty.dev/docs/plugins/html-base/)
-	- All URLs are decoupled from the content’s location on the file system.
-	- Configure templates via the [Eleventy Data Cascade](https://www.11ty.dev/docs/data-cascade/)
-- **Performance focused**: four-hundos Lighthouse score out of the box!
-	- _0 Cumulative Layout Shift_
-	- _0ms Total Blocking Time_
-- Local development live reload provided by [Eleventy Dev Server](https://www.11ty.dev/docs/dev-server/).
-- Content-driven [navigation menu](https://www.11ty.dev/docs/plugins/navigation/)
-- Fully automated [Image optimization](https://www.11ty.dev/docs/plugins/image/)
-	- Zero-JavaScript output.
-	- Support for modern image formats automatically (e.g. AVIF and WebP)
-	- Processes images on-request during `--serve` for speedy local builds.
-	- Prefers `<img>` markup if possible (single image format) but switches automatically to `<picture>` for multiple image formats.
-	- Automated `<picture>` syntax markup with `srcset` and optional `sizes`
-	- Includes `width`/`height` attributes to avoid [content layout shift](https://web.dev/cls/).
-	- Includes `loading="lazy"` for native lazy loading without JavaScript.
-	- Includes [`decoding="async"`](https://developer.mozilla.org/en-US/docs/Web/API/HTMLImageElement/decoding)
-	- Images can be co-located with blog post files.
-- Per page CSS bundles [via `eleventy-plugin-bundle`](https://github.com/11ty/eleventy-plugin-bundle).
-- Built-in [syntax highlighter](https://www.11ty.dev/docs/plugins/syntaxhighlight/) (zero-JavaScript output).
-- Draft content: use `draft: true` to mark any template as a draft. Drafts are **only** included during `--serve`/`--watch` and are excluded from full builds. This is driven by the `addPreprocessor` configuration API in `eleventy.config.js`. Schema validator will show an error if non-boolean value is set in data cascade.
-- Blog Posts
-	- Automated next/previous links
-	- Accessible deep links to headings
-- Generated Pages
-	- Home, Archive, and About pages.
-	- [Atom feed included (with easy one-line swap to use RSS or JSON)](https://www.11ty.dev/docs/plugins/rss/)
-	- `sitemap.xml`
-	- Zero-maintenance tag pages ([View on the Demo](https://eleventy-base-blog.netlify.app/tags/))
-	- Content not found (404) page
-
-## Demos
-
-- [Netlify](https://eleventy-base-blog.netlify.app/)
-- [Vercel](https://demo-base-blog.11ty.dev/)
-- [Cloudflare Pages](https://eleventy-base-blog-d2a.pages.dev/)
-- [GitHub Pages](https://11ty.github.io/eleventy-base-blog/)
-
-## Deploy this to your own site
-
-Deploy this Eleventy site in just a few clicks on these services:
-
-- Read more about [Deploying an Eleventy project](https://www.11ty.dev/docs/deployment/) to the web.
-- [Deploy this to **Netlify**](https://app.netlify.com/start/deploy?repository=https://github.com/11ty/eleventy-base-blog)
-- [Deploy this to **Vercel**](https://vercel.com/import/project?template=11ty%2Feleventy-base-blog)
-- Look in `.github/workflows/gh-pages.yml.sample` for information on [Deploying to **GitHub Pages**](https://www.11ty.dev/docs/deployment/#deploy-an-eleventy-project-to-git-hub-pages).
-- [Try it out on **Stackblitz**](https://stackblitz.com/github/11ty/eleventy-base-blog)
-
-### Implementation Notes
-
-- `content/about/index.md` is an example of a content page.
-- `content/blog/` has the blog posts but really they can live in any directory. They need only the `posts` tag to be included in the blog posts [collection](https://www.11ty.dev/docs/collections/).
-- Use the `eleventyNavigation` key (via the [Eleventy Navigation plugin](https://www.11ty.dev/docs/plugins/navigation/)) in your front matter to add a template to the top level site navigation. This is in use on `content/index.njk` and `content/about/index.md`.
-- Content can be in _any template format_ (blog posts needn’t exclusively be markdown, for example). Configure your project’s supported templates in `eleventy.config.js` -> `templateFormats`.
-- The `public` folder in your input directory will be copied to the output folder (via `addPassthroughCopy` in the `eleventy.config.js` file). This means `./public/css/*` will live at `./_site/css/*` after your build completes.
-- This project uses three [Eleventy Layouts](https://www.11ty.dev/docs/layouts/):
-	- `_includes/layouts/base.njk`: the top level HTML structure
-	- `_includes/layouts/home.njk`: the home page template (wrapped into `base.njk`)
-	- `_includes/layouts/post.njk`: the blog post template (wrapped into `base.njk`)
-- `_includes/postslist.njk` is a Nunjucks include and is a reusable component used to display a list of all the posts. `content/index.njk` has an example of how to use it.
-
-#### Content Security Policy
-
-If your site enforces a [Content Security Policy](https://developer.mozilla.org/en-US/docs/Web/HTTP/CSP) (as public-facing sites should), you have a few choices (pick one):
-
-1. In `base.njk`, remove `<style>{% getBundle "css" %}</style>` and uncomment `<link rel="stylesheet" href="{% getBundleFileUrl "css" %}">`
-2. Configure the server with the CSP directive `style-src: 'unsafe-inline'` (less secure).
+| File                                                                                                                                                       | Change                                                                                                                                                                           |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `package.json`                                                                                                                                             | The demo's name; the guide's packages and scripts, `sync` and `check` in place of the starter's scripts; no RSS plugin, `cross-env` or `@zachleat/heading-anchors`               |
+| `markdown.mjs`                                                                                                                                             | Added from the guide. The options come from `demos/content/options.mjs`, and `syntax` adds their table notes to the guide's                                                      |
+| `limits.md`                                                                                                                                                | Added: what the tour's last section says this host does differently                                                                                                              |
+| `cudoc.config.mjs`, `collect.mjs`                                                                                                                          | Added from the guide, with `content` as the folder and the demo's options                                                                                                        |
+| `eleventy.config.js`                                                                                                                                       | The guide's renderer, stylesheet copy and `setUseGitIgnore(false)`; a `handbook` collection; no feed; in `export const config`, `markdownTemplateEngine: false` and `pathPrefix` |
+| `_data/metadata.js`                                                                                                                                        | The demo's title, description and address                                                                                                                                        |
+| `_data/demo.js`                                                                                                                                            | Added: the notice's text and links, and the feature cards from `demos/content/features.json`                                                                                     |
+| `_includes/layouts/base.njk`                                                                                                                               | Links `/cudoc.css`, declares `color-scheme`, includes the Prism theme on every page, shows the notice under the header, and drops `<heading-anchors>`                            |
+| `_includes/layouts/home.njk`                                                                                                                               | The message box introduces cudoc, its three features and the tour                                                                                                                |
+| `content/index.njk`                                                                                                                                        | The starter's post list becomes the handbook's contents                                                                                                                          |
+| `content/about.md`                                                                                                                                         | YAML front matter instead of `---js`, and a line about the demo                                                                                                                  |
+| `content/handbook/handbook.11tydata.js`                                                                                                                    | Added: the handbook's layout, order and menu entries. The rest of `content/handbook/` is copied in by `npm run sync` and ignored by Git                                          |
+| `css/index.css`                                                                                                                                            | Table borders from the guide, and the notice's style                                                                                                                             |
+| `content/blog/`, `content/blog.njk`, `content/tags.njk`, `content/tag-pages.njk`, `content/feed/`, `_includes/layouts/post.njk`, `_includes/postslist.njk` | Removed with the blog posts                                                                                                                                                      |
+| `.github/`, `netlify.toml`, `vercel.json`                                                                                                                  | Removed: the documentation site deploys the demo                                                                                                                                 |
+| `README.md`                                                                                                                                                | This file                                                                                                                                                                        |
+| `.gitignore`                                                                                                                                               | Also ignores `.cudoc/` and the copied documents                                                                                                                                  |

@@ -4,7 +4,7 @@
 
 Eleventy 사이트에 cudoc을 설정합니다. Markdown 문법 확장을 먼저 켜고, 그다음 문서 임베드를 더하며, 마지막의 HTML 내보내기는 선택 사항입니다.
 
-**먼저 보기:** [Eleventy 데모](https://cudoment.github.io/cudoc/demos/eleventy/portable/)는 [실행 가능한 예제](../examples/eleventy/eleventy.config.mjs)를 Eleventy 3.1.7로 빌드한 사이트이며, 빌드에 쓴 Markdown 원문으로 가는 링크가 함께 있습니다. → [호스트별 데모](./README.ko.md#호스트별-데모)
+**먼저 보기:** [Eleventy 데모](https://cudoment.github.io/cudoc/demos/eleventy/)는 `eleventy-base-blog` 스타터에 이 가이드의 설정을 더해 Eleventy 3.1.7로 빌드한 사이트이며, [소스](../demos/eleventy/eleventy.config.js)도 함께 볼 수 있습니다. → [호스트별 데모](./README.ko.md#호스트별-데모)
 
 단계는 순서대로 따릅니다. 1–4단계는 Markdown 문법 확장을 켜고, 5–7단계는 한 문서가 다른 문서를 재사용하게 하는 문서 임베드를 더하며, 8단계는 선택 사항입니다.
 
@@ -44,7 +44,7 @@ export const createRenderer = (library) =>
 
 ## 3단계 — 설정 파일에 연결
 
-`eleventy.config.mjs`에 아래를 병합하고, 사이트의 플러그인, 필터, 다른 설정은 그대로 둡니다. `dir.input`은 수집기가 수집할 디렉터리이며, 여기서는 `docs`입니다.
+Eleventy 설정 파일(여기서는 `eleventy.config.mjs`)에 아래를 병합하고, 사이트의 플러그인, 필터, 다른 설정은 그대로 둡니다. `dir.input`은 수집기가 수집할 디렉터리이며, 여기서는 `docs`입니다.
 
 ```js
 // eleventy.config.mjs
@@ -68,11 +68,29 @@ export default function (eleventyConfig) {
 >
 > `anchor.permalink.linkInsideHeader()`는 퍼머링크를 제목 **안쪽에** 넣고, cudoc은 그 기본 클래스 `header-anchor`로 퍼머링크를 제목 글자와 구별합니다. 제목을 감싸는 형태의 퍼머링크는 제목 글자 전체를 링크 안에 넣어 버려서, cudoc의 `(#id)` 앵커가 제목의 일부로 남지 못합니다.
 
+**사이트에 이미 있는 설정 파일에 병합합니다.** Eleventy는 `.eleventy.js`, `eleventy.config.js`, `eleventy.config.mjs`, `eleventy.config.cjs` 가운데 처음 찾은 파일 하나만 읽으며, `eleventy-base-blog`는 `eleventy.config.js`를 씁니다. 그 파일의 `export const config` 객체는 함수가 반환한 값보다 우선합니다. 따라서 파일에 이 객체가 있으면 `markdownTemplateEngine: false`와 `dir`을 그 객체에 둡니다.
+
 ## 4단계 — 레이아웃에서 스타일시트 연결
 
 3단계에서 복사되는 `/cudoc.css`를 레이아웃에서 연결합니다. Eleventy에는 기본 테마가 없으므로 스타일시트와 탐색은 레이아웃에 둡니다.
 
 이 스타일시트는 시스템이 다크 모드를 선호하면 콜아웃, 코드 제목, 탭을 어둡게 그리며 글자색은 페이지에 맡깁니다. 따라서 늘 밝게 표시하는 레이아웃은 `<html>`에 `light` 클래스를 주고, 시스템 설정을 따르는 레이아웃은 `<meta name="color-scheme" content="light dark">`를 선언합니다.
+
+표와 코드의 모양도 사이트가 정합니다. 테두리가 없으면 병합한 칸의 경계가 보이지 않으므로, 사이트의 스타일시트에서 표에 테두리를 줍니다.
+
+```css
+/* Borders that show where a merged cell ends */
+table {
+  border-collapse: collapse;
+}
+th,
+td {
+  border: 1px solid #c0c0c0;
+  padding: 0.25em 0.5em;
+}
+```
+
+코드 블록의 색은 강조기의 테마에서 오므로, 모든 페이지가 쓰는 레이아웃에서 테마를 불러옵니다. `eleventy-base-blog`는 Prism 테마를 글 레이아웃에서만 불러옵니다.
 
 **문법 확장만 필요하면 여기서 멈추어도 됩니다.** 사이트를 빌드하면 [Markdown 문법](./syntax.ko.md)의 기능들이 동작합니다. 문서 임베드가 필요하면 계속 진행합니다.
 
@@ -151,6 +169,8 @@ export default function (eleventyConfig) {
 }
 ```
 
+이 스크립트는 사이트가 Eleventy를 시작하던 스크립트를 대신합니다. `eleventy-base-blog`의 `build`, `start`와 나머지 스크립트는 수집 없이 Eleventy를 실행하므로, 첫 실행이 `.cudoc/documents/manifest.json`의 `ENOENT`로 멈춥니다. 수집기는 실행할 때마다 `.cudoc/`를 다시 쓰므로 이 폴더를 `.gitignore`에 추가합니다.
+
 `cudoc check`는 `collect` 다음에 같은 설정으로 실행합니다. 수집기가 게시한 라이브러리를 읽기만 하고 수집은 하지 않습니다. `cudoc lsp`와 VS Code 확장도 이 설정을 읽고, 저장할 때마다 수집합니다.
 
 `/img/logo.png` 같은 루트 기준 이미지는 `docs` 아래에서 찾습니다. passthrough가 그 밖의 디렉터리에서 이미지를 복사한다면 `cudoc.config.mjs`의 `check: { assetDirs: [...] }`에, 8단계에서는 `--asset-dir`로 그 디렉터리를 적습니다.
@@ -201,7 +221,9 @@ Eleventy 빌드 결과와 수집 데이터는 변경되지 않습니다. → [�
 
 **경로가 디렉터리 URL입니다.** 수집기는 Eleventy의 기본값에 맞춰 `routeSuffix: "/"`를 쓰므로 `reference.md`는 `/reference/`로 수집됩니다. `permalink`나 출력 확장자를 바꾸면 수집 경로도 바꿔야 합니다. `pathPrefix`도 마찬가지이지만, Eleventy의 `HtmlBasePlugin`을 추가했다면 바꾸지 않습니다. 이 플러그인이 임베드가 그리는 링크를 포함해 빌드된 페이지의 모든 루트 기준 주소 앞에 접두사를 붙이기 때문입니다.
 
-**`.md` 파일로 거는 링크는 쓴 그대로 남습니다.** Eleventy는 링크 주소를 바꾸지 않으므로 `[Limits](reference.md#limits)`는 사이트가 제공하지 않는 파일을 가리킵니다. 문서와 `linkReferences` 모두 `/reference/#limits`처럼 페이지 URL로 링크합니다. 임베드가 그리는 링크는 이미 수집된 경로를 씁니다.
+**`.md` 파일로 거는 링크에는 플러그인이 필요합니다.** Eleventy는 링크 주소를 쓴 그대로 두므로 `[Limits](reference.md#limits)`는 사이트가 제공하지 않는 파일을 가리킵니다. `eleventy-base-blog`가 추가하는 Eleventy의 `InputPathToUrlTransformPlugin`은 이런 링크를 페이지 URL로 바꿉니다. 이 플러그인이 없으면 문서와 `linkReferences` 모두 `/reference/#limits`처럼 페이지 URL로 링크합니다. 임베드가 그리는 링크는 이미 수집된 경로를 씁니다.
+
+**제목 앵커는 하나만 둡니다.** `eleventy-base-blog`의 `<heading-anchors>` 요소처럼 제목 앵커를 직접 더하는 레이아웃은 2단계의 퍼머링크 옆에 링크를 하나 더 붙입니다. 그 요소를 레이아웃에서 빼고, cudoc이 읽는 `markdown-it-anchor`를 남깁니다.
 
 **gitignore된 입력.** Eleventy는 기본 설정에서 gitignore된 파일을 건너뜁니다. 이 저장소 예제의 동기화된 픽스처처럼 문서가 gitignore 대상이라면 `eleventyConfig.setUseGitIgnore(false)`를 더합니다.
 

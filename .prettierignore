@@ -58,3 +58,11 @@ demos/vitepress/docs/handbook/
 demos/vitepress/docs/index.md
 demos/vitepress/docs/markdown-examples.md
 demos/vitepress/docs/.vitepress/config.mjs
+demos/eleventy/_site/
+demos/eleventy/.cache/
+demos/eleventy/_config/
+demos/eleventy/_data/
+demos/eleventy/_includes/
+demos/eleventy/content/
+demos/eleventy/css/
+demos/eleventy/eleventy.config.js

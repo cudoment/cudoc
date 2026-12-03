@@ -167,6 +167,24 @@ table th {
 	padding-right: 1em;
 }
 
+/* cudoc: borders that show where a merged cell ends */
+table {
+	border-collapse: collapse;
+}
+th,
+td {
+	border: 1px solid #c0c0c0;
+	padding: 0.25em 0.5em;
+}
+
+/* cudoc: the demo's notice under the header */
+.demo-notice {
+	margin: 0;
+	padding: 0.5em 1rem;
+	font-size: 0.875em;
+	border-bottom: 1px dashed var(--color-gray-20);
+}
+
 pre,
 code {
 	font-family: var(--font-family-monospace);

@@ -119,6 +119,18 @@ export const HOSTS: Record<string, DemoHost> = {
     menuButton: "button.VPNavBarHamburger",
     menu: ".VPNavScreen",
   },
+  eleventy: {
+    out: "_site",
+    home: "index.html",
+    tour: "handbook/tour/index.html",
+    homeUrl: "/",
+    tourUrl: "/handbook/tour/",
+    landmark: ".message-box",
+    content: "main",
+    codeTitle: ".cudoc-code-title",
+    // The Prism plugin does not read the lines cudoc marks, the starter
+    // follows the system's theme alone, and its menu stays on the page.
+  },
   // TODO(demos): a row for each host demo added to DEMOS.
 }
 
