@@ -42,7 +42,12 @@ import {
   resolveVariables,
   type DocumentOptions,
 } from "@cudoment/cudoc/document"
-import { resolveTabElements, type TabElements } from "@cudoment/cudoc/present"
+import {
+  resolveCalloutElement,
+  resolveTabElements,
+  type CalloutElement,
+  type TabElements,
+} from "@cudoment/cudoc/present"
 
 export type CudocState = TransformState & {
   toc: Toc
@@ -68,6 +73,11 @@ export type CudocRemarkOptions = Pick<
    * draws cudoc's own. The `docs` host defaults to `Tabs` and `TabsContent`.
    */
   tabElements?: TabElements | false
+  /**
+   * The site's own component to draw callouts with, on an MDX host;
+   * `false` draws cudoc's own. The `docs` host defaults to `Infobox`.
+   */
+  calloutElement?: CalloutElement | false
   /** List syntax inside table cells. */
   tableCellList?: boolean
   /** Anchor id and badge written in a heading. */
@@ -117,6 +127,7 @@ const KNOWN_KEYS = new Set([
   "variables",
   "linkReferences",
   "tabElements",
+  "calloutElement",
   "transforms",
 ])
 
@@ -175,6 +186,7 @@ export const resolveOptions = (
   resolveVariables(options.variables)
   resolveLinkReferences(options.linkReferences)
   resolveTabElements(options.tabElements)
+  resolveCalloutElement(options.calloutElement)
 
   if (
     options.tableColumnLayout !== undefined &&

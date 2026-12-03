@@ -134,6 +134,7 @@ const cudocPrepare: Plugin<[CudocRemarkOptions?], Root> = function (
         host: options.host ?? "markdown",
         format,
         tabElements: options.tabElements,
+        calloutElement: options.calloutElement,
       }
       presentDocument(tree, target)
       file.data.cudocPresentation = target

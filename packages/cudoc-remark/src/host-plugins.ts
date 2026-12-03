@@ -40,6 +40,7 @@ const KNOWN_KEYS = new Set<string>([
   "variables",
   "linkReferences",
   "tabElements",
+  "calloutElement",
   "transforms",
   "promoteHeadingIds",
 ] satisfies (keyof HostPluginOptions)[])
