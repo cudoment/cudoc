@@ -4,8 +4,9 @@ Five tests run outside vitest: two rewrite a shared fixture, one packs every
 package, one follows the host guides and one rebuilds the export samples.
 
 Every other check in this repository is a vitest suite: `packages/*/__tests__`
-for the packages' own contracts, `tests/integration` for the example compilers
-and `tests/built` for the built sites. `npm test` runs all three.
+for the packages' own contracts, `tests/integration` for the example compilers,
+`tests/built` for the built sites and `tests/demos` for the host demos.
+`npm test` runs all four.
 
 The five checks here are tests too, which is why they live under `tests/`, but
 they cannot run inside the runner:

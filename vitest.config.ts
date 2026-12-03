@@ -94,7 +94,7 @@ function strictSkips(): Reporter {
 }
 
 /**
- * Three tiers, separated by what each one needs to be present.
+ * Four tiers, separated by what each one needs to be present.
  *
  * `npm test` runs all of them. A tier whose prerequisite is missing reports
  * skipped cases with the command that satisfies it, so a fresh clone still
@@ -136,6 +136,17 @@ export default defineConfig({
           include: ["tests/built/**/*.test.ts"],
           testTimeout: 60_000,
           hookTimeout: 60_000,
+          fileParallelism: false,
+        },
+      },
+      {
+        // Reads the host demos under demos/, and opens them in the browser
+        // cudoc-export installs. Needs `npm ci` and `npm run build` in each.
+        test: {
+          name: "demos",
+          include: ["tests/demos/**/*.test.ts"],
+          testTimeout: 60_000,
+          hookTimeout: 120_000,
           fileParallelism: false,
         },
       },

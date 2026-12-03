@@ -22,7 +22,7 @@ npm run build
 npm test
 ```
 
-`npm test`는 세 계층을 돌립니다. 패키지 단위 테스트, 각 예제의 실제 호스트 컴파일러로 공유 픽스처를 컴파일하는 검사, 빌드된 예제 사이트를 읽는 검사입니다. 전제를 갖추지 못한 계층은 건너뛰며, 예제 안의 `npm ci`처럼 그 전제를 만드는 명령을 알려 줍니다. `CUDOC_STRICT=1 npm test`는 건너뛴 사례가 하나라도 있으면 실패합니다. 계층 설명은 [`tests/README.md`](./tests/README.md)에 있고, 예제를 다시 빌드하고 패키지를 묶어 설치하는 검사는 `npm run test:scripts`로 돌립니다.
+`npm test`는 네 계층을 돌립니다. 패키지 단위 테스트, 각 예제의 실제 호스트 컴파일러로 공유 픽스처를 컴파일하는 검사, 빌드된 예제 사이트를 읽는 검사, 호스트 데모를 읽고 브라우저로 여는 검사입니다. 전제를 갖추지 못한 계층은 건너뛰며, 예제 안의 `npm ci`처럼 그 전제를 만드는 명령을 알려 줍니다. `CUDOC_STRICT=1 npm test`는 건너뛴 사례가 하나라도 있으면 실패합니다. 계층 설명은 [`tests/README.md`](./tests/README.md)에 있고, 예제를 다시 빌드하고 패키지를 묶어 설치하는 검사는 `npm run test:scripts`로 돌립니다.
 
 지속적 통합은 테스트 외에 `npm run typecheck`와 `npm run format:check`도 실행합니다.
 

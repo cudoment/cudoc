@@ -1,9 +1,13 @@
 /**
- * Each example installs from its own lockfile, and that lockfile records the
- * workspace packages it links — version and dependencies — as npm saw them
- * when it was written. A stale record means `npm ci` in the example installs
- * yesterday's dependency set beside today's code, so this reads nothing but
- * files and fails naming the command that rewrites them.
+ * Each example and each host demo installs from its own lockfile, and that
+ * lockfile records the workspace packages it links — version and
+ * dependencies — as npm saw them when it was written. A stale record means
+ * `npm ci` there installs yesterday's dependency set beside today's code, so
+ * this reads nothing but files and fails naming the command that rewrites
+ * them.
+ *
+ * A host demo shows the host release the support table names, which is the
+ * one its example locks, so the two lockfiles name the same host release.
  */
 
 import fs from "node:fs"
@@ -38,13 +42,28 @@ const canonical = (value: unknown): string =>
       : (value ?? null),
   )
 
-const examples = fs
-  .readdirSync(path.join(ROOT, "examples"), { withFileTypes: true })
-  .filter((entry) => entry.isDirectory())
-  .map((entry) => entry.name)
-  .filter((name) =>
-    fs.existsSync(path.join(ROOT, "examples", name, "package-lock.json")),
-  )
+/** The directories under `parent` that install from a lockfile. */
+const locked = (parent: string) =>
+  fs.existsSync(path.join(ROOT, parent))
+    ? fs
+        .readdirSync(path.join(ROOT, parent), { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => `${parent}/${entry.name}`)
+        .filter((dir) =>
+          fs.existsSync(path.join(ROOT, dir, "package-lock.json")),
+        )
+    : []
+
+const examples = [...locked("examples"), ...locked("demos")]
+
+/**
+ * For each host demo, the example that tests its host and the packages
+ * whose release the two lockfiles must agree on, the host itself first.
+ */
+const DEMO_HOSTS: Record<string, { example: string; host: string[] }> = {
+  docusaurus: { example: "docusaurus", host: ["@docusaurus/core"] },
+  // TODO(demos): a row for each host demo added under demos/.
+}
 
 /** The fields npm copies from a linked package's manifest into the lockfile. */
 const RECORDED = [
@@ -55,13 +74,11 @@ const RECORDED = [
   "engines",
 ] as const
 
-describe("example lockfiles", () => {
+describe("example and demo lockfiles", () => {
   it.each(examples)(
-    "examples/%s records the linked workspace packages as they are",
+    "%s records the linked workspace packages as they are",
     (example) => {
-      const lock = read<Lockfile>(
-        path.join(ROOT, "examples", example, "package-lock.json"),
-      )
+      const lock = read<Lockfile>(path.join(ROOT, example, "package-lock.json"))
       const linked = Object.keys(lock.packages).filter((key) =>
         key.startsWith("../../packages/"),
       )
@@ -69,7 +86,7 @@ describe("example lockfiles", () => {
       const stale: string[] = []
       for (const key of linked) {
         const manifest = read<Manifest>(
-          path.join(ROOT, "examples", example, key, "package.json"),
+          path.join(ROOT, example, key, "package.json"),
         )
         const recorded = lock.packages[key]!
         for (const field of RECORDED)
@@ -78,8 +95,32 @@ describe("example lockfiles", () => {
       }
       expect(
         stale,
-        `examples/${example}/package-lock.json is behind the workspace (${stale.join(", ")}); run \`npm run lock:examples\``,
+        `${example}/package-lock.json is behind the workspace (${stale.join(", ")}); run \`npm run lock:examples\``,
       ).toEqual([])
+    },
+  )
+})
+
+describe("host demo lockfiles", () => {
+  const demos = locked("demos").map((dir) => dir.slice("demos/".length))
+
+  it("name a host for every demo", () => {
+    expect(demos.filter((demo) => !DEMO_HOSTS[demo])).toEqual([])
+  })
+
+  it.each(demos.filter((demo) => DEMO_HOSTS[demo]))(
+    "demos/%s locks the host release its example locks",
+    (demo) => {
+      const { example, host } = DEMO_HOSTS[demo]!
+      const version = (dir: string, name: string) =>
+        read<Lockfile>(path.join(ROOT, dir, "package-lock.json")).packages[
+          `node_modules/${name}`
+        ]?.version
+      for (const name of host) {
+        const expected = version(`examples/${example}`, name)
+        expect(expected, `examples/${example} locks ${name}`).toBeDefined()
+        expect(version(`demos/${demo}`, name), name).toBe(expected)
+      }
     },
   )
 })

@@ -206,10 +206,50 @@ jobs:
       - name: An edit must reach every page and every exported AST
         run: node tests/scripts/rebuild-mdx.mjs
 
-      # The documentation site publishes these examples under demos/, each
-      # built again for the path it is served under, and checks every link
-      # in them before it deploys; a demo that cannot be published fails
-      # here rather than in the release.
+  demos:
+    name: Host demos
+    runs-on: ubuntu-latest
+    # Installs and builds every demo and the browser, so a case that skips
+    # here means a prerequisite went missing: fail on it.
+    env:
+      CUDOC_STRICT: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            demos/*/package-lock.json
+            examples/*/package-lock.json
+      # The browser the demo checks open the tour in, cached across runs.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - run: npm ci
+      # The demos link the packages from `dist`, so they have to be built.
+      - run: npm run build
+      # Every directory the documentation site publishes a demo from, each
+      # installed from its own lockfile; until each host has its demo under
+      # demos/, some of them are still examples.
+      - name: Install the host demos
+        run: |
+          for dir in $(node docs-site/demos.mjs --dirs); do
+            (cd "$dir" && npm ci)
+          done
+      - name: Build the host demos
+        run: |
+          for dir in $(node docs-site/demos.mjs --dirs | grep '^demos/'); do
+            (cd "$dir" && npm run build)
+          done
+      # Each demo's own build, read back and opened in the browser.
+      - run: npm run test:demos
+      # The documentation site publishes the demos under demos/, each built
+      # again for the path it is served under, and checks every link in them
+      # before it deploys; a demo that cannot be published fails here rather
+      # than in the release.
       - name: The host demos must build for the documentation site
         run: |
           npm run docs:demos

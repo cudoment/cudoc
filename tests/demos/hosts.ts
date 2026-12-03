@@ -1,0 +1,105 @@
+/**
+ * The host demos under `demos/`, as the tests in this folder read them: each
+ * demo's own build (`npm run build` inside it, served from `/`), and where
+ * its starter puts what the tests look for.
+ *
+ * The demos listed are the ones `docs-site/demos.mjs` publishes from
+ * `demos/`. A listed demo that is not installed or not built skips its cases
+ * with the command that builds it, and `CUDOC_STRICT=1` turns those skips
+ * into a failure; a demo listed there without a row below fails outright.
+ */
+
+import fs from "node:fs"
+import path from "node:path"
+import { fileURLToPath } from "node:url"
+import { parse as parseLoose, type HTMLElement } from "node-html-parser"
+import * as parse5 from "parse5"
+import { DEMOS, isHostDemo } from "../../docs-site/demos.mjs"
+
+export const ROOT = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "../..",
+)
+
+/** What a demo's starter calls the parts the tests look at. */
+export type DemoHost = {
+  /** The build output, relative to the demo. */
+  out: string
+  /** The home page and the feature tour, relative to `out`. */
+  home: string
+  tour: string
+  /** The same two as addresses, from the root the build is served at. */
+  homeUrl: string
+  tourUrl: string
+  /** The starter's own mark on its home page. */
+  landmark: string
+  /** The element holding a document's body. */
+  content: string
+  /** A code block's title, where this host draws it. */
+  codeTitle: string
+  /** A highlighted code line, or nothing where the host draws none. */
+  highlighted?: string
+  /** The control that switches between light and dark. */
+  themeToggle: string
+  /** How the page says which theme it shows: `[attribute, dark value]`. */
+  themeState: [string, string]
+  /** The button that opens the menu on a phone, and the menu it opens. */
+  menuButton: string
+  menu: string
+  /** An element present once the page's script has taken over. */
+  hydrated?: string
+}
+
+export const HOSTS: Record<string, DemoHost> = {
+  docusaurus: {
+    out: "build",
+    home: "index.html",
+    tour: "docs/tour/index.html",
+    homeUrl: "/",
+    tourUrl: "/docs/tour",
+    landmark: ".hero",
+    content: ".theme-doc-markdown",
+    codeTitle: '[class*="codeBlockTitle"]',
+    highlighted: ".theme-code-block-highlighted-line",
+    themeToggle: 'button[class*="toggleButton"]',
+    themeState: ["data-theme", "dark"],
+    menuButton: "button.navbar__toggle",
+    menu: ".navbar-sidebar",
+    hydrated: 'html[data-has-hydrated="true"]',
+  },
+  // TODO(demos): a row for each host demo added to DEMOS.
+}
+
+/** The host demos `docs-site/demos.mjs` publishes from `demos/`. */
+export const LISTED = (DEMOS as { name: string; dir: string }[]).filter(
+  isHostDemo,
+)
+
+/** A page as a browser reads it, closing tags a minifier left out included. */
+export const parse = (html: string): HTMLElement =>
+  parseLoose(parse5.serialize(parse5.parse(html)), {
+    // By default a <pre> is kept as raw text; its lines are elements here.
+    blockTextElements: { script: true, noscript: true, style: true },
+  })
+
+export type Built =
+  | { name: string; dir: string; host: DemoHost; out: string }
+  | { name: string; dir: string; missing: string }
+
+/** A listed demo's build, or the command that makes it. */
+export function built(demo: { name: string; dir: string }): Built {
+  const host = HOSTS[demo.name]
+  if (!host) throw new Error(`tests/demos/hosts.ts has no row for ${demo.name}`)
+  const dir = path.join(ROOT, demo.dir)
+  const out = path.join(dir, host.out)
+  if (!fs.existsSync(path.join(dir, "package.json")))
+    return { ...demo, missing: `${demo.dir} does not exist yet` }
+  if (!fs.existsSync(path.join(dir, "node_modules")))
+    return { ...demo, missing: `cd ${demo.dir} && npm ci && npm run build` }
+  if (
+    !fs.existsSync(path.join(out, host.home)) ||
+    !fs.existsSync(path.join(out, host.tour))
+  )
+    return { ...demo, missing: `cd ${demo.dir} && npm run build` }
+  return { ...demo, host, out }
+}
