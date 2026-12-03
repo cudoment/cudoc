@@ -33,7 +33,7 @@ type Entry = FolderState & { client?: LanguageClient }
 const entries = new Map<string, Entry>()
 const notices: string[] = []
 let output: vscode.LogOutputChannel
-let starting: Promise<void> = Promise.resolve()
+let lifecycle: Promise<void> = Promise.resolve()
 
 const log = (message: string) => output.info(message)
 
@@ -111,33 +111,43 @@ async function startFolder(
   return undefined
 }
 
+/**
+ * Runs `task` after every start, stop and restart queued before it, so a
+ * folder's client is stopped and started again as one step: two restarts
+ * that overlap would otherwise each start a client after both stopped the
+ * old one. A failure is logged, and the next task still runs after it.
+ */
+function queued(task: () => Promise<void>): Promise<void> {
+  lifecycle = lifecycle
+    .then(task)
+    .catch((error: unknown) =>
+      output.error(error instanceof Error ? error : String(error)),
+    )
+  return lifecycle
+}
+
 /** Starts the given folders, then shows one notification for all that did not. */
-function start(folders: readonly vscode.WorkspaceFolder[]): Promise<void> {
-  starting = starting.then(async () => {
-    const reasons: string[] = []
-    for (const folder of folders) {
-      const skipped = await startFolder(folder)
-      if (skipped?.reason) reasons.push(`${folder.name}: ${skipped.reason}`)
-    }
-    if (!reasons.length) return
-    const message =
-      reasons.length === 1
-        ? `cudoc did not start in ${reasons[0]}`
-        : `cudoc did not start in ${reasons.length} folders. ${reasons.join(" ")}`
-    notices.push(message)
-    void vscode.window
-      .showWarningMessage(message, "Show Output")
-      .then((choice) => choice && output.show(true))
-  })
-  // A failure is logged, and the next start still runs after it.
-  starting = starting.catch((error: unknown) =>
-    output.error(error instanceof Error ? error : String(error)),
-  )
-  return starting
+async function startFolders(
+  folders: readonly vscode.WorkspaceFolder[],
+): Promise<void> {
+  const reasons: string[] = []
+  for (const folder of folders) {
+    const skipped = await startFolder(folder)
+    if (skipped?.reason) reasons.push(`${folder.name}: ${skipped.reason}`)
+  }
+  if (!reasons.length) return
+  const message =
+    reasons.length === 1
+      ? `cudoc did not start in ${reasons[0]}`
+      : `cudoc did not start in ${reasons.length} folders. ${reasons.join(" ")}`
+  notices.push(message)
+  void vscode.window
+    .showWarningMessage(message, "Show Output")
+    .then((choice) => choice && output.show(true))
 }
 
 /** Stops the given folders' clients and forgets them. */
-async function stop(keys: string[]): Promise<void> {
+async function stopFolders(keys: string[]): Promise<void> {
   for (const key of keys) {
     const entry = entries.get(key)
     entries.delete(key)
@@ -145,10 +155,12 @@ async function stop(keys: string[]): Promise<void> {
   }
 }
 
-async function restart(): Promise<void> {
-  await starting
-  await stop([...entries.keys()])
-  await start(vscode.workspace.workspaceFolders ?? [])
+/** Stops every folder's client and starts the workspace's folders again. */
+function restart(): Promise<void> {
+  return queued(async () => {
+    await stopFolders([...entries.keys()])
+    await startFolders(vscode.workspace.workspaceFolders ?? [])
+  })
 }
 
 /** The translations of the active document, opened beside it. */
@@ -207,10 +219,12 @@ export function activate(context: vscode.ExtensionContext): CudocApi {
     vscode.commands.registerCommand("cudoc.showOutput", () =>
       output.show(true),
     ),
-    vscode.workspace.onDidChangeWorkspaceFolders(async (event) => {
-      await stop(event.removed.map((folder) => folder.uri.toString()))
-      await start(event.added)
-    }),
+    vscode.workspace.onDidChangeWorkspaceFolders((event) =>
+      queued(async () => {
+        await stopFolders(event.removed.map((folder) => folder.uri.toString()))
+        await startFolders(event.added)
+      }),
+    ),
     vscode.workspace.onDidChangeConfiguration((event) => {
       if (
         event.affectsConfiguration("cudoc.configPath") ||
@@ -219,9 +233,9 @@ export function activate(context: vscode.ExtensionContext): CudocApi {
         void restart()
     }),
   )
-  void start(vscode.workspace.workspaceFolders ?? [])
+  void queued(() => startFolders(vscode.workspace.workspaceFolders ?? []))
   return {
-    ready: () => starting,
+    ready: () => lifecycle,
     folders: () =>
       [...entries.values()].map(({ folder, state, reason }) => ({
         folder,
@@ -232,6 +246,6 @@ export function activate(context: vscode.ExtensionContext): CudocApi {
   }
 }
 
-export async function deactivate(): Promise<void> {
-  await stop([...entries.keys()])
+export function deactivate(): Promise<void> {
+  return queued(() => stopFolders([...entries.keys()]))
 }

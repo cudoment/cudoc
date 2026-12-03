@@ -49,7 +49,7 @@ Three commands are in the Command Palette under **cudoc**.
 
 ## Multi-root workspaces
 
-Each workspace folder with the configuration file gets a server of its own, with its own installed `@cudoment/cudoc`. Folders without it are left alone.
+Each workspace folder with the configuration file gets a server of its own, with its own installed `@cudoment/cudoc`. Folders without it are left alone. Restarts, folder changes and setting changes run one after another, so a folder never holds two servers.
 
 ## License
 
