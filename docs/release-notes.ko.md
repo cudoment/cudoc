@@ -42,7 +42,7 @@ Starlight가 호스트에 더해지고, 내보내기는 기존 Markdown 폴더�
 - VitePress와 Eleventy를 포함한 모든 호스트 어댑터가 `componentUrlAttributes`를 받으므로, 사이트와 수집기가 옵션 객체 하나를 함께 씁니다. → [markdown-it](./api-reference/adapters.ko.md#markdown-it)
 - `<Panel id="demo" />`처럼 컴포넌트가 가진 문자열 `id`는 검사가 찾는 앵커입니다. 복사본은 그 id를 쓴 그대로 두므로, 복사본 안에서 그 id를 가리키는 조각도 그 요소를 계속 가리킵니다. → [임베딩](./embedding.ko.md#문제-해결)
 - `cudoc check`는 복사본만이 아니라 모든 페이지에서 이 컴포넌트 주소를 읽으므로, 기존 페이지에도 `missing-document`, `missing-anchor`, `missing-asset` 보고가 새로 생길 수 있습니다. → [무엇을 보고하는가](./check.ko.md#무엇을-보고하는가)
-- 복사본의 제목 id는 페이지와 복사본에 있는 컴포넌트의 문자열 `id`를 모두 피해 번호를 매기므로 겹치지 않습니다. → [임베드](./api-reference/node.ko.md#임베드)
+- 복사본의 제목 id는 페이지와 이 복사본, 그리고 페이지의 다른 모든 펜스가 만드는 복사본에 있는 컴포넌트의 문자열 `id`를 모두 피해 번호를 매기므로 겹치지 않습니다. → [임베드](./api-reference/node.ko.md#임베드)
 - `duplicate-embed-section`은 페이지 자체의 절과 복사본, 두 복사본, 중첩된 임베드를 모두 세어 한 페이지가 같은 절을 두 번 담을 때 경고합니다. 복사본은 컴포넌트의 id를 바꾸지 않기 때문입니다. → [duplicate-section 경고](./check.ko.md#duplicate-section-경고)
 - MDX 주석 `{/* … */}`은 컴포넌트가 아닙니다. 검사는 복사본의 주석을 더 이상 보고하지 않고, HTML과 Word 내보내기는 실패하던 자리에 아무것도 그리지 않습니다. 줄 주석은 LF뿐 아니라 CR, U+2028, U+2029에서도 끝나므로, 그 뒤의 값을 주석으로 여기지 않습니다.
 

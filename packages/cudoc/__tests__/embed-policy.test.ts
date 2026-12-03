@@ -1806,4 +1806,68 @@ describe("a copy's heading ids", () => {
     })
     expect(ids(library)).toEqual(["embed-1-2-leaf", "embed-1-1-leaf"])
   })
+
+  describe("never take an id a later copy's component keeps", () => {
+    const sources = {
+      "first.mdx": "# Usage (#usage)\n\nWords.\n",
+      "second.mdx": '# Second (#second)\n\n<Panel id="embed-1-1-usage" />\n',
+    }
+    /** Every id on the page once each fence is spliced in, in order. */
+    const pageIds = (library: Library) =>
+      walk(
+        resolveDocumentEmbeds(library, "page") as unknown as DocumentNode,
+      ).flatMap((node) => {
+        const id =
+          node.type === "heading"
+            ? node.data?.hProperties?.id
+            : (
+                node.attributes as
+                  { name: string; value: unknown }[] | undefined
+              )?.find((entry) => entry.name === "id")?.value
+        return typeof id === "string" ? [id] : []
+      })
+    const repeated = (ids: string[]) =>
+      ids.filter((id, index) => ids.indexOf(id) !== index)
+
+    it("in the same fence", () => {
+      const ids = pageIds(
+        build({
+          ...sources,
+          "page.mdx": "# Page (#page)\n\n" + fence("sources: [first, second]"),
+        }),
+      )
+      expect(ids).toContain("embed-1-1-usage")
+      expect(repeated(ids)).toEqual([])
+    })
+
+    it("in a separate fence after it", () => {
+      const ids = pageIds(
+        build({
+          ...sources,
+          "page.mdx":
+            "# Page (#page)\n\n" +
+            fence("sources: [first]") +
+            "\n" +
+            fence("sources: [second]"),
+        }),
+      )
+      expect(ids).toContain("embed-1-1-usage")
+      expect(repeated(ids)).toEqual([])
+    })
+
+    it("through a fence nested in a later copy", () => {
+      const ids = pageIds(
+        build({
+          ...sources,
+          "mid.mdx": "# Mid (#mid)\n\n" + fence("sources: [second]"),
+          "page.mdx":
+            "# Page (#page)\n\n" +
+            fence("sources: [first]") +
+            "\n" +
+            fence("sources: [mid]"),
+        }),
+      )
+      expect(repeated(ids)).toEqual([])
+    })
+  })
 })

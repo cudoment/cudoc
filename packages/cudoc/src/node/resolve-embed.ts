@@ -1540,6 +1540,24 @@ const marked = (root: Root, spec: EmbedSpec): Root => {
   return root
 }
 
+/** The embeds a document's own fences state, leaving out any it cannot read. */
+const statedFences = new WeakMap<object, EmbedSpec[]>()
+const fencesIn = (document: StoredDocument): EmbedSpec[] => {
+  const cached = statedFences.get(document.tree)
+  if (cached) return cached
+  const fences: EmbedSpec[] = []
+  statedFences.set(document.tree, fences)
+  visitNodes(document.tree as unknown as DocumentNode, (node) => {
+    if (node.type !== "code" || node.lang !== "cudoc-embed") return
+    try {
+      fences.push(parseEmbedSpec(node.value ?? ""))
+    } catch {
+      // The fence fails where it is resolved.
+    }
+  })
+  return fences
+}
+
 /** Resolve a configured embed from immutable persisted documents. */
 export function resolveEmbed(
   library: Library,
@@ -1568,9 +1586,42 @@ export function resolveEmbed(
       const id = componentId(node)
       if (id) reserved.add(id)
     })
+  // Every document a block read, so a later preparation can tell whether the
+  // block is still current; `*` when an extractor ran, which may read anything.
+  const dependencies = new Set<string>()
   if (destination) {
     for (const id of declaredIds(destination.tree)) reserved.add(id)
     reserveComponentIds(destination.tree)
+  }
+  // Every copy on the page keeps its components' string ids, those of a
+  // fence after this one and of a source later in this fence included, so
+  // they are all reserved before any heading id is chosen. A document is
+  // read whole, since which sections a fence takes does not matter for an
+  // id no heading may take, and the block depends on it.
+  {
+    const read = new Set<string>()
+    const reserveCopies = (fences: EmbedSpec[], from: string) => {
+      for (const fence of fences) {
+        if (fence.render !== undefined && fence.render !== "section") continue
+        for (const source of fence.sources ?? []) {
+          let document: StoredDocument
+          try {
+            document = resolveDocumentReference(library, source, from).document
+          } catch {
+            continue
+          }
+          if (read.has(document.id)) continue
+          read.add(document.id)
+          dependencies.add(document.id)
+          reserveComponentIds(document.tree)
+          reserveCopies(fencesIn(document), document.id)
+        }
+      }
+    }
+    reserveCopies(
+      [spec, ...(destination ? fencesIn(destination) : [])],
+      context.documentId,
+    )
   }
   const active: string[] = []
   // What preparation asked to record of this resolution, if anything,
@@ -1595,9 +1646,6 @@ export function resolveEmbed(
     }
     return values
   }
-  // Every document a block read, so a later preparation can tell whether the
-  // block is still current; `*` when an extractor ran, which may read anything.
-  const dependencies = new Set<string>()
   /**
    * `parent` is the recorded fence whose copy holds this one, absent for the
    * page's own; `onPage` says whether a copy made here stands on the page as
