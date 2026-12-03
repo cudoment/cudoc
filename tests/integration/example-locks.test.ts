@@ -70,7 +70,6 @@ const DEMO_HOSTS: Record<string, { example: string; host: string[] }> = {
   eleventy: { example: "eleventy", host: ["@11ty/eleventy"] },
   nextra: { example: "nextra", host: ["nextra", "nextra-theme-docs", "next"] },
   next: { example: "next-mdx", host: ["next", "@next/mdx"] },
-  // TODO(demos): a row for each host demo added under demos/.
 }
 
 /** The fields npm copies from a linked package's manifest into the lockfile. */

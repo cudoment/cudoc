@@ -21,6 +21,7 @@ The shared content lives in `content/`, and every other folder is one demo:
 | `vitepress/`            | The VitePress demo, from `vitepress init` 1.6.4 with the default theme                                                                      |
 | `eleventy/`             | The Eleventy demo, from `11ty/eleventy-base-blog` at a pinned commit of `main`                                                              |
 | `nextra/`               | The Nextra demo, from `shuding/nextra` `examples/docs` at the `nextra@4.6.0` tag                                                            |
+| `next/`                 | The Next.js demo, from `create-next-app` 16.4.6 with its defaults                                                                           |
 
 The handbook stays in `examples/export/showcase/`, so the export showcase and every demo read one copy, and the PDF and Word files the demos link are that handbook. `sync.mjs` replaces only the files it writes, so a page the demo keeps beside them, such as its host syntax page, stays. The copies are ignored by Git.
 
@@ -74,10 +75,10 @@ A new demo follows the Docusaurus one, step by step:
 
 Each host has its own work beyond these steps, recorded in the plan the demos follow:
 
-| Host                             | Starter                                            | Work found when the starters were tried                                                                                                                       |
-| -------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| VitePress 1.6.4                  | `vitepress init`, default theme                    | Replace the starter's `docs:*` scripts with the guide's; create the theme folder; how containers look under `callout: "both"` follows the fix for that defect |
-| Nextra 4.6.0                     | `shuding/nextra` `examples/docs` at `nextra@4.6.0` | Content under `src/content` served at `/docs`, so `routeBase: "/docs"`; drop `--turbopack` from the development script; keep the pagefind search              |
-| Next.js 16.4.6                   | `create-next-app` defaults (TypeScript, Tailwind)  | Markdown styles from `@tailwindcss/typography`; turn `cacheComponents` off for a static export; merge the guide's `turbopack.rules` with Tailwind's           |
-| Eleventy 3.1.7                   | `11ty/eleventy-base-blog`, a pinned commit         | Turn `markdownTemplateEngine` off in `export const config`; YAML instead of `---js` front matter; one heading anchor; the Prism theme and table borders       |
-| Starlight 0.43.2 on Astro 7.4.14 | `create-astro` starlight template                  | The `unified()` Markdown processor, as the guide sets it; the old address `demos/starlight/portable/` moves to the tour like the others                       |
+| Host                             | Starter                                            | Work found when the starters were tried                                                                                                                                                                    |
+| -------------------------------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| VitePress 1.6.4                  | `vitepress init`, default theme                    | Replace the starter's `docs:*` scripts with the guide's; create the theme folder; how containers look under `callout: "both"` follows the fix for that defect                                              |
+| Nextra 4.6.0                     | `shuding/nextra` `examples/docs` at `nextra@4.6.0` | Content under `src/content` served at `/docs`, so `routeBase: "/docs"`; drop `--turbopack` from the development script; keep the pagefind search                                                           |
+| Next.js 16.4.6                   | `create-next-app` defaults (TypeScript, Tailwind)  | Markdown styles from `@tailwindcss/typography`; turn `cacheComponents` off for a static export; merge the guide's `turbopack.rules` with Tailwind's; Tailwind under webpack; `rehype-pretty-code` for code |
+| Eleventy 3.1.7                   | `11ty/eleventy-base-blog`, a pinned commit         | Turn `markdownTemplateEngine` off in `export const config`; YAML instead of `---js` front matter; one heading anchor; the Prism theme and table borders                                                    |
+| Starlight 0.43.2 on Astro 7.4.14 | `create-astro` starlight template                  | The `unified()` Markdown processor, as the guide sets it; the old address `demos/starlight/portable/` moves to the tour like the others                                                                    |

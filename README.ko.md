@@ -108,7 +108,7 @@ cudoc이 해석해 놓은 결과는 실제 내용이므로, 어느 도착지든 
 
 | 사이트 생성기          | 가이드                                                | 데모                                                                           | 설치                                            |
 | ---------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------- |
-| **Next.js**            | [Next.js 설정 →](./docs/next.ko.md)                   | [Next.js가 빌드한 데모](https://cudoment.github.io/cudoc/demos/next/portable/) | `@cudoment/cudoc cudoc-remark`                  |
+| **Next.js**            | [Next.js 설정 →](./docs/next.ko.md)                   | [Next.js가 빌드한 데모](https://cudoment.github.io/cudoc/demos/next/)          | `@cudoment/cudoc cudoc-remark`                  |
 | **Docusaurus**         | [Docusaurus 설정 →](./docs/docusaurus.ko.md)          | [Docusaurus가 빌드한 데모](https://cudoment.github.io/cudoc/demos/docusaurus/) | `@cudoment/cudoc cudoc-remark cudoc-docusaurus` |
 | **Nextra**             | [Nextra 설정 →](./docs/nextra.ko.md)                  | [Nextra가 빌드한 데모](https://cudoment.github.io/cudoc/demos/nextra/)         | `@cudoment/cudoc cudoc-remark cudoc-nextra`     |
 | **VitePress**          | [VitePress 설정 →](./docs/vitepress.ko.md)            | [VitePress가 빌드한 데모](https://cudoment.github.io/cudoc/demos/vitepress/)   | `@cudoment/cudoc cudoc-vitepress`               |

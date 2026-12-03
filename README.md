@@ -108,7 +108,7 @@ Each guide is a numbered walkthrough (install, configure, wire up collection, bu
 
 | Your site            | Guide                                              | Demo                                                                      | Install                                         |
 | -------------------- | -------------------------------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------- |
-| **Next.js**          | [Set up Next.js →](./docs/next.md)                 | [Built by Next.js](https://cudoment.github.io/cudoc/demos/next/portable/) | `@cudoment/cudoc cudoc-remark`                  |
+| **Next.js**          | [Set up Next.js →](./docs/next.md)                 | [Built by Next.js](https://cudoment.github.io/cudoc/demos/next/)          | `@cudoment/cudoc cudoc-remark`                  |
 | **Docusaurus**       | [Set up Docusaurus →](./docs/docusaurus.md)        | [Built by Docusaurus](https://cudoment.github.io/cudoc/demos/docusaurus/) | `@cudoment/cudoc cudoc-remark cudoc-docusaurus` |
 | **Nextra**           | [Set up Nextra →](./docs/nextra.md)                | [Built by Nextra](https://cudoment.github.io/cudoc/demos/nextra/)         | `@cudoment/cudoc cudoc-remark cudoc-nextra`     |
 | **VitePress**        | [Set up VitePress →](./docs/vitepress.md)          | [Built by VitePress](https://cudoment.github.io/cudoc/demos/vitepress/)   | `@cudoment/cudoc cudoc-vitepress`               |

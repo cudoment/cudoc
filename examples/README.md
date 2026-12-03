@@ -26,7 +26,7 @@ npm run dev
 
 | Directory                                           | Host configuration    | Build           | Development or view                      | Example page         | Published demo                                                                                  |
 | --------------------------------------------------- | --------------------- | --------------- | ---------------------------------------- | -------------------- | ----------------------------------------------------------------------------------------------- |
-| [next-mdx](./next-mdx/next.config.mjs)              | Next.js + `@next/mdx` | `npm run build` | `npm run dev`                            | `/portable`          | [demos/next](https://cudoment.github.io/cudoc/demos/next/portable/)                             |
+| [next-mdx](./next-mdx/next.config.mjs)              | Next.js + `@next/mdx` | `npm run build` | `npm run dev`                            | `/portable`          | none: the [Next.js demo](../demos/next/README.md) is published instead                          |
 | [docusaurus](./docusaurus/docusaurus.config.mjs)    | Docusaurus            | `npm run build` | `npm start`                              | `/docs/portable`     | none: the [Docusaurus demo](../demos/docusaurus/README.md) is published instead                 |
 | [nextra](./nextra/next.config.mjs)                  | Nextra                | `npm run build` | `npm run dev`                            | `/portable`          | none: the [Nextra demo](../demos/nextra/README.md) is published instead                         |
 | [vitepress](./vitepress/docs/.vitepress/config.mjs) | VitePress             | `npm run build` | `npx vitepress preview docs` after build | `/portable.html`     | none: the [VitePress demo](../demos/vitepress/README.md) is published instead                   |
@@ -60,18 +60,7 @@ Run `npm audit` in each example before a release; a finding not in this table is
 
 Each lockfile also records the linked workspace packages, their version and their dependencies, as npm saw them when it was written. After a version bump or a dependency change under `packages/`, run `npm run lock:examples` from the repository root to rewrite them without installing anything; `npm run test:examples` fails while they disagree.
 
-The documentation site publishes the five host examples as their hosts build them, so a reader can see a host's own output without building anything. [`docs-site/demos.mjs`](../docs-site/demos.mjs) (`npm run docs:demos` from the repository root, after `npm ci` in each example) builds each one again for the path it is served under, `CUDOC_DEMO_BASE`, into `.cudoc/docs-demos/`, leaving the example's own pages as they were. The collected library is the demo's until the example's next build, which collects again.
-
-A demo build differs from the example's own in two inputs: the path it is served under, and the commit its Markdown and code links name (`CUDOC_DEMO_COMMIT`; `main` in the example's own build). Each host takes the path as:
-
-| Host            | Takes the path as                           |
-| --------------- | ------------------------------------------- |
-| Next.js, Nextra | `basePath`, exporting static files below it |
-| Docusaurus      | `baseUrl`                                   |
-| VitePress       | `base`, with the collected routes below it  |
-| Eleventy        | `pathPrefix`, through its `HtmlBasePlugin`  |
-
-Each example's navigation names the host release that drew it and links the two Markdown files, its guide, its code and the list of all demos, from [`fixtures/demo.mjs`](./fixtures/demo.mjs). CI builds the demos after the examples and checks every link in them, and the [Pages workflow](../.github/workflows/pages.yml) publishes them under `demos/` when a release completes.
+The documentation site publishes the host demos under [`demos/`](../demos/README.md) rather than these examples. Each demo is the host's official starter set up as its guide says, on the host release its example locks, and the pages the site once published for an example now lead to that demo's feature tour.
 
 ## Export showcase
 

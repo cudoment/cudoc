@@ -13,11 +13,11 @@
 // guides and the submissions gave for them stay: each demo lists them in
 // `moved`, and a page written there sends the reader to its feature tour.
 //
-// Until every host has its demo, the hosts without one still publish their
-// example as it is. Docusaurus, VitePress and Eleventy write it to another
-// directory, and the two Next.js examples, which build in .next whatever
-// they export, have their .next moved aside meanwhile and put back
-// afterwards, or on the next run if this one was stopped.
+// A host that takes an output directory writes into one outside the
+// repository, which is then copied in. The two Next.js demos build in .next
+// whatever they export, so their own .next is moved aside meanwhile and put
+// back afterwards, or on the next run if this one was stopped, and their
+// export moves into the site's directory.
 //
 // Each demo links its source at the commit the site is built from, which
 // CUDOC_DEMO_COMMIT carries to its navigation.
@@ -60,10 +60,6 @@ export const DEMOS = [
     build: (out) => ["run", "build", "--", `--output=${out}`],
     moved: ["portable/index.html"],
   },
-  // TODO(demos): each entry below is the host's test example, published as
-  // it was before the host demos. Replace it with the host's demo under
-  // demos/<name>/ as the Docusaurus entry above is written, with the
-  // example's old page as `moved` (demos/README.md, "Add a host demo").
   {
     name: "next",
     dir: "demos/next",

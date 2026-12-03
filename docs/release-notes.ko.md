@@ -27,6 +27,7 @@ Starlight가 호스트에 더해지고, 내보내기는 기존 Markdown 폴더�
 - 로컬 대상을 찾지 못한 링크나 그림은 빌드를 멈추는 대신 모든 형식에서 글자나 대체 텍스트를 남기고 `missing-target`으로 보고합니다. 이전 동작은 `missingTargets: "error"`(CLI `--missing-targets error`)로 유지합니다. → [내보내기 링크와 자산](./api-reference/adapters.ko.md#내보내기-링크와-자산)
 - Docusaurus 데모는 이제 공식 classic 스타터에 가이드대로 cudoc을 설정한 사이트입니다. Northlight 핸드북과 기능마다 Markdown 원문 아래에 결과를 보여 주는 기능 둘러보기를 담고, 옛 주소는 둘러보기로 이어집니다. → [호스트별 데모](./README.ko.md#호스트별-데모)
 - Nextra 데모도 공식 docs 스타터에 같은 방식으로 cudoc을 설정했으며, 스타터의 Pagefind 검색을 그대로 둡니다. Nextra 가이드는 이 스타터로 만든 사이트가 바꿀 점을 안내합니다. → [Nextra](./nextra.ko.md#nextra에서-알아-둘-점)
+- Next.js 데모는 `create-next-app` 스타터에 같은 방식으로 cudoc을 설정했습니다. Markdown은 `@tailwindcss/typography`로, 코드는 `rehype-pretty-code`로 꾸미며, 이 강조기가 펜스의 `{…}`가 지정한 줄을 표시합니다. Next.js 가이드는 이 스타터로 만든 사이트가 바꿀 점과 강조기를 더하는 방법을 안내합니다. → [Next.js](./next.ko.md#nextjs에서-알아-둘-점)
 - 내보내기 쇼케이스의 Northlight 핸드북이 탭, 강조 줄이 있는 코드 제목, 변수, 셀 병합, 표 각주, 공유 링크 참조를 씁니다. 핸드북의 HTML, PDF, Word 예시도 다시 만들었습니다. → [내보내기](./export.ko.md#완성-예시)
 - Next.js 예제와 검증한 버전을 Next.js 16.4.6으로, Nextra는 Next.js 15.5.29로 올립니다. 두 버전은 `npm audit`가 16.4.2와 15.5.28에 보고하는 권고를 고치며, 자체 호스팅 앱의 응답 주입([GHSA-pc58-hwjq-p385](https://github.com/advisories/GHSA-pc58-hwjq-p385))도 그 가운데 하나입니다. → [지원 버전](./README.ko.md#지원-버전)
 

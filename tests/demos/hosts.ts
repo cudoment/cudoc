@@ -168,7 +168,6 @@ export const HOSTS: Record<string, DemoHost> = {
     // The starter follows the system's theme and has no menu: its header
     // fits a phone.
   },
-  // TODO(demos): a row for each host demo added to DEMOS.
 }
 
 /** The host demos `docs-site/demos.mjs` publishes from `demos/`. */
