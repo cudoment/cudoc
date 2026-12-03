@@ -461,7 +461,7 @@ const renderOptions = {
 }
 ```
 
-Add this `renderOptions` to the site options. Component callbacks return HTML, and the chosen link policy also applies to their output; [rendering contracts](./api-reference/document.md#components-and-rendering) gives the node and child arguments. An unsupported component fails rather than being silently omitted, and cudoc sanitizes neither source HTML nor renderer output.
+Add this `renderOptions` to the site options. Component callbacks return HTML, and the chosen link policy also applies to their output; [rendering contracts](./api-reference/document.md#components-and-rendering) gives the node and child arguments. A string address in the node, such as `href`, arrives as written on its own page and rebased to the route in an embedded copy, as a copied Markdown link is. An unsupported component fails rather than being silently omitted, and cudoc sanitizes neither source HTML nor renderer output.
 
 ## Collect feedback on the exported site
 

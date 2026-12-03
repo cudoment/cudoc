@@ -5,7 +5,7 @@ import { validateAstContract } from "../internal/core/ast/validate.js"
 import { projectAst, type ProjectionOptions } from "../dataset.js"
 import { LIBRARY_SCHEMA_VERSION } from "./library.js"
 import { expandPreparedEmbeds } from "./prepare-embeds.js"
-import type { SourceSnapshot } from "./library.js"
+import { snapshotText } from "./snapshot-text.js"
 import {
   hash,
   sourceFiles,
@@ -38,14 +38,6 @@ export type DatasetOptions = ProjectionOptions & {
    */
   embeds?: "keep" | "expand"
 }
-
-/** The source text a document was collected from, which its embeds were prepared against. */
-const snapshotText = (library: string, id: string): string =>
-  (
-    JSON.parse(
-      fs.readFileSync(safePath(library, `sources/${id}.json`), "utf8"),
-    ) as SourceSnapshot
-  ).text
 
 /** What the generator reads from a library manifest, when it is given one. */
 const readLibraryFacts = (
@@ -193,6 +185,7 @@ export function generateDataset({
       schemaVersion: "1.0.0",
       projectionId,
       projection,
+      embeds,
       documentCount: inputs.length,
       scopes: scopes ?? [
         ...new Set(entries.map((e) => scopeOf(e.id, facts.bases))),

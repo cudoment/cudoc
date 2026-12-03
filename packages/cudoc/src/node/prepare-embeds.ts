@@ -2,8 +2,9 @@ import fs from "node:fs"
 import path from "node:path"
 import type { Root } from "mdast"
 import type { DocumentNode } from "../document.js"
-import type { Library, SourceSnapshot } from "./library.js"
+import type { Library } from "./library.js"
 import { hash, safePath } from "./storage.js"
+import { snapshotText } from "./snapshot-text.js"
 
 export type PreparedEmbeds = {
   schemaVersion: 2
@@ -293,11 +294,3 @@ export function readExpandedDocument(outDir: string, documentId: string): Root {
     source: snapshotText(outDir, documentId),
   }))
 }
-
-/** The source text collection took a snapshot of, which preparation matched. */
-const snapshotText = (outDir: string, documentId: string): string =>
-  (
-    JSON.parse(
-      fs.readFileSync(safePath(outDir, `sources/${documentId}.json`), "utf8"),
-    ) as SourceSnapshot
-  ).text
