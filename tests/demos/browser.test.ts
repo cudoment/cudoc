@@ -40,7 +40,7 @@ const TYPES: Record<string, string> = {
 
 /**
  * Serves a build as a static host does: a folder's index.html, and
- * page.html for a request for page.
+ * page.html for a request for page, below `base`.
  */
 function serve(root: string, base = "/"): Promise<http.Server> {
   const server = http.createServer((request, response) => {
@@ -90,9 +90,21 @@ type Measured = {
 }
 
 function measure(selectors: { content: string; codeTitle: string }): Measured {
+  // A colour the browser reports in another space, such as Tailwind 4's
+  // oklch(), as the sRGB pixel a canvas paints with it.
+  const canvas = document.createElement("canvas").getContext("2d", {
+    willReadFrequently: true,
+  })!
+  const painted = (color: string) => {
+    canvas.clearRect(0, 0, 1, 1)
+    canvas.fillStyle = color
+    canvas.fillRect(0, 0, 1, 1)
+    const [r, g, b, a] = canvas.getImageData(0, 0, 1, 1).data
+    return { r: r!, g: g!, b: b!, a: a! / 255 }
+  }
   const parse = (color: string) => {
     const match = color.match(/rgba?\(([^)]+)\)/)
-    if (!match) return null
+    if (!match) return /^[a-z-]+\(/.test(color) ? painted(color) : null
     const [r, g, b, a = 1] = match[1]!
       .split(/[\s,/]+/)
       .filter(Boolean)
@@ -301,10 +313,16 @@ suite("host demos in the browser", () => {
                 'a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])',
               ),
             ]
-            const before =
-              focusable[focusable.indexOf(radio as HTMLElement) - 1]
-            before?.focus()
-            return document.activeElement === before
+            // The nearest one that takes the focus: a control the page
+            // hides at this width, such as a phone's button, does not.
+            const before = focusable
+              .slice(0, focusable.indexOf(radio as HTMLElement))
+              .reverse()
+              .find((element) => {
+                element.focus()
+                return document.activeElement === element
+              })
+            return before !== undefined
           })
           expect(ready).toBe(true)
           await page.keyboard.press("Tab")
@@ -353,7 +371,9 @@ suite("host demos in the browser", () => {
         "switches the theme from its control",
         async () => {
           const page = await open(host.homeUrl, 1280, "light")
-          const toggle = host.themeToggle!
+          // A menu, as Nextra's is, is opened and its entry clicked.
+          const controls = [host.themeToggle!].flat()
+          const toggle = controls[0]!
           try {
             const [, dark] = host.themeState!
             // A control may cycle through the system setting first, as
@@ -367,7 +387,11 @@ suite("host demos in the browser", () => {
             )
             for (let click = 0; click < 3 && seen.at(-1) !== "dark"; click++) {
               if (select) await page.selectOption(toggle, dark)
-              else await page.click(toggle)
+              else
+                for (const control of controls) {
+                  await page.click(control)
+                  await page.waitForTimeout(100)
+                }
               await page.waitForTimeout(100)
               seen.push(await themeOf(page))
             }
@@ -397,7 +421,7 @@ suite("host demos in the browser", () => {
           try {
             const page = await context.newPage()
             await page.goto(`${at}${base}`, { waitUntil: "load" })
-            await page.click(search.open)
+            if (search.open) await page.click(search.open)
             await page.fill(search.input, "backoff")
             const result = page.locator(search.result).first()
             await result.waitFor({ state: "visible", timeout: 15_000 })
@@ -406,7 +430,9 @@ suite("host demos in the browser", () => {
             expect(href.startsWith(base), `${href} under ${base}`).toBe(true)
             await result.click()
             await page.waitForURL((url) => url.pathname !== base)
-            const opened = await page.goto(page.url())
+            // Loaded afresh: a result that names a section, as Nextra's
+            // do, would otherwise only move to it.
+            const opened = await page.goto(page.url().split("#")[0]!)
             expect(opened?.status()).toBe(200)
             expect(await page.locator(host.content).count()).toBe(1)
             expect(await page.locator(host.content).innerText()).toMatch(

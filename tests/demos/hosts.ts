@@ -43,9 +43,10 @@ export type DemoHost = {
    * The control that switches between light and dark, and how the page says
    * which theme it shows: `[attribute, dark value]`, where a `class` holds the
    * dark value among other names and lacks it in the light theme. A starter
-   * that only follows the system setting has neither.
+   * that only follows the system setting has neither. A toggle may be
+   * the controls one switch clicks in turn, such as a menu and its entry.
    */
-  themeToggle?: string
+  themeToggle?: string | string[]
   themeState?: [string, string]
   /**
    * The button that opens the menu on a phone, and the menu it opens. A
@@ -56,10 +57,10 @@ export type DemoHost = {
   /** The page that has that button, where the home page has none. */
   menuUrl?: string
   /**
-   * The starter's search: the button that opens it, its field and a result
-   * link, for a starter that has one.
+   * The starter's search: the button that opens it, where the field is not
+   * on the page already, its field and a result link.
    */
-  search?: { open: string; input: string; result: string }
+  search?: { open?: string; input: string; result: string }
   /** An element present once the page's script has taken over. */
   hydrated?: string
 }
@@ -130,6 +131,29 @@ export const HOSTS: Record<string, DemoHost> = {
     codeTitle: ".cudoc-code-title",
     // The Prism plugin does not read the lines cudoc marks, the starter
     // follows the system's theme alone, and its menu stays on the page.
+  },
+  nextra: {
+    out: "out",
+    home: "index.html",
+    tour: "docs/tour.html",
+    homeUrl: "/",
+    tourUrl: "/docs/tour",
+    landmark: ".nextra-navbar",
+    content: "main[data-pagefind-body]",
+    // A `.md` page gets no code title from Nextra, so cudoc draws it; nor
+    // does Nextra mark a line there, which the tour says.
+    codeTitle: ".cudoc-code-title",
+    themeToggle: [
+      'button[title="Change theme"]:visible',
+      '[role="option"]:has-text("Dark")',
+    ],
+    themeState: ["class", "dark"],
+    menuButton: "button.nextra-hamburger",
+    menu: ".nextra-mobile-nav",
+    search: {
+      input: 'input[type="search"]:visible',
+      result: 'a[role="option"]',
+    },
   },
   // TODO(demos): a row for each host demo added to DEMOS.
 }

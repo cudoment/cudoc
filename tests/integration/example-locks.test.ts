@@ -68,6 +68,7 @@ const DEMO_HOSTS: Record<string, { example: string; host: string[] }> = {
   },
   vitepress: { example: "vitepress", host: ["vitepress"] },
   eleventy: { example: "eleventy", host: ["@11ty/eleventy"] },
+  nextra: { example: "nextra", host: ["nextra", "nextra-theme-docs", "next"] },
   // TODO(demos): a row for each host demo added under demos/.
 }
 

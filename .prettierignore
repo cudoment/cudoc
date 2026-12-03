@@ -66,3 +66,8 @@ demos/eleventy/_includes/
 demos/eleventy/content/
 demos/eleventy/css/
 demos/eleventy/eleventy.config.js
+demos/nextra/.next/
+demos/nextra/out/
+demos/nextra/src/
+demos/nextra/*.js
+demos/nextra/next.config.mjs

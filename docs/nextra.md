@@ -4,7 +4,7 @@
 
 Set up cudoc in a Nextra site: the Markdown extensions first, then document embedding, and an optional HTML export at the end.
 
-**See it first:** the [Nextra demo](https://cudoment.github.io/cudoc/demos/nextra/portable) is the [runnable example](../examples/nextra/next.config.mjs) built by Nextra 4.6.0, with links to the Markdown it was built from. → [Host demos](./README.md#host-demos)
+**See it first:** the [Nextra demo](https://cudoment.github.io/cudoc/demos/nextra/) is the official docs starter with this guide's setup, built by Nextra 4.6.0, with [its source](../demos/nextra/next.config.mjs) beside it. → [Host demos](./README.md#host-demos)
 
 Follow the steps in order. Steps 1–3 enable the Markdown extensions; steps 4–6 add document embedding, which lets one document reuse another; step 7 is optional.
 
@@ -36,6 +36,8 @@ npm install
 ```
 
 Remove an entry once a Next.js or Nextra release depends on the fixed version itself; `npm audit` shows whether one is still needed.
+
+`npm audit` still reports two advisories that no release Nextra 4.6 accepts fixes: KaTeX, which Nextra's math support installs even with math off, and `minimatch` under `ts-morph`. Neither handles input from a reader of the built site. → [Advisories the examples keep](../examples/README.md)
 
 ## Step 2 — Register the remark plugins
 
@@ -247,6 +249,17 @@ The slugger takes the IDs in document order. So an ID that an earlier heading's 
 **Static components become document nodes; dynamic ones stay components.** A static `<Callout>` normalizes into a portable callout, which every host and the HTML export can render. A component left in an embedded section renders through Nextra's own component mapping where the copy is spliced in; HTML export still needs a renderer for it, and `cudoc check` names it.
 
 **`.md` versus `.mdx`.** Authored React components belong in `.mdx`. `.md` stays Markdown, where `{value}` is literal text. → [Choosing `.md` or `.mdx`](./README.md#choosing-md-or-mdx)
+
+**Starting from the official docs starter.** Nextra's `examples/docs` starter keeps its pages in `src/content` and serves them under `/docs`, so a site made from it changes six things in the steps above. The [Nextra demo](../demos/nextra/next.config.mjs) is that starter set up this way.
+
+| Where                                         | Change                                                                                                                                                                                                              |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cudoc.config.mjs` and the embed plugin       | `sourceRoot: "src/content"`, and `routeBase: "/docs"` in the collector, so an embed's links reach the pages `contentDirBasePath` serves                                                                             |
+| `src/app/layout.jsx`                          | Holds the stylesheet import from step 3                                                                                                                                                                             |
+| `package.json`                                | The starter's `dev` script runs `next --turbopack`, which fails on the plugins; write `next dev`, as step 6 does                                                                                                    |
+| `.gitignore`                                  | Add `.cudoc/`, the collected library                                                                                                                                                                                |
+| The starter's pages                           | A `> [!NOTE]` alert renders as a cudoc callout rather than Nextra's own, since cudoc reads the marker by default; `syntax: { callout: "host" }` leaves it to Nextra                                                 |
+| `features/image.mdx`, `themes/docs/bleed.mdx` | Both show `src/app/opengraph-image.png` by a relative path out of `src/content`, which `cudoc check` reports as `missing-asset`, stopping the build; copy the image into `public/` and write `/opengraph-image.png` |
 
 ## Next
 

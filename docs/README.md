@@ -24,15 +24,15 @@ A syntax-only setup ends at host configuration. Document embedding needs collect
 
 ## Host demos
 
-Each demo is a site its host built with cudoc, published as the host built it. The Docusaurus and Starlight demos are each host's official starter set up as its guide says. Each shows the Northlight handbook and a feature tour that gives each feature's Markdown above its result.
+Each demo is a site its host built with cudoc, published as the host built it. The Docusaurus, Nextra and Starlight demos are each host's official starter set up as its guide says. Each shows the Northlight handbook and a feature tour that gives each feature's Markdown above its result.
 
 The other demos render the same two Markdown files. [`portable.md`](../examples/fixtures/portable.md) uses the syntax extensions and embeds three views of [`reference.md`](../examples/fixtures/reference.md): a summary of its headings, one section reworded, and an outline. Open such a demo beside the two files to compare what an author writes with what the host draws.
 
 | Host              | Demo, built by the host                                                         | Guide                         | Runnable example                                                   |
 | ----------------- | ------------------------------------------------------------------------------- | ----------------------------- | ------------------------------------------------------------------ |
-| Next.js 16.4.2    | [Portable documents](https://cudoment.github.io/cudoc/demos/next/portable/)     | [Next.js](./next.md)          | [`examples/next-mdx`](../examples/next-mdx/next.config.mjs)        |
+| Next.js 16.4.6    | [Portable documents](https://cudoment.github.io/cudoc/demos/next/portable/)     | [Next.js](./next.md)          | [`examples/next-mdx`](../examples/next-mdx/next.config.mjs)        |
 | Docusaurus 3.10.2 | [Handbook and feature tour](https://cudoment.github.io/cudoc/demos/docusaurus/) | [Docusaurus](./docusaurus.md) | [`demos/docusaurus`](../demos/docusaurus/docusaurus.config.js)     |
-| Nextra 4.6.0      | [Portable documents](https://cudoment.github.io/cudoc/demos/nextra/portable)    | [Nextra](./nextra.md)         | [`examples/nextra`](../examples/nextra/next.config.mjs)            |
+| Nextra 4.6.0      | [Handbook and feature tour](https://cudoment.github.io/cudoc/demos/nextra/)     | [Nextra](./nextra.md)         | [`demos/nextra`](../demos/nextra/next.config.mjs)                  |
 | VitePress 1.6.4   | [Handbook and feature tour](https://cudoment.github.io/cudoc/demos/vitepress/)  | [VitePress](./vitepress.md)   | [`demos/vitepress`](../demos/vitepress/docs/.vitepress/config.mjs) |
 | Eleventy 3.1.7    | [Handbook and feature tour](https://cudoment.github.io/cudoc/demos/eleventy/)   | [Eleventy](./eleventy.md)     | [`demos/eleventy`](../demos/eleventy/eleventy.config.js)           |
 | Starlight 0.43.2  | [Handbook and feature tour](https://cudoment.github.io/cudoc/demos/starlight/)  | [Starlight](./starlight.md)   | [`demos/starlight`](../demos/starlight/astro.config.mjs)           |

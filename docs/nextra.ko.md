@@ -4,7 +4,7 @@
 
 Nextra 사이트에 cudoc을 설정합니다. Markdown 문법 확장을 먼저 켜고, 그다음 문서 임베드를 더하며, 마지막의 HTML 내보내기는 선택 사항입니다.
 
-**먼저 보기:** [Nextra 데모](https://cudoment.github.io/cudoc/demos/nextra/portable)는 [실행 가능한 예제](../examples/nextra/next.config.mjs)를 Nextra 4.6.0으로 빌드한 사이트이며, 빌드에 쓴 Markdown 원문으로 가는 링크가 함께 있습니다. → [호스트별 데모](./README.ko.md#호스트별-데모)
+**먼저 보기:** [Nextra 데모](https://cudoment.github.io/cudoc/demos/nextra/)는 공식 docs 스타터에 이 가이드의 설정을 더해 Nextra 4.6.0으로 빌드한 사이트이며, [소스](../demos/nextra/next.config.mjs)도 함께 볼 수 있습니다. → [호스트별 데모](./README.ko.md#호스트별-데모)
 
 단계는 순서대로 따릅니다. 1–3단계는 Markdown 문법 확장을 켜고, 4–6단계는 한 문서가 다른 문서를 재사용하게 하는 문서 임베드를 더하며, 7단계는 선택 사항입니다.
 
@@ -36,6 +36,8 @@ npm install
 ```
 
 Next.js나 Nextra 릴리스가 수정판에 직접 의존하게 되면 해당 항목을 지웁니다. 항목이 아직 필요한지는 `npm audit`으로 확인할 수 있습니다.
+
+`npm audit`은 Nextra 4.6이 받아들이는 릴리스로는 고칠 수 없는 권고 두 건을 계속 보고합니다. 수식을 끄더라도 Nextra의 수식 지원이 설치하는 KaTeX와, `ts-morph` 아래의 `minimatch`입니다. 둘 다 빌드한 사이트의 독자가 보내는 입력을 다루지 않습니다. → [예제가 남겨 둔 권고](../examples/README.md)
 
 ## 2단계 — remark 플러그인 등록
 
@@ -247,6 +249,17 @@ cudocRemarkPlugins({ syntax: { headingAnchor: "both", callout: "both" } })
 **정적 컴포넌트는 문서 노드가 되고 동적 컴포넌트는 컴포넌트로 남습니다.** 정적 `<Callout>`은 이식 가능한 콜아웃으로 정규화되어 모든 호스트와 HTML 내보내기가 렌더링할 수 있습니다. 임베드된 절에 남은 컴포넌트는 복사본이 접합되는 자리에서 Nextra의 컴포넌트 매핑으로 렌더링되며, HTML 내보내기에는 여전히 렌더러가 필요하고 `cudoc check`가 그 이름을 알려 줍니다.
 
 **`.md`와 `.mdx`의 차이.** 직접 만든 React 컴포넌트는 `.mdx`에 작성합니다. `.md`는 Markdown으로 남아 `{value}`가 그대로 글자가 됩니다. → [`.md`와 `.mdx` 선택](./README.ko.md#md와-mdx-선택)
+
+**공식 docs 스타터에서 시작하기.** Nextra의 `examples/docs` 스타터는 페이지를 `src/content`에 두고 `/docs` 아래에서 제공하므로, 이 스타터로 만든 사이트는 위 단계에서 여섯 곳을 바꿉니다. [Nextra 데모](../demos/nextra/next.config.mjs)가 이렇게 설정한 스타터입니다.
+
+| 위치                                          | 바꿀 점                                                                                                                                                                                                         |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cudoc.config.mjs`와 임베드 플러그인          | `sourceRoot: "src/content"`로 바꾸고, 수집기에 `routeBase: "/docs"`를 더해 임베드의 링크가 `contentDirBasePath`가 제공하는 페이지로 이어지게 합니다                                                             |
+| `src/app/layout.jsx`                          | 3단계의 스타일시트 가져오기를 이 파일에 둡니다                                                                                                                                                                  |
+| `package.json`                                | 스타터의 `dev` 스크립트는 `next --turbopack`을 실행해 플러그인에서 실패합니다. 6단계처럼 `next dev`로 씁니다                                                                                                    |
+| `.gitignore`                                  | 수집한 라이브러리인 `.cudoc/`를 더합니다                                                                                                                                                                        |
+| 스타터의 페이지                               | cudoc이 기본으로 표식을 읽으므로 `> [!NOTE]` 알림이 Nextra 자체 모양 대신 cudoc 콜아웃으로 나옵니다. `syntax: { callout: "host" }`는 이를 Nextra에 맡깁니다                                                     |
+| `features/image.mdx`, `themes/docs/bleed.mdx` | 두 페이지는 `src/content` 밖의 `src/app/opengraph-image.png`를 상대 경로로 보여 주므로, `cudoc check`가 `missing-asset`을 보고하고 빌드를 멈춥니다. 그림을 `public/`에 복사하고 `/opengraph-image.png`로 씁니다 |
 
 ## 다음으로
 

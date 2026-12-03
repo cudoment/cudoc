@@ -24,15 +24,15 @@
 
 ## 호스트별 데모
 
-각 데모는 호스트가 cudoc으로 빌드한 사이트이며, 호스트가 빌드한 그대로 공개합니다. Docusaurus와 Starlight 데모는 각 호스트의 공식 스타터에 가이드대로 cudoc을 설정한 사이트입니다. 두 데모는 Northlight 핸드북과 기능 둘러보기를 담으며, 둘러보기는 기능마다 Markdown 원문 아래에 결과를 보여 줍니다.
+각 데모는 호스트가 cudoc으로 빌드한 사이트이며, 호스트가 빌드한 그대로 공개합니다. Docusaurus, Nextra, Starlight 데모는 각 호스트의 공식 스타터에 가이드대로 cudoc을 설정한 사이트입니다. 세 데모는 Northlight 핸드북과 기능 둘러보기를 담으며, 둘러보기는 기능마다 Markdown 원문 아래에 결과를 보여 줍니다.
 
 나머지 데모는 같은 Markdown 파일 두 개를 렌더링합니다. [`portable.md`](../examples/fixtures/portable.md)는 문법 확장을 사용하고 [`reference.md`](../examples/fixtures/reference.md)를 세 가지 모습으로 임베드합니다. 제목을 모은 요약 표, 문구를 바꾼 절 하나, 문서 구조도입니다. 이런 데모를 두 파일과 나란히 열면 작성자가 쓴 내용과 호스트가 그린 결과를 비교할 수 있습니다.
 
 | 호스트            | 호스트가 빌드한 데모                                                            | 가이드                           | 실행 가능한 예제                                                   |
 | ----------------- | ------------------------------------------------------------------------------- | -------------------------------- | ------------------------------------------------------------------ |
-| Next.js 16.4.2    | [Portable documents](https://cudoment.github.io/cudoc/demos/next/portable/)     | [Next.js](./next.ko.md)          | [`examples/next-mdx`](../examples/next-mdx/next.config.mjs)        |
+| Next.js 16.4.6    | [Portable documents](https://cudoment.github.io/cudoc/demos/next/portable/)     | [Next.js](./next.ko.md)          | [`examples/next-mdx`](../examples/next-mdx/next.config.mjs)        |
 | Docusaurus 3.10.2 | [Handbook and feature tour](https://cudoment.github.io/cudoc/demos/docusaurus/) | [Docusaurus](./docusaurus.ko.md) | [`demos/docusaurus`](../demos/docusaurus/docusaurus.config.js)     |
-| Nextra 4.6.0      | [Portable documents](https://cudoment.github.io/cudoc/demos/nextra/portable)    | [Nextra](./nextra.ko.md)         | [`examples/nextra`](../examples/nextra/next.config.mjs)            |
+| Nextra 4.6.0      | [Handbook and feature tour](https://cudoment.github.io/cudoc/demos/nextra/)     | [Nextra](./nextra.ko.md)         | [`demos/nextra`](../demos/nextra/next.config.mjs)                  |
 | VitePress 1.6.4   | [Handbook and feature tour](https://cudoment.github.io/cudoc/demos/vitepress/)  | [VitePress](./vitepress.ko.md)   | [`demos/vitepress`](../demos/vitepress/docs/.vitepress/config.mjs) |
 | Eleventy 3.1.7    | [Handbook and feature tour](https://cudoment.github.io/cudoc/demos/eleventy/)   | [Eleventy](./eleventy.ko.md)     | [`demos/eleventy`](../demos/eleventy/eleventy.config.js)           |
 | Starlight 0.43.2  | [Handbook and feature tour](https://cudoment.github.io/cudoc/demos/starlight/)  | [Starlight](./starlight.ko.md)   | [`demos/starlight`](../demos/starlight/astro.config.mjs)           |

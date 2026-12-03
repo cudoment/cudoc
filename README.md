@@ -110,7 +110,7 @@ Each guide is a numbered walkthrough (install, configure, wire up collection, bu
 | -------------------- | -------------------------------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------- |
 | **Next.js**          | [Set up Next.js →](./docs/next.md)                 | [Built by Next.js](https://cudoment.github.io/cudoc/demos/next/portable/) | `@cudoment/cudoc cudoc-remark`                  |
 | **Docusaurus**       | [Set up Docusaurus →](./docs/docusaurus.md)        | [Built by Docusaurus](https://cudoment.github.io/cudoc/demos/docusaurus/) | `@cudoment/cudoc cudoc-remark cudoc-docusaurus` |
-| **Nextra**           | [Set up Nextra →](./docs/nextra.md)                | [Built by Nextra](https://cudoment.github.io/cudoc/demos/nextra/portable) | `@cudoment/cudoc cudoc-remark cudoc-nextra`     |
+| **Nextra**           | [Set up Nextra →](./docs/nextra.md)                | [Built by Nextra](https://cudoment.github.io/cudoc/demos/nextra/)         | `@cudoment/cudoc cudoc-remark cudoc-nextra`     |
 | **VitePress**        | [Set up VitePress →](./docs/vitepress.md)          | [Built by VitePress](https://cudoment.github.io/cudoc/demos/vitepress/)   | `@cudoment/cudoc cudoc-vitepress`               |
 | **Eleventy**         | [Set up Eleventy →](./docs/eleventy.md)            | [Built by Eleventy](https://cudoment.github.io/cudoc/demos/eleventy/)     | `@cudoment/cudoc cudoc-eleventy`                |
 | **Starlight**        | [Set up Starlight →](./docs/starlight.md)          | [Built by Starlight](https://cudoment.github.io/cudoc/demos/starlight/)   | `@cudoment/cudoc cudoc-starlight`               |

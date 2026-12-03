@@ -20,6 +20,7 @@ The shared content lives in `content/`, and every other folder is one demo:
 | `starlight/`            | The Starlight demo, from `create-astro` 5.3.3 `starlight` on Astro 7.4.14                                                                   |
 | `vitepress/`            | The VitePress demo, from `vitepress init` 1.6.4 with the default theme                                                                      |
 | `eleventy/`             | The Eleventy demo, from `11ty/eleventy-base-blog` at a pinned commit of `main`                                                              |
+| `nextra/`               | The Nextra demo, from `shuding/nextra` `examples/docs` at the `nextra@4.6.0` tag                                                            |
 
 The handbook stays in `examples/export/showcase/`, so the export showcase and every demo read one copy, and the PDF and Word files the demos link are that handbook. `sync.mjs` replaces only the files it writes, so a page the demo keeps beside them, such as its host syntax page, stays. The copies are ignored by Git.
 

@@ -34,7 +34,7 @@ Each of `headingAnchor`, `badge`, `tableCellList`, `tableCellSpan`, `tableNote`,
 
 Tested with Nextra 4.6.0 on Next.js 15.5.29. The site builds with webpack (`--webpack` on Next.js 16). Stay on Nextra 4.6.0: 4.6.1 builds only with zod pinned below 4.4. → [Supported versions](https://github.com/cudoment/cudoc/tree/main/docs/README.md#supported-versions)
 
-- [Demo](https://cudoment.github.io/cudoc/demos/nextra/portable): the shared example documents as Nextra 4.6.0 renders them
+- [Demo](https://cudoment.github.io/cudoc/demos/nextra/): the official docs starter with cudoc, showing a handbook and a feature tour as Nextra 4.6.0 renders them
 - [Usage guide](https://github.com/cudoment/cudoc/tree/main/docs/nextra.md) · [한국어 가이드](https://github.com/cudoment/cudoc/tree/main/docs/nextra.ko.md)
 - [Markdown syntax](https://github.com/cudoment/cudoc/tree/main/docs/syntax.md)
 - [Embedding](https://github.com/cudoment/cudoc/tree/main/docs/embedding.md)

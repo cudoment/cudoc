@@ -1,0 +1,5 @@
+/* The notice bar's links, which the theme leaves without an underline. */
+.demo-banner-link {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
