@@ -46,11 +46,19 @@ Docusaurus 릴리스가 수정판에 직접 의존하게 되면 해당 항목을
 
 ## 2단계 — remark 플러그인 등록
 
+페이지 내용을 바꾸는 옵션은 `cudoc.config.mjs`에 둡니다. 사이트, 수집기, `cudoc check`, 편집기가 모두 이 파일을 읽습니다.
+
+```js
+// cudoc.config.mjs
+export const documentOptions = { syntax: {} }
+```
+
 `docusaurus.config.mjs`에 아래를 병합하고, 사이트의 다른 설정은 그대로 둡니다.
 
 ```js
 // docusaurus.config.mjs
 import { cudocRemarkPlugins } from "cudoc-docusaurus"
+import { documentOptions } from "./cudoc.config.mjs"
 
 export default {
   // Your site's own settings stay as they are.
@@ -65,7 +73,7 @@ export default {
         docs: {
           path: "docs",
           routeBasePath: "docs",
-          beforeDefaultRemarkPlugins: cudocRemarkPlugins({ syntax: {} }),
+          beforeDefaultRemarkPlugins: cudocRemarkPlugins(documentOptions),
         },
         theme: { customCss: "./src/css/custom.css" },
       },
@@ -99,6 +107,7 @@ import path from "node:path"
 import { cudocRemarkPlugins } from "cudoc-docusaurus"
 import embed from "cudoc-remark/embed"
 import { libraryLoader } from "cudoc-remark/loader"
+import { documentOptions } from "./cudoc.config.mjs"
 
 export default {
   // Your site's own settings stay as they are.
@@ -113,7 +122,7 @@ export default {
         docs: {
           path: "docs",
           routeBasePath: "docs",
-          beforeDefaultRemarkPlugins: cudocRemarkPlugins({ syntax: {} }),
+          beforeDefaultRemarkPlugins: cudocRemarkPlugins(documentOptions),
           remarkPlugins: [
             [embed, { sourceRoot: "docs", outDir: ".cudoc/documents" }],
           ],
@@ -147,29 +156,26 @@ export default {
 
 ## 5단계 — 수집기 추가
 
-사이트 루트에 `collect.mjs`를 만듭니다. 실제 Docusaurus MDX 프로세서를 실행해서 Docusaurus가 각 문서에 가하는 변환을 그대로 포착하고, 그 결과를 [`collectDocuments`](./api-reference/node.ko.md#감시)에 넘깁니다. `collectDocuments`는 라이브러리와 준비된 임베드를 함께 출력하므로, 실행이 실패하면 이전 두 결과가 그대로 남습니다.
+`cudoc.config.mjs`의 기본 내보내기에 수집기의 설정 전체를 둡니다. 그 컴파일러가 실제 Docusaurus MDX 프로세서를 실행해서 Docusaurus가 각 문서에 가하는 변환을 그대로 포착합니다.
 
 ```js
-// collect.mjs
+// cudoc.config.mjs
 import path from "node:path"
 import { createRequire } from "node:module"
 import { cudocRemarkPlugins } from "cudoc-docusaurus"
 import { createCompilerCapture } from "cudoc-remark"
-import { collectDocuments } from "@cudoment/cudoc/node/watch"
 
-// The options docusaurus.config.mjs passes to cudocRemarkPlugins.
-const documentOptions = { syntax: {} }
+/** The options docusaurus.config.mjs passes to cudocRemarkPlugins. */
+export const documentOptions = { syntax: {} }
 
 // Docusaurus's own MDX processor, the one @docusaurus/core depends on. It
-// is not a public entry point.
-const core = createRequire(import.meta.url).resolve(
-  "@docusaurus/core/package.json",
-)
-const { createProcessorUncached } = createRequire(core)(
-  "@docusaurus/mdx-loader/lib/processor.js",
-)
+// is not a public entry point, and is loaded only when collection runs.
+const processor = () =>
+  createRequire(
+    createRequire(import.meta.url).resolve("@docusaurus/core/package.json"),
+  )("@docusaurus/mdx-loader/lib/processor.js")
 
-await collectDocuments({
+export default {
   sourceRoot: "docs",
   outDir: ".cudoc/documents",
   routeBase: "/docs",
@@ -181,7 +187,7 @@ await collectDocuments({
     // An image named through Docusaurus's `@site` alias is recorded at the
     // address the site serves it from, which the check and the export find.
     const capture = createCompilerCapture({ aliases: { "@site/static/": "/" } })
-    const processor = await createProcessorUncached({
+    const compile = await processor().createProcessorUncached({
       format: options.format,
       options: {
         siteDir: process.cwd(),
@@ -208,7 +214,7 @@ await collectDocuments({
         rehypePlugins: [capture.rehype],
       },
     })
-    await processor.process({
+    await compile.process({
       content: source,
       filePath,
       frontMatter: {},
@@ -216,21 +222,30 @@ await collectDocuments({
     })
     return capture.read()
   },
-})
+  check: { assetDirs: ["static"] },
+}
 ```
 
-`sourceRoot`, `outDir`, `routeBase`는 사이트에 맞게 설정합니다.
+`sourceRoot`, `outDir`, `routeBase`는 사이트에 맞게 설정합니다. 사이트 루트에 `collect.mjs`를 만듭니다. [`collectDocuments`](./api-reference/node.ko.md#감시)는 라이브러리와 준비된 임베드를 함께 출력하므로, 실행이 실패하면 이전 두 결과가 그대로 남습니다.
 
-**수집과 렌더링은 반드시 일치해야 합니다.** 같은 문법 옵션, 같은 네이티브 Markdown 설정을 써야 합니다. 수집기는 문서 옵션을 `documentOptions` 객체 하나에 담아 `collectDocuments` 설정에 펼쳐 넣고, 컴파일러 안의 `cudocRemarkPlugins` 호출에도 넘깁니다. 이 객체에는 사이트 설정이 `cudocRemarkPlugins`에 넘기는 옵션을 그대로 적고, 한쪽을 바꾸면 다른 쪽도 바꿔야 합니다. → [컴파일러 캡처](./api-reference/adapters.ko.md#컴파일러-캡처)
+```js
+// collect.mjs
+import { collectDocuments } from "@cudoment/cudoc/node/watch"
+import config from "./cudoc.config.mjs"
+
+await collectDocuments(config)
+```
+
+**수집과 렌더링은 반드시 일치해야 합니다.** 같은 문법 옵션, 같은 네이티브 Markdown 설정을 써야 합니다. 사이트와 컴파일러가 이 모듈 하나에서 `documentOptions`를 가져오므로 문법 옵션은 구조상 일치합니다. 컴파일러의 `markdownConfig`는 사이트의 `markdown` 설정과 맞춰 둡니다. → [컴파일러 캡처](./api-reference/adapters.ko.md#컴파일러-캡처)
 
 정적 디렉터리는 네 곳에 적으며, 그래야 `@site/static/img/logo.png`로 쓴 이미지를 `/img/logo.png`로 검사하고 내보냅니다.
 
-- 수집기의 `staticDirs`에 정적 디렉터리를 모두 적습니다.
+- 컴파일러의 `staticDirs`에 정적 디렉터리를 모두 적습니다.
 - `aliases`에서 `@site/` 뒤에 각 디렉터리를 붙인 접두어를 Docusaurus가 그 파일을 서비스하는 주소인 `/`로 연결합니다.
-- `cudoc.config.mjs`의 `check.assetDirs`에 각 디렉터리를 적습니다.
+- `check.assetDirs`에 각 디렉터리를 적습니다.
 - 내보내기마다 `--asset-dir`에 각 디렉터리를 적습니다.
 
-> 수집기는 공개 API가 아닌 Docusaurus 내부 프로세서 모듈 `@docusaurus/mdx-loader/lib/processor.js`를 읽습니다. Docusaurus를 올릴 때 다시 확인해야 하며, 검증한 버전은 [지원 버전](./README.ko.md#지원-버전)에 있습니다.
+> 컴파일러는 공개 API가 아닌 Docusaurus 내부 프로세서 모듈 `@docusaurus/mdx-loader/lib/processor.js`를 읽습니다. Docusaurus를 올릴 때 다시 확인해야 하며, 검증한 버전은 [지원 버전](./README.ko.md#지원-버전)에 있습니다.
 
 ## 6단계 — 빌드 전마다 수집 실행
 
@@ -247,16 +262,7 @@ await collectDocuments({
 }
 ```
 
-`cudoc check`는 수집기가 게시한 라이브러리를 읽기만 하고 수집은 하지 않으므로 `collect` 다음에 실행하며, 설정 파일에는 그 라이브러리의 위치와 사이트가 루트 기준 이미지를 제공하는 디렉터리만 적으면 됩니다.
-
-```js
-// cudoc.config.mjs
-export default {
-  sourceRoot: "docs",
-  outDir: ".cudoc/documents",
-  check: { assetDirs: ["static"] },
-}
-```
+`cudoc check`는 수집기가 게시한 라이브러리를 읽기만 하고 수집은 하지 않으므로 `collect` 다음에 같은 설정으로 실행합니다. `cudoc lsp`와 VS Code 확장도 이 설정을 읽고, 저장할 때마다 수집합니다. → [참조 검사](./check.ko.md)
 
 수집은 사이트보다 먼저 돌아야 합니다. 글을 쓰는 동안 다시 수집하려면 `collectDocuments` 대신 `@cudoment/cudoc/node/watch`의 [`watchDocuments`](./api-reference/node.ko.md#감시)에 같은 옵션을 넘깁니다. 준비된 내용은 임베드 플러그인이 알아서 삽입합니다.
 

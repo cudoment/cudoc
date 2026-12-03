@@ -78,28 +78,36 @@ export default function (eleventyConfig) {
 
 ## 5단계 — 수집기 추가
 
-사이트 루트에 `collect.mjs`를 만듭니다. 사이트가 사용하는 것과 같은 `markdown.mjs`에서 렌더러를 만들고, `createDocumentCompiler(md)`를 [`collectDocuments`](./api-reference/node.ko.md#감시)에 넘깁니다. `collectDocuments`는 라이브러리와 준비된 임베드를 함께 출력하므로, 실행이 실패하면 이전 두 결과가 그대로 남습니다.
+`cudoc.config.mjs`의 기본 내보내기에 수집기의 설정 전체를 둡니다. 수집기, `cudoc check`, 편집기가 모두 이 파일을 읽습니다. 컴파일러는 사이트가 쓰는 `markdown.mjs`의 렌더러로 만든 `createDocumentCompiler`입니다.
 
 ```js
-// collect.mjs
-import { collectDocuments } from "@cudoment/cudoc/node/watch"
+// cudoc.config.mjs
 import { createDocumentCompiler } from "cudoc-eleventy"
 import { createRenderer, syntax } from "./markdown.mjs"
 
 // The renderer the site builds with. It needs no library: collection
 // resolves embeds from the documents it collects.
-const md = createRenderer()
-await collectDocuments({
+export default {
   sourceRoot: "docs",
   outDir: ".cudoc/documents",
   host: "eleventy",
   // Eleventy writes directory URLs, so `reference.md` is served at `/reference/`.
   routeSuffix: "/",
   syntax,
-  compiler: createDocumentCompiler(md),
+  compiler: createDocumentCompiler(createRenderer()),
   // Change it whenever markdown.mjs or the Eleventy version changes.
   compilerId: "eleventy-v1",
-})
+}
+```
+
+사이트 루트에 `collect.mjs`를 만듭니다. [`collectDocuments`](./api-reference/node.ko.md#감시)는 라이브러리와 준비된 임베드를 함께 출력하므로, 실행이 실패하면 이전 두 결과가 그대로 남습니다.
+
+```js
+// collect.mjs
+import { collectDocuments } from "@cudoment/cudoc/node/watch"
+import config from "./cudoc.config.mjs"
+
+await collectDocuments(config)
 ```
 
 ## 6단계 — 렌더러에 라이브러리 연결
@@ -143,14 +151,9 @@ export default function (eleventyConfig) {
 }
 ```
 
-`cudoc check`는 `collect` 다음에 실행합니다. 수집기가 게시한 라이브러리를 읽기만 하고 수집은 하지 않으므로, 설정 파일에는 그 라이브러리의 위치만 적으면 됩니다.
+`cudoc check`는 `collect` 다음에 같은 설정으로 실행합니다. 수집기가 게시한 라이브러리를 읽기만 하고 수집은 하지 않습니다. `cudoc lsp`와 VS Code 확장도 이 설정을 읽고, 저장할 때마다 수집합니다.
 
-```js
-// cudoc.config.mjs
-export default { sourceRoot: "docs", outDir: ".cudoc/documents" }
-```
-
-`/img/logo.png` 같은 루트 기준 이미지는 `docs` 아래에서 찾습니다. passthrough가 그 밖의 디렉터리에서 이미지를 복사한다면 여기서는 `check: { assetDirs: [...] }`에, 8단계에서는 `--asset-dir`로 그 디렉터리를 적습니다.
+`/img/logo.png` 같은 루트 기준 이미지는 `docs` 아래에서 찾습니다. passthrough가 그 밖의 디렉터리에서 이미지를 복사한다면 `cudoc.config.mjs`의 `check: { assetDirs: [...] }`에, 8단계에서는 `--asset-dir`로 그 디렉터리를 적습니다.
 
 원본 문서를 고친 뒤에는 수집을 다시 실행하고 **개발 서버도 재시작**해야 합니다. 수집기의 설정으로 호출한 [`watchDocuments`](./api-reference/node.ko.md#감시)는 변경마다 수집하며, `compiler`를 포함해 수집기의 설정 전체를 담은 설정 파일을 주면 `cudoc collect --watch`도 그렇게 합니다. 재시작이 필요한 이유는 플러그인이 설정을 평가할 때 불러온 라이브러리를 계속 들고 있어서, 다시 불러오기 전까지는 원문이 오래되었다고 보고하기 때문입니다. → [참조 검사](./check.ko.md)
 

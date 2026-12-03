@@ -78,28 +78,36 @@ The stylesheet draws callouts, code titles and tabs dark when the system prefers
 
 ## Step 5 — Add the collector
 
-Create `collect.mjs` in your site root. It builds the renderer from the same `markdown.mjs` the site uses and passes `createDocumentCompiler(md)` to [`collectDocuments`](./api-reference/node.md#watching), which writes the library and the prepared embeds together: a failed run leaves the previous pair in place.
+Give `cudoc.config.mjs` the collector's whole configuration as its default export, which the collector, `cudoc check` and the editor all read. Its compiler is `createDocumentCompiler` over the renderer from the same `markdown.mjs` the site uses:
 
 ```js
-// collect.mjs
-import { collectDocuments } from "@cudoment/cudoc/node/watch"
+// cudoc.config.mjs
 import { createDocumentCompiler } from "cudoc-eleventy"
 import { createRenderer, syntax } from "./markdown.mjs"
 
 // The renderer the site builds with. It needs no library: collection
 // resolves embeds from the documents it collects.
-const md = createRenderer()
-await collectDocuments({
+export default {
   sourceRoot: "docs",
   outDir: ".cudoc/documents",
   host: "eleventy",
   // Eleventy writes directory URLs, so `reference.md` is served at `/reference/`.
   routeSuffix: "/",
   syntax,
-  compiler: createDocumentCompiler(md),
+  compiler: createDocumentCompiler(createRenderer()),
   // Change it whenever markdown.mjs or the Eleventy version changes.
   compilerId: "eleventy-v1",
-})
+}
+```
+
+Create `collect.mjs` in your site root. [`collectDocuments`](./api-reference/node.md#watching) writes the library and the prepared embeds together, and a failed run leaves the previous pair in place:
+
+```js
+// collect.mjs
+import { collectDocuments } from "@cudoment/cudoc/node/watch"
+import config from "./cudoc.config.mjs"
+
+await collectDocuments(config)
 ```
 
 ## Step 6 — Load the library into the renderer
@@ -143,14 +151,9 @@ Add the scripts to `package.json`:
 }
 ```
 
-`cudoc check` runs after `collect`: it reads the library the collector published and collects nothing, so its configuration only has to say where that library is:
+`cudoc check` runs after `collect` with the same configuration: it reads the library the collector published and collects nothing. `cudoc lsp` and the VS Code extension read it too, and collect as you save.
 
-```js
-// cudoc.config.mjs
-export default { sourceRoot: "docs", outDir: ".cudoc/documents" }
-```
-
-Root-relative images, such as `/img/logo.png`, are looked up under `docs`. If your passthrough copies them from a directory outside it, name that directory in `check: { assetDirs: [...] }` here and with `--asset-dir` in step 8.
+Root-relative images, such as `/img/logo.png`, are looked up under `docs`. If your passthrough copies them from a directory outside it, name that directory in `check: { assetDirs: [...] }` in `cudoc.config.mjs` and with `--asset-dir` in step 8.
 
 After editing a source document, run collection again **and restart the dev server**. [`watchDocuments`](./api-reference/node.md#watching) called with the collector's configuration collects on every change, and so does `cudoc collect --watch` given a configuration file that holds the collector's whole configuration, `compiler` included. The restart is needed because the plugin holds the library it loaded when the configuration was evaluated, and reports a stale source until it is reloaded. → [Reference checking](./check.md)
 

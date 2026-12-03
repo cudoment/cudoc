@@ -65,30 +65,45 @@ export default DefaultTheme
 
 ## 4단계 — 수집기 추가
 
-사이트 루트에 `collect.mjs`를 만듭니다. 같은 옵션으로 실제 VitePress 렌더러를 만들고, `createDocumentCompiler(md)`를 [`collectDocuments`](./api-reference/node.ko.md#감시)에 넘깁니다. `collectDocuments`는 라이브러리와 준비된 임베드를 함께 출력하므로, 실행이 실패하면 이전 두 결과가 그대로 남습니다. `sourceRoot`와 렌더러의 디렉터리는 `vitepress build`에 넘기는 디렉터리이며, 여기서는 `docs`입니다.
+`cudoc.config.mjs`의 기본 내보내기에 수집기의 설정 전체를 둡니다. 수집기, `cudoc check`, 편집기가 모두 이 파일을 읽습니다. 컴파일러는 사이트와 같은 옵션으로 실제 VitePress 렌더러를 만들며, `sourceRoot`와 렌더러의 디렉터리는 `vitepress build`에 넘기는 디렉터리인 `docs`입니다.
 
 ```js
-// collect.mjs
+// cudoc.config.mjs
 import path from "node:path"
-import { createMarkdownRenderer, disposeMdItInstance } from "vitepress"
+import { createMarkdownRenderer } from "vitepress"
 import { createDocumentCompiler } from "cudoc-vitepress"
-import { collectDocuments } from "@cudoment/cudoc/node/watch"
 import { markdown, syntax } from "./markdown.mjs"
 
-// The renderer the site builds with. It needs no library: collection
-// resolves embeds from the documents it collects.
-const md = await createMarkdownRenderer(path.resolve("docs"), markdown())
-await collectDocuments({
+// The renderer the site builds with, made when collection first needs it. It
+// needs no library: collection resolves embeds from the documents it collects.
+let compile
+export default {
   sourceRoot: "docs",
   outDir: ".cudoc/documents",
   host: "vitepress",
   routeSuffix: ".html",
   syntax,
-  compiler: createDocumentCompiler(md),
+  async compiler(source, context) {
+    compile ??= createDocumentCompiler(
+      await createMarkdownRenderer(path.resolve("docs"), markdown()),
+    )
+    return compile(source, context)
+  },
   // Change it whenever markdown.mjs or the VitePress version changes.
   compilerId: "vitepress-v1",
-})
-disposeMdItInstance()
+  // VitePress serves root-relative images from `public`.
+  check: { assetDirs: ["docs/public"] },
+}
+```
+
+사이트 루트에 `collect.mjs`를 만듭니다. [`collectDocuments`](./api-reference/node.ko.md#감시)는 라이브러리와 준비된 임베드를 함께 출력하므로, 실행이 실패하면 이전 두 결과가 그대로 남습니다.
+
+```js
+// collect.mjs
+import { collectDocuments } from "@cudoment/cudoc/node/watch"
+import config from "./cudoc.config.mjs"
+
+await collectDocuments(config)
 ```
 
 ## 5단계 — 렌더러에 라이브러리 연결
@@ -123,16 +138,7 @@ export default defineConfig({
 }
 ```
 
-`cudoc check`는 `collect` 다음에 실행합니다. 수집기가 게시한 라이브러리를 읽기만 하고 수집은 하지 않으므로, 설정 파일에는 그 라이브러리의 위치와 사이트가 루트 기준 이미지를 제공하는 디렉터리, 즉 VitePress의 `public` 디렉터리만 적으면 됩니다.
-
-```js
-// cudoc.config.mjs
-export default {
-  sourceRoot: "docs",
-  outDir: ".cudoc/documents",
-  check: { assetDirs: ["docs/public"] },
-}
-```
+`cudoc check`는 `collect` 다음에 같은 설정으로 실행합니다. 수집기가 게시한 라이브러리를 읽기만 하고 수집은 하지 않습니다. `cudoc lsp`와 VS Code 확장도 이 설정을 읽고, 저장할 때마다 수집합니다.
 
 원본 문서를 고친 뒤에는 수집을 다시 실행하고 **개발 서버도 재시작**해야 합니다. 수집기의 설정으로 호출한 [`watchDocuments`](./api-reference/node.ko.md#감시)는 변경마다 수집하며, `compiler`를 포함해 수집기의 설정 전체를 담은 설정 파일을 주면 `cudoc collect --watch`도 그렇게 합니다. 재시작이 필요한 이유는 플러그인이 설정을 평가할 때 불러온 라이브러리를 계속 들고 있어서, 다시 불러오기 전까지는 원문이 오래되었다고 보고하기 때문입니다. → [참조 검사](./check.ko.md)
 

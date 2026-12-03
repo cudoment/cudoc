@@ -11,6 +11,9 @@ Starlight가 호스트에 더해지고, 내보내기는 기존 Markdown 폴더�
 - 새 패키지 `cudoc-starlight`는 Astro의 `unified()` 처리기로 Astro 7 위의 Starlight 사이트에 cudoc을 설정합니다. 문법 확장, 임베딩, 참조 검사, 내보내기를 제공하고 Starlight의 asides와 코드 틀은 그대로 둡니다. 다시 수집하면 모든 페이지를 다시 렌더링하고 개발 서버가 다시 시작됩니다. → [Starlight](./starlight.ko.md)
 - 호스트 `starlight`는 호스트 문법에서 Starlight의 asides, 코드 제목, 탭을 cudoc의 것으로 읽습니다. → [Starlight 어댑터](./api-reference/adapters.ko.md#starlight)
 
+- VS Code용 cudoc 확장 프로그램 `cudoment.cudoc`은 프로젝트가 설치한 `@cudoment/cudoc`의 `cudoc lsp`를 `cudoc.config.mjs`(`cudoc.configPath`)가 있는 작업 영역 폴더마다 실행합니다. 신뢰한 작업 영역에서 설정이 `compiler`를 지정할 때만 시작하며, 검사 진단과 빠른 수정을 보여 주고 문서의 번역본을 옆에 엽니다. → [VS Code에서](./check.ko.md#vs-code에서)
+- `cudoc lsp`는 파일 감시를 지원하는 편집기에서, 체크아웃처럼 디스크의 파일이 바뀔 때에도 다시 검사합니다.
+- 모든 호스트 가이드는 컴파일러를 포함한 수집기의 설정 전체를 `cudoc.config.mjs`에 두고, `collect.mjs`, `cudoc check`, `cudoc lsp`, 확장 프로그램이 이 파일을 읽습니다. 이전 가이드로 만든 사이트는 수집기 설정을 컴파일러와 함께 이 파일의 기본 내보내기로 옮기고, `collect.mjs`가 그 설정을 `collectDocuments`에 넘기게 합니다. Docusaurus와 Nextra 사이트는 `documentOptions`도 이 파일에서 가져옵니다. → [Docusaurus](./docusaurus.ko.md#5단계--수집기-추가), [Nextra](./nextra.ko.md#5단계--수집기-추가), [VitePress](./vitepress.ko.md#4단계--수집기-추가), [Eleventy](./eleventy.ko.md#5단계--수집기-추가)
 - 내보내기 시작 가이드는 빈 디렉터리나 MkDocs, Hugo 같은 도구의 Markdown 폴더에서 시작해 HTML, PDF, Word로 끝납니다. 가이드의 명령은 PDF와 Word까지 새 프로젝트에서 검사합니다. → [내보내기 시작하기](./export-quickstart.ko.md)
 - 로컬 대상을 찾지 못한 링크나 그림은 빌드를 멈추는 대신 모든 형식에서 글자나 대체 텍스트를 남기고 `missing-target`으로 보고합니다. 이전 동작은 `missingTargets: "error"`(CLI `--missing-targets error`)로 유지합니다. → [내보내기 링크와 자산](./api-reference/adapters.ko.md#내보내기-링크와-자산)
 

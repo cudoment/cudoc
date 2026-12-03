@@ -39,17 +39,25 @@ Remove an entry once a Next.js or Nextra release depends on the fixed version it
 
 ## Step 2 — Register the remark plugins
 
+Keep the options that change what a page says in `cudoc.config.mjs`, which the site, the collector, `cudoc check` and the editor all read:
+
+```js
+// cudoc.config.mjs
+export const documentOptions = { syntax: {} }
+```
+
 Merge this into `next.config.mjs`, keeping your site's other settings:
 
 ```js
 // next.config.mjs
 import nextra from "nextra"
 import { cudocRemarkPlugins } from "cudoc-nextra"
+import { documentOptions } from "./cudoc.config.mjs"
 
 const withNextra = nextra({
   mdxOptions: {
     format: "detect",
-    remarkPlugins: cudocRemarkPlugins({ syntax: {} }),
+    remarkPlugins: cudocRemarkPlugins(documentOptions),
   },
 })
 
@@ -85,12 +93,13 @@ import nextra from "nextra"
 import { cudocRemarkPlugins } from "cudoc-nextra"
 import embed from "cudoc-remark/embed"
 import { libraryLoader } from "cudoc-remark/loader"
+import { documentOptions } from "./cudoc.config.mjs"
 
 const withNextra = nextra({
   mdxOptions: {
     format: "detect",
     remarkPlugins: [
-      ...cudocRemarkPlugins({ syntax: {} }),
+      ...cudocRemarkPlugins(documentOptions),
       [embed, { sourceRoot: "content", outDir: ".cudoc/documents" }],
     ],
   },
@@ -114,19 +123,17 @@ This is the webpack form only. Passing plugin functions to Nextra, as above, giv
 
 ## Step 5 — Add the collector
 
-Create `collect.mjs` in your site root. It calls `nextra/compile` with the native plugin pipeline, captures the resulting document, and hands the result to [`collectDocuments`](./api-reference/node.md#watching), which writes the library and the prepared embeds together: a failed run leaves the previous pair in place.
+Give `cudoc.config.mjs` the collector's whole configuration as its default export. Its compiler calls `nextra/compile` with the native plugin pipeline and captures the resulting document:
 
 ```js
-// collect.mjs
-import { compileMdx } from "nextra/compile"
+// cudoc.config.mjs
 import { cudocRemarkPlugins } from "cudoc-nextra"
 import { createCompilerCapture } from "cudoc-remark"
-import { collectDocuments } from "@cudoment/cudoc/node/watch"
 
-// The options next.config.mjs passes to cudocRemarkPlugins.
-const documentOptions = { syntax: {} }
+/** The options next.config.mjs passes to cudocRemarkPlugins. */
+export const documentOptions = { syntax: {} }
 
-await collectDocuments({
+export default {
   sourceRoot: "content",
   outDir: ".cudoc/documents",
   host: "nextra",
@@ -134,6 +141,8 @@ await collectDocuments({
   compilerId: "nextra-v1",
   ...documentOptions,
   async compiler(source, { filePath, options }) {
+    // Loaded only when collection runs, not when next.config.mjs reads this.
+    const { compileMdx } = await import("nextra/compile")
     const capture = createCompilerCapture()
     await compileMdx(source, {
       filePath,
@@ -146,12 +155,21 @@ await collectDocuments({
     })
     return capture.read()
   },
-})
+  check: { assetDirs: ["public"] },
+}
 ```
 
-**Collection and rendering must agree.** Match `sourceRoot`, syntax settings, native compiler options and routes to your content configuration, and change `compilerId` when the relevant settings or dependency versions change.
+Create `collect.mjs` in your site root. [`collectDocuments`](./api-reference/node.md#watching) writes the library and the prepared embeds together, and a failed run leaves the previous pair in place:
 
-The collector holds its document options in one `documentOptions` object, which it spreads into the `collectDocuments` configuration and passes to the `cudocRemarkPlugins` call inside its compiler. Give that object the options your `next.config.mjs` passes to `cudocRemarkPlugins`, and change one whenever you change the other.
+```js
+// collect.mjs
+import { collectDocuments } from "@cudoment/cudoc/node/watch"
+import config from "./cudoc.config.mjs"
+
+await collectDocuments(config)
+```
+
+**Collection and rendering must agree.** Match `sourceRoot`, syntax settings, native compiler options and routes to your content configuration, and change `compilerId` when the relevant settings or dependency versions change. The site and the compiler both take `documentOptions` from this one module, so the syntax options agree by construction.
 
 ## Step 6 — Collect before every build
 
@@ -170,16 +188,7 @@ Add the scripts to `package.json`:
 
 These are the Next.js 15 commands. On Next.js 16 write `next dev --webpack` and `next build --webpack`, as step 2 says.
 
-`cudoc check` runs after `collect`: it reads the library the collector published and collects nothing, so its configuration only has to say where that library is and where the site serves root-relative images from:
-
-```js
-// cudoc.config.mjs
-export default {
-  sourceRoot: "content",
-  outDir: ".cudoc/documents",
-  check: { assetDirs: ["public"] },
-}
-```
+`cudoc check` runs after `collect` with the same configuration: it reads the library the collector published and collects nothing. `cudoc lsp` and the VS Code extension read it too, and collect as you save.
 
 Collection has to run before Nextra does. To collect again as you write, call [`watchDocuments`](./api-reference/node.md#watching) from `@cudoment/cudoc/node/watch` with the same options instead of `collectDocuments`; the loader rule brings each pass into pages the dev server has already compiled.
 

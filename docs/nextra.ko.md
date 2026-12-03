@@ -39,17 +39,25 @@ Next.js나 Nextra 릴리스가 수정판에 직접 의존하게 되면 해당 �
 
 ## 2단계 — remark 플러그인 등록
 
+페이지 내용을 바꾸는 옵션은 `cudoc.config.mjs`에 둡니다. 사이트, 수집기, `cudoc check`, 편집기가 모두 이 파일을 읽습니다.
+
+```js
+// cudoc.config.mjs
+export const documentOptions = { syntax: {} }
+```
+
 `next.config.mjs`에 아래를 병합하고, 사이트의 다른 설정은 그대로 둡니다.
 
 ```js
 // next.config.mjs
 import nextra from "nextra"
 import { cudocRemarkPlugins } from "cudoc-nextra"
+import { documentOptions } from "./cudoc.config.mjs"
 
 const withNextra = nextra({
   mdxOptions: {
     format: "detect",
-    remarkPlugins: cudocRemarkPlugins({ syntax: {} }),
+    remarkPlugins: cudocRemarkPlugins(documentOptions),
   },
 })
 
@@ -85,12 +93,13 @@ import nextra from "nextra"
 import { cudocRemarkPlugins } from "cudoc-nextra"
 import embed from "cudoc-remark/embed"
 import { libraryLoader } from "cudoc-remark/loader"
+import { documentOptions } from "./cudoc.config.mjs"
 
 const withNextra = nextra({
   mdxOptions: {
     format: "detect",
     remarkPlugins: [
-      ...cudocRemarkPlugins({ syntax: {} }),
+      ...cudocRemarkPlugins(documentOptions),
       [embed, { sourceRoot: "content", outDir: ".cudoc/documents" }],
     ],
   },
@@ -114,19 +123,17 @@ webpack 형태만 있습니다. 위와 같이 Nextra에 플러그인 함수를 �
 
 ## 5단계 — 수집기 추가
 
-사이트 루트에 `collect.mjs`를 만듭니다. 네이티브 플러그인 파이프라인과 함께 `nextra/compile`을 호출해서 결과 문서를 포착하고, 그 결과를 [`collectDocuments`](./api-reference/node.ko.md#감시)에 넘깁니다. `collectDocuments`는 라이브러리와 준비된 임베드를 함께 출력하므로, 실행이 실패하면 이전 두 결과가 그대로 남습니다.
+`cudoc.config.mjs`의 기본 내보내기에 수집기의 설정 전체를 둡니다. 그 컴파일러가 네이티브 플러그인 파이프라인과 함께 `nextra/compile`을 호출해서 결과 문서를 포착합니다.
 
 ```js
-// collect.mjs
-import { compileMdx } from "nextra/compile"
+// cudoc.config.mjs
 import { cudocRemarkPlugins } from "cudoc-nextra"
 import { createCompilerCapture } from "cudoc-remark"
-import { collectDocuments } from "@cudoment/cudoc/node/watch"
 
-// The options next.config.mjs passes to cudocRemarkPlugins.
-const documentOptions = { syntax: {} }
+/** The options next.config.mjs passes to cudocRemarkPlugins. */
+export const documentOptions = { syntax: {} }
 
-await collectDocuments({
+export default {
   sourceRoot: "content",
   outDir: ".cudoc/documents",
   host: "nextra",
@@ -134,6 +141,8 @@ await collectDocuments({
   compilerId: "nextra-v1",
   ...documentOptions,
   async compiler(source, { filePath, options }) {
+    // Loaded only when collection runs, not when next.config.mjs reads this.
+    const { compileMdx } = await import("nextra/compile")
     const capture = createCompilerCapture()
     await compileMdx(source, {
       filePath,
@@ -146,12 +155,21 @@ await collectDocuments({
     })
     return capture.read()
   },
-})
+  check: { assetDirs: ["public"] },
+}
 ```
 
-**수집과 렌더링은 반드시 일치해야 합니다.** `sourceRoot`, 문법 설정, 네이티브 컴파일러 옵션, 경로를 콘텐츠 설정에 맞추고, 관련 설정이나 의존성 버전이 바뀌면 `compilerId`를 바꿉니다.
+사이트 루트에 `collect.mjs`를 만듭니다. [`collectDocuments`](./api-reference/node.ko.md#감시)는 라이브러리와 준비된 임베드를 함께 출력하므로, 실행이 실패하면 이전 두 결과가 그대로 남습니다.
 
-수집기는 문서 옵션을 `documentOptions` 객체 하나에 담아 `collectDocuments` 설정에 펼쳐 넣고, 컴파일러 안의 `cudocRemarkPlugins` 호출에도 넘깁니다. 이 객체에는 `next.config.mjs`가 `cudocRemarkPlugins`에 넘기는 옵션을 그대로 적고, 한쪽을 바꾸면 다른 쪽도 바꿔야 합니다.
+```js
+// collect.mjs
+import { collectDocuments } from "@cudoment/cudoc/node/watch"
+import config from "./cudoc.config.mjs"
+
+await collectDocuments(config)
+```
+
+**수집과 렌더링은 반드시 일치해야 합니다.** `sourceRoot`, 문법 설정, 네이티브 컴파일러 옵션, 경로를 콘텐츠 설정에 맞추고, 관련 설정이나 의존성 버전이 바뀌면 `compilerId`를 바꿉니다. 사이트와 컴파일러가 이 모듈 하나에서 `documentOptions`를 가져오므로 문법 옵션은 구조상 일치합니다.
 
 ## 6단계 — 빌드 전마다 수집 실행
 
@@ -170,16 +188,7 @@ await collectDocuments({
 
 위 명령은 Next.js 15 기준입니다. Next.js 16에서는 2단계에서 설명한 대로 `next dev --webpack`과 `next build --webpack`으로 씁니다.
 
-`cudoc check`는 `collect` 다음에 실행합니다. 수집기가 게시한 라이브러리를 읽기만 하고 수집은 하지 않으므로, 설정 파일에는 그 라이브러리의 위치와 사이트가 루트 기준 이미지를 제공하는 디렉터리만 적으면 됩니다.
-
-```js
-// cudoc.config.mjs
-export default {
-  sourceRoot: "content",
-  outDir: ".cudoc/documents",
-  check: { assetDirs: ["public"] },
-}
-```
+`cudoc check`는 `collect` 다음에 같은 설정으로 실행합니다. 수집기가 게시한 라이브러리를 읽기만 하고 수집은 하지 않습니다. `cudoc lsp`와 VS Code 확장도 이 설정을 읽고, 저장할 때마다 수집합니다.
 
 수집은 Nextra보다 먼저 돌아야 합니다. 글을 쓰는 동안 다시 수집하려면 `collectDocuments` 대신 `@cudoment/cudoc/node/watch`의 [`watchDocuments`](./api-reference/node.ko.md#감시)에 같은 옵션을 넘깁니다. 로더 규칙이 회차마다의 결과를 개발 서버가 이미 컴파일한 페이지에도 전달합니다.
 
