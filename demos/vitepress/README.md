@@ -28,7 +28,7 @@ These files differ from the starter:
 | `markdown.mjs`                    | Added from the guide. The options come from `demos/content/options.mjs`, and `syntax` adds their table notes to the guide's                                                   |
 | `cudoc.config.mjs`, `collect.mjs` | Added from the guide, with the demo's options and `routeBase` following `base`                                                                                                |
 | `docs/.vitepress/config.mjs`      | The guide's `markdown`; the demo's title, `base`, menu and sidebar; the notice's text in `themeConfig.demo`; the home page's feature cards from `demos/content/features.json` |
-| `docs/.vitepress/theme/index.js`  | Added: the default theme, the cudoc stylesheet the guide imports, and the notice above the hero and every page                                                                |
+| `docs/.vitepress/theme/`          | Added: the default theme, the cudoc stylesheet the guide imports, and the notice above the hero and every page, with its style in `style.css`                                 |
 | `docs/index.md`                   | The hero's text, its first button leading to the feature tour                                                                                                                 |
 | `docs/`                           | `api-examples.md` is gone; `markdown-examples.md` stays as the host syntax page. `docs/handbook/` is copied in by `npm run sync` and ignored by Git                           |
 | `README.md`                       | This file                                                                                                                                                                     |
