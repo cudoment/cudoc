@@ -179,6 +179,29 @@ suite("docusaurus: cudoc leaves the host's own reading alone", () => {
     expect(parsed.contentTitle).toBe("Call f(#x)")
   })
 
+  it("reads a link and inline code in a heading as Docusaurus reads them without cudoc", async () => {
+    // The heading with cudoc's markers, and the same heading as Docusaurus
+    // alone would be given it: only a marker in the heading's own text goes.
+    for (const [heading, plain] of [
+      [
+        "# [Read (#example)](https://example.com)",
+        "# [Read (#example)](https://example.com)",
+      ],
+      ["# Call `a  b` (#call)", "# Call `a  b`"],
+    ] as const) {
+      const read = (fileContent: string, parseFrontMatter: unknown) =>
+        parseMarkdownFile({
+          filePath: "docs/page.md",
+          fileContent: `${fileContent}\n\nBody.\n`,
+          parseFrontMatter,
+        })
+      const withHook = await read(heading, cudocParseFrontMatter(OPTIONS))
+      const alone = await read(plain, defaultParseFrontMatter)
+      expect(withHook.contentTitle).toBe(alone.contentTitle)
+      expect(withHook.excerpt).toBe(alone.excerpt)
+    }
+  })
+
   it("describes a page that opens with an anchored heading by its text", async () => {
     const parsed = await parseMarkdownFile({
       filePath: "docs/reference.md",

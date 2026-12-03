@@ -58,6 +58,89 @@ export type CudocParseFrontMatterOptions = Pick<
 const FENCE = /^ {0,3}(`{3,}|~{3,})/
 
 /**
+ * Where the bracket opened at `from` closes, `]` or `)`, past nested pairs,
+ * escapes and code spans; -1 when it does not.
+ */
+const closing = (text: string, from: number): number => {
+  const open = text[from]!
+  const close = open === "[" ? "]" : ")"
+  let depth = 0
+  for (let at = from; at < text.length; at++) {
+    const char = text[at]
+    if (char === "\\") at++
+    else if (char === "`") at = codeSpanEnd(text, at) - 1
+    else if (char === open) depth++
+    else if (char === close && --depth === 0) return at
+  }
+  return -1
+}
+
+/** Where the backtick run at `from` ends its code span, or the run alone. */
+const codeSpanEnd = (text: string, from: number): number => {
+  const run = text.slice(from).match(/^`+/)![0]
+  const end = text
+    .slice(from + run.length)
+    .match(new RegExp(`(?<!\`)${run}(?!\`)`))
+  return end ? from + run.length + end.index! + run.length : from + run.length
+}
+
+/**
+ * A heading's text cut into parts, each marked `true` when it is the
+ * heading's own text, where cudoc reads its markers, and `false` for a
+ * code span, a link or link reference with its destination, an autolink or
+ * raw HTML, which cudoc leaves as written.
+ */
+const headingParts = (text: string): [string, boolean][] => {
+  const parts: [string, boolean][] = []
+  let plain = ""
+  const other = (part: string) => {
+    if (plain) parts.push([plain, true])
+    plain = ""
+    parts.push([part, false])
+  }
+  for (let at = 0; at < text.length;) {
+    const char = text[at]!
+    if (char === "\\") {
+      plain += text.slice(at, at + 2)
+      at += 2
+      continue
+    }
+    if (char === "`") {
+      const end = codeSpanEnd(text, at)
+      other(text.slice(at, end))
+      at = end
+      continue
+    }
+    if (char === "<") {
+      const end = text.indexOf(">", at)
+      if (end > at) {
+        other(text.slice(at, end + 1))
+        at = end + 1
+        continue
+      }
+    }
+    const start = char === "!" && text[at + 1] === "[" ? at + 1 : at
+    if (text[start] === "[") {
+      let end = closing(text, start)
+      if (end > 0) {
+        const next = text[end + 1]
+        if (next === "(" || next === "[") {
+          const after = closing(text, end + 1)
+          if (after > 0) end = after
+        }
+        other(text.slice(at, end + 1))
+        at = end + 1
+        continue
+      }
+    }
+    plain += char
+    at++
+  }
+  if (plain) parts.push([plain, true])
+  return parts
+}
+
+/**
  * The text Docusaurus reads a page's title and description from, as the page
  * shows it: each heading without the id and badge markers cudoc takes out of
  * it, and each variable replaced by its value. Code blocks keep their headings
@@ -73,17 +156,21 @@ const metadataText = (
     isCudoc(syntax.headingAnchor) ? /\(#[^\s)]+\)/g : undefined,
     isCudoc(syntax.badge) ? /\(@[^)]*\)/g : undefined,
   ].filter((marker) => marker !== undefined)
-  // Inline code keeps its text, as cudoc reads markers in text alone.
+  // cudoc reads markers in the heading's own text alone: inline code, a
+  // link, a link reference, an autolink and raw HTML keep theirs, and their
+  // spaces, as written. A marker is marked first, and the space before it
+  // goes with it where a space, the end of an emphasis or the end of the
+  // heading follows, as the compiled title shows none there.
   const cut = (text: string) =>
-    text
-      .split(/(`+[^`]*`+)/)
-      .map((part, index) =>
-        index % 2
-          ? part
-          : markers.reduce((kept, marker) => kept.replace(marker, ""), part),
+    headingParts(text)
+      .map(([part, plain]) =>
+        plain
+          ? markers.reduce((kept, marker) => kept.replace(marker, "\0"), part)
+          : part,
       )
       .join("")
-      .replace(/[ \t]{2,}/g, " ")
+      .replace(/[ \t]*\0(?=[ \t*_~]|$)/g, "")
+      .replace(/\0/g, "")
       .trimEnd()
   const lines = content.split(/(?<=\n)/)
   let fence: string | undefined

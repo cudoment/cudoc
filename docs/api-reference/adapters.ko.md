@@ -162,6 +162,8 @@ cudocParseFrontMatter(
 
 훅은 Docusaurus의 `defaultParseFrontMatter`를 호출하고 그 머리말을 그대로 둡니다. 코드 펜스 밖 모든 제목에서 `syntax`가 읽는 `(#id)`와 `(@badge)` 표식을 잘라 내고, 본문 전체에서 `variables`의 각 항목을 값으로 바꿔 돌려줍니다. Docusaurus는 페이지를 파일 자체에서 컴파일하므로 `h1`, `contentTitle`, 목차는 바뀌지 않습니다. `syntax`나 `variables`가 잘못되면 설정을 불러올 때 오류를 던집니다.
 
+표식은 컴파일한 제목에서도 빠지는 제목 자체의 글자에서만 앞의 공백과 함께 잘라 냅니다. 인라인 코드, 대상까지 포함한 링크와 링크 참조, 자동 링크, raw HTML은 공백까지 쓴 그대로 둡니다. 그래서 `# [Read (#example)](https://example.com)`은 cudoc이 없을 때처럼 바뀌지 않고 Docusaurus에 전달됩니다.
+
 Nextra는 자체 `[#id]`를 포함한 모든 제목 ID를 slugger에 통과시키므로, ID는 이미 slug 형태일 때만 철자가 유지됩니다. `(#v1.2)`는 `id="v12"`로, `(#release-2)`는 그대로 렌더링됩니다. 이 slugger는 ID를 문서 순서대로 받으므로, Docusaurus에서처럼 앞선 제목의 글자가 이미 만든 ID를 뒤에서 명시하면 명시한 쪽이 `-1`을 받습니다. 영문 소문자, 숫자, 하이픈으로 쓴 앵커는, 같은 ID를 만들 글자의 제목보다 앞에 있으면 모든 호스트에서 같게 해석됩니다.
 
 | 호스트     | 설치 위치                                                        | 실제 수집 예제                                                               |

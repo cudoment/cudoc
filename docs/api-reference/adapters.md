@@ -162,6 +162,8 @@ cudocParseFrontMatter(
 
 The hook calls Docusaurus's `defaultParseFrontMatter` and keeps its front matter. It returns the content with the `(#id)` and `(@badge)` markers that `syntax` reads cut from each heading outside code fences, and each `variables` entry replaced throughout. Docusaurus compiles the page from the file itself, so the `h1`, `contentTitle` and table of contents stay unchanged. An invalid `syntax` or `variables` throws as the configuration loads.
 
+A marker is cut only from the heading's own text, where the compiled title drops it too, with the space before it. Inline code, a link or link reference with its destination, an autolink and raw HTML stay as written, their spaces included. So `# [Read (#example)](https://example.com)` reaches Docusaurus unchanged, as it would without cudoc.
+
 Nextra runs every heading id through its slugger, its own `[#id]` included, so there an id keeps its spelling only when it is slug-shaped already: `(#v1.2)` renders as `id="v12"`, `(#release-2)` unchanged. That slugger takes the ids in document order, so, as on Docusaurus, an explicit id that an earlier heading's text already produced is the one numbered `-1`. An anchor written in lowercase letters, digits and hyphens, on a heading that comes before any heading whose text would make the same id, resolves the same on every host.
 
 | Host       | Installation position                                                      | Real collection example                                                    |
