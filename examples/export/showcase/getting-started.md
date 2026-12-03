@@ -46,12 +46,42 @@ environment variable; the examples below read `NORTHLIGHT_KEY`.
 
 ## Make a request (#request) (@New)
 
-Send the key in the `Authorization` header and ask for a station by its code:
+Send the key in the `Authorization` header and ask for a station by its code.
+The same request is given for `curl`, a Node.js service and Python; pick the
+tab you need, and the highlighted lines are the ones that handle an error:
 
-```sh
+```sh tab="curl" group=lang
 curl -H "Authorization: Bearer $NORTHLIGHT_KEY" \
   "https://api.northlight.example/v1/weather/current?station=OSL-01"
 ```
+
+```js tab="Node.js" title="current.js" {6}
+const response = await fetch(
+  "https://(=api.host)/v1/weather/current?station=OSL-01",
+  { headers: { Authorization: `Bearer ${process.env.NORTHLIGHT_KEY}` } },
+)
+const body = await response.json()
+if (!response.ok) throw new Error(`${body.error.code}: ${body.error.message}`)
+console.log(`${body.station}: ${body.temperature} °${body.units.temperature}`)
+```
+
+```python tab="Python" title="current.py" {11-12}
+import os
+import requests
+
+response = requests.get(
+    "https://(=api.host)/v1/weather/current",
+    params={"station": "OSL-01"},
+    headers={"Authorization": f"Bearer {os.environ['NORTHLIGHT_KEY']}"},
+    timeout=5,
+)
+body = response.json()
+if not response.ok:
+    raise RuntimeError(f"{body['error']['code']}: {body['error']['message']}")
+print(body["station"], body["temperature"], body["units"]["temperature"])
+```
+
+Each of them receives the same body:
 
 ```json
 {
@@ -72,36 +102,6 @@ curl -H "Authorization: Bearer $NORTHLIGHT_KEY" \
     "precipitation": "mm"
   }
 }
-```
-
-The same request from a Node.js service, with the error envelope handled:
-
-```js
-const response = await fetch(
-  "https://api.northlight.example/v1/weather/current?station=OSL-01",
-  { headers: { Authorization: `Bearer ${process.env.NORTHLIGHT_KEY}` } },
-)
-const body = await response.json()
-if (!response.ok) throw new Error(`${body.error.code}: ${body.error.message}`)
-console.log(`${body.station}: ${body.temperature} °${body.units.temperature}`)
-```
-
-And from Python:
-
-```python
-import os
-import requests
-
-response = requests.get(
-    "https://api.northlight.example/v1/weather/current",
-    params={"station": "OSL-01"},
-    headers={"Authorization": f"Bearer {os.environ['NORTHLIGHT_KEY']}"},
-    timeout=5,
-)
-body = response.json()
-if not response.ok:
-    raise RuntimeError(f"{body['error']['code']}: {body['error']['message']}")
-print(body["station"], body["temperature"], body["units"]["temperature"])
 ```
 
 ## Read the response (#response)
@@ -130,7 +130,7 @@ receive a `304` that does not count against any window:
 
 ```http
 GET /v1/weather/current?station=OSL-01 HTTP/1.1
-Host: api.northlight.example
+Host: (=api.host)
 Authorization: Bearer nlk_live_…
 If-None-Match: "obs-OSL-01-1758520800"
 ```
@@ -139,8 +139,8 @@ If-None-Match: "obs-OSL-01-1758520800"
 
 Current conditions are cached at the edge for sixty seconds, so polling faster
 than that returns the same reading and spends your quota. The windows and the
-headers that report them are in [Rate limits](reference/limits.md#windows); the
-short version is below.
+headers that report them are in [Rate limits][rate limits]; the short version
+is below.
 
 ```cudoc-embed
 sources: [reference/limits.md#windows]

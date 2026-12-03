@@ -25,8 +25,18 @@ export default {
     callout: "cudoc",
     tableCellList: "cudoc",
     link: "cudoc",
+    tableNote: "cudoc",
   },
   calloutTypes: ["success"],
+  // One value for the API host in every sample, and the tool that built this
+  // copy, which the host demos built from the same documents name instead.
+  variables: {
+    "api.host": "api.northlight.example",
+    "site.builder": "cudoc-export",
+  },
+  // A link the overview and the guide both make, defined once. A relative
+  // address is read from the document that uses it.
+  linkReferences: { "rate limits": "reference/limits.md#windows" },
   // A long list in a narrow cell is split across two columns.
   tableColumnLayout: [
     {

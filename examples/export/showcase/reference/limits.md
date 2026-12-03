@@ -35,7 +35,7 @@ delay from one second up to thirty, and stop after five attempts. Add a random
 fraction of a second to every delay so that several clients that failed
 together do not retry together.
 
-```js
+```js title="backoff.js" {7-9}
 async function withBackoff(request, attempts = 5) {
   let delay = 1000
   for (let attempt = 1; ; attempt++) {
@@ -87,10 +87,13 @@ landscape page of its own.
 
 | Plan       | Stations | Minute window | Hour window | Forecast hours | History | Support       |
 | ---------- | -------- | ------------- | ----------- | -------------- | ------- | ------------- |
-| Community  | 3        | 60            | 600         | 24             | 7 days  | Forum         |
+| Community  | 3        | 60            | 600         | 24\*           | 7 days  | Forum         |
 | Team       | 25       | 120           | 6,000       | 48             | 90 days | Email, 2 days |
 | Business   | 250      | 600           | 60,000      | 48             | 1 year  | Email, 1 day  |
 | Enterprise | Custom   | Custom        | Custom      | 48             | Custom  | Named contact |
+
+\* Hours past the 24th come back empty on the Community plan; the request
+itself still succeeds.
 
 Stations counts the distinct stations a project's keys may read, not the number
 of keys; a project may hold up to ten keys. The minute window applies per key,

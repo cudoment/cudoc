@@ -39,19 +39,22 @@ counts against neither window, and neither does a <code>429</code> or a <code>5x
 delay from one second up to thirty, and stop after five attempts. Add a random
 fraction of a second to every delay so that several clients that failed
 together do not retry together.</p>
-<pre><code class="hljs language-js"><span class="hljs-keyword">async</span> <span class="hljs-keyword">function</span> <span class="hljs-title function_">withBackoff</span>(<span class="hljs-params">request, attempts = <span class="hljs-number">5</span></span>) {
-  <span class="hljs-keyword">let</span> delay = <span class="hljs-number">1000</span>
-  <span class="hljs-keyword">for</span> (<span class="hljs-keyword">let</span> attempt = <span class="hljs-number">1</span>; ; attempt++) {
-    <span class="hljs-keyword">const</span> response = <span class="hljs-keyword">await</span> <span class="hljs-title function_">request</span>()
-    <span class="hljs-keyword">if</span> (response.<span class="hljs-property">status</span> !== <span class="hljs-number">429</span> &#x26;&#x26; response.<span class="hljs-property">status</span> !== <span class="hljs-number">503</span>) <span class="hljs-keyword">return</span> response
-    <span class="hljs-keyword">if</span> (attempt === attempts) <span class="hljs-keyword">return</span> response
-    <span class="hljs-keyword">const</span> retryAfter = <span class="hljs-title class_">Number</span>(response.<span class="hljs-property">headers</span>.<span class="hljs-title function_">get</span>(<span class="hljs-string">"retry-after"</span>))
-    <span class="hljs-keyword">const</span> wait =
-      retryAfter > <span class="hljs-number">0</span> ? retryAfter * <span class="hljs-number">1000</span> : delay + <span class="hljs-title class_">Math</span>.<span class="hljs-title function_">random</span>() * <span class="hljs-number">1000</span>
-    <span class="hljs-keyword">await</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">Promise</span>(<span class="hljs-function">(<span class="hljs-params">resolve</span>) =></span> <span class="hljs-built_in">setTimeout</span>(resolve, wait))
-    delay = <span class="hljs-title class_">Math</span>.<span class="hljs-title function_">min</span>(delay * <span class="hljs-number">2</span>, <span class="hljs-number">30_000</span>)
-  }
-}</code></pre>
+<div class="cudoc-code">
+<div class="cudoc-code-title">backoff.js</div>
+<pre><code class="hljs language-js"><span class="line"><span class="hljs-keyword">async</span> <span class="hljs-keyword">function</span> <span class="hljs-title function_">withBackoff</span>(<span class="hljs-params">request, attempts = <span class="hljs-number">5</span></span>) {</span>
+<span class="line">  <span class="hljs-keyword">let</span> delay = <span class="hljs-number">1000</span></span>
+<span class="line">  <span class="hljs-keyword">for</span> (<span class="hljs-keyword">let</span> attempt = <span class="hljs-number">1</span>; ; attempt++) {</span>
+<span class="line">    <span class="hljs-keyword">const</span> response = <span class="hljs-keyword">await</span> <span class="hljs-title function_">request</span>()</span>
+<span class="line">    <span class="hljs-keyword">if</span> (response.<span class="hljs-property">status</span> !== <span class="hljs-number">429</span> &#x26;&#x26; response.<span class="hljs-property">status</span> !== <span class="hljs-number">503</span>) <span class="hljs-keyword">return</span> response</span>
+<span class="line">    <span class="hljs-keyword">if</span> (attempt === attempts) <span class="hljs-keyword">return</span> response</span>
+<span class="line highlighted">    <span class="hljs-keyword">const</span> retryAfter = <span class="hljs-title class_">Number</span>(response.<span class="hljs-property">headers</span>.<span class="hljs-title function_">get</span>(<span class="hljs-string">"retry-after"</span>))</span>
+<span class="line highlighted">    <span class="hljs-keyword">const</span> wait =</span>
+<span class="line highlighted">      retryAfter > <span class="hljs-number">0</span> ? retryAfter * <span class="hljs-number">1000</span> : delay + <span class="hljs-title class_">Math</span>.<span class="hljs-title function_">random</span>() * <span class="hljs-number">1000</span></span>
+<span class="line">    <span class="hljs-keyword">await</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">Promise</span>(<span class="hljs-function">(<span class="hljs-params">resolve</span>) =></span> <span class="hljs-built_in">setTimeout</span>(resolve, wait))</span>
+<span class="line">    delay = <span class="hljs-title class_">Math</span>.<span class="hljs-title function_">min</span>(delay * <span class="hljs-number">2</span>, <span class="hljs-number">30_000</span>)</span>
+<span class="line">  }</span>
+<span class="line">}</span></code></pre>
+</div>
 <h3 id="caching">Caching</h3>
 <p>Current conditions are cached at the edge for sixty seconds, so a poll faster
 than that returns the same reading and spends the minute window for nothing.
@@ -133,7 +136,7 @@ landscape page of its own.</p>
 <td>3</td>
 <td>60</td>
 <td>600</td>
-<td>24</td>
+<td>24*</td>
 <td>7 days</td>
 <td>Forum</td>
 </tr>
@@ -166,6 +169,10 @@ landscape page of its own.</p>
 </tr>
 </tbody>
 </table></div>
+<div class="cudoc-table-note">
+<p>* Hours past the 24th come back empty on the Community plan; the request
+itself still succeeds.</p>
+</div>
 <p>Stations counts the distinct stations a project's keys may read, not the number
 of keys; a project may hold up to ten keys. The minute window applies per key,
 and the hour window applies to the project as a whole, so it is shared by every

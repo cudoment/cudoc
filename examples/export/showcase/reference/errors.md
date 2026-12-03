@@ -30,21 +30,24 @@ object naming the parameter. Branch on the code, never on the message.
 
 ## All codes (#all-codes)
 
+Codes that share an HTTP status share its cell, so the table also reads as a
+list of the statuses a client has to handle.
+
 | Code                | HTTP | Meaning                                                                  | Retry               |
 | ------------------- | ---- | ------------------------------------------------------------------------ | ------------------- |
 | `parameter_missing` | 400  | A required parameter is absent.                                          | No                  |
-| `parameter_invalid` | 400  | A parameter has the wrong type or is out of range.                       | No                  |
-| `range_too_wide`    | 400  | A history range is too long for its step or starts before the retention. | No                  |
+| `parameter_invalid` | ^^   | A parameter has the wrong type or is out of range.                       | No                  |
+| `range_too_wide`    | ^^   | A history range is too long for its step or starts before the retention. | No                  |
 | `key_invalid`       | 401  | The `Authorization` header is missing or malformed.                      | No                  |
-| `key_revoked`       | 401  | The key was revoked or rotated.                                          | No                  |
+| `key_revoked`       | ^^   | The key was revoked or rotated.                                          | No                  |
 | `key_scope`         | 403  | The key's project does not cover the station.                            | No                  |
-| `plan_required`     | 403  | The endpoint or the horizon needs a higher plan.                         | No                  |
+| `plan_required`     | ^^   | The endpoint or the horizon needs a higher plan.                         | No                  |
 | `station_unknown`   | 404  | No station has that code.                                                | No                  |
 | `not_acceptable`    | 406  | `Accept` names a representation other than JSON.                         | No                  |
 | `station_retired`   | 410  | The station stopped reporting permanently.                               | No                  |
 | `rate_limited`      | 429  | The window is exhausted.                                                 | After `Retry-After` |
 | `upstream_delayed`  | 503  | The station has not reported in time.                                    | With backoff        |
-| `maintenance`       | 503  | The API is being upgraded; announced in the release notes.               | After `Retry-After` |
+| `maintenance`       | ^^   | The API is being upgraded; announced in the release notes.               | After `Retry-After` |
 
 > [!NOTE] Retrying
 > The backoff rule for `rate_limited`, `upstream_delayed` and `maintenance` is
