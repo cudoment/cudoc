@@ -111,6 +111,16 @@ for (const demo of LISTED) {
         const { source, result } = panels(nodes!)
         expect(source.length, "the Markdown panel").toBeGreaterThan(0)
         expect(result.length, "the result").toBeGreaterThan(0)
+        // The panel is the fragment's own Markdown in a code block. A host
+        // draws each line as an element of its own, which may leave no white
+        // space between lines, so white space is not compared.
+        const code = source.flatMap((node) =>
+          node.tagName === "CODE" ? [node] : node.querySelectorAll("code"),
+        )
+        expect(code.length, "a code block in the Markdown panel").toBe(1)
+        expect(code[0]!.text.replace(/\s+/g, "")).toBe(
+          feature.body.replace(/\s+/g, ""),
+        )
         const matched = feature.result.filter((selector) =>
           result.some(
             (node) =>
