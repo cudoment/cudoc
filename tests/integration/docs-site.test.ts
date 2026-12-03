@@ -394,17 +394,29 @@ describe("the host demos", () => {
       "vitepress",
       "eleventy",
     ])
-    // And the guide each host demo names in its notice.
-    const demoGuides = DEMOS.filter(isHostDemo).map((entry) => {
-      const config = fs
-        .readdirSync(path.join(ROOT, entry.dir))
-        .find(
-          (file) =>
-            /config\.(?:js|mjs|ts)$/.test(file) && !file.startsWith("cudoc."),
+    // And the guide each host demo names in its notice, in whichever of
+    // the starter's files calls `about()`.
+    const SKIP =
+      /^(?:node_modules|build|dist|_site|out|cache|\.cudoc|\.docusaurus|\.next|\.astro)$/
+    const sources = (dir: string): string[] =>
+      fs
+        .readdirSync(dir, { withFileTypes: true })
+        .flatMap((entry) =>
+          SKIP.test(entry.name)
+            ? []
+            : entry.isDirectory()
+              ? sources(path.join(dir, entry.name))
+              : /\.(?:js|mjs|ts)$/.test(entry.name)
+                ? [path.join(dir, entry.name)]
+                : [],
         )
-      return fs
-        .readFileSync(path.join(ROOT, entry.dir, config!), "utf8")
-        .match(/\bguide: ['"]([^'"]+)['"]/)?.[1]
+    const demoGuides = DEMOS.filter(isHostDemo).map((entry) => {
+      const named = sources(path.join(ROOT, entry.dir))
+        .map((file) => fs.readFileSync(file, "utf8"))
+        .filter((text) => /\babout\(\{/.test(text))
+        .map((text) => text.match(/\bguide: ['"]([^'"]+)['"]/)?.[1])
+      expect(named, entry.dir).toHaveLength(1)
+      return named[0]
     })
     expect(demoGuides).toEqual(
       DEMOS.filter(isHostDemo).map((entry) => entry.name),
