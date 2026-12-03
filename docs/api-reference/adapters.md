@@ -46,7 +46,7 @@ Each subpath of `cudoc-remark` exports one part of the adapter:
 | `cudoc-remark/table-cell-list`     | Cell-list transform and parsing helpers, re-exported from `@cudoment/cudoc/transforms/table-cell-list`                                                                                                     |
 | `cudoc-remark/table-column-layout` | Layout transform, options, table construction and splitting, re-exported from `@cudoment/cudoc/transforms/table-column-layout`                                                                             |
 | `cudoc-remark/toc`                 | `createToc`, `resolveTocOptions`, `collectHeadingToc`, `addTocExport`, TOC types/default export name                                                                                                       |
-| `cudoc-remark/embed`               | Prepared-embed splicing plugin; `restoreExpressions`                                                                                                                                                       |
+| `cudoc-remark/embed`               | Prepared-embed splicing plugin, with `localLinks`; `restoreExpressions`                                                                                                                                    |
 | `cudoc-remark/loader`              | Bundler loader tying documents to the prepared library (the default export); `libraryLoader`, `libraryFingerprint`, `stripLibraryMarker`, `LIBRARY_LOADER`, `LIBRARY_MARKER_LABEL`, `LibraryLoaderOptions` |
 | `cudoc-remark/components`          | Named `Anchor`, `Badge`, `cudocComponents` for low-level named-component output                                                                                                                            |
 
@@ -80,11 +80,23 @@ During collection, install cudoc syntax and capture, but omit the prepared-embed
 
 ## Prepared-embed splicing
 
-The `cudoc-remark/embed` plugin splices prepared embed blocks into a compiled page, and `cudoc-remark/loader` keeps the bundler aware of the library they come from. Source: [embed.ts](../../packages/cudoc-remark/src/embed.ts), [loader.ts](../../packages/cudoc-remark/src/loader.ts).
+The `cudoc-remark/embed` plugin splices prepared embed blocks into a compiled page, and `cudoc-remark/loader` keeps the bundler aware of the library they come from. Source: [embed.ts](../../packages/cudoc-remark/src/embed.ts), [local-links.ts](../../packages/cudoc-remark/src/local-links.ts), [loader.ts](../../packages/cudoc-remark/src/loader.ts).
 
-The default export of `cudoc-remark/embed` accepts `{ sourceRoot?: string, roots?: SourceRoot[], outDir?: string, sourceFromFile?: boolean }`, defaulting to `sourceRoot: "docs"` and `.cudoc/documents`. Given the same `roots` collection used, it derives the same ID: the base of the innermost root containing `file.path`, then the path under it, without the extension. The roots are resolved only when a fence is met, so a file outside every root compiles as long as it embeds nothing, and fails naming the file when it does.
+The default export of `cudoc-remark/embed` accepts `{ sourceRoot?: string, roots?: SourceRoot[], outDir?: string, sourceFromFile?: boolean, localLinks?: boolean }`, defaulting to `sourceRoot: "docs"` and `.cudoc/documents`. Given the same `roots` collection used, it derives the same ID: the base of the innermost root containing `file.path`, then the path under it, without the extension. The roots are resolved only when a fence is met, so a file outside every root compiles as long as it embeds nothing, and fails naming the file when it does.
 
 `sourceFromFile: true` compares the page with its snapshot as the file on disk reads, for a host that hands the compiler the page without its front matter, as Astro does.
+
+`localLinks: true` points local addresses at what the site serves, for a host that leaves them as written, as `@next/mdx` does. It reads the routes from `<outDir>/pages.json`, so the collected `routeBase`, `routeSuffix` and `routes` apply, and resolves the roots for every page. A missing `pages.json` and a value that is not a boolean throw. It is off by default.
+
+| Address                                       | Becomes                                                                                        |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Relative link or definition to a `.md`/`.mdx` | The route of the collected document it names, with the query and fragment as written           |
+| Relative image or image reference             | An `img` element whose `src` comes from an `import` at the top of the page, one per file       |
+| Link spliced in by an embed                   | Unchanged: the resolver already wrote a route or a fragment of the page                        |
+| Image spliced in by an embed                  | An import of the file its library path, such as `/assets/flow.png`, names under the roots      |
+| Anything else                                 | Unchanged: external and root-relative URLs, fragments, files that are missing or not collected |
+
+The page's own addresses are resolved from `file.path`, so a page outside every root still links to collected documents. An image counts when it ends in `.avif`, `.bmp`, `.gif`, `.ico`, `.jpg`, `.jpeg`, `.png`, `.svg` or `.webp` and the file exists. The element's `src` is the import itself or its `src` field, which is what Next.js gives a static image import. The element is drawn through the page's `img` component, as a Markdown image is. The loader does not watch `pages.json`, so a page compiled before a document was collected keeps that link as written until the page compiles again.
 
 The splicing itself is `expandPreparedEmbeds` from `@cudoment/cudoc/node/prepare-embeds`, the function the markdown-it adapters and `cudoc-export` use too ([prepared embeds](./node.md#prepared-embeds)). It numbers fences, validates prepared data against `file.value` without the loader's marker, and replaces each fence with the children of the prepared block from `embeds.json`, cloned and spliced into the tree where the fence was.
 

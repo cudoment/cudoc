@@ -41,7 +41,7 @@
 
 데모 사이의 차이 가운데 두 가지는 cudoc이 아니라 호스트에서 비롯됩니다.
 
-- Next.js, Eleventy, Starlight는 `.md` 파일로 거는 링크를 쓴 그대로 두므로, _Shared values_ 절의 공유 링크는 세 사이트가 제공하지 않는 `reference.md`를 가리킵니다. 이 호스트에서는 `linkReferences`를 포함해 링크에 페이지 주소를 써야 합니다.
+- Eleventy와 Starlight는 `.md` 파일로 거는 링크를 쓴 그대로 두므로, _Shared values_ 절의 공유 링크는 두 사이트가 제공하지 않는 `reference.md`를 가리킵니다. 이 호스트에서는 `linkReferences`를 포함해 링크에 페이지 주소를 써야 합니다. Next.js도 같지만, 데모처럼 임베드 플러그인의 `localLinks`를 켜면 페이지 주소로 바뀝니다. → [Next.js 7단계](./next.ko.md#7단계--md-링크와-그림을-사이트가-제공하는-주소로-바꾸기-선택)
 - 호스트마다 제목, 코드 블록, 표를 자체 테마와 앵커 방식으로 그립니다. Nextra는 코드 블록 제목을 `.mdx`에서만 유지하므로, `.md` 페이지에서는 자체 제목 표시가 없는 호스트와 같은 방식으로 보여 줍니다.
 
 ## 지원 버전

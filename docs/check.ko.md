@@ -10,7 +10,7 @@
 cudoc check --config cudoc.config.mjs
 ```
 
-빌드와 같은 코드로 해석하므로, 이 검사가 통과시킨 참조는 빌드도 해석할 수 있는 참조입니다. 다만 Next.js와 Eleventy에서 `.md` 파일로 거는 링크는 예외입니다. 검사는 그 링크를 해당 문서로 받아들이지만, 이 두 호스트는 링크를 쓴 그대로 둡니다([Next.js](./next.ko.md#nextjs에서-알아-둘-점), [Eleventy](./eleventy.ko.md#eleventy에서-알아-둘-점)).
+빌드와 같은 코드로 해석하므로, 이 검사가 통과시킨 참조는 빌드도 해석할 수 있는 참조입니다. 다만 Next.js와 Eleventy에서 `.md` 파일로 거는 링크는 예외입니다. 검사는 그 링크를 해당 문서로 받아들이지만, 이 두 호스트는 링크를 쓴 그대로 둡니다. Next.js는 임베드 플러그인의 `localLinks`를 켜면 링크를 페이지 주소로 바꿉니다([Next.js](./next.ko.md#nextjs에서-알아-둘-점), [Eleventy](./eleventy.ko.md#eleventy에서-알아-둘-점)).
 
 ## 빌드에 넣기
 

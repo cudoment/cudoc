@@ -6,7 +6,7 @@ Set up cudoc in a Next.js App Router site: the Markdown extensions first, then d
 
 **See it first:** the [Next.js demo](https://cudoment.github.io/cudoc/demos/next/portable/) is the [runnable example](../examples/next-mdx/next.config.mjs) built by Next.js 16.4.2, with links to the Markdown it was built from. → [Host demos](./README.md#host-demos)
 
-Follow the steps in order. Steps 1–4 enable the Markdown extensions; steps 5–6 add document embedding, which lets one document reuse another; step 7 is optional.
+Follow the steps in order. Steps 1–4 enable the Markdown extensions; steps 5–6 add document embedding, which lets one document reuse another; steps 7 and 8 are optional.
 
 This guide assumes an existing App Router application. Match `@next/mdx` to your Next.js version.
 
@@ -144,11 +144,49 @@ Then add the scripts to `package.json`:
 
 Collection has to run before Next.js does. While you write, run `cudoc collect --watch --config cudoc.config.mjs` beside `next dev`: it collects again on every change under `docs/`, and the loader rule from the previous step brings the result into pages the dev server has already compiled. → [Collection setup](./embedding.md#set-up-collection)
 
-The embed plugin generates no imports and no runtime component, and authors write no imports in Markdown.
+The embed plugin generates no runtime component, and authors write no imports in Markdown. Only the images of step 7 add imports, and the plugin writes them.
 
 **Match collected routes to your App Router paths.** A `guide.md` served at `/help/guide` needs `routes: { guide: "/help/guide" }`. A site with a `basePath` serves every route below it, and a Markdown link renders as a plain `<a>` that Next.js does not prefix: map `a` to `next/link` in `mdx-components.jsx`, which adds it, as the [example](../examples/next-mdx/mdx-components.jsx) does.
 
-## Step 7 — Optionally export HTML
+## Step 7 — Optionally point `.md` links and images at what the site serves
+
+`localLinks: true` on the embed plugin makes `[Limits](reference.md#limits)` and `![Flow](./assets/flow.png)` work as written. `@next/mdx` leaves both addresses alone, and the site serves neither file. With the option, `next.config.mjs` reads as follows:
+
+```js
+// next.config.mjs
+import createMDX from "@next/mdx"
+import { libraryLoader } from "cudoc-remark/loader"
+
+const withMDX = createMDX({
+  extension: /\.mdx?$/,
+  options: {
+    format: "detect",
+    remarkPlugins: [
+      ["remark-gfm"],
+      ["cudoc-remark", { host: "next", syntax: {} }],
+      [
+        "cudoc-remark/embed",
+        { sourceRoot: "docs", outDir: ".cudoc/documents", localLinks: true },
+      ],
+    ],
+  },
+})
+
+const library = libraryLoader(".cudoc/documents")
+
+export default withMDX({
+  pageExtensions: ["js", "jsx", "ts", "tsx", "md", "mdx"],
+  webpack(config) {
+    config.module.rules.push({ test: /\.mdx?$/, use: [library] })
+    return config
+  },
+  turbopack: { rules: { "*.{md,mdx}": { loaders: [library] } } },
+})
+```
+
+A relative link to a collected document takes that document's route from the library, `/reference#limits` here, with its query and fragment. A relative image becomes an import, which Turbopack and webpack both serve under `/_next/static/media/`. Links an embed brings in already carry routes, and only their images change. → [Prepared-embed splicing](./api-reference/adapters.md#prepared-embed-splicing)
+
+## Step 8 — Optionally export HTML
 
 Reuse the library you just collected to produce a shareable HTML bundle:
 
@@ -190,7 +228,7 @@ The first eight rows are the syntax extensions from steps 1–4 and the last fiv
 
 **Optional MDX table of contents.** Adding `toc: true` to the remark options exports a `toc` binding, a two-level outline, from a compiled `.mdx` module. Plain `.md` receives no ESM export. The outline is collected before the embed plugin runs, so headings an embed brings in are anchors on the page but not entries in it. → [TOC reference](./api-reference/adapters.md#remark)
 
-**Links to `.md` files stay as written.** Next.js routes pages by the files under `app/`, and `@next/mdx` leaves a link's address alone, so `[Limits](reference.md#limits)` points at a file the site does not serve. Link to the route, `/reference#limits`, in documents and in `linkReferences` alike; the links an embed draws already use the collected routes.
+**Links to `.md` files stay as written without step 7.** Next.js routes pages by the files under `app/`, and `@next/mdx` leaves a link's address alone, so `[Limits](reference.md#limits)` points at a file the site does not serve. Turn on `localLinks` (step 7), or link to the route, `/reference#limits`, in documents and in `linkReferences` alike.
 
 **A custom remark pipeline.** The generic collector matches the standard cudoc/GFM setup above. If your pipeline differs, collection and source replacement must use that same compiler. → [Compiler capture](./api-reference/adapters.md#compiler-capture)
 

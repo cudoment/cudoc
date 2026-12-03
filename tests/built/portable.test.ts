@@ -36,10 +36,12 @@ const CODE: Record<string, { title: string; highlighted?: string }> = {
  * Where each host points the shared label `[limits]`, defined as
  * `reference.md#limits`: wherever it points a link the author wrote to that
  * file. Docusaurus and VitePress rewrite it to the page, Nextra drops the
- * extension, and Next.js, Eleventy and Starlight leave it as written.
+ * extension, the Next.js example points it at the collected route with the
+ * embed plugin's `localLinks`, and Eleventy and Starlight leave it as
+ * written.
  */
 const SHARED_LINK: Record<string, string> = {
-  "next-mdx": "reference.md#limits",
+  "next-mdx": "/reference#limits",
   nextra: "reference#limits",
   docusaurus: "/docs/reference#limits",
   vitepress: "./reference.html#limits",
@@ -308,6 +310,48 @@ for (const host of BUILT_HOSTS) {
         page.querySelector('meta[name="description"]')?.getAttribute("content"),
       ).toBe("Limits")
       expect(clean(page.querySelector("title")!.text)).toMatch(/^Reference \|/)
+    })
+  })
+}
+
+/**
+ * A page of the Next.js example's own that links to two collected documents
+ * through relative `.md` paths and shows an image beside it. `@next/mdx`
+ * leaves both as written; the embed plugin's `localLinks` points the links at
+ * the collected routes and the image at an import the bundler serves, under
+ * Turbopack and webpack alike.
+ */
+{
+  const built = builtPage("next-mdx", ".next/server/app/local-links.html")
+  const suite = "html" in built ? describe : describe.skip
+  suite("next-mdx: built local links", () => {
+    if ("missing" in built)
+      it.skip(`needs a build (${built.missing})`, () => {})
+    const main = parse("html" in built ? built.html : "").querySelector("main")
+    it("links each collected document by its route", () => {
+      expect(
+        main!
+          .querySelectorAll("li a")
+          .map((link) => [clean(link.text), link.getAttribute("href")]),
+      ).toEqual([
+        ["The request limits", "/reference#limits"],
+        ["The portable document", "/portable"],
+      ])
+    })
+    it("shows the image from a file the build serves", () => {
+      const image = main!.querySelector("img")!
+      expect(image.getAttribute("alt")).toBe("The request flow")
+      const src = image.getAttribute("src")!
+      expect(src).toMatch(/^\/_next\/static\/media\/request-flow\.[^/]+\.png$/)
+      expect(
+        fs.existsSync(
+          path.join(
+            example("next-mdx"),
+            ".next/static/media",
+            path.basename(src),
+          ),
+        ),
+      ).toBe(true)
     })
   })
 }

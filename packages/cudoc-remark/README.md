@@ -23,7 +23,7 @@ const remarkPlugins = [remarkGfm, [cudoc, { host: "next", syntax: {} }]]
 
 Default settings produce component-free output in both `.md` and `.mdx`; `syntax: {}` makes the defaults explicit. Let the host detect the document format. For Next.js Turbopack, use package-name plugin strings and JSON options as shown in the guide.
 
-After collection and preparation, `cudoc-remark/embed` splices each prepared embed into the page as it compiles, so embedded components render through the host's own component mapping. `cudoc-remark/loader` keeps a recollection visible to the dev server and the build cache.
+After collection and preparation, `cudoc-remark/embed` splices each prepared embed into the page as it compiles, so embedded components render through the host's own component mapping. `cudoc-remark/loader` keeps a recollection visible to the dev server and the build cache. On `@next/mdx`, its `localLinks` option points `.md` links at the collected routes and relative images at imports the bundler serves.
 
 Each of `headingAnchor`, `badge`, `tableCellList`, `tableCellSpan`, `tableNote`, `callout`, `link`, `codeMeta` and `tabs` takes `host`, `cudoc`, `both` or `off` independently. The representative callout is `> [!NOTE] Title`. Authors do not register any cudoc components in the recommended setup. Syntax-only rendering needs no stored JSON; cross-document embedding requires document collection.
 

@@ -46,7 +46,7 @@ Markdown 파일은 항상 공통 정규화를 사용하므로 컴포넌트 전�
 | `cudoc-remark/table-cell-list`     | 셀 목록 변환과 파싱. `@cudoment/cudoc/transforms/table-cell-list`를 다시 내보냅니다                                                                                                     |
 | `cudoc-remark/table-column-layout` | 배치 변환, 옵션, 표 생성, 분할. `@cudoment/cudoc/transforms/table-column-layout`을 다시 내보냅니다                                                                                      |
 | `cudoc-remark/toc`                 | `createToc`, `resolveTocOptions`, `collectHeadingToc`, `addTocExport`, TOC 타입, 기본 export 이름                                                                                       |
-| `cudoc-remark/embed`               | 준비된 임베드 접합 플러그인, `restoreExpressions`                                                                                                                                       |
+| `cudoc-remark/embed`               | 준비된 임베드 접합 플러그인(`localLinks` 포함), `restoreExpressions`                                                                                                                    |
 | `cudoc-remark/loader`              | 문서를 준비된 라이브러리에 묶는 번들러 로더(기본 export). `libraryLoader`, `libraryFingerprint`, `stripLibraryMarker`, `LIBRARY_LOADER`, `LIBRARY_MARKER_LABEL`, `LibraryLoaderOptions` |
 | `cudoc-remark/components`          | 하위 컴포넌트 출력용 `Anchor`, `Badge`, `cudocComponents`                                                                                                                               |
 
@@ -80,11 +80,23 @@ Docusaurus는 `@site/static/img/logo.png`를 사이트 디렉터리에서 읽어
 
 ## 준비된 임베드 접합
 
-`cudoc-remark/embed` 플러그인은 준비된 임베드 블록을 컴파일하는 페이지에 접합하고, `cudoc-remark/loader`는 번들러가 그 블록이 나온 라이브러리를 알아차리게 합니다. 소스: [embed.ts](../../packages/cudoc-remark/src/embed.ts), [loader.ts](../../packages/cudoc-remark/src/loader.ts).
+`cudoc-remark/embed` 플러그인은 준비된 임베드 블록을 컴파일하는 페이지에 접합하고, `cudoc-remark/loader`는 번들러가 그 블록이 나온 라이브러리를 알아차리게 합니다. 소스: [embed.ts](../../packages/cudoc-remark/src/embed.ts), [local-links.ts](../../packages/cudoc-remark/src/local-links.ts), [loader.ts](../../packages/cudoc-remark/src/loader.ts).
 
-`cudoc-remark/embed`의 기본 export는 `{ sourceRoot?: string, roots?: SourceRoot[], outDir?: string, sourceFromFile?: boolean }`를 받으며 기본값은 `sourceRoot: "docs"`, `.cudoc/documents`입니다. 수집에 쓴 것과 같은 `roots`를 주면 같은 ID를 얻습니다. `file.path`를 담는 가장 안쪽 루트의 기준 경로 뒤에 그 아래 경로를 잇고 확장자를 뗀 값입니다. 루트는 코드 블록을 만났을 때에만 해석하므로, 어느 루트에도 속하지 않는 파일도 임베드가 없으면 그대로 컴파일되고 임베드가 있으면 파일 이름을 알리며 실패합니다.
+`cudoc-remark/embed`의 기본 export는 `{ sourceRoot?: string, roots?: SourceRoot[], outDir?: string, sourceFromFile?: boolean, localLinks?: boolean }`를 받으며 기본값은 `sourceRoot: "docs"`, `.cudoc/documents`입니다. 수집에 쓴 것과 같은 `roots`를 주면 같은 ID를 얻습니다. `file.path`를 담는 가장 안쪽 루트의 기준 경로 뒤에 그 아래 경로를 잇고 확장자를 뗀 값입니다. 루트는 코드 블록을 만났을 때에만 해석하므로, 어느 루트에도 속하지 않는 파일도 임베드가 없으면 그대로 컴파일되고 임베드가 있으면 파일 이름을 알리며 실패합니다.
 
 `sourceFromFile: true`는 Astro처럼 머리말을 뺀 페이지를 컴파일러에 넘기는 호스트를 위해, 디스크의 파일을 읽어 스냅숏과 비교합니다.
+
+`localLinks: true`는 `@next/mdx`처럼 로컬 주소를 쓴 그대로 두는 호스트를 위해, 그 주소를 사이트가 제공하는 주소로 바꿉니다. 경로는 `<outDir>/pages.json`에서 읽으므로 수집에 쓴 `routeBase`, `routeSuffix`, `routes`가 그대로 적용되며, 루트는 모든 페이지에서 해석합니다. `pages.json`이 없거나 값이 불리언이 아니면 오류를 던집니다. 기본값은 꺼짐입니다.
+
+| 주소                                 | 바뀐 결과                                                                      |
+| ------------------------------------ | ------------------------------------------------------------------------------ |
+| `.md`/`.mdx`로 거는 상대 링크나 정의 | 그 링크가 가리키는 수집된 문서의 경로. 쿼리와 프래그먼트는 쓴 그대로 둠        |
+| 상대 경로 그림이나 그림 참조         | 페이지 맨 위의 `import`에서 `src`를 읽는 `img` 요소. 파일마다 import 하나      |
+| 임베드로 들어온 링크                 | 그대로 둠. 해석기가 이미 경로나 페이지의 프래그먼트로 썼음                     |
+| 임베드로 들어온 그림                 | `/assets/flow.png` 같은 라이브러리 경로가 루트 아래에서 가리키는 파일의 import |
+| 그 밖의 주소                         | 그대로 둠. 외부 URL, 루트 기준 URL, 프래그먼트, 없거나 수집되지 않은 파일      |
+
+페이지 자신의 주소는 `file.path`에서 해석하므로, 어느 루트에도 속하지 않는 페이지도 수집된 문서로 링크합니다. 그림은 확장자가 `.avif`, `.bmp`, `.gif`, `.ico`, `.jpg`, `.jpeg`, `.png`, `.svg`, `.webp` 가운데 하나이고 파일이 있을 때만 바뀝니다. 요소의 `src`는 import 자체이거나, Next.js가 정적 그림 import로 주는 객체의 `src` 필드입니다. 요소는 Markdown 그림처럼 페이지의 `img` 컴포넌트로 그립니다. 로더는 `pages.json`을 지켜보지 않으므로, 문서를 수집하기 전에 컴파일한 페이지는 다시 컴파일될 때까지 그 링크를 쓴 그대로 둡니다.
 
 접합 자체는 `@cudoment/cudoc/node/prepare-embeds`의 `expandPreparedEmbeds`가 수행하며, markdown-it 어댑터와 `cudoc-export`도 같은 함수를 씁니다([준비된 임베드](./node.ko.md#준비된-임베드)). 블록 번호를 매기며 로더의 표식을 뗀 `file.value`로 준비 데이터의 최신 상태를 검사하고, 각 코드 블록을 `embeds.json`에서 읽은 준비 블록의 자식 노드로 바꿉니다. 복제한 노드를 코드 블록이 있던 자리에 접합합니다.
 

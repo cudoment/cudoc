@@ -10,7 +10,7 @@ The build refuses a broken link one at a time: you fix one, rebuild, and learn a
 cudoc check --config cudoc.config.mjs
 ```
 
-It resolves through the same code the build uses, so a reference the check accepts is a reference the build can resolve. One exception is a link to a `.md` file on Next.js and Eleventy, which the check accepts as the document it names while those hosts leave it as written ([Next.js](./next.md#nextjs-specifics), [Eleventy](./eleventy.md#eleventy-specifics)).
+It resolves through the same code the build uses, so a reference the check accepts is a reference the build can resolve. One exception is a link to a `.md` file on Next.js and Eleventy, which the check accepts as the document it names while those hosts leave it as written, Next.js unless the embed plugin's `localLinks` is on ([Next.js](./next.md#nextjs-specifics), [Eleventy](./eleventy.md#eleventy-specifics)).
 
 ## Add it to your build
 

@@ -41,7 +41,7 @@ A demo installs from its own lockfile, which locks the tested release the next t
 
 Two differences between the demos come from the hosts rather than from cudoc:
 
-- Next.js, Eleventy and Starlight leave a link to a `.md` file as written, so the shared link under _Shared values_ points at `reference.md`, which those sites do not serve. Give a link on those hosts the page's address, in `linkReferences` too.
+- Eleventy and Starlight leave a link to a `.md` file as written, so the shared link under _Shared values_ points at `reference.md`, which those sites do not serve. Give a link on those hosts the page's address, in `linkReferences` too. Next.js leaves it too unless the embed plugin's `localLinks` is on, as in its demo. → [Next.js step 7](./next.md#step-7--optionally-point-md-links-and-images-at-what-the-site-serves)
 - Each host draws headings, code blocks and tables with its own theme and anchor style. Nextra keeps a code block's title only in `.mdx`, so a `.md` page shows it the way the hosts without a title of their own do.
 
 ## Supported versions

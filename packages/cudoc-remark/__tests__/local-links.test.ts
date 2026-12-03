@@ -1,0 +1,195 @@
+/**
+ * `localLinks` on the embed plugin: a relative link to a collected document
+ * becomes its route, and a relative image an import, as `@next/mdx` leaves
+ * both as written. Content an embed splices in already carries the page's
+ * addresses, so only its images are found again.
+ */
+
+import fs from "node:fs"
+import os from "node:os"
+import path from "node:path"
+import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { compile } from "@mdx-js/mdx"
+import remarkGfm from "remark-gfm"
+import { buildDocuments } from "@cudoment/cudoc/node/library"
+import { prepareEmbeds } from "@cudoment/cudoc/node/prepare-embeds"
+import cudocPrepare from "../src/prepare.js"
+import embed from "../src/embed.js"
+
+let root: string
+let outDir: string
+const docs = () => path.join(root, "docs")
+
+const write = (name: string, value: string | Buffer) => {
+  const file = path.join(root, name)
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  fs.writeFileSync(file, value)
+}
+
+const START = [
+  "# Start",
+  "",
+  "[Limits](../reference/limits.md#limits)",
+  "[Query](../reference/limits.md?tab=1#limits)",
+  "[Itself](start.md)",
+  "[Home](../index.md)",
+  "[Spaced](../reference/two%20words.md)",
+  "[External](https://example.com/reference/limits.md)",
+  "[Rooted](/reference/limits.md)",
+  "[Fragment](#start)",
+  "[Missing](missing.md)",
+  "[Climbing](../../outside.md)",
+  "[Asset](../assets/flow.png)",
+  "[Shared][rules]",
+  "",
+  "[rules]: ../reference/limits.md#retry",
+  "",
+  '![Flow](../assets/flow.png "Request flow")',
+  "![Again](../assets/flow.png)",
+  "![Remote](https://example.com/flow.png)",
+  "![Gone](./gone.png)",
+  "![Logo][logo]",
+  "",
+  "[logo]: ../assets/logo.svg",
+  "",
+  "```md",
+  "[Kept](../reference/limits.md)",
+  "```",
+  "",
+].join("\n")
+
+beforeAll(async () => {
+  root = fs.realpathSync(
+    fs.mkdtempSync(path.join(os.tmpdir(), "cudoc-local-links-")),
+  )
+  outDir = path.join(root, ".cudoc/documents")
+  write("docs/guide/start.md", START)
+  write(
+    "docs/reference/limits.md",
+    "# Limits\n\n## Limits (#limits)\n\nRead [the start](../guide/start.md#start) first.\n\n![Flow](../assets/flow.png)\n\n## Retry (#retry)\n\nWait.\n",
+  )
+  write("docs/reference/two words.md", "# Two words\n")
+  write(
+    "docs/index.md",
+    "# Home\n\n```cudoc-embed\nsources: [reference/limits.md#limits]\n```\n",
+  )
+  write("docs/assets/flow.png", Buffer.from([0x89, 0x50, 0x4e, 0x47]))
+  write("docs/assets/logo.svg", "<svg xmlns='http://www.w3.org/2000/svg'/>")
+  const cwd = process.cwd()
+  process.chdir(root)
+  try {
+    await prepareEmbeds(
+      buildDocuments({
+        sourceRoot: "docs",
+        outDir,
+        host: "next",
+        routeBase: "/handbook",
+        routeSuffix: "/",
+      }),
+      outDir,
+    )
+  } finally {
+    process.chdir(cwd)
+  }
+})
+
+afterAll(() => fs.rmSync(root, { recursive: true, force: true }))
+
+const compilePage = async (
+  name: string,
+  options: Record<string, unknown> = {},
+) =>
+  String(
+    await compile(
+      {
+        value: fs.readFileSync(path.join(docs(), name), "utf8"),
+        path: path.join(docs(), name),
+      },
+      {
+        format: "md",
+        remarkPlugins: [
+          remarkGfm,
+          [cudocPrepare, { host: "next" }],
+          [embed, { sourceRoot: docs(), outDir, localLinks: true, ...options }],
+        ],
+      },
+    ),
+  )
+
+describe("localLinks", () => {
+  it("points a relative link to a collected document at its route, keeping the query and fragment", async () => {
+    const code = await compilePage("guide/start.md")
+    expect(code).toContain('href: "/handbook/reference/limits/#limits"')
+    expect(code).toContain('href: "/handbook/reference/limits/?tab=1#limits"')
+    expect(code).toContain('href: "/handbook/guide/start/"')
+    expect(code).toContain('href: "/handbook/"')
+    expect(code).toContain('href: "/handbook/reference/two%20words/"')
+    expect(code).toContain('href: "/handbook/reference/limits/#retry"')
+  })
+
+  it("leaves external, rooted, fragment, missing, climbing and non-document links as written", async () => {
+    const code = await compilePage("guide/start.md")
+    for (const href of [
+      "https://example.com/reference/limits.md",
+      "/reference/limits.md",
+      "#start",
+      "missing.md",
+      "../../outside.md",
+      "../assets/flow.png",
+    ])
+      expect(code).toContain(`href: "${href}"`)
+    // A link in a code block is text.
+    expect(code).toContain("[Kept](../reference/limits.md)")
+  })
+
+  it("imports each local image once and draws it from the import", async () => {
+    const code = await compilePage("guide/start.md")
+    expect(code).toContain('import _cudocImage0 from "../assets/flow.png"')
+    expect(code).toContain('import _cudocImage1 from "../assets/logo.svg"')
+    expect(code.match(/from "\.\.\/assets\/flow\.png"/g)).toHaveLength(1)
+    expect(code).toContain(
+      'src: typeof _cudocImage0 === "string" ? _cudocImage0 : _cudocImage0.src',
+    )
+    expect(code).toContain('title: "Request flow"')
+    expect(code).toContain('alt: "Logo"')
+    // Drawn through the page's components, as a Markdown image is.
+    expect(code).toContain("_components.img")
+    expect(code).toContain('src: "https://example.com/flow.png"')
+    expect(code).toContain('src: "./gone.png"')
+  })
+
+  it("keeps an embedded section's links and finds its image from the embedding page", async () => {
+    const code = await compilePage("index.md")
+    // The resolver wrote the link for this page already: the route the
+    // collection gave it, not rewritten a second time.
+    expect(code).toContain('href: "/handbook/guide/start/#start"')
+    expect(code).toContain('import _cudocImage0 from "./assets/flow.png"')
+    expect(code).not.toContain('"/assets/flow.png"')
+  })
+
+  it("is off by default", async () => {
+    const code = String(
+      await compile(
+        {
+          value: START,
+          path: path.join(docs(), "guide/start.md"),
+        },
+        {
+          format: "md",
+          remarkPlugins: [[embed, { sourceRoot: docs(), outDir }]],
+        },
+      ),
+    )
+    expect(code).toContain('href: "../reference/limits.md#limits"')
+    expect(code).not.toContain("_cudocImage")
+  })
+
+  it("refuses a value that is not a boolean, and a library that was never collected", async () => {
+    await expect(
+      compilePage("guide/start.md", { localLinks: "yes" }),
+    ).rejects.toThrow("localLinks must be a boolean")
+    await expect(
+      compilePage("guide/start.md", { outDir: path.join(root, "nowhere") }),
+    ).rejects.toThrow(/pages\.json does not exist/)
+  })
+})

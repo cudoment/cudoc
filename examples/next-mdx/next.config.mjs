@@ -32,7 +32,10 @@ const withMDX = createMDX({
       // the same place as the other hosts is what makes the three comparable.
       ["cudoc-remark/heading-ids", {}],
       ["@cudoment/cudoc/embed", exportOptions],
-      ["cudoc-remark/embed", { sourceRoot: "docs" }],
+      // `localLinks` points `.md` links at the collected routes and relative
+      // images at imports the bundler serves; `@next/mdx` leaves both as
+      // written.
+      ["cudoc-remark/embed", { sourceRoot: "docs", localLinks: true }],
     ],
   },
 })
