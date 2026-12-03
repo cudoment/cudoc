@@ -105,6 +105,29 @@ describe("portable Markdown", () => {
       renderDocument(compileDocument("<Unknown />", { format: "mdx" }).tree),
     ).toThrow("no portable renderer")
   })
+  it("gives Starlight's unhandled directives back as text, as Starlight does", () => {
+    const source = "A request at 12:00:30 leaves at 12:01:30.\n\n::note\n"
+    const types = (tree: unknown) => {
+      const found: string[] = []
+      const visit = (node: DocumentNode) => {
+        found.push(node.type)
+        node.children?.forEach(visit)
+      }
+      visit(tree as DocumentNode)
+      return found
+    }
+    const { tree } = compileDocument(source, { host: "starlight" })
+    expect(types(tree)).not.toContain("textDirective")
+    expect(types(tree)).not.toContain("leafDirective")
+    const html = renderDocument(tree)
+    expect(html).toContain("12:00:30 leaves at 12:01:30.")
+    expect(html).toContain("<p>::note</p>")
+    // Another directive host keeps what it parsed.
+    expect(
+      types(compileDocument(source, { host: "docusaurus" }).tree),
+    ).toContain("textDirective")
+  })
+
   it("rejects one heading that declares two different IDs", () => {
     expect(() =>
       compileDocument("## Title (#one) {#two}", {

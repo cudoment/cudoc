@@ -37,8 +37,8 @@ const CODE: Record<string, { title: string; highlighted?: string }> = {
  * `reference.md#limits`: wherever it points a link the author wrote to that
  * file. Docusaurus and VitePress rewrite it to the page, Nextra drops the
  * extension, the Next.js example points it at the collected route with the
- * embed plugin's `localLinks`, and Eleventy and Starlight leave it as
- * written.
+ * embed plugin's `localLinks`, the Starlight integration points it at the
+ * collected route, and Eleventy leaves it as written.
  */
 const SHARED_LINK: Record<string, string> = {
   "next-mdx": "/reference#limits",
@@ -46,7 +46,7 @@ const SHARED_LINK: Record<string, string> = {
   docusaurus: "/docs/reference#limits",
   vitepress: "./reference.html#limits",
   eleventy: "reference.md#limits",
-  starlight: "reference.md#limits",
+  starlight: "/reference/#limits",
   export: "reference.html#limits",
 }
 

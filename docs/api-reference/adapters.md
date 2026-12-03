@@ -182,17 +182,20 @@ The Docusaurus example uses an internal version-specific MDX processor entry poi
 | `createStarlightCompiler(options?)`              | An `AsyncDocumentCompiler` for collection. `options` is `HostPluginOptions` plus `remarkPlugins`, the site's own remark plugins in `unified()`  |
 | `promoteAnchorIds`, `HostPluginOptions` and more | Re-exported from `cudoc-remark`, as the other remark adapters do                                                                                |
 
-In `astro:config:setup` the integration requires `markdown.processor` to be `unified()` from `@astrojs/markdown-remark`; any other processor, Astro 7's default `satteri()` among them, is an error naming it. It puts three entries at the front of the processor's `remarkPlugins`, ahead of Starlight's asides whichever order the integrations are listed in:
+In `astro:config:setup` the integration requires `markdown.processor` to be `unified()` from `@astrojs/markdown-remark`; any other processor, Astro 7's default `satteri()` among them, is an error naming it. It puts four entries at the front of the processor's `remarkPlugins`, ahead of Starlight's asides whichever order the integrations are listed in:
 
 1. `cudocRemarkPlugins(options)`, the normalization with `headingIds: "generate"`. Astro slugs headings at rehype and does not record an id a page gave. cudoc therefore assigns every id first with GitHub's slugger, numbering a heading past an explicit id its text would slug to, and Astro keeps it.
 2. The embed plugin with `sourceRoot`, `outDir` and `sourceFromFile: true`, because Astro hands the processor the page without its front matter.
-3. A plugin that does nothing, whose options carry the SHA-256 of `embeds.json` and `manifest.json`. Astro clears its content store when its configuration differs from the last build's, so a recollection re-renders every page.
+3. A plugin that points a relative link or definition to a collected `.md` or `.mdx` file at that document's route in `<outDir>/pages.json`, keeping the query and fragment, where Astro leaves it as written. It rereads a changed file and changes nothing while the file is missing, so a syntax-only site needs no collection. Images stay Astro's, which serves a relative image itself.
+4. A plugin that does nothing, whose options carry the SHA-256 of `embeds.json` and `manifest.json`. Astro clears its content store when its configuration differs from the last build's, so a recollection re-renders every page.
 
 The integration also passes both files to `addWatchFile`, so the development server restarts after a recollection.
 
 The host `starlight` reads `title="…"` as a code title and Starlight's `<Tabs syncKey>` with `<TabItem label>` as tabs under host syntax. Under host callout syntax it reads `:::note`, `:::tip`, `:::caution`, `:::danger` and registered types as callouts. Its `.mdx` pages may splice components, as on the other MDX hosts.
 
-`createStarlightCompiler` imports `unified` and `parseFrontmatter` from the site's installed `@astrojs/markdown-remark`, a peer dependency. For each page it blanks the front matter to spaces with `parseFrontmatter(source, { frontmatter: "empty-with-spaces" })`, so every offset still counts from the top of the file. It then builds `unified({ remarkPlugins: [remarkDirective, ...cudoc, ...remarkPlugins, capture.remark], rehypePlugins: [capture.rehype] })`, with the directive syntax Starlight's asides are written in.
+`createStarlightCompiler` imports `unified` and `parseFrontmatter` from the site's installed `@astrojs/markdown-remark`, a peer dependency. For each page it blanks the front matter to spaces with `parseFrontmatter(source, { frontmatter: "empty-with-spaces" })`, so every offset still counts from the top of the file. It then builds `unified({ remarkPlugins: [remarkDirective, ...cudoc, ...remarkPlugins, restore, capture.remark], rehypePlugins: [capture.rehype] })`, with the directive syntax Starlight's asides are written in.
+
+`restore` turns each text or leaf directive that no plugin handled back into its source text, as Starlight's own restoration does on the site, so `12:00:30` is not collected as a `:30` directive. The standalone compiler does the same for the host `starlight`.
 
 It renders `.mdx` with that processor's `createMdxRenderer` and `.md` with its `createRenderer`, both without syntax highlighting, and returns the [capture](#compiler-capture).
 

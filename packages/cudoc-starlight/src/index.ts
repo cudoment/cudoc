@@ -8,7 +8,8 @@
  *
  * The integration puts cudoc at the front of that processor's remark plugins,
  * ahead of the asides Starlight adds, so a `:::note[Title]` the page writes
- * reaches cudoc first, and adds the embed step. Astro keeps each rendered page
+ * reaches cudoc first, and adds the embed step and one that points a link to
+ * a collected Markdown file at its page, which Astro leaves as written. Astro keeps each rendered page
  * in its content store until the page's own file changes, which a recollection
  * does not do; the library's hash rides in the plugin options, which Astro
  * compares with the last build's, so a new library clears the store. On the
@@ -32,6 +33,7 @@ import {
 } from "cudoc-remark"
 import embed from "cudoc-remark/embed"
 import type { AsyncDocumentCompiler } from "@cudoment/cudoc/node/library"
+import { documentIdOf, resolveRoots } from "@cudoment/cudoc/node/roots"
 
 export type CudocStarlightOptions = HostPluginOptions
 
@@ -109,6 +111,70 @@ const libraryStamp = (files: string[]): string => {
  */
 const libraryVersion: Plugin<[{ library: string }?]> = () => () => {}
 
+/** A URL with a scheme, `https:` or `mailto:` say, or one starting with `//`. */
+const EXTERNAL = /^(?:[a-z][a-z\d+.-]*:|\/\/)/i
+
+const decode = (value: string): string => {
+  try {
+    return decodeURIComponent(value)
+  } catch {
+    return value
+  }
+}
+
+type LinkNode = { type: string; url?: unknown; children?: LinkNode[] }
+
+/**
+ * Points a relative link to a collected `.md` or `.mdx` document at that
+ * document's route, from the library's `pages.json`, keeping the query and
+ * fragment. Astro leaves such a link as written, which names a file the site
+ * does not serve. Links an embed spliced in already carry a route or a
+ * fragment, and a site that has not collected keeps its links as written.
+ */
+const documentLinks: Plugin<[{ sourceRoot: string; outDir: string }]> = ({
+  sourceRoot,
+  outDir,
+}) => {
+  const pages = path.join(outDir, "pages.json")
+  let cached: { key: string; routes: Map<string, string> } | undefined
+  const routes = () => {
+    if (!fs.existsSync(pages)) return undefined
+    const stat = fs.statSync(pages)
+    const key = `${stat.size}:${stat.mtimeMs}`
+    if (cached?.key !== key) {
+      const { pages: listed } = JSON.parse(fs.readFileSync(pages, "utf8")) as {
+        pages: { id: string; route: string }[]
+      }
+      cached = { key, routes: new Map(listed.map((p) => [p.id, p.route])) }
+    }
+    return cached.routes
+  }
+  const roots = resolveRoots({ sourceRoot })
+  return (tree, file) => {
+    const known = routes()
+    if (!known || !file.path) return
+    const from = path.dirname(path.resolve(file.path))
+    const visit = (node: LinkNode) => {
+      if (
+        (node.type === "link" || node.type === "definition") &&
+        typeof node.url === "string" &&
+        !EXTERNAL.test(node.url)
+      ) {
+        const [, written = "", suffix = ""] = node.url.match(/^([^?#]*)(.*)$/)!
+        const target = path.resolve(from, decode(written))
+        const id =
+          written && !written.startsWith("/") && /\.mdx?$/i.test(written)
+            ? documentIdOf(roots, target)
+            : undefined
+        const route = id === undefined ? undefined : known.get(id)
+        if (route !== undefined) node.url = `${route}${suffix}`
+      }
+      node.children?.forEach(visit)
+    }
+    visit(tree as LinkNode)
+  }
+}
+
 /** The Astro integration: list it in `integrations`, beside `starlight()`. */
 export default function cudocStarlight(
   options: CudocStarlightIntegrationOptions = {},
@@ -132,15 +198,66 @@ export default function cudocStarlight(
         for (const file of files) addWatchFile(file)
         // In front of Starlight's asides and of every later integration's
         // plugins, whichever order the integrations are listed in.
+        const root = fileURLToPath(config.root)
         processor.options.remarkPlugins.unshift(
           ...plugins,
           [embed, { sourceRoot, outDir, sourceFromFile: true }],
+          [
+            documentLinks,
+            { sourceRoot: path.resolve(root, sourceRoot), outDir: library },
+          ],
           [libraryVersion, { library: libraryStamp(files) }],
         )
       },
     },
   }
 }
+
+type DirectiveNode = {
+  type: string
+  data?: unknown
+  position?: { start: { offset?: number }; end: { offset?: number } }
+  children?: DirectiveNode[]
+}
+
+/**
+ * Turns each text or leaf directive that no plugin handled back into the text
+ * it was written as, as Starlight's own restoration does on the site after
+ * every other plugin. The text is read from the page, whose offsets the
+ * blanked front matter keeps.
+ */
+const restoreDirectives: Plugin<[{ source: string }]> =
+  ({ source }) =>
+  (tree) => {
+    const visit = (node: DirectiveNode) => {
+      const children = node.children
+      if (!children) return
+      for (const [index, child] of children.entries()) {
+        const { start, end } = child.position ?? { start: {}, end: {} }
+        if (
+          (child.type === "textDirective" || child.type === "leafDirective") &&
+          child.data === undefined &&
+          start.offset !== undefined &&
+          end.offset !== undefined
+        ) {
+          const text = {
+            type: "text",
+            value: source.slice(start.offset, end.offset),
+            position: child.position,
+          }
+          children[index] =
+            child.type === "textDirective"
+              ? text
+              : {
+                  type: "paragraph",
+                  children: [text],
+                  position: child.position,
+                }
+        } else visit(child)
+      }
+    }
+    visit(tree as DirectiveNode)
+  }
 
 /**
  * The collector's compiler: a `unified()` processor like the site's, rendering
@@ -150,6 +267,8 @@ export default function cudocStarlight(
  * collector blanks it to spaces instead, so every offset still counts from the
  * top of the file. `remarkPlugins` are the site's own, if it gives
  * `unified()` any; Starlight's asides need only the directive syntax here.
+ * A text or leaf directive nothing handled goes back to its text last, as
+ * Starlight restores it, so `12:00:30` is a time rather than a `:30`.
  */
 export function createStarlightCompiler(
   options: CudocStarlightOptions & { remarkPlugins?: PluggableList } = {},
@@ -168,6 +287,7 @@ export function createStarlightCompiler(
         remarkDirective,
         ...plugins,
         ...sitePlugins,
+        [restoreDirectives, { source: content }],
         capture.remark,
       ] as Options["remarkPlugins"],
       rehypePlugins: [capture.rehype] as Options["rehypePlugins"],
