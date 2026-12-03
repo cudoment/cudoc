@@ -48,7 +48,11 @@ const workspace = (files: Record<string, string>) => {
 
 const build = (
   files: Record<string, string>,
-  options: { private?: string[]; host?: "docs" } = {},
+  options: {
+    private?: string[]
+    host?: "docs"
+    componentUrlAttributes?: Record<string, string[]>
+  } = {},
 ): Library => {
   const { docs, outDir } = workspace(files)
   return buildDocuments({ sourceRoot: docs, outDir, ...options })
@@ -522,5 +526,141 @@ describe("callouts drawn by a site's component", () => {
     expect(() => resolveCalloutElement({ name: "Box", tone: "x" })).toThrow(
       "calloutElement",
     )
+  })
+})
+
+describe("addresses a copied component holds", () => {
+  const files = {
+    "guides/setup/source.mdx": [
+      "# Source (#source)",
+      "",
+      "## Part (#part)",
+      "",
+      '<Button href="../next.md">Next</Button>',
+      "",
+      '<Figure src="./pic.png" caption="Picture" />',
+      "",
+      '<Card to="../next.md#later" id="card" />',
+      "",
+      '<Jump href="#part" />',
+      "",
+      '<Away href="https://example.com/x" />',
+      "",
+    ].join("\n"),
+    "guides/next.md": "# Next (#next)\n\n## Later (#later)\n",
+    "guides/setup/pic.png": "png",
+    "page.md":
+      "# Page (#page)\n\n```cudoc-embed\nsources: [guides/setup/source.mdx#part]\n```\n",
+  }
+  const attributes = (tree: Root) =>
+    Object.fromEntries(
+      walk(tree as unknown as DocumentNode)
+        .filter((node) => node.type.startsWith("mdxJsx"))
+        .map((node) => [
+          node.name,
+          Object.fromEntries(
+            (node.attributes as { name: string; value: unknown }[]).map(
+              (attribute) => [attribute.name, attribute.value],
+            ),
+          ),
+        ]),
+    )
+
+  it("move with the copy as a Markdown link does, by name and by option", () => {
+    const library = build(files, { componentUrlAttributes: { Card: ["to"] } })
+    const copied = attributes(
+      resolveEmbed(
+        library,
+        { sources: ["guides/setup/source.mdx#part"] },
+        { documentId: "page", prefix: "embed-1" },
+      ),
+    )
+    expect(copied).toEqual({
+      Button: { href: "/guides/next" },
+      Figure: { src: "/guides/setup/pic.png", caption: "Picture" },
+      // Named in the options; its own id stays as written.
+      Card: { to: "/guides/next#later", id: "card" },
+      Jump: { href: "#embed-1-1-part" },
+      Away: { href: "https://example.com/x" },
+    })
+    // Without the option an attribute the defaults do not name stays.
+    expect(
+      attributes(
+        resolveEmbed(
+          build(files),
+          { sources: ["guides/setup/source.mdx#part"] },
+          { documentId: "page" },
+        ),
+      ).Card,
+    ).toEqual({ to: "../next.md#later", id: "card" })
+  })
+
+  it("are prepared rebased, and checked", async () => {
+    const { docs, outDir } = workspace(files)
+    const options = { componentUrlAttributes: { Card: ["to"] } }
+    await collectDocuments({ sourceRoot: docs, outDir, ...options })
+    expect(attributes(readExpandedDocument(outDir, "page")).Button).toEqual({
+      href: "/guides/next",
+    })
+    const broken = build(
+      {
+        ...files,
+        "guides/setup/source.mdx": files["guides/setup/source.mdx"]
+          .replace('href="../next.md"', 'href="../gone.md"')
+          .replace("../next.md#later", "../next.md#nowhere"),
+      },
+      options,
+    )
+    expect(
+      checkReferences(broken, {
+        ignore: ["unportable-embed-component"],
+      }).issues.map((issue) => [issue.documentId, issue.code, issue.reference]),
+    ).toEqual([
+      ["guides/setup/source", "missing-document", "../gone.md"],
+      ["guides/setup/source", "missing-anchor", "../next.md#nowhere"],
+    ])
+    expect(() =>
+      build(files, { componentUrlAttributes: { Card: "to" } as never }),
+    ).toThrow("componentUrlAttributes")
+  })
+})
+
+describe("one section twice on a page", () => {
+  const files = {
+    "reference.md": GEO,
+    "middle.md":
+      "# Middle (#middle)\n\n## Relay (#relay)\n\n```cudoc-embed\nsources: [reference.md#geo-basics]\n```\n",
+  }
+  const page = (body: string) =>
+    codes({ ...files, "page.md": `# Page (#page)\n\n${body}` })
+  const embed = (source: string, extra = "") =>
+    "```cudoc-embed\nsources: [" + source + "]" + extra + "\n```\n\n"
+
+  it("is reported where a copy repeats an earlier copy, a nested one or the page's own", () => {
+    expect(
+      page(embed("reference.md#geo-basics") + embed("reference.md#geo-basics")),
+    ).toEqual([["duplicate-embed-section", "warning"]])
+    // Geo holds Basics, which the first copy put there.
+    expect(
+      page(embed("reference.md#geo-basics") + embed("reference.md#geo")),
+    ).toEqual([["duplicate-embed-section", "warning"]])
+    expect(
+      page(embed("middle.md#relay") + embed("reference.md#geo-basics")),
+    ).toEqual([["duplicate-embed-section", "warning"]])
+    expect(page(embed("page.md#own") + "## Own (#own)\n\nText.\n")).toEqual([
+      ["duplicate-embed-section", "warning"],
+    ])
+  })
+
+  it("is quiet for different sections, and for tables", () => {
+    expect(
+      page(embed("reference.md#geo-basics") + embed("reference.md#geo-limits")),
+    ).toEqual([])
+    expect(
+      page(
+        embed("reference.md#geo-basics") +
+          embed("reference.md#geo-basics", "\nrender: { type: table }"),
+      ),
+    ).toEqual([])
   })
 })

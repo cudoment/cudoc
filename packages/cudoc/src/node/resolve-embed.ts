@@ -8,6 +8,7 @@ import {
   type SectionSelection,
 } from "../sections.js"
 import {
+  componentUrlAttributes,
   idToken,
   nodeText,
   visibleHeadingText,
@@ -888,6 +889,13 @@ function rebase(
                       : undefined,
               ),
       )
+    // A component's own addresses written as strings, such as
+    // `<Button href="../guide/setup">`, move with the copy like a link.
+    for (const { attribute, value } of componentUrlAttributes(
+      node,
+      library.options.componentUrlAttributes,
+    ))
+      attribute.value = url(value)
     const attrs = node.data?.hProperties
     for (const key of ["href", "src", "poster", "data", "xLinkHref"])
       if (typeof attrs?.[key] === "string") attrs[key] = url(attrs[key])

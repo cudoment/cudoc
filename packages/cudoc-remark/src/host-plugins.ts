@@ -39,6 +39,7 @@ const KNOWN_KEYS = new Set<string>([
   "ignoreDiagnostics",
   "variables",
   "linkReferences",
+  "componentUrlAttributes",
   "tabElements",
   "calloutElement",
   "transforms",

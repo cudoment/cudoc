@@ -13,6 +13,8 @@ import os from "node:os"
 import path from "node:path"
 import { parse } from "node-html-parser"
 import JSZip from "jszip"
+import { Paragraph, TextRun } from "docx"
+import type { DocumentNode } from "@cudoment/cudoc/document"
 import { buildExport } from "../src/export.js"
 import { bookmarkName } from "../src/docx.js"
 import { buildSite } from "../src/index.js"
@@ -95,6 +97,65 @@ const workspace = (files: Record<string, string | Buffer> = {}) => {
 
 const read = (outDir: string, file: string) =>
   fs.readFileSync(path.join(outDir, file), "utf8")
+
+describe("a copied component", () => {
+  it("renders through the same callbacks as the page's own, in HTML and Word, its address moved", async () => {
+    const { sourceRoot, outDir, libraryDir } = workspace({
+      "parts/source.mdx":
+        '# Source\n\n## Part (#part)\n\n<Button href="../reference.md#limits">Open</Button>\n',
+      "page.md":
+        "# Page\n\n```cudoc-embed\nsources: [parts/source.mdx#part]\n```\n",
+    })
+    const seen: unknown[] = []
+    const href = (node: DocumentNode) =>
+      (node.attributes as { name: string; value: unknown }[]).find(
+        (attribute) => attribute.name === "href",
+      )?.value
+    const result = await buildExport({
+      sourceRoot,
+      outDir,
+      libraryDir,
+      formats: ["html", "docx"],
+      renderOptions: {
+        components: {
+          Button: (node) => {
+            seen.push(href(node))
+            return `<span class="button" data-to="${String(href(node))}">Open</span>`
+          },
+        },
+      },
+      docx: {
+        components: {
+          Button: (node) => [
+            new Paragraph({ children: [new TextRun(`BUTTON ${href(node)}`)] }),
+          ],
+        },
+      },
+    })
+    // The page's own component as written, the copy's rebased to the route.
+    expect(read(outDir, "parts/source.html")).toContain(
+      'data-to="../reference.md#limits"',
+    )
+    expect(read(outDir, "page.html")).toContain(
+      '<span class="button" data-to="/reference#limits">Open</span>',
+    )
+    expect(seen).toContain("/reference#limits")
+    const words = async (file: string) => {
+      const zip = await JSZip.loadAsync(
+        fs.readFileSync(path.join(outDir, file)),
+      )
+      const xml = (await zip.file("word/document.xml")?.async("string")) ?? ""
+      return [...xml.matchAll(/<w:t[^>]*>([^<]*)<\/w:t>/g)]
+        .map((match) => match[1])
+        .join(" ")
+    }
+    expect(result.files.docx).toContain("page.docx")
+    expect(await words("page.docx")).toContain("BUTTON /reference#limits")
+    expect(await words("parts/source.docx")).toContain(
+      "BUTTON ../reference.md#limits",
+    )
+  })
+})
 
 describe("print-ready HTML", () => {
   it("is written by an ordinary site build, browser or not", () => {

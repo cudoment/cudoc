@@ -147,6 +147,76 @@ export type DocumentOptions = {
    * document that uses it, as one it wrote itself would be.
    */
   linkReferences?: Record<string, string | { url: string; title?: string }>
+  /**
+   * More attributes of a site's components that hold an address, by
+   * component name, `*` for every component. `href`, `src`, `poster`,
+   * `data` and `xlink:href` always do. An embed rebases such an attribute
+   * written as a string in what it copies, as it rebases a Markdown link,
+   * and `cudoc check` checks it.
+   */
+  componentUrlAttributes?: Record<string, string[]>
+}
+
+/** The component attributes that hold an address whatever the options say. */
+export const COMPONENT_URL_ATTRIBUTES: readonly string[] = [
+  "href",
+  "src",
+  "poster",
+  "data",
+  "xlink:href",
+]
+
+/**
+ * The string-valued attributes of a component that hold an address, with
+ * the attribute objects themselves, so a caller may read or rewrite them.
+ * Empty for anything but an MDX JSX element.
+ */
+export function componentUrlAttributes(
+  node: DocumentNode,
+  options: DocumentOptions["componentUrlAttributes"] = {},
+): { name: string; value: string; attribute: { value?: unknown } }[] {
+  if (
+    (node.type !== "mdxJsxFlowElement" && node.type !== "mdxJsxTextElement") ||
+    !Array.isArray(node.attributes)
+  )
+    return []
+  const names = new Set([
+    ...COMPONENT_URL_ATTRIBUTES,
+    ...(options["*"] ?? []),
+    ...((node.name && options[node.name]) || []),
+  ])
+  return (
+    node.attributes as { type?: string; name?: string; value?: unknown }[]
+  ).flatMap((attribute) =>
+    attribute.type === "mdxJsxAttribute" &&
+    typeof attribute.name === "string" &&
+    names.has(attribute.name) &&
+    typeof attribute.value === "string" &&
+    attribute.value
+      ? [{ name: attribute.name, value: attribute.value, attribute }]
+      : [],
+  )
+}
+
+/** Validates `componentUrlAttributes`, throwing for anything but names. */
+export function resolveComponentUrlAttributes(
+  value: unknown,
+): DocumentOptions["componentUrlAttributes"] {
+  if (value === undefined) return undefined
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    Object.values(value).some(
+      (names) =>
+        !Array.isArray(names) ||
+        names.some((name) => typeof name !== "string" || !name),
+    )
+  )
+    throw new TypeError(
+      "cudoc: componentUrlAttributes must map component names, or *, to arrays of attribute names",
+    )
+  return value as DocumentOptions["componentUrlAttributes"]
 }
 export type DocumentData = {
   hName?: string
@@ -2144,6 +2214,7 @@ function normalizeContent(
       ))
   )
     throw new TypeError("cudoc: calloutTypes must contain type names")
+  resolveComponentUrlAttributes(options.componentUrlAttributes)
   const diagnostics: DocumentDiagnostic[] = []
   const types = new Set([
     "note",

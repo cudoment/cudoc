@@ -229,6 +229,7 @@ const COLLECTION_KEYS = {
   ignoreDiagnostics: true,
   variables: true,
   linkReferences: true,
+  componentUrlAttributes: true,
   sourceRoot: true,
   roots: true,
   exclude: true,

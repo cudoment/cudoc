@@ -24,6 +24,7 @@ import { isScalar, parseDocument } from "yaml"
 import { TABLE_NOTE_MARKER, VARIABLE_MARKER } from "../internal/markers.js"
 import {
   capturedImage,
+  componentUrlAttributes,
   isCommentExpression,
   isCudoc,
   resolveSyntax,
@@ -96,6 +97,7 @@ export const REFERENCE_ISSUE_CODES = [
   "excluded-embed-source",
   "embed-crosses-tabs",
   "disallowed-embed-component",
+  "duplicate-embed-section",
   "cyclic-embed",
   "unmatched-tree-order",
   "table-column-count",
@@ -1708,6 +1710,68 @@ export function checkReferences(
   }
 
   /**
+   * Each section a copy puts on the page, at any depth: every heading it
+   * copies, by its node in its own document, and a whole document by the
+   * document. The copy is read as collected, `replace` rules aside, since
+   * a rule rewrites text and leaves the section what it is. A table or a
+   * tree copies no section and adds nothing.
+   */
+  const copiedSections = (
+    spec: EmbedSpec,
+    from: string,
+    active: string[] = [],
+    out: { key: object; label: string }[] = [],
+  ): { key: object; label: string }[] => {
+    if (spec.render !== undefined && spec.render !== "section") return out
+    for (const source of spec.sources ?? []) {
+      let resolved: ReturnType<typeof resolveDocumentReference>
+      try {
+        resolved = resolveDocumentReference(library, String(source), from)
+      } catch {
+        continue
+      }
+      const { document, anchor } = resolved
+      const key = `${document.id}#${anchor ?? "*"}`
+      if (active.includes(key) || active.length >= 64) continue
+      let ranges: DocumentNode[][]
+      try {
+        ranges =
+          anchor || spec.select
+            ? embedSections(document.tree, anchor, spec.select).map((section) =>
+                sectionRange(
+                  document.tree,
+                  section.heading as unknown as DocumentNode,
+                  spec.select?.includeChildren,
+                ),
+              )
+            : [(document.tree as unknown as DocumentNode).children ?? []]
+      } catch {
+        continue
+      }
+      if (!anchor && !spec.select)
+        out.push({ key: document, label: document.id })
+      for (const nodes of ranges)
+        for (const node of nodes)
+          walkNodes(node, (inner) => {
+            if (inner.type === "heading")
+              out.push({
+                key: inner,
+                label: `${document.id}#${String(inner.data?.hProperties?.id ?? "")}`,
+              })
+            if (inner.type !== "code" || inner.lang !== "cudoc-embed") return
+            let nested: EmbedSpec
+            try {
+              nested = parseEmbedSpec(inner.value ?? "")
+            } catch {
+              return
+            }
+            copiedSections(nested, document.id, [...active, key], out)
+          })
+    }
+    return out
+  }
+
+  /**
    * The tab each heading of a document stands in, by heading node, `null`
    * for a heading outside every tab.
    */
@@ -2024,9 +2088,148 @@ export function checkReferences(
         return
       }
       const captured = capturedImage(node)
-      const isLink = node.type === "link" || node.type === "linkReference"
       const isImage = node.type === "image" || node.type === "imageReference"
-      const image = isImage || captured !== undefined
+      /**
+       * One address the node holds, checked as a link to a document or
+       * anchor when `isLink`, and as a file otherwise, an image's when
+       * `image`. `alt` is the image's text, read when `requireAlt` asks.
+       */
+      const checkAddress = (
+        url: string,
+        isLink: boolean,
+        image: boolean,
+        alt?: { text: unknown },
+      ) => {
+        // A link whose address the source never spells outside code came
+        // from a shared reference, marked by normalization or resolved by the
+        // host itself.
+        sharedLabel =
+          node.data?.cudoc?.kind === "reference"
+            ? node.data.cudoc.label
+            : node.type === "link" &&
+                sourceForms(url).every(
+                  (form) => locate(visibleSource(doc), form) === undefined,
+                )
+              ? sharedLabelOf(url)
+              : undefined
+        checkedReferences++
+        if (options.requireAlt && alt) {
+          if (typeof alt.text !== "string" || !alt.text.trim())
+            report(doc, {
+              code: "empty-alt",
+              severity: "warning",
+              message: `the image ${url} has no alternative text, so a screen reader announces nothing for it and nothing stands in when it does not load`,
+              reference: url,
+            })
+        }
+        // The site's own pages written as absolute URLs are checked as the
+        // paths they name.
+        let address = url
+        if (EXTERNAL_URL.test(url)) {
+          const own = onSiteOrigin(url, siteOrigins)
+          if (own === undefined) return // external
+          address = own
+        }
+        // Another application's path on the same host: nothing here to check.
+        if (isExternalPath(address, options.externalPaths)) return
+        if (isLink && checkDocumentLink(doc, address, url)) return
+        if (address.startsWith("#")) return // handled above as a same-document anchor
+        if (!roots) return
+        const target = resolveLocalTarget(address, doc.sourcePath, {
+          ...targetRoots,
+          roots,
+        })
+        if (target.kind === "missing") {
+          // On a case-sensitive disk a file in other case is not found at all.
+          const count = namedSegments(address.replace(/[?#].*$/, "")).length
+          const folded = localCandidates(address, doc.sourcePath, {
+            ...targetRoots,
+            roots,
+          })
+            .candidates.map((candidate) =>
+              caseCorrected(candidate.source, count, listings),
+            )
+            .find((file) => file !== undefined && isFile(file))
+          if (folded) {
+            referencedFiles.add(canonical(folded))
+            report(doc, {
+              code: "path-case-mismatch",
+              severity: "error",
+              message: `${url} names ${path.relative(process.cwd(), folded) || folded} in different letter case. It resolves on a case-insensitive disk such as macOS's and fails on a case-sensitive one, as most servers are.`,
+              reference: url,
+              suggestions: [
+                recase(authoredForm(doc.source?.text ?? "", url), folded),
+              ],
+            })
+            return
+          }
+          const written = authoredForm(doc.source?.text ?? "", url)
+          // A link to a file that is no page, such as `/file/a.csv`, is
+          // corrected to another file of its kind rather than to a document.
+          const extension = written
+            .replace(/[?#].*$/, "")
+            .match(/\.([a-z\d]+)$/i)?.[1]
+            ?.toLowerCase()
+          // A document is looked up once more without the deployment base,
+          // so one the link spelled names the document after it, and stays.
+          const base = spelledBase(
+            address.replace(/[?#].*$/, ""),
+            options.withoutBase,
+          )
+          const suggestions = image
+            ? suggestAsset(doc, written, target.relative)
+            : extension && !/^(?:mdx?|html?)$/.test(extension)
+              ? suggestAsset(doc, written, target.relative, extension)
+              : closestPaths(
+                  base
+                    ? withoutSpelled(address.replace(/[?#].*$/, ""), base)
+                    : target.relative,
+                  library.documents.map((entry) => entry.sourcePath),
+                ).map((file) =>
+                  inAuthorStyle(written, doc.sourcePath, file, { base }),
+                )
+          report(doc, {
+            code: image ? "missing-asset" : "missing-document",
+            severity: "error",
+            message: image
+              ? `no file for image ${url}; check the collection roots and assetDirs`
+              : `no document or file for ${url}`,
+            reference: url,
+            ...(suggestions.length ? { suggestions } : {}),
+          })
+          return
+        }
+        if (target.kind !== "resolved") return
+        referencedFiles.add(canonical(target.source))
+        const corrected = caseCorrected(
+          target.source,
+          namedSegments(address.replace(/[?#].*$/, "")).length,
+          listings,
+        )
+        if (corrected)
+          report(doc, {
+            code: "path-case-mismatch",
+            severity: "error",
+            message: `${url} names ${path.relative(process.cwd(), corrected) || corrected} in different letter case. It resolves on a case-insensitive disk such as macOS's and fails on a case-sensitive one, as most servers are.`,
+            reference: url,
+            suggestions: [
+              recase(authoredForm(doc.source?.text ?? "", url), corrected),
+            ],
+          })
+      }
+      // A component's own addresses written as strings, such as
+      // `<Button href="../guide/setup">`, are links and files too.
+      for (const { name, value } of componentUrlAttributes(
+        node,
+        library.options.componentUrlAttributes,
+      ))
+        checkAddress(
+          value,
+          // A resource is a file; anything else, `href` or an attribute the
+          // options name, is a link that may name a document and anchor.
+          !["src", "poster", "data"].includes(name),
+          name === "src" || name === "poster",
+        )
       const url =
         node.type === "link" || node.type === "image"
           ? node.url
@@ -2038,123 +2241,14 @@ export function checkReferences(
       // author wrote. VitePress and Eleventy add one per heading, and counting
       // them would report every generated anchor as an unstable link.
       if (node.data?.cudoc?.kind === "permalink") return
-      // A link whose address the source never spells outside code came
-      // from a shared reference, marked by normalization or resolved by the
-      // host itself.
-      sharedLabel =
-        node.data?.cudoc?.kind === "reference"
-          ? node.data.cudoc.label
-          : node.type === "link" &&
-              sourceForms(url).every(
-                (form) => locate(visibleSource(doc), form) === undefined,
-              )
-            ? sharedLabelOf(url)
-            : undefined
-      checkedReferences++
-      if (options.requireAlt && image) {
-        const alt = isImage ? node.alt : captured?.alt
-        if (typeof alt !== "string" || !alt.trim())
-          report(doc, {
-            code: "empty-alt",
-            severity: "warning",
-            message: `the image ${url} has no alternative text, so a screen reader announces nothing for it and nothing stands in when it does not load`,
-            reference: url,
-          })
-      }
-      // The site's own pages written as absolute URLs are checked as the
-      // paths they name.
-      let address = url
-      if (EXTERNAL_URL.test(url)) {
-        const own = onSiteOrigin(url, siteOrigins)
-        if (own === undefined) return // external
-        address = own
-      }
-      // Another application's path on the same host: nothing here to check.
-      if (isExternalPath(address, options.externalPaths)) return
-      if (isLink && checkDocumentLink(doc, address, url)) return
-      if (address.startsWith("#")) return // handled above as a same-document anchor
-      if (!roots) return
-      const target = resolveLocalTarget(address, doc.sourcePath, {
-        ...targetRoots,
-        roots,
-      })
-      if (target.kind === "missing") {
-        // On a case-sensitive disk a file in other case is not found at all.
-        const count = namedSegments(address.replace(/[?#].*$/, "")).length
-        const folded = localCandidates(address, doc.sourcePath, {
-          ...targetRoots,
-          roots,
-        })
-          .candidates.map((candidate) =>
-            caseCorrected(candidate.source, count, listings),
-          )
-          .find((file) => file !== undefined && isFile(file))
-        if (folded) {
-          referencedFiles.add(canonical(folded))
-          report(doc, {
-            code: "path-case-mismatch",
-            severity: "error",
-            message: `${url} names ${path.relative(process.cwd(), folded) || folded} in different letter case. It resolves on a case-insensitive disk such as macOS's and fails on a case-sensitive one, as most servers are.`,
-            reference: url,
-            suggestions: [
-              recase(authoredForm(doc.source?.text ?? "", url), folded),
-            ],
-          })
-          return
-        }
-        const written = authoredForm(doc.source?.text ?? "", url)
-        // A link to a file that is no page, such as `/file/a.csv`, is
-        // corrected to another file of its kind rather than to a document.
-        const extension = written
-          .replace(/[?#].*$/, "")
-          .match(/\.([a-z\d]+)$/i)?.[1]
-          ?.toLowerCase()
-        // A document is looked up once more without the deployment base,
-        // so one the link spelled names the document after it, and stays.
-        const base = spelledBase(
-          address.replace(/[?#].*$/, ""),
-          options.withoutBase,
-        )
-        const suggestions = image
-          ? suggestAsset(doc, written, target.relative)
-          : extension && !/^(?:mdx?|html?)$/.test(extension)
-            ? suggestAsset(doc, written, target.relative, extension)
-            : closestPaths(
-                base
-                  ? withoutSpelled(address.replace(/[?#].*$/, ""), base)
-                  : target.relative,
-                library.documents.map((entry) => entry.sourcePath),
-              ).map((file) =>
-                inAuthorStyle(written, doc.sourcePath, file, { base }),
-              )
-        report(doc, {
-          code: image ? "missing-asset" : "missing-document",
-          severity: "error",
-          message: image
-            ? `no file for image ${url}; check the collection roots and assetDirs`
-            : `no document or file for ${url}`,
-          reference: url,
-          ...(suggestions.length ? { suggestions } : {}),
-        })
-        return
-      }
-      if (target.kind !== "resolved") return
-      referencedFiles.add(canonical(target.source))
-      const corrected = caseCorrected(
-        target.source,
-        namedSegments(address.replace(/[?#].*$/, "")).length,
-        listings,
+      checkAddress(
+        url,
+        node.type === "link" || node.type === "linkReference",
+        isImage || captured !== undefined,
+        isImage || captured
+          ? { text: isImage ? node.alt : captured?.alt }
+          : undefined,
       )
-      if (corrected)
-        report(doc, {
-          code: "path-case-mismatch",
-          severity: "error",
-          message: `${url} names ${path.relative(process.cwd(), corrected) || corrected} in different letter case. It resolves on a case-insensitive disk such as macOS's and fails on a case-sensitive one, as most servers are.`,
-          reference: url,
-          suggestions: [
-            recase(authoredForm(doc.source?.text ?? "", url), corrected),
-          ],
-        })
     })
     sharedLabel = undefined
 
@@ -2208,6 +2302,11 @@ export function checkReferences(
       : []
     const sourceLines = sourceText.split(/\r?\n/)
     let blockNumber = 0
+    // The sections on the page: its own headings, then each copy's.
+    const onPage = new Set<object>()
+    walkNodes(doc.tree as unknown as DocumentNode, (node) => {
+      if (node.type === "heading") onPage.add(node)
+    })
     walkNodes(doc.tree as unknown as DocumentNode, (node) => {
       if (node.type !== "code" || node.lang !== "cudoc-embed") return
       const fence = fences[blockNumber++]
@@ -2253,6 +2352,23 @@ export function checkReferences(
       const fencePosition = fence && {
         start: { line: fence.line, column: fence.column },
         end: { line: fence.line, column: fence.column },
+      }
+      // What this copy puts on the page that the page already holds, its
+      // own sections and the copies before it alike.
+      if (!cycle) {
+        const repeated = new Set<string>()
+        for (const { key, label } of copiedSections(spec, doc.id)) {
+          if (onPage.has(key)) repeated.add(label)
+          onPage.add(key)
+        }
+        if (repeated.size)
+          report(doc, {
+            code: "duplicate-embed-section",
+            severity: "warning",
+            message: `embed block ${blockNumber} puts ${[...repeated].join(", ")} on a page that already holds ${repeated.size === 1 ? "it" : "them"}. A copy renames its heading ids, but not the ids its components carry, so the page would repeat them. Embed each section once.`,
+            reference: `embed block ${blockNumber}`,
+            position: fencePosition,
+          })
       }
       const copying = spec.render === undefined || spec.render === "section"
       // The tabs the copied headings stand in, `null` for none, and whether
@@ -2617,6 +2733,40 @@ export function checkReferences(
     documentCount: library.documents.length,
     checkedReferences,
   }
+}
+
+/**
+ * The nodes of the section `heading` starts, in the tree it stands in: up to
+ * the next heading as deep or shallower, or with `includeChildren: false` up
+ * to the next heading at all.
+ */
+const sectionRange = (
+  tree: Root,
+  heading: DocumentNode,
+  includeChildren?: boolean,
+): DocumentNode[] => {
+  let range: DocumentNode[] = [heading]
+  const find = (parent: DocumentNode) => {
+    const children = parent.children ?? []
+    const index = children.indexOf(heading)
+    if (index >= 0) {
+      let end = index + 1
+      while (
+        end < children.length &&
+        !(
+          children[end]!.type === "heading" &&
+          (includeChildren === false ||
+            (children[end]!.depth ?? 0) <= (heading.depth ?? 0))
+        )
+      )
+        end++
+      range = children.slice(index, end)
+      return true
+    }
+    return children.some(find)
+  }
+  find(tree as unknown as DocumentNode)
+  return range
 }
 
 /** Why a published page should not hold a private document's content. */

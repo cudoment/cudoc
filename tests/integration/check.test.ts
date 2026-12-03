@@ -221,6 +221,17 @@ const CASES: Case[] = [
     },
   },
   {
+    code: "duplicate-embed-section",
+    severity: "warning",
+    // The second copy puts Limits on the page again.
+    markdown:
+      "# A (#a)\n\n```cudoc-embed\nsources: [reference.md#limits]\n```\n\n```cudoc-embed\nsources: [reference.md#limits]\n```\n",
+    also: (result) => {
+      expect(result.issues[0]!.reference).toBe("embed block 2")
+      expect(result.issues[0]!.message).toContain("reference#limits")
+    },
+  },
+  {
     code: "cyclic-embed",
     // The document embeds itself whole, so the copy holds the block again.
     markdown: "# A (#a)\n\n```cudoc-embed\nsources: [subject.md]\n```\n",
@@ -772,6 +783,7 @@ describe("diagnostic coverage", () => {
       "excluded-embed-source": true,
       "embed-crosses-tabs": true,
       "disallowed-embed-component": true,
+      "duplicate-embed-section": true,
       "cyclic-embed": true,
       "unmatched-tree-order": true,
       "table-column-count": true,

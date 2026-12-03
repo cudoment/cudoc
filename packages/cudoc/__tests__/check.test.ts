@@ -1081,14 +1081,18 @@ describe("embeds that copy themselves", () => {
     expect(result.issues[0]!.position?.start.line).toBe(3)
   })
 
-  it("stays quiet when the embed back sits outside the copied section", () => {
+  it("reports no cycle when the embed back sits outside the copied section", () => {
     const result = check({
       "a.md": "# A\n\n```cudoc-embed\nsources: [b.md#one]\n```\n",
       "b.md":
         "# B\n\n## One (#one)\n\nBody.\n\n## Two (#two)\n\n```cudoc-embed\nsources: [a.md]\n```\n",
     })
 
-    expect(result.issues).toEqual([])
+    // The build finishes. b's page does show One twice, its own and the one
+    // a's copy carries back, which is a warning of its own.
+    expect(codes(result)).toEqual(["duplicate-embed-section"])
+    expect(result.issues[0]!.documentId).toBe("b")
+    expect(result.issues[0]!.message).toContain("b#one")
   })
 
   it("follows the copy a replace rule leaves, not the section as collected", () => {

@@ -67,6 +67,7 @@ export type CudocRemarkOptions = Pick<
   | "ignoreDiagnostics"
   | "variables"
   | "linkReferences"
+  | "componentUrlAttributes"
 > & {
   /**
    * The site's own components to draw tabs with, on an MDX host; `false`
@@ -126,6 +127,7 @@ const KNOWN_KEYS = new Set([
   "ignoreDiagnostics",
   "variables",
   "linkReferences",
+  "componentUrlAttributes",
   "tabElements",
   "calloutElement",
   "transforms",

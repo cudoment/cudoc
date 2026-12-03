@@ -23,7 +23,9 @@ import cudocEmbed from "cudoc-remark/embed"
 import { collectDocuments } from "@cudoment/cudoc/node/watch"
 import { checkReferences } from "@cudoment/cudoc/node/check"
 import type { Library } from "@cudoment/cudoc/node/library"
-import { HOST_CASES, SYNTAX } from "./hosts.js"
+import { readExpandedDocument } from "@cudoment/cudoc/node/prepare-embeds"
+import type { DocumentNode } from "@cudoment/cudoc/document"
+import { HOST_CASES, OPTIONS as HOST_OPTIONS, SYNTAX } from "./hosts.js"
 
 const SOURCE = [
   "# Source (#source)",
@@ -203,3 +205,68 @@ describe("docs profile: a copied section renders as its original", () => {
     ).toEqual([["copy", "source.mdx#chart"]])
   })
 })
+
+/** Each MDX host's own compiler, for what a copied component's addresses become. */
+for (const host of HOST_CASES.filter((entry) => entry.format === "mdx")) {
+  const suite = host.compiler ? describe : describe.skip
+  suite(`${host.name}: a copied component's addresses`, () => {
+    let workspace: string
+    let outDir: string
+
+    beforeAll(async () => {
+      workspace = fs.mkdtempSync(path.join(os.tmpdir(), "cudoc-embed-urls-"))
+      const docs = path.join(workspace, "docs")
+      outDir = path.join(workspace, "library")
+      const files: Record<string, string> = {
+        "guides/setup/source.mdx": [
+          "# Source (#source)",
+          "",
+          "## Part (#part)",
+          "",
+          '<Button href="../next.md">Next</Button>',
+          "",
+          '<Figure src="./pic.png" caption="Picture" />',
+          "",
+        ].join("\n"),
+        "guides/next.md": "# Next (#next)\n",
+        "page.md":
+          "# Page (#page)\n\n```cudoc-embed\nsources: [guides/setup/source.mdx#part]\n```\n",
+        "guides/setup/pic.png": "png",
+      }
+      for (const [name, content] of Object.entries(files)) {
+        fs.mkdirSync(path.dirname(path.join(docs, name)), { recursive: true })
+        fs.writeFileSync(path.join(docs, name), content)
+      }
+      const compile = await host.compiler!()
+      await collectDocuments({
+        ...HOST_OPTIONS,
+        host: host.host,
+        sourceRoot: docs,
+        outDir,
+        compilerId: `${host.name}-urls`,
+        async compiler(text, context) {
+          return compile(text, context)
+        },
+      })
+    }, 120_000)
+
+    afterAll(() => fs.rmSync(workspace, { recursive: true, force: true }))
+
+    it("moves them with the copy, in the prepared block", () => {
+      const attributes = new Map<string, unknown>()
+      const walk = (node: DocumentNode) => {
+        if (node.type.startsWith("mdxJsx"))
+          for (const attribute of node.attributes as {
+            name: string
+            value: unknown
+          }[])
+            attributes.set(`${node.name}.${attribute.name}`, attribute.value)
+        node.children?.forEach(walk)
+      }
+      walk(readExpandedDocument(outDir, "page") as unknown as DocumentNode)
+      expect(attributes.get("Button.href")).toBe("/guides/next")
+      expect(attributes.get("Figure.src")).toBe("/guides/setup/pic.png")
+      expect(attributes.get("Figure.caption")).toBe("Picture")
+    })
+  })
+}
