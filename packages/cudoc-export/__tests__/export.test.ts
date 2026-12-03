@@ -897,7 +897,7 @@ describe("a local target outside every root", () => {
   it("keeps a link's text and an image's alternative text by default, and reports each once", async () => {
     const site = workspace({
       "guide.md":
-        "# Guide\n\n[Outside page](../outside.md) and [again](../outside.md).\n\n![Request flow](missing.png)\n\n[Glossary](g)\n",
+        '# Guide\n\n[Outside page](../outside.md) and [again](../outside.md).\n\n![Request flow](missing.png)\n\n<img src="missing-html.png" alt="HTML fallback">\n\nInline <img src="inline.png" alt="Inline fallback"> image.\n\n[Glossary](g)\n',
     })
     const result = await buildExport({
       ...site,
@@ -923,6 +923,10 @@ describe("a local target outside every root", () => {
       )
       const xml = (await zip.file("word/document.xml")?.async("string")) ?? ""
       expect(xml, file).toContain("Outside page")
+      // A missing image keeps its alternative text in Word as on the page,
+      // written in Markdown or as raw HTML alike.
+      for (const alt of ["Request flow", "HTML fallback", "Inline fallback"])
+        expect(xml, `${file} ${alt}`).toContain(alt)
       expect(
         (await zip.file("word/_rels/document.xml.rels")?.async("string")) ?? "",
         file,
@@ -933,7 +937,18 @@ describe("a local target outside every root", () => {
         .filter((d) => d.code === "missing-target")
         .map((d) => `${d.document} ${"url" in d ? d.url : ""}`)
         .sort(),
-    ).toEqual(["guide ../outside.md", "guide g", "guide missing.png"])
+    ).toEqual([
+      "guide ../outside.md",
+      "guide g",
+      "guide inline.png",
+      "guide missing-html.png",
+      "guide missing.png",
+    ])
+    expect(
+      result.diagnostics.filter(
+        (d) => d.code === "dropped-html" && d.message.includes("fallback"),
+      ),
+    ).toEqual([])
   })
 
   it("accepts only warn or error for missingTargets", () => {

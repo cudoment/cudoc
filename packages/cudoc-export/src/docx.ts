@@ -343,6 +343,35 @@ const componentRuns = (
 
 const htmlMessage = (value: string) => `${value.slice(0, 60)}`
 
+/**
+ * A raw HTML node that is one `<img>` whose local file is missing, drawn as
+ * a Markdown image with that file missing is: its alternative text, under
+ * `missingTargets: "warn"`. Any other raw HTML, an image found included,
+ * has no Word rendering, so `undefined`.
+ */
+function missingHtmlImage(
+  node: DocumentNode,
+  context: Context,
+): ParagraphChild[] | undefined {
+  const value = (node.value ?? "").trim()
+  if (!/^<img\b[^<]*>$/i.test(value)) return undefined
+  const elements = fromHtml(value, { fragment: true }).children.filter(
+    (child) => child.type !== "text" || child.value.trim(),
+  )
+  const image = elements[0]
+  if (elements.length !== 1 || image?.type !== "element") return undefined
+  const src = image.properties.src
+  if (typeof src !== "string" || !src || /^(?:[a-z][\w+.-]*:|\/\/)/i.test(src))
+    return undefined
+  const file = context.document.resolveImage?.(src) ?? null
+  if (file && fs.existsSync(file)) return undefined
+  const alt = image.properties.alt
+  return imageRun(
+    { type: "image", url: src, alt: typeof alt === "string" ? alt : "" },
+    context,
+  )
+}
+
 /* ---------- inline ---------- */
 
 const PHRASING = new Set([
@@ -457,6 +486,8 @@ function inline(node: DocumentNode, context: Context): ParagraphChild[] {
         )
         return [new TextRun({ text: node.value ?? "", style: "CudocCode" })]
       }
+      const missing = missingHtmlImage(node, context)
+      if (missing) return missing
       context.warn(
         "dropped-html",
         `raw HTML has no Word rendering and was dropped: ${htmlMessage(node.value ?? "")}`,
@@ -1483,6 +1514,11 @@ function block(
           { type: "code", lang: "html", value: node.value ?? "" },
           context,
         )
+      }
+      {
+        const missing = missingHtmlImage(node, context)
+        if (missing)
+          return missing.length ? [emit(context, { style }, missing)] : []
       }
       context.warn(
         "dropped-html",

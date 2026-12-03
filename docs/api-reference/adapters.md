@@ -994,7 +994,7 @@ Invalid link modes/URLs, empty inputs, navigation entries naming no document or 
 
 A local rendering resource that is not found inside any root or `assetDirs` root is a missing target under every policy. A hyperlink there is one only under `relative`, which would copy it, while `host` resolves it against the deployment and `none` removes it. Nothing is ever copied from outside those roots.
 
-Under the default `missingTargets: "warn"`, a missing link keeps its text and a missing image its alternative text, in the site, the print HTML, the PDF and Word alike. Each is reported once per document as `{ code: "missing-target", document, url, message }` in `diagnostics`, which the CLI prints on standard error. `missingTargets: "error"` (CLI `--missing-targets error`) stops the build at the first one instead, naming the URL and the document.
+Under the default `missingTargets: "warn"`, a missing link keeps its text and a missing image its alternative text, in the site, the print HTML, the PDF and Word alike. In Word that holds for a raw HTML `<img>` too, though Word drops other raw HTML as `dropped-html`. Each is reported once per document as `{ code: "missing-target", document, url, message }` in `diagnostics`, which the CLI prints on standard error. `missingTargets: "error"` (CLI `--missing-targets error`) stops the build at the first one instead, naming the URL and the document.
 
 A link from an exported document to a private one is an error naming both under `relative`, because the page is not in the output and copying its source would publish it. Under `host` it points at the deployment, which serves the page, in every output, the bound volume included. `none` removes it like any other link.
 

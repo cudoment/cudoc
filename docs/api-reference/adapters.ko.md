@@ -994,7 +994,7 @@ Markdown 보고서는 사실만 적고 지시문을 담지 않습니다. 저자�
 
 어느 루트와 `assetDirs` 루트에서도 찾지 못한 로컬 렌더링 자원은 모든 정책에서 누락 대상입니다. 같은 위치를 가리키는 하이퍼링크는 그 파일을 복사하는 `relative`에서만 누락 대상이고, `host`에서는 배포 주소를 기준으로 해석하며, `none`에서는 제거합니다. 해당 루트 밖에서는 어떤 파일도 복사하지 않습니다.
 
-기본값 `missingTargets: "warn"`에서는 누락된 링크가 글자를, 누락된 그림이 대체 텍스트를 사이트, 인쇄 HTML, PDF, Word에 똑같이 남깁니다. 각 누락은 문서마다 한 번 `diagnostics`에 `{ code: "missing-target", document, url, message }`로 보고하며, CLI는 이를 표준 오류에 출력합니다. `missingTargets: "error"`(CLI `--missing-targets error`)는 대신 첫 누락에서 URL과 문서를 알리며 빌드를 멈춥니다.
+기본값 `missingTargets: "warn"`에서는 누락된 링크가 글자를, 누락된 그림이 대체 텍스트를 사이트, 인쇄 HTML, PDF, Word에 똑같이 남깁니다. Word는 그 밖의 raw HTML을 `dropped-html`로 버리지만, raw HTML `<img>`의 대체 텍스트는 남깁니다. 각 누락은 문서마다 한 번 `diagnostics`에 `{ code: "missing-target", document, url, message }`로 보고하며, CLI는 이를 표준 오류에 출력합니다. `missingTargets: "error"`(CLI `--missing-targets error`)는 대신 첫 누락에서 URL과 문서를 알리며 빌드를 멈춥니다.
 
 내보내는 문서가 비공개 문서로 링크하면 `relative`에서는 두 문서를 알리는 오류입니다. 그 페이지가 출력에 없고 원문을 복사하면 공개되어 버리기 때문입니다. `host`에서는 묶은 파일을 포함한 모든 출력에서 그 페이지를 서비스하는 배포 주소를 가리키고, `none`에서는 다른 링크처럼 제거합니다.
 

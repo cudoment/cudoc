@@ -232,6 +232,7 @@ What each part of a document becomes in Word, and what is dropped:
 | A task item                                                | Leads with ☑ or ☐                                                                                                                            |
 | A table written in HTML in an MDX document                 | Keeps its row and column spans                                                                                                               |
 | A `<br>` in a table cell                                   | Becomes a line break, in `.md` and MDX alike                                                                                                 |
+| A raw HTML `<img>` whose file is missing                   | Keeps its alternative text, as a Markdown image with a missing file does                                                                     |
 | Other raw HTML in a `.md` document, an HTML table included | Is dropped and reported as `dropped-html`                                                                                                    |
 | `<details>`                                                | Ships expanded                                                                                                                               |
 | A tree embed                                               | Becomes a nested list down to its `print` level                                                                                              |
