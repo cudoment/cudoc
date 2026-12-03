@@ -17,6 +17,7 @@ The shared content lives in `content/`, and every other folder is one demo:
 | `content/sync.mjs`      | Copies the handbook from `examples/export/showcase/` (English, no drafts) and writes the tour into a demo's content folder                  |
 | `content/features.json` | The three feature cards on every demo's home page                                                                                           |
 | `docusaurus/`           | The Docusaurus demo, from `create-docusaurus` 3.10.2 classic                                                                                |
+| `starlight/`            | The Starlight demo, from `create-astro` 5.3.3 `starlight` on Astro 7.4.14                                                                   |
 
 The handbook stays in `examples/export/showcase/`, so the export showcase and every demo read one copy, and the PDF and Word files the demos link are that handbook. `sync.mjs` replaces only the files it writes, so a page the demo keeps beside them, such as its host syntax page, stays. The copies are ignored by Git.
 

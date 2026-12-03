@@ -10,6 +10,8 @@ Starlight joins the hosts, and the export takes an existing Markdown folder as i
 
 - `cudoc-starlight`, a new package, sets up cudoc in a Starlight site on Astro 7 through Astro's `unified()` processor: the syntax extensions, embedding, reference checking and export, with Starlight's asides and code frames kept. A recollection re-renders every page, and the development server restarts. → [Starlight](./starlight.md)
 - The host `starlight` reads Starlight's asides, code titles and tabs as cudoc's under host syntax. → [Starlight adapter](./api-reference/adapters.md#starlight)
+- On Starlight, a relative link to a collected `.md` or `.mdx` file opens that page, and a text directive nothing handles, such as the `:30` of `12:00:30`, stays text in the collected tree as it does on the site. → [Starlight](./starlight.md#starlight-specifics)
+- The Starlight demo is the official Starlight starter set up as its guide says, with the handbook and the feature tour; its old address leads to the tour. → [Host demos](./README.md#host-demos)
 
 - The cudoc extension for VS Code, `cudoment.cudoc`, runs `cudoc lsp` from the `@cudoment/cudoc` your project installs, one server per workspace folder with `cudoc.config.mjs` (`cudoc.configPath`). It starts only in a trusted workspace and when the configuration names a `compiler`, shows the check's diagnostics and quick fixes, and opens a document's translation beside it. → [In VS Code](./check.md#in-vs-code)
 - `cudoc lsp` also checks again when a file changes on disk, as a checkout changes it, in an editor that watches files for it.

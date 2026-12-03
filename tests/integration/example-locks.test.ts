@@ -62,6 +62,10 @@ const examples = [...locked("examples"), ...locked("demos")]
  */
 const DEMO_HOSTS: Record<string, { example: string; host: string[] }> = {
   docusaurus: { example: "docusaurus", host: ["@docusaurus/core"] },
+  starlight: {
+    example: "starlight",
+    host: ["@astrojs/starlight", "astro", "@astrojs/markdown-remark"],
+  },
   // TODO(demos): a row for each host demo added under demos/.
 }
 

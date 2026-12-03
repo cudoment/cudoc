@@ -1,0 +1,6 @@
+/* Starlight draws a line under each table row only. A cell merged across
+   rows also takes a line at each side, so where it ends shows. */
+.sl-markdown-content td[rowspan] {
+  border-inline: 1px solid var(--sl-color-gray-5);
+  padding-inline: 1rem;
+}

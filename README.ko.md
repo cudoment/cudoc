@@ -113,7 +113,7 @@ cudoc이 해석해 놓은 결과는 실제 내용이므로, 어느 도착지든 
 | **Nextra**             | [Nextra 설정 →](./docs/nextra.ko.md)                  | [Nextra가 빌드한 데모](https://cudoment.github.io/cudoc/demos/nextra/portable)            | `@cudoment/cudoc cudoc-remark cudoc-nextra`     |
 | **VitePress**          | [VitePress 설정 →](./docs/vitepress.ko.md)            | [VitePress가 빌드한 데모](https://cudoment.github.io/cudoc/demos/vitepress/portable.html) | `@cudoment/cudoc cudoc-vitepress`               |
 | **Eleventy**           | [Eleventy 설정 →](./docs/eleventy.ko.md)              | [Eleventy가 빌드한 데모](https://cudoment.github.io/cudoc/demos/eleventy/portable/)       | `@cudoment/cudoc cudoc-eleventy`                |
-| **Starlight**          | [Starlight 설정 →](./docs/starlight.ko.md)            | [Starlight가 빌드한 데모](https://cudoment.github.io/cudoc/demos/starlight/portable/)     | `@cudoment/cudoc cudoc-starlight`               |
+| **Starlight**          | [Starlight 설정 →](./docs/starlight.ko.md)            | [Starlight가 빌드한 데모](https://cudoment.github.io/cudoc/demos/starlight/)              | `@cudoment/cudoc cudoc-starlight`               |
 | **아직 생성기가 없음** | [내보내기 시작하기 →](./docs/export-quickstart.ko.md) | [사이트로 본 이 README](https://cudoment.github.io/cudoc/index.ko.html)                   | `@cudoment/cudoc cudoc-export`                  |
 
 호스트별 데모는 각 호스트가 cudoc으로 빌드한 사이트이며, 데모마다 무엇을 보여 주는지는 [호스트별 데모](./docs/README.ko.md#호스트별-데모)에 있습니다. 아직 생성기가 없다면 마지막 줄이 빈 디렉터리에서 시작하는 길입니다. 명령 두 번과 문서 두 개면 사이트 하나가 나옵니다. → [내보내기 시작하기](./docs/export-quickstart.ko.md)

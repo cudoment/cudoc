@@ -24,7 +24,7 @@ A syntax-only setup ends at host configuration. Document embedding needs collect
 
 ## Host demos
 
-Each demo is a site its host built with cudoc, published as the host built it. The Docusaurus demo is the host's official starter set up as its guide says. It shows the Northlight handbook and a feature tour that gives each feature's Markdown above its result.
+Each demo is a site its host built with cudoc, published as the host built it. The Docusaurus and Starlight demos are each host's official starter set up as its guide says. Each shows the Northlight handbook and a feature tour that gives each feature's Markdown above its result.
 
 The other demos render the same two Markdown files. [`portable.md`](../examples/fixtures/portable.md) uses the syntax extensions and embeds three views of [`reference.md`](../examples/fixtures/reference.md): a summary of its headings, one section reworded, and an outline. Open such a demo beside the two files to compare what an author writes with what the host draws.
 
@@ -35,13 +35,13 @@ The other demos render the same two Markdown files. [`portable.md`](../examples/
 | Nextra 4.6.0      | [Portable documents](https://cudoment.github.io/cudoc/demos/nextra/portable)         | [Nextra](./nextra.md)         | [`examples/nextra`](../examples/nextra/next.config.mjs)                  |
 | VitePress 1.6.4   | [Portable documents](https://cudoment.github.io/cudoc/demos/vitepress/portable.html) | [VitePress](./vitepress.md)   | [`examples/vitepress`](../examples/vitepress/docs/.vitepress/config.mjs) |
 | Eleventy 3.1.7    | [Portable documents](https://cudoment.github.io/cudoc/demos/eleventy/portable/)      | [Eleventy](./eleventy.md)     | [`examples/eleventy`](../examples/eleventy/eleventy.config.mjs)          |
-| Starlight 0.43.2  | [Portable documents](https://cudoment.github.io/cudoc/demos/starlight/portable/)     | [Starlight](./starlight.md)   | [`examples/starlight`](../examples/starlight/astro.config.mjs)           |
+| Starlight 0.43.2  | [Handbook and feature tour](https://cudoment.github.io/cudoc/demos/starlight/)       | [Starlight](./starlight.md)   | [`demos/starlight`](../demos/starlight/astro.config.mjs)                 |
 
 A demo installs from its own lockfile, which locks the tested release the next table names. Its navigation links to its guide and its source, and on the demos built from an example, to the two Markdown files. The demos deploy with this documentation site when a release completes. The site itself is not a host demo: `cudoc-export` built it from the README and `docs/` with no site generator, and [Export](./export.md#complete-examples) shows the other pages it makes.
 
 Two differences between the demos come from the hosts rather than from cudoc:
 
-- Eleventy and Starlight leave a link to a `.md` file as written, so the shared link under _Shared values_ points at `reference.md`, which those sites do not serve. Give a link on those hosts the page's address, in `linkReferences` too. Next.js leaves it too unless the embed plugin's `localLinks` is on, as in its demo. → [Next.js step 7](./next.md#step-7--optionally-point-md-links-and-images-at-what-the-site-serves)
+- Eleventy leaves a link to a `.md` file as written, so the shared link under _Shared values_ points at `reference.md`, which that site does not serve. Give a link on that host the page's address, in `linkReferences` too. Next.js leaves it too unless the embed plugin's `localLinks` is on, as in its demo. → [Next.js step 7](./next.md#step-7--optionally-point-md-links-and-images-at-what-the-site-serves)
 - Each host draws headings, code blocks and tables with its own theme and anchor style. Nextra keeps a code block's title only in `.mdx`, so a `.md` page shows it the way the hosts without a title of their own do.
 
 ## Supported versions

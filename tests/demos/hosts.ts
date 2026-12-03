@@ -46,6 +46,13 @@ export type DemoHost = {
   /** The button that opens the menu on a phone, and the menu it opens. */
   menuButton: string
   menu: string
+  /** The page that has that button, where the home page has none. */
+  menuUrl?: string
+  /**
+   * The starter's search: the button that opens it, its field and a result
+   * link, for a starter that has one.
+   */
+  search?: { open: string; input: string; result: string }
   /** An element present once the page's script has taken over. */
   hydrated?: string
 }
@@ -66,6 +73,29 @@ export const HOSTS: Record<string, DemoHost> = {
     menuButton: "button.navbar__toggle",
     menu: ".navbar-sidebar",
     hydrated: 'html[data-has-hydrated="true"]',
+  },
+  starlight: {
+    out: "dist",
+    home: "index.html",
+    tour: "handbook/tour/index.html",
+    homeUrl: "/",
+    tourUrl: "/handbook/tour/",
+    landmark: ".hero",
+    content: ".sl-markdown-content",
+    codeTitle: "figure.has-title figcaption",
+    highlighted: ".ec-line.mark",
+    // A select: light, dark or the system's.
+    themeToggle: "starlight-theme-select select",
+    themeState: ["data-theme", "dark"],
+    menuButton: "button.sl-menu-button",
+    menu: "#starlight__sidebar",
+    // The splash home page has no sidebar, so no menu button.
+    menuUrl: "/handbook/tour/",
+    search: {
+      open: "site-search button[data-open-modal]",
+      input: "site-search input",
+      result: "site-search a.pagefind-ui__result-link",
+    },
   },
   // TODO(demos): a row for each host demo added to DEMOS.
 }

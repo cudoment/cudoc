@@ -22,7 +22,7 @@ import {
   browserInstallCommand,
   launchBrowser,
 } from "cudoc-export/pdf"
-import { built, LISTED, type DemoHost } from "./hosts.js"
+import { built, LISTED, ROOT, type DemoHost } from "./hosts.js"
 
 const available = await browserAvailable()
 
@@ -42,9 +42,15 @@ const TYPES: Record<string, string> = {
  * Serves a build as a static host does: a folder's index.html, and
  * page.html for a request for page.
  */
-function serve(root: string): Promise<http.Server> {
+function serve(root: string, base = "/"): Promise<http.Server> {
   const server = http.createServer((request, response) => {
-    const url = decodeURIComponent(new URL(request.url!, "http://x").pathname)
+    const full = decodeURIComponent(new URL(request.url!, "http://x").pathname)
+    // A build for a base answers only below it, as the site serves it.
+    if (!full.startsWith(base)) {
+      response.writeHead(404).end()
+      return
+    }
+    const url = `/${full.slice(base.length)}`
     const candidates = [url, `${url}/index.html`, `${url}.html`].map((file) =>
       path.join(root, file),
     )
@@ -115,11 +121,18 @@ function measure(selectors: { content: string; codeTitle: string }): Measured {
   }
   const content = document.querySelector(selectors.content)!
   const section = (id: string) => {
-    const heading = content.querySelector(`h2[id="${id}"]`)!
+    const found = content.querySelector(`h2[id="${id}"]`)!
+    // A host may wrap a heading with its anchor link, as Starlight does.
+    const heading =
+      found.parentElement === content ? found : found.parentElement!
+    const ends = (at: Element) => {
+      const h2 = at.tagName === "H2" ? at : at.querySelector(":scope > h2")
+      return !!h2 && !!h2.id && !h2.id.startsWith("embed-")
+    }
     const nodes: Element[] = []
     for (
       let at = heading.nextElementSibling;
-      at && !(at.tagName === "H2" && at.id && !at.id.startsWith("embed-"));
+      at && !ends(at);
       at = at.nextElementSibling
     )
       nodes.push(at)
@@ -333,8 +346,14 @@ suite("host demos in the browser", () => {
           // Docusaurus's does: system, light, dark.
           const seen = [await page.getAttribute("html", attribute)]
           expect(seen[0], "the page opens in the light theme").not.toBe(dark)
+          // A select, as Starlight's is, is set rather than clicked.
+          const select = await page.$eval(
+            host.themeToggle,
+            (control) => control.tagName === "SELECT",
+          )
           for (let click = 0; click < 3 && seen.at(-1) !== dark; click++) {
-            await page.click(host.themeToggle)
+            if (select) await page.selectOption(host.themeToggle, dark)
+            else await page.click(host.themeToggle)
             await page.waitForTimeout(100)
             seen.push(await page.getAttribute("html", attribute))
           }
@@ -345,8 +364,47 @@ suite("host demos in the browser", () => {
         }
       })
 
+      // The search reads its index at run time and prefixes each result with
+      // the base the page was built for, so it is tried on the build the
+      // documentation site publishes, under its base, once
+      // `npm run docs:demos` has made it, and on the demo's own otherwise.
+      const search = host.search
+      if (search)
+        it("finds a page through the search and opens it", async () => {
+          const sited = path.join(ROOT, ".cudoc/docs-demos", demo.name)
+          const published = fs.existsSync(path.join(sited, host.home))
+          const base = published ? `/cudoc/demos/${demo.name}/` : "/"
+          const server = await serve(published ? sited : build.out, base)
+          const at = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+          const context = await browser.newContext({
+            viewport: { width: 1280, height: 900 },
+          })
+          try {
+            const page = await context.newPage()
+            await page.goto(`${at}${base}`, { waitUntil: "load" })
+            await page.click(search.open)
+            await page.fill(search.input, "backoff")
+            const result = page.locator(search.result).first()
+            await result.waitFor({ state: "visible", timeout: 15_000 })
+            const href = (await result.getAttribute("href"))!
+            report[`${demo.name} search`] = { base, href }
+            expect(href.startsWith(base), `${href} under ${base}`).toBe(true)
+            await result.click()
+            await page.waitForURL((url) => url.pathname !== base)
+            const opened = await page.goto(page.url())
+            expect(opened?.status()).toBe(200)
+            expect(await page.locator(host.content).count()).toBe(1)
+            expect(await page.locator(host.content).innerText()).toMatch(
+              /backoff/i,
+            )
+          } finally {
+            await context.close()
+            await new Promise<void>((done) => server.close(() => done()))
+          }
+        })
+
       it("opens the menu on a phone", async () => {
-        const page = await open(host.homeUrl, 390, "light")
+        const page = await open(host.menuUrl ?? host.homeUrl, 390, "light")
         try {
           await page.click(host.menuButton)
           await page.waitForSelector(host.menu, { state: "visible" })

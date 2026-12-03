@@ -10,6 +10,8 @@ Starlight가 호스트에 더해지고, 내보내기는 기존 Markdown 폴더�
 
 - 새 패키지 `cudoc-starlight`는 Astro의 `unified()` 처리기로 Astro 7 위의 Starlight 사이트에 cudoc을 설정합니다. 문법 확장, 임베딩, 참조 검사, 내보내기를 제공하고 Starlight의 asides와 코드 틀은 그대로 둡니다. 다시 수집하면 모든 페이지를 다시 렌더링하고 개발 서버가 다시 시작됩니다. → [Starlight](./starlight.ko.md)
 - 호스트 `starlight`는 호스트 문법에서 Starlight의 asides, 코드 제목, 탭을 cudoc의 것으로 읽습니다. → [Starlight 어댑터](./api-reference/adapters.ko.md#starlight)
+- Starlight에서 수집한 `.md`나 `.mdx` 파일을 가리키는 상대 링크가 그 페이지를 엽니다. `12:00:30`의 `:30`처럼 처리한 플러그인이 없는 텍스트 디렉티브는 사이트에서처럼 수집한 트리에서도 글자로 남습니다. → [Starlight](./starlight.ko.md#starlight에서-알아-둘-점)
+- Starlight 데모는 공식 Starlight 스타터에 가이드대로 cudoc을 설정한 사이트이며, 핸드북과 기능 둘러보기를 담습니다. 옛 주소는 둘러보기로 이어집니다. → [호스트별 데모](./README.ko.md#호스트별-데모)
 
 - VS Code용 cudoc 확장 프로그램 `cudoment.cudoc`은 프로젝트가 설치한 `@cudoment/cudoc`의 `cudoc lsp`를 `cudoc.config.mjs`(`cudoc.configPath`)가 있는 작업 영역 폴더마다 실행합니다. 신뢰한 작업 영역에서 설정이 `compiler`를 지정할 때만 시작하며, 검사 진단과 빠른 수정을 보여 주고 문서의 번역본을 옆에 엽니다. → [VS Code에서](./check.ko.md#vs-code에서)
 - `cudoc lsp`는 파일 감시를 지원하는 편집기에서, 체크아웃처럼 디스크의 파일이 바뀔 때에도 다시 검사합니다.

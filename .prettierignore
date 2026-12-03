@@ -47,3 +47,8 @@ demos/docusaurus/.docusaurus/
 demos/docusaurus/docs/
 demos/docusaurus/src/
 demos/docusaurus/*.js
+demos/starlight/dist/
+demos/starlight/.astro/
+demos/starlight/.vscode/
+demos/starlight/src/
+demos/starlight/astro.config.mjs

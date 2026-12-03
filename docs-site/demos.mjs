@@ -76,9 +76,11 @@ export const DEMOS = [
   },
   {
     name: "starlight",
-    dir: "examples/starlight",
-    page: "portable/index.html",
+    dir: "demos/starlight",
+    page: "index.html",
+    tour: "handbook/tour/",
     build: (out) => ["run", "build", "--", "--outDir", out],
+    moved: ["portable/index.html"],
   },
 ]
 

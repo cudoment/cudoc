@@ -1,0 +1,36 @@
+---
+title: cudoc on Starlight
+description: The cudoc host demo for Starlight, the official starter with a Markdown handbook and a feature tour.
+template: splash # Remove or comment out this line to display the site sidebar on this page.
+hero:
+  tagline: One Markdown handbook, with sections reused across pages, richer tables and checked links, built by Starlight.
+  image:
+    file: ../../assets/houston.webp
+  actions:
+    - text: Take the feature tour
+      link: /handbook/tour/
+      icon: right-arrow
+    - text: Read the Northlight handbook
+      link: /handbook/
+      variant: minimal
+---
+
+import { Card, CardGrid } from '@astrojs/starlight/components';
+import features from '../../../../content/features.json';
+
+## What cudoc adds
+
+<CardGrid stagger>
+	{features.map((feature, index) => (
+		<Card title={feature.title} icon={['document', 'list-format', 'approve-check'][index]}>
+			<p>{feature.description}</p>
+			<p>
+				{feature.tour ? (
+					<a href={`${import.meta.env.BASE_URL.replace(/\/?$/, '/')}handbook/tour/#${feature.tour}`}>See it in the tour</a>
+				) : (
+					<a href={feature.url}>Open the handbook as a PDF</a>
+				)}
+			</p>
+		</Card>
+	))}
+</CardGrid>

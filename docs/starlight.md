@@ -4,7 +4,7 @@
 
 Set up cudoc in a Starlight site: the Markdown extensions first, then document embedding, and an optional HTML export at the end.
 
-**See it first:** the [Starlight demo](https://cudoment.github.io/cudoc/demos/starlight/portable/) is the [runnable example](../examples/starlight/astro.config.mjs) built by Starlight 0.43.2 on Astro 7.4.14, with links to the Markdown it was built from. → [Host demos](./README.md#host-demos)
+**See it first:** the [Starlight demo](https://cudoment.github.io/cudoc/demos/starlight/) is the official Starlight starter with this guide's setup, built by Starlight 0.43.2 on Astro 7.4.14, with [its source](../demos/starlight/astro.config.mjs) beside it. → [Host demos](./README.md#host-demos)
 
 Follow the steps in order. Steps 1–4 enable the Markdown extensions; steps 5–6 add document embedding, which lets one document reuse another; step 7 is optional.
 
@@ -62,7 +62,7 @@ export default defineConfig({
   integrations: [
     starlight({
       title: "My Docs",
-      customCss: ["@cudoment/cudoc/styles.css"],
+      customCss: ["@cudoment/cudoc/styles.css", "./src/styles/tables.css"],
     }),
     cudocStarlight(documentOptions),
   ],
@@ -71,9 +71,21 @@ export default defineConfig({
 
 Astro 7 compiles Markdown with its `satteri()` processor unless the site picks another, and only `unified()` runs remark plugins such as cudoc's. Starlight supports both, and the integration stops the build with that reason when the site keeps `satteri()`.
 
-## Step 4 — Check the stylesheet
+## Step 4 — Add the stylesheets
 
 `customCss` above loads cudoc's stylesheet, which draws callouts, tabs and table cell lists. Starlight draws code titles and highlighted lines itself.
+
+Starlight draws a line under each table row only, so a cell merged across rows has no edge at its sides. Create the second stylesheet `customCss` names:
+
+```css
+/* src/styles/tables.css */
+/* Starlight draws a line under each table row only. A cell merged across
+   rows also takes a line at each side, so where it ends shows. */
+.sl-markdown-content td[rowspan] {
+  border-inline: 1px solid var(--sl-color-gray-5);
+  padding-inline: 1rem;
+}
+```
 
 **Stop here if you only want the syntax extensions.** Run your site and the features in [Markdown syntax](./syntax.md) work. Continue for document embedding.
 
@@ -150,7 +162,9 @@ The syntax rows below work after step 4, and the embedding rows after step 6:
 
 **cudoc settles every heading id.** Astro slugs headings only after remark and does not record an id a page gave, so a later heading could take the same one. cudoc assigns every id first, with the same slugger, and Starlight's table of contents links to those ids.
 
-**Write page links as Starlight does.** Astro does not turn a link to `reference.md` into the page's address, so write `/reference/` in a page. The links cudoc writes in an embed, a summary table or a tree use the collected routes, which `routeSuffix: "/"` spells as Starlight serves them.
+**Link to the Markdown file.** Astro leaves a link to `reference.md` as written, a file the site does not serve. The integration points a relative link to a collected `.md` or `.mdx` file at that page's collected route, so `[Limits](reference.md#limits)` opens `/reference/#limits`. A site that has not collected yet keeps such a link as written. Embeds, summary tables and trees link the same routes, which `routeSuffix: "/"` spells as Starlight serves them.
+
+**A directive nothing handles stays text.** Starlight reads `:name` as a text directive and writes it back as text when no plugin handles it, so `12:00:30` keeps its `:30`. The collector does the same, so the check and the export see the text the site shows.
 
 **Code blocks are Expressive Code's.** Starlight reads `title="…"` and `{2}` itself, so a code title and a highlighted line keep its frame, copy button and theme.
 

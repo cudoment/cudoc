@@ -4,7 +4,7 @@
 
 Starlight 사이트에 cudoc을 설정합니다. Markdown 확장을 먼저 켜고, 문서 임베딩을 더한 뒤, 끝으로 HTML 내보내기를 선택해 씁니다.
 
-**먼저 보기:** [Starlight 데모](https://cudoment.github.io/cudoc/demos/starlight/portable/)는 Astro 7.4.14 위의 Starlight 0.43.2로 빌드한 [실행 가능한 예제](../examples/starlight/astro.config.mjs)이며, 빌드에 쓴 Markdown으로 가는 링크가 있습니다. → [호스트별 데모](./README.ko.md#호스트별-데모)
+**먼저 보기:** [Starlight 데모](https://cudoment.github.io/cudoc/demos/starlight/)는 공식 Starlight 스타터에 이 가이드의 설정을 더해 Astro 7.4.14 위의 Starlight 0.43.2로 빌드한 사이트이며, [소스](../demos/starlight/astro.config.mjs)도 함께 볼 수 있습니다. → [호스트별 데모](./README.ko.md#호스트별-데모)
 
 단계를 차례대로 따라 합니다. 1~~4단계는 Markdown 확장을 켜고, 5~~6단계는 한 문서가 다른 문서를 재사용하는 문서 임베딩을 더하며, 7단계는 선택 사항입니다.
 
@@ -62,7 +62,7 @@ export default defineConfig({
   integrations: [
     starlight({
       title: "My Docs",
-      customCss: ["@cudoment/cudoc/styles.css"],
+      customCss: ["@cudoment/cudoc/styles.css", "./src/styles/tables.css"],
     }),
     cudocStarlight(documentOptions),
   ],
@@ -71,9 +71,21 @@ export default defineConfig({
 
 Astro 7은 사이트가 다른 처리기를 고르지 않으면 `satteri()` 처리기로 Markdown을 컴파일하며, cudoc 같은 remark 플러그인은 `unified()`에서만 실행됩니다. Starlight는 두 처리기를 모두 지원하고, 사이트가 `satteri()`를 그대로 두면 통합이 그 이유를 알리며 빌드를 멈춥니다.
 
-## 4단계 — 스타일시트 확인
+## 4단계 — 스타일시트 추가
 
 위의 `customCss`가 콜아웃, 탭, 표 셀 목록을 그리는 cudoc 스타일시트를 불러옵니다. 코드 제목과 강조 줄은 Starlight가 직접 그립니다.
+
+Starlight는 표의 각 행 아래에만 선을 그어서, 여러 행을 병합한 셀은 양옆 경계가 없습니다. `customCss`가 가리키는 두 번째 스타일시트를 만듭니다:
+
+```css
+/* src/styles/tables.css */
+/* Starlight draws a line under each table row only. A cell merged across
+   rows also takes a line at each side, so where it ends shows. */
+.sl-markdown-content td[rowspan] {
+  border-inline: 1px solid var(--sl-color-gray-5);
+  padding-inline: 1rem;
+}
+```
 
 **문법 확장만 필요하면 여기서 멈춥니다.** 사이트를 실행하면 [Markdown 문법](./syntax.ko.md)의 기능이 동작합니다. 문서 임베딩이 필요하면 계속 진행합니다.
 
@@ -150,7 +162,9 @@ Starlight 빌드와 수집한 데이터는 바뀌지 않습니다. → [내보�
 
 **cudoc이 모든 제목 id를 정합니다.** Astro는 remark 다음 단계에서야 제목에 id를 붙이고 페이지가 지정한 id를 기록하지 않으므로, 뒤의 제목이 같은 id를 받을 수 있습니다. cudoc이 같은 slugger로 모든 id를 먼저 정하고, Starlight의 목차는 그 id로 연결합니다.
 
-**페이지 링크는 Starlight 방식으로 씁니다.** Astro는 `reference.md`를 가리키는 링크를 페이지 주소로 바꾸지 않으므로, 페이지에는 `/reference/`처럼 씁니다. cudoc이 임베드, 요약 표, 트리에 쓰는 링크는 수집한 경로를 쓰며, `routeSuffix: "/"`가 그 경로를 Starlight가 제공하는 주소로 맞춥니다.
+**링크는 Markdown 파일을 가리킵니다.** Astro는 `reference.md`를 가리키는 링크를 그대로 두며, 사이트는 그 파일을 제공하지 않습니다. 통합은 수집한 `.md`나 `.mdx` 파일을 가리키는 상대 링크를 그 페이지의 수집 경로로 바꾸므로, `[Limits](reference.md#limits)`는 `/reference/#limits`를 엽니다. 아직 수집하지 않은 사이트에서는 이런 링크가 그대로 남습니다. 임베드, 요약 표, 트리도 같은 경로로 연결하며, `routeSuffix: "/"`가 그 경로를 Starlight가 제공하는 주소로 맞춥니다.
+
+**처리하지 않은 디렉티브는 글자로 남습니다.** Starlight는 `:name`을 텍스트 디렉티브로 읽고, 처리한 플러그인이 없으면 글자로 되돌리므로 `12:00:30`의 `:30`이 그대로 남습니다. 수집기도 같게 처리하므로 검사와 내보내기도 사이트에 보이는 글자를 봅니다.
 
 **코드 블록은 Expressive Code가 그립니다.** Starlight가 `title="…"`과 `{2}`를 직접 읽으므로, 코드 제목과 강조 줄이 Starlight의 틀, 복사 버튼, 테마를 그대로 유지합니다.
 

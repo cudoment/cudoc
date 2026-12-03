@@ -29,15 +29,21 @@ function section(content: HTMLElement, id: string, ids: Set<string>) {
   const nodes = content.childNodes.filter(
     (node): node is HTMLElement => node.nodeType === 1,
   )
-  const start = nodes.findIndex(
-    (node) => node.tagName === "H2" && node.getAttribute("id") === id,
-  )
+  // A heading, or the wrapper a host puts around it with its anchor link,
+  // as Starlight does.
+  const h2 = (node: HTMLElement) =>
+    node.tagName === "H2"
+      ? node
+      : node.tagName === "DIV"
+        ? (node.childNodes as HTMLElement[]).find(
+            (child) => child.tagName === "H2",
+          )
+        : undefined
+  const start = nodes.findIndex((node) => h2(node)?.getAttribute("id") === id)
   if (start < 0) return undefined
   const end = nodes.findIndex(
     (node, index) =>
-      index > start &&
-      node.tagName === "H2" &&
-      ids.has(node.getAttribute("id") ?? ""),
+      index > start && ids.has(h2(node)?.getAttribute("id") ?? ""),
   )
   return nodes.slice(start + 1, end < 0 ? undefined : end)
 }
