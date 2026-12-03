@@ -4,7 +4,7 @@
 
 Set up cudoc in a Next.js App Router site: the Markdown extensions first, then document embedding, and an optional HTML export at the end.
 
-**See it first:** the [Next.js demo](https://cudoment.github.io/cudoc/demos/next/portable/) is the [runnable example](../examples/next-mdx/next.config.mjs) built by Next.js 16.4.2, with links to the Markdown it was built from. → [Host demos](./README.md#host-demos)
+**See it first:** the [Next.js demo](https://cudoment.github.io/cudoc/demos/next/portable/) is the [runnable example](../examples/next-mdx/next.config.mjs) built by Next.js 16.4.6, with links to the Markdown it was built from. → [Host demos](./README.md#host-demos)
 
 Follow the steps in order. Steps 1–4 enable the Markdown extensions; steps 5–6 add document embedding, which lets one document reuse another; steps 7 and 8 are optional.
 

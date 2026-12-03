@@ -29,7 +29,7 @@ Each of `headingAnchor`, `badge`, `tableCellList`, `tableCellSpan`, `tableNote`,
 
 Tested with Next.js 16.4.6 and `@next/mdx` 16.4.6, under Turbopack and webpack. → [Supported versions](https://github.com/cudoment/cudoc/tree/main/docs/README.md#supported-versions)
 
-- [Demo](https://cudoment.github.io/cudoc/demos/next/portable/): the shared example documents as Next.js 16.4.2 renders them
+- [Demo](https://cudoment.github.io/cudoc/demos/next/portable/): the shared example documents as Next.js 16.4.6 renders them
 - [Usage guide](https://github.com/cudoment/cudoc/tree/main/docs/next.md) · [한국어 가이드](https://github.com/cudoment/cudoc/tree/main/docs/next.ko.md)
 - [Markdown syntax](https://github.com/cudoment/cudoc/tree/main/docs/syntax.md)
 - [Embedding](https://github.com/cudoment/cudoc/tree/main/docs/embedding.md)
