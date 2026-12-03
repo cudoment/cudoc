@@ -501,7 +501,14 @@ watchDocuments(config: CollectConfig, options?: {
 
 `prepared`는 호스트 빌드가 끼우는 준비 결과이며, 임베드 정책은 그 `provenance`를 읽습니다. 스키마, 설정, 문서 해시가 `library`와 맞지 않으면 `cudoc: stale prepared embeds; recollect documents before checking them`을 던집니다. 이 인수가 없으면 블록마다 `prepareEmbeds`와 같은 방식으로 여기서 해석하며, 비동기 컴파일러를 가진 라이브러리는 그렇게 할 수 없습니다.
 
-준비 결과에 없거나 해석되지 않아 기록이 없는 블록은 `options`가 정한 정책마다 펜스 위치에 보고합니다. `embedSources`는 `excluded-embed-source`, `embedTabs: "single"`은 `embed-crosses-tabs`, `embedComponents`는 `disallowed-embed-component`로 보고합니다. `severity`가 `private-embed-source`, `unportable-embed-component`, `duplicate-embed-section`, `unmatched-embed-replacement` 가운데 정한 코드도 그 코드로 보고합니다. 모두 그 블록을 판정할 수 없다고 알리는 오류입니다.
+준비 결과에 없는 블록이나, 다른 오류가 밝히지 않는 이유로 해석하다 멈춘 블록은 `options`가 정한 정책마다 펜스 위치에 보고합니다. 멈추기 전에 가져온 내용은 그대로 판정하며, 순환하거나 원본이 없는 블록은 그 오류에 맡깁니다. 보고는 모두 그 블록을 판정할 수 없다고 알리는 오류이며, `severity`가 그 코드를 낮추면 경고입니다.
+
+| `options`에 정한 것                                                                                                                                                      | 보고하는 코드                |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------- |
+| `embedSources`                                                                                                                                                           | `excluded-embed-source`      |
+| `embedTabs: "single"`                                                                                                                                                    | `embed-crosses-tabs`         |
+| `embedComponents`                                                                                                                                                        | `disallowed-embed-component` |
+| `private-embed-source`, `unportable-embed-component`, `imported-embed-component`, `duplicate-embed-section`, `unmatched-embed-replacement` 가운데 `severity`에 정한 코드 | 그 코드                      |
 
 `ReferenceIssue`는 다음 필드를 가집니다.
 

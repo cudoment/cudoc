@@ -222,12 +222,22 @@ describe("cudoc check", () => {
     expect(result.code).toBe(1)
     const issues = (
       JSON.parse(result.out) as {
-        issues: { documentId: string; code: string; severity: string }[]
+        issues: {
+          documentId: string
+          code: string
+          severity: string
+          reference: string
+        }[]
       }
-    ).issues.map((issue) => [issue.documentId, issue.code, issue.severity])
+    ).issues.map((issue) => [
+      issue.documentId,
+      issue.code,
+      issue.severity,
+      issue.reference,
+    ])
     expect(issues).toEqual([
-      ["page", "private-embed-source", "error"],
-      ["page", "excluded-embed-source", "error"],
+      ["page", "private-embed-source", "error", "secret.mdx"],
+      ["page", "excluded-embed-source", "error", "secret.mdx"],
     ])
     // A preparation from an earlier layout asks for a new collection.
     const file = path.join(outDir, "embeds.json")

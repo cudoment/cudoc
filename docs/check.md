@@ -320,7 +320,7 @@ A page that holds one section twice gets `duplicate-embed-section` at the copy t
 
 Four checks state what an embed may take, and a project turns on the ones it wants. They read what collection recorded in `embeds.json` while your site's own compiler built each block: the sections it copies after `replace`, and what embeds nested in a copy bring along. So an anchored source with `select` is judged by the headings it really takes. → [Choosing sections](./embedding.md#choose-sections-inside-a-section)
 
-An `embeds.json` from an earlier version stops `cudoc check` until you collect again. A block with no record cannot be judged, and with a policy set it is an error at its fence under that policy's code. That happens when `checkReferences` gets a library collected with an asynchronous compiler but no preparation. → [Programmatic use](#programmatic-use)
+An `embeds.json` from an earlier version stops `cudoc check` until you collect again. A block with no record cannot be judged, and with a policy set it is an error at its fence under that policy's code. That happens when `checkReferences` gets a library collected with an asynchronous compiler but no preparation, or when a block stops resolving for a reason no other error names. → [Programmatic use](#programmatic-use)
 
 ### Private sources
 

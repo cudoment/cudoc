@@ -827,10 +827,11 @@ const docusaurus = HOST_CASES.find((host) => host.name === "docusaurus")!
             issue.documentId,
             issue.code,
             issue.severity,
+            issue.reference,
           ]),
         ).toEqual([
-          ["page", "private-embed-source", "error"],
-          ["page", "excluded-embed-source", "error"],
+          ["page", "private-embed-source", "error", "secret.mdx"],
+          ["page", "excluded-embed-source", "error", "secret.mdx"],
         ])
       } finally {
         fs.rmSync(workspace, { recursive: true, force: true })

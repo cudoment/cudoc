@@ -65,6 +65,7 @@ import {
 } from "./prepare-embeds.js"
 import { getHeadingAnchorId } from "../internal/core/query/sections.js"
 import { documentTitle } from "../metadata.js"
+import { compileDocument } from "../markdown.js"
 import {
   isExternalPath,
   resolveLocalTarget,
@@ -1623,27 +1624,49 @@ export function checkReferences(
    * library without an asynchronous compiler allows. `undefined` with the
    * reason when there is no record.
    */
+  /**
+   * A library loaded without any compiler, as `cudoc check` loads one
+   * with no `embeds.json` beside it, was never prepared for a host build,
+   * so the standalone compiler reads what `replace` rewrites.
+   */
+  const resolving: Library =
+    library.compiler || library.asyncCompiler
+      ? library
+      : {
+          ...library,
+          compiler: (source, context) =>
+            compileDocument(source, context.options),
+        }
   const recordOf = (
     doc: StoredDocument,
     value: string,
     number: number,
-  ): EmbedProvenance | string => {
-    if (prepared)
-      return (
-        prepared.provenance[embedKey(doc.id, value, number)] ??
-        "the preparation has no record of it"
-      )
+  ): { record?: EmbedProvenance; missing?: string; failed?: true } => {
+    if (prepared) {
+      const record = prepared.provenance[embedKey(doc.id, value, number)]
+      return record
+        ? { record }
+        : { missing: "the preparation has no record of it" }
+    }
     if (library.asyncCompiler)
-      return "the library compiles asynchronously and no preparation was passed"
+      return {
+        missing:
+          "the library compiles asynchronously and no preparation was passed",
+      }
     const context = { documentId: doc.id, prefix: `embed-${number}` }
     const trace: EmbedProvenance = { fences: [], takes: [] }
     embedTraces.set(context, trace)
     try {
-      resolveEmbed(library, parseEmbedBlock(value, doc.id, number), context)
+      resolveEmbed(resolving, parseEmbedBlock(value, doc.id, number), context)
     } catch (error) {
-      return `it does not resolve here (${(error as Error).message.replace(/^cudoc: /, "")})`
+      // What it took before failing is still judged; the rest cannot be.
+      return {
+        record: trace,
+        failed: true,
+        missing: `it does not resolve here (${(error as Error).message.replace(/^cudoc: /, "")})`,
+      }
     }
-    return trace
+    return { record: trace }
   }
   /**
    * The policies a configuration sets that only a block's record can
@@ -1673,6 +1696,7 @@ export function checkReferences(
       [
         "private-embed-source",
         "unportable-embed-component",
+        "imported-embed-component",
         "duplicate-embed-section",
         "unmatched-embed-replacement",
       ] as const
@@ -2406,6 +2430,9 @@ export function checkReferences(
         checkTree(doc, spec.sources, spec.render, fence, sourceLines)
         return
       }
+      // What this fence has reported so far, to tell whether a block that
+      // does not resolve was already reported for that.
+      const reportedBefore = issues.length
       const cycle = embedCycle(spec, doc.id, [])
       if (cycle)
         report(doc, {
@@ -2424,17 +2451,10 @@ export function checkReferences(
       }
       // What the block took, its nested fences included, as preparation
       // resolved it with the library's own compiler.
-      const recorded = recordOf(doc, node.value ?? "", blockNumber)
-      const record = typeof recorded === "string" ? undefined : recorded
-      if (typeof recorded === "string")
-        for (const [code, policy] of recordPolicies)
-          report(doc, {
-            code,
-            severity: "error",
-            message: `embed block ${blockNumber} cannot be judged against ${policy}: ${recorded}. The check reads what preparation took for each block; collect the documents again, or pass checkReferences the preparation the host build uses.`,
-            reference: `embed block ${blockNumber}`,
-            position: fencePosition,
-          })
+      // A block in a cycle is left to `cyclic-embed`, reported above.
+      const { record, missing, failed } = cycle
+        ? { record: undefined, missing: "it never finishes", failed: true }
+        : recordOf(doc, node.value ?? "", blockNumber)
       const takes = record?.takes ?? []
       const nestedTakes = takes.filter((take) => take.fence > 0)
       // What this copy puts on the page that the page already holds, its
@@ -2641,6 +2661,28 @@ export function checkReferences(
 
       if (record)
         judgeRecord(doc, record, blockNumber, fencePosition, nestedTakes)
+      // A block with no record, or one whose resolution stopped partway for
+      // a reason no error above names, passes no policy the options set.
+      if (
+        missing &&
+        !(
+          failed &&
+          issues
+            .slice(reportedBefore)
+            .some(
+              (issue) =>
+                issue.documentId === doc.id && issue.severity === "error",
+            )
+        )
+      )
+        for (const [code, policy] of recordPolicies)
+          report(doc, {
+            code,
+            severity: "error",
+            message: `embed block ${blockNumber} cannot be judged against ${policy}: ${missing}. The check reads what preparation took for each block; collect the documents again, or pass checkReferences the preparation the host build uses.`,
+            reference: `embed block ${blockNumber}`,
+            position: fencePosition,
+          })
     })
   }
 

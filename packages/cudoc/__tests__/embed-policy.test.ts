@@ -18,6 +18,7 @@ import {
 import {
   buildDocuments,
   buildDocumentsAsync,
+  loadLibrary,
   type Library,
 } from "../src/node/library.js"
 import { collectDocuments } from "../src/node/watch.js"
@@ -1113,10 +1114,12 @@ describe("the record preparation keeps of each block", () => {
         issue.documentId,
         issue.code,
         issue.severity,
+        issue.reference,
+        issue.message.includes("cannot be judged"),
       ]),
     ).toEqual([
-      ["page", "private-embed-source", "error"],
-      ["page", "excluded-embed-source", "error"],
+      ["page", "private-embed-source", "error", "secret.mdx", false],
+      ["page", "excluded-embed-source", "error", "secret.mdx", false],
     ])
   })
 
@@ -1139,6 +1142,52 @@ describe("the record preparation keeps of each block", () => {
     expect(issues[0]!.severity).toBe("error")
     // Without a policy there is nothing to refuse.
     expect(checkReferences(library).issues).toEqual([])
+  })
+
+  it("still judges what a block took before a source it cannot find", () => {
+    const files = {
+      "c.mdx": "# C (#c)\n\n<Chart />\n",
+      "page.md": "# Page (#page)\n\n" + fence("sources: [c.mdx, gone.md]"),
+    }
+    expect(found(files, {})).toEqual([
+      ["page", "missing-embed-source", "error", "gone.md"],
+      ["page", "unportable-embed-component", "warning", "c.mdx"],
+    ])
+  })
+
+  it("leaves a block the check already reports to that report", () => {
+    const files = {
+      "a.md": "# A (#a)\n\n" + fence("sources: [b.md]"),
+      "b.md": "# B (#b)\n\n" + fence("sources: [a.md]"),
+      "page.md": "# Page (#page)\n\n" + fence("sources: [gone.md]"),
+    }
+    const issues = found(files, {
+      severity: { "private-embed-source": "error" },
+      embedSources: [{ sources: ["x.md"] }],
+    })
+    expect(issues.map(([, code]) => code).sort()).toEqual([
+      "cyclic-embed",
+      "cyclic-embed",
+      "missing-embed-source",
+    ])
+  })
+
+  it("reads a stored library without embeds.json with the standalone compiler", async () => {
+    const { outDir } = await commentingHost({
+      "w.mdx": "# W (#w)\n\n## Live (#live)\n\n<Chart />\n",
+      "page.mdx":
+        "# Page (#page)\n\n" +
+        fence(
+          'sources: [w.mdx#live]\nreplace:\n  - find: "Live"\n    replace: "Now"',
+        ),
+    })
+    expect(
+      checkReferences(loadLibrary(outDir)).issues.map((issue) => [
+        issue.documentId,
+        issue.code,
+        issue.reference,
+      ]),
+    ).toEqual([["page", "unportable-embed-component", "w.mdx#live"]])
   })
 
   it("refuses a preparation from another collection", async () => {

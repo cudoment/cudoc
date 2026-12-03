@@ -501,7 +501,14 @@ A failed pass, a document that does not compile or an embed whose source is miss
 
 `prepared` is the preparation the host build splices, whose `provenance` the embed policies read. One that does not belong to `library`, by schema, configuration or document hashes, throws `cudoc: stale prepared embeds; recollect documents before checking them`. Without it each block is resolved here as `prepareEmbeds` would resolve it, which a library with an asynchronous compiler cannot do.
 
-A block with no record, there or because it does not resolve, is reported at its fence under each policy `options` sets. Those are `excluded-embed-source` for `embedSources`, `embed-crosses-tabs` for `embedTabs: "single"`, `disallowed-embed-component` for `embedComponents`, and a code `severity` names among `private-embed-source`, `unportable-embed-component`, `duplicate-embed-section` and `unmatched-embed-replacement`. Each is an error saying the block cannot be judged.
+A block the preparation lacks, or one that stops resolving partway for a reason no other error names, is reported at its fence under each policy `options` sets. What it took before it stopped is still judged, and a block in a cycle or with a missing source is left to that error. Each report is an error saying the block cannot be judged, unless `severity` lowers its code:
+
+| Set in `options`                                                                                                                                            | Reported as                  |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| `embedSources`                                                                                                                                              | `excluded-embed-source`      |
+| `embedTabs: "single"`                                                                                                                                       | `embed-crosses-tabs`         |
+| `embedComponents`                                                                                                                                           | `disallowed-embed-component` |
+| `severity` for `private-embed-source`, `unportable-embed-component`, `imported-embed-component`, `duplicate-embed-section` or `unmatched-embed-replacement` | That code                    |
 
 Each `ReferenceIssue` carries these fields:
 
