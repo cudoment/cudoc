@@ -32,7 +32,7 @@ For embedding, collect through the actual Nextra compiler, prepare embeds, and a
 
 Each of `headingAnchor`, `badge`, `tableCellList`, `tableCellSpan`, `tableNote`, `callout`, `link`, `codeMeta` and `tabs` takes `host`, `cudoc`, `both` or `off` independently. The representative callout is `> [!NOTE] Title`. Authors do not register any cudoc components in the recommended setup. Syntax-only rendering needs no stored JSON; cross-document embedding requires document collection.
 
-Tested with Nextra 4.6.0 on Next.js 15.5.28. The site builds with webpack (`--webpack` on Next.js 16). Stay on Nextra 4.6.0: 4.6.1 builds only with zod pinned below 4.4. → [Supported versions](https://github.com/cudoment/cudoc/tree/main/docs/README.md#supported-versions)
+Tested with Nextra 4.6.0 on Next.js 15.5.29. The site builds with webpack (`--webpack` on Next.js 16). Stay on Nextra 4.6.0: 4.6.1 builds only with zod pinned below 4.4. → [Supported versions](https://github.com/cudoment/cudoc/tree/main/docs/README.md#supported-versions)
 
 - [Demo](https://cudoment.github.io/cudoc/demos/nextra/portable): the shared example documents as Nextra 4.6.0 renders them
 - [Usage guide](https://github.com/cudoment/cudoc/tree/main/docs/nextra.md) · [한국어 가이드](https://github.com/cudoment/cudoc/tree/main/docs/nextra.ko.md)

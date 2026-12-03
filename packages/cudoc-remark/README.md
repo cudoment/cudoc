@@ -27,7 +27,7 @@ After collection and preparation, `cudoc-remark/embed` splices each prepared emb
 
 Each of `headingAnchor`, `badge`, `tableCellList`, `tableCellSpan`, `tableNote`, `callout`, `link`, `codeMeta` and `tabs` takes `host`, `cudoc`, `both` or `off` independently. The representative callout is `> [!NOTE] Title`. Authors do not register any cudoc components in the recommended setup. Syntax-only rendering needs no stored JSON; cross-document embedding requires document collection.
 
-Tested with Next.js 16.4.2 and `@next/mdx` 16.4.2, under Turbopack and webpack. → [Supported versions](https://github.com/cudoment/cudoc/tree/main/docs/README.md#supported-versions)
+Tested with Next.js 16.4.6 and `@next/mdx` 16.4.6, under Turbopack and webpack. → [Supported versions](https://github.com/cudoment/cudoc/tree/main/docs/README.md#supported-versions)
 
 - [Demo](https://cudoment.github.io/cudoc/demos/next/portable/): the shared example documents as Next.js 16.4.2 renders them
 - [Usage guide](https://github.com/cudoment/cudoc/tree/main/docs/next.md) · [한국어 가이드](https://github.com/cudoment/cudoc/tree/main/docs/next.ko.md)
