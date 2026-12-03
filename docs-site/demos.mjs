@@ -73,7 +73,7 @@ export const DEMOS = [
     name: "nextra",
     dir: "demos/nextra",
     page: "index.html",
-    tour: "docs/tour",
+    tour: "docs/tour/",
     exported: "out",
     build: () => ["run", "build"],
     moved: ["portable.html"],

@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { SkipNavContent } from 'nextra/components'
 // The three cudoc features every host demo puts on its home page.
 import features from '../../../content/features.json'
 import styles from './page.module.css'
@@ -11,6 +12,8 @@ export const metadata = {
 export default function IndexPage() {
   return (
     <main className={styles.home}>
+      {/* Where the theme's skip link leads, as on its docs pages. */}
+      <SkipNavContent />
       <section className={styles.hero}>
         <h1 className={styles.title}>cudoc on Nextra</h1>
         <p className={styles.tagline}>

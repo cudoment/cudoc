@@ -250,6 +250,8 @@ The slugger takes the IDs in document order. So an ID that an earlier heading's 
 
 **`.md` versus `.mdx`.** Authored React components belong in `.mdx`. `.md` stays Markdown, where `{value}` is literal text. → [Choosing `.md` or `.mdx`](./README.md#choosing-md-or-mdx)
 
+**Links from a folder's index page.** Nextra keeps a `.md` link relative, and a browser reads it from the page's address. A folder's index page, such as `index.md` served at `/docs`, has no trailing slash there, so its `[Errors](reference/errors.md)` opens `/reference/errors`. Link such pages by route, or give the page an `a` component that spells each relative link from the page's file, as the [Nextra demo](../demos/nextra/README.md)'s docs route does.
+
 **Starting from the official docs starter.** Nextra's `examples/docs` starter keeps its pages in `src/content` and serves them under `/docs`, so a site made from it changes six things in the steps above. The [Nextra demo](../demos/nextra/next.config.mjs) is that starter set up this way.
 
 | Where                                         | Change                                                                                                                                                                                                              |

@@ -13,6 +13,6 @@ export default {
   tour: {
     type: 'page',
     title: 'Feature tour',
-    href: '/docs/tour'
+    href: '/docs/tour/'
   }
 }

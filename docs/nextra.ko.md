@@ -250,6 +250,8 @@ cudocRemarkPlugins({ syntax: { headingAnchor: "both", callout: "both" } })
 
 **`.md`와 `.mdx`의 차이.** 직접 만든 React 컴포넌트는 `.mdx`에 작성합니다. `.md`는 Markdown으로 남아 `{value}`가 그대로 글자가 됩니다. → [`.md`와 `.mdx` 선택](./README.ko.md#md와-mdx-선택)
 
+**폴더 색인 페이지의 링크.** Nextra는 `.md` 링크를 상대 주소로 두고, 브라우저는 이를 페이지 주소 기준으로 읽습니다. `/docs`에서 제공하는 `index.md` 같은 폴더 색인 페이지는 주소 끝에 빗금이 없어서, 그 페이지의 `[Errors](reference/errors.md)`는 `/reference/errors`를 엽니다. 이런 페이지는 경로로 링크하거나, [Nextra 데모](../demos/nextra/README.md)의 문서 경로처럼 상대 링크를 페이지 파일 기준으로 바꾸는 `a` 컴포넌트를 페이지에 넘깁니다.
+
 **공식 docs 스타터에서 시작하기.** Nextra의 `examples/docs` 스타터는 페이지를 `src/content`에 두고 `/docs` 아래에서 제공하므로, 이 스타터로 만든 사이트는 위 단계에서 여섯 곳을 바꿉니다. [Nextra 데모](../demos/nextra/next.config.mjs)가 이렇게 설정한 스타터입니다.
 
 | 위치                                          | 바꿀 점                                                                                                                                                                                                         |

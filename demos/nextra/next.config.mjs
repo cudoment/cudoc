@@ -14,7 +14,7 @@ const demo = about({
   starter: 'official docs starter',
   name: 'nextra',
   guide: 'nextra',
-  tour: 'docs/tour'
+  tour: 'docs/tour/'
 })
 
 const withNextra = nextra({
@@ -37,8 +37,12 @@ export default withNextra({
   // Static files, as GitHub Pages serves them: the documentation site
   // publishes this demo under a path of its own (`docs-site/demos.mjs` sets
   // `CUDOC_DEMO_BASE`), and nothing optimizes images there.
+  // One directory per page: the handbook's home, /docs, is also the folder
+  // of its other pages, and GitHub Pages answers a folder's address with
+  // its index.html rather than with docs.html beside it.
   output: 'export',
   basePath: demoBase.replace(/\/$/, ''),
+  trailingSlash: true,
   images: { unoptimized: true },
   // The layout reads the notice bar's text and links from here.
   env: {

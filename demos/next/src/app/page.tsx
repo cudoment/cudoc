@@ -1,4 +1,7 @@
 import Image from "next/image";
+// Imported rather than named from public/, so its address carries the
+// `basePath` the demo is published under.
+import nextLogo from "../../public/next.svg";
 import Link from "next/link";
 // The three cudoc features every host demo puts on its home page.
 import features from "../../../content/features.json";
@@ -14,7 +17,7 @@ export default function Home() {
         <div className="flex w-full flex-wrap items-center justify-between gap-4">
           <Image
             className="dark:invert h-5 w-[100px]"
-            src="/next.svg"
+            src={nextLogo}
             alt="Next.js logo"
             width={100}
             height={20}

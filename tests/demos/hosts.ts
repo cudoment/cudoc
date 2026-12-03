@@ -135,9 +135,9 @@ export const HOSTS: Record<string, DemoHost> = {
   nextra: {
     out: "out",
     home: "index.html",
-    tour: "docs/tour.html",
+    tour: "docs/tour/index.html",
     homeUrl: "/",
-    tourUrl: "/docs/tour",
+    tourUrl: "/docs/tour/",
     landmark: ".nextra-navbar",
     content: "main[data-pagefind-body]",
     // A `.md` page gets no code title from Nextra, so cudoc draws it; nor
