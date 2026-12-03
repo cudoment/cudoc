@@ -124,14 +124,14 @@ type DocumentCompiler = (
   embeds.json              # prepareEmbeds와 collectDocuments가 추가
 ```
 
-| 파일                  | 계약                                                                                                             |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `manifest.json`       | `schemaVersion: 2`, 설정 해시, 문서 옵션, 선택적 컴파일러 ID, `roots: [{ base }]`, 문서별 메타데이터, 해시       |
-| `documents/<id>.json` | 버전 있는 mdast 루트; `data.cudocAstVersion: 1`; `position`/`estree` 속성과 `mdxjsEsm`, `yaml`, `toml` 노드 제거 |
-| `sources/<id>.json`   | 원문, SHA-256 해시, 형식, 섹션 offset                                                                            |
-| `embeds.json`         | `schemaVersion: 2`; 준비된 임베드 AST 블록, 블록마다 읽은 문서 목록, 최신 상태 확인용 메타데이터                 |
-| `pages.json`          | `schemaVersion: 1`; 사이트의 제목, 설명, 탐색에 쓰는 `pages`, 라이브러리 순서대로 문서마다 항목 하나             |
-| `images.json`         | `schemaVersion: 1`; `documents`, 문서마다 작성한 주소별 로컬 이미지의 `type`, `width`, `height`                  |
+| 파일                  | 계약                                                                                                                   |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `manifest.json`       | `schemaVersion: 2`, 설정 해시, 문서 옵션, 선택적 컴파일러 ID, `roots: [{ base }]`, 문서별 메타데이터, 해시             |
+| `documents/<id>.json` | 버전 있는 mdast 루트; `data.cudocAstVersion: 1`; `position`/`estree` 속성과 `mdxjsEsm`, `yaml`, `toml` 노드 제거       |
+| `sources/<id>.json`   | 원문, SHA-256 해시, 형식, 섹션 offset                                                                                  |
+| `embeds.json`         | `schemaVersion: 3`; 준비된 임베드 AST 블록, 블록마다 읽은 문서 목록, 블록마다 가져온 내용, 최신 상태 확인용 메타데이터 |
+| `pages.json`          | `schemaVersion: 1`; 사이트의 제목, 설명, 탐색에 쓰는 `pages`, 라이브러리 순서대로 문서마다 항목 하나                   |
+| `images.json`         | `schemaVersion: 1`; `documents`, 문서마다 작성한 주소별 로컬 이미지의 `type`, `width`, `height`                        |
 
 manifest 문서 항목은 `id`, `sourcePath`, `route`, `frontmatter`, `hash`, `astHash`, `snapshotHash`이고, 비공개 문서에는 `private: true`가, 무엇이든 import하는 문서에는 그 `import` 문이 묶는 지역 이름 목록 `imports`가 있습니다. AST, 스냅샷 해시는 객체의 `JSON.stringify`, 원문 해시는 원본 텍스트를 대상으로 합니다.
 
@@ -348,11 +348,11 @@ ID, 각주, 정의를 구분하고 링크, 이미지, 지원하는 raw HTML 속�
 
 조정하는 raw HTML 속성은 내보내기가 복사하는 자산과 같은 `href`, `src`, `poster`, `data`, `xlink:href`와 `srcset`의 각 후보이며, `srcset` 후보의 너비나 밀도 표기는 그대로 둡니다. 낮춘 요소의 같은 `hProperties`(`srcSet` 포함)도 같은 방식으로 조정합니다.
 
-JSX 요소의 문자열 속성도 `@cudoment/cudoc/document`의 `componentUrlAttributes`가 돌려주면 같은 규칙으로 조정합니다. 대상은 위 다섯 이름과 라이브러리의 `componentUrlAttributes` 옵션이 그 요소에 더한 이름입니다. 표현식으로 쓴 속성은 아래 `require()` 규칙이 맡고, `id`는 쓴 그대로 둡니다.
+JSX 요소의 문자열 속성도 `@cudoment/cudoc/document`의 `componentUrlAttributes`가 돌려주면 같은 규칙으로 조정합니다. 대상은 위 다섯 이름과 라이브러리의 `componentUrlAttributes` 옵션이 그 요소에 더한 이름입니다. 표현식으로 쓴 속성은 아래 `require()` 규칙이 맡고, `id`는 쓴 그대로 두므로 그 id를 가리키는 조각은 복사본 안에서도 그 요소를 가리킵니다.
 
 주소는 쓴 형태에 따라 조정합니다.
 
-- 조각 링크는 복사본에 그 id가 있으면 복사본 안을 계속 가리키고, 없으면 원본 문서 경로에 조각을 붙인 주소가 됩니다.
+- 조각 링크는 복사본에 바꾼 이름으로 그 id가 있거나 복사본의 컴포넌트가 자기 `id`로 그대로 가지면 복사본 안을 계속 가리킵니다. 그 밖에는 원본 문서 경로에 조각을 붙인 주소가 됩니다.
 - 경로가 없는 링크(`?tab=2`, 빈 `href`)는 원본 문서의 디렉터리가 아니라 복사해 온 원본 문서 자체를 가리킵니다.
 - 상대 경로는 원본 문서의 라이브러리 경로를 기준으로 해석합니다. 수집된 문서를 라이브러리 경로나 id로 가리키는 경로(`/guide/setup.md`, `/guide/setup`, `/guide/setup/`)와 index 문서의 디렉터리를 가리키는 경로(`guide/index`의 `/guide/`)는 그 문서의 경로가 되고, 그 밖의 경로는 정규화한 루트 상대 경로로 남습니다.
 - 끝에 슬래시를 붙여 쓴 디렉터리는 같은 이름의 문서가 옆에 있어도 index 문서를 가리키며, 슬래시 없이 쓰면 같은 이름의 문서를 가리킵니다. `.`와 `..` 경로도 같은 방식으로 디렉터리를 가리킵니다.
@@ -430,7 +430,11 @@ type PreparedTarget = { outDir: string; documentId: string; source: string }
 
 실패한 블록이 하나면 해석기의 오류를 `cause`로 감싼 `cudoc: <sourcePath>, embed <number>: <message>` 오류를 던지고, 여럿이면 `AggregateError` 하나로 던집니다. 이 오류의 `errors`는 개별 실패이고, 메시지는 `cudoc: <n> embeds could not be prepared:` 뒤에 블록마다 한 줄(`<sourcePath>, embed <number>: <message>`)이 이어집니다.
 
-`PreparedEmbeds`는 `schemaVersion: 2`, `configuration`, `sourceHashes: Record<string,string>`, `blocks: Record<string,Root>`, 그리고 같은 키 아래에 각 블록의 `cudocDependencies`를 담은 `dependencies: Record<string,string[]>`를 가집니다. 키는 `documentId:index:sha256(fenceValue)`이며 블록 번호는 1부터입니다.
+`PreparedEmbeds`는 `schemaVersion: 3`, `configuration`, `sourceHashes: Record<string,string>`, `blocks: Record<string,Root>`, 같은 키 아래에 각 블록의 `cudocDependencies`를 담은 `dependencies: Record<string,string[]>`, 그리고 `provenance: Record<string,EmbedProvenance>`를 가집니다. 키는 `documentId:index:sha256(fenceValue)`이며 블록 번호는 1부터입니다.
+
+`provenance`는 라이브러리 자체의 컴파일러로 블록을 해석하면서 가져온 내용을 기록하며, [참조 검사](#참조-검사)는 이 기록으로 임베드 정책을 판정합니다. `fences`는 실행된 펜스를 페이지 자체의 펜스부터 모두 나열합니다. 중첩된 펜스에는 그 펜스가 쓰인 `document`, 상위 펜스 `parent`, 규칙 `rules`가 있고, 그 펜스를 담은 사본이 글자를 바꿨으면 `rewritten: true`가 붙습니다. `takes`는 펜스마다 페이지에 들인 것을 나열합니다. 항목마다 `document`, `anchor`, `render`, `reference`와, 규칙마다 찾은 것이 있는지를 담은 `matched`가 있습니다.
+
+복사한 글로 페이지에 놓이는 항목에는 `copy`도 있으며, `replace`를 적용한 뒤 그 안의 펜스를 펼치기 전에 읽습니다. 여기에는 선택한 제목이 놓인 탭 `tab`(`document#tab-n` 또는 `null`), 탭 묶음 전체를 담으면 `tabs`, 이식 가능한 렌더러가 그리지 못하는 `components`, 남아 있는 절 `sections`가 있습니다. 이전 준비에서 그대로 가져온 블록은 기록도 그대로 둡니다.
 
 `readPreparedEmbeds`는 스키마, manifest 설정, 현재 문서 소스 해시, manifest 문서 해시를 검사합니다. 없거나 오래된 데이터는 재수집을 안내하는 오류이며, 이전 버전이 쓴 파일도 오래된 데이터입니다. 반환된 객체는 호출 사이에 공유되므로, 블록을 자기 트리에 넣기 전에 복사합니다.
 
@@ -493,7 +497,11 @@ watchDocuments(config: CollectConfig, options?: {
 
 `checkReferences`는 수집된 라이브러리의 깨진 링크, 앵커, 이미지, 임베드를 코드가 붙은 문제로 모두 보고하고, `formatCheckResult`가 이를 출력 형태로 렌더링합니다. 소스, import: [node/check.ts](../../packages/cudoc/src/node/check.ts), `@cudoment/cudoc/node/check`, 그리고 [node/report.ts](../../packages/cudoc/src/node/report.ts), `@cudoment/cudoc/node/report`.
 
-`checkReferences(library: Library, options?: CheckOptions): CheckResult`는 모든 문서를 훑어 `{ issues, documentCount, checkedReferences }`를 반환합니다. 읽기만 하며 아무것도 쓰지 않고 라이브러리도 바꾸지 않습니다.
+`checkReferences(library: Library, options?: CheckOptions, prepared?: PreparedEmbeds): CheckResult`는 모든 문서를 훑어 `{ issues, documentCount, checkedReferences }`를 반환합니다. 읽기만 하며 아무것도 쓰지 않고 라이브러리도 바꾸지 않습니다.
+
+`prepared`는 호스트 빌드가 끼우는 준비 결과이며, 임베드 정책은 그 `provenance`를 읽습니다. 스키마, 설정, 문서 해시가 `library`와 맞지 않으면 `cudoc: stale prepared embeds; recollect documents before checking them`을 던집니다. 이 인수가 없으면 블록마다 `prepareEmbeds`와 같은 방식으로 여기서 해석하며, 비동기 컴파일러를 가진 라이브러리는 그렇게 할 수 없습니다.
+
+준비 결과에 없거나 해석되지 않아 기록이 없는 블록은 `options`가 정한 정책마다 펜스 위치에 보고합니다. `embedSources`는 `excluded-embed-source`, `embedTabs: "single"`은 `embed-crosses-tabs`, `embedComponents`는 `disallowed-embed-component`로 보고합니다. `severity`가 `private-embed-source`, `unportable-embed-component`, `duplicate-embed-section`, `unmatched-embed-replacement` 가운데 정한 코드도 그 코드로 보고합니다. 모두 그 블록을 판정할 수 없다고 알리는 오류입니다.
 
 `ReferenceIssue`는 다음 필드를 가집니다.
 
@@ -697,37 +705,39 @@ markdown-it은 이스케이프 여부와 관계없이 머리 행에 `|`가 있�
 
 `unmatched-embed-replacement`는 규칙이 치환하는 것과 같은 글자, 즉 [replace.ts](../../packages/cudoc/src/node/replace.ts)의 `sectionText`를 읽습니다. `source.sections[anchor]`를 `end` 또는 `ownEnd`로 끊고 목록 항목의 표시와 들여쓰기를 뗀 글자이거나, 문서 전체 임베드라면 `source.text` 전부입니다. 그 각각에 규칙을 순서대로 적용하면서 무엇이 맞았는지 기록합니다. 어떤 슬라이스에서도 맞지 않은 규칙만 보고하는데, 규칙 목록은 선택된 절 전부에 적용되므로 한 절만 겨냥한 규칙이 나머지를 비껴가는 것은 설계상 정상이기 때문입니다. 쓸 수 없는 패턴은 해석기가 낼 오류이므로 맞은 것으로 셉니다.
 
+기록에서 `rewritten`이 붙은 중첩 펜스는 자기 문서에 없는 규칙을 실행합니다. 그 펜스의 규칙이 어떤 원본 문서에서 가져온 절 어디에서도 맞지 않으면, 그 문서를 밝혀 페이지의 블록 펜스 위치에 보고합니다. 문서에 쓰인 그대로인 중첩 펜스는 그 문서에 보고합니다.
+
 `unreplaceable-embed-section`은 같은 파일의 `unreplaceableSection`이 거부하는 선택 절마다 그 메시지로 보고하므로, 각자 어떤 컴파일러를 쓰든 검사는 빌드가 멈출 곳에서 멈춥니다.
 
 `empty-embed-cell`은 표 출력이 수행하는 추출을 `buildEmbedRow`와 `extractCell`로 똑같이 수행하되, 매핑으로 쓴 모든 열을 선택된 모든 절에 대고 돌려서 값이 없는 셀마다 열 번호와 머리 글자, 행의 절, 추출기의 `problem` 글자를 보고합니다. 축약형 열은 보고하지 않습니다. 표로 시작하는 절의 `summary`가 비는 것은 정상이기 때문입니다. 등록되지 않은 추출기를 부르는 `{ extractor }` 열은 검사를 중단하는 대신 행마다 `invalid-embed-spec`으로 보고합니다.
 
-`unportable-embed-component`는 임베드가 실제로 복사하게 될 내용을 검사합니다. 선택은 해석기가 쓰는 것과 같은 [embed-sections.ts](../../packages/cudoc/src/node/embed-sections.ts)의 `embedSections`로 적용하므로, `includeChildren: false`와 `select`가 복사 범위를 좁히는 만큼 검사 범위도 함께 좁혀지고, 원본에 적은 절(`reference.md#limits`)은 `select`가 고르는 범위가 됩니다. `render: { type: table }` 임베드는 제목 글자만 이동하므로 건너뜁니다.
+`unportable-embed-component`는 블록의 기록이 사본마다 적은 `components`를 읽습니다. 기록은 [`embedSections`](../../packages/cudoc/src/node/embed-sections.ts)가 적용하는 선택을 거쳐 `replace`를 적용한 사본을 담습니다. 그래서 `includeChildren: false`와 `select`가 복사 범위를 좁히는 만큼 읽는 범위도 좁혀지고, 표는 제목 글자만 이동하므로 읽지 않습니다. 블록 안에 중첩된 임베드가 만든 사본도 읽으며, 원본 문서와 참조마다 한 번씩 펜스 위치에 보고합니다.
 
 보고 대상은 타입이 `mdx`로 시작하거나 `Directive`로 끝나는 노드이며, [`documentToHast`](../../packages/cudoc/src/render.ts)가 거부하지 않고 버리는 `mdxjsEsm`, `yaml`, `isCommentExpression`이 받아들이는 표현식은 제외합니다. `select.anchors`가 존재하지 않는 절이나 앵커가 있는 원본의 절 밖을 가리키면 `embedSections`가 예외를 던지는데, 빌드도 같은 오류를 내기 때문에 삼키지 않고 `missing-embed-anchor`로 보고합니다.
 
-`replace` 규칙이 있으면 사본은 수집된 그대로의 절이 아니라 다시 쓴 Markdown을 다시 컴파일한 결과이며, `cyclic-embed`, `empty-embed-cell`, `unportable-embed-component`, `imported-embed-component`가 모두 그 사본을 읽습니다. 그래서 컴포넌트를 글로 바꾸는 규칙이 있으면 보고할 것이 남지 않습니다. 다시 쓰는 과정은 해석기의 것과 같으며, 둘 다 [replace.ts](../../packages/cudoc/src/node/replace.ts)에서 가져옵니다. 사본은 몇 가지 검사와 연쇄가 읽든 검사 한 번에 한 번만 컴파일합니다.
+`replace` 규칙이 있으면 사본은 수집된 그대로의 절이 아니라 다시 쓴 Markdown을 다시 컴파일한 결과이므로, 컴포넌트를 글로 바꾸는 규칙이 있으면 보고할 것이 남지 않습니다. 기록은 라이브러리 자체의 컴파일러가 만든 그 사본을 담습니다. 준비할 수 없는 블록도 판정해야 하는 `cyclic-embed`와 `empty-embed-cell`은 해석기의 [replace.ts](../../packages/cudoc/src/node/replace.ts)로 여기서 사본마다 한 번 다시 씁니다.
 
 동기 호스트 컴파일러가 있는 라이브러리는 그 컴파일러로 사본을 만듭니다. `cudoc check`는 컴파일러 없이 라이브러리를 불러오고, 비동기 컴파일러로 수집한 라이브러리에는 검사기가 호출할 컴파일러가 남지 않으므로, 이때는 독립 컴파일러가 다시 쓴 Markdown을 라이브러리의 옵션으로 읽습니다. 독립 컴파일러는 임베드 펜스, 컴포넌트, 표를 호스트와 같게 읽지만, 호스트의 파서만 아는 문법은 잃거나 거부합니다. VitePress의 `::: tip` 컨테이너는 글자로 남고, Docusaurus의 `{#id}`나 HTML 주석이 든 MDX는 컴파일되지 않습니다.
 
-그 때문에, 또는 해석기가 규칙이나 스냅숏이나 반복된 절 id를 거부해서 사본을 만들 수 없는 절은, 수집된 그대로 읽지 않고 위 네 가지 검사에서 뺍니다. 규칙이 바로 그 검사가 찾는 내용을 바꿨을 수 있기 때문이며, 해석기가 거부하는 경우는 빌드가 스스로 실패합니다.
+그 때문에, 또는 해석기가 규칙이나 스냅숏이나 반복된 절 id를 거부해서 사본을 만들 수 없는 절은, 수집된 그대로 읽지 않고 위 두 가지 검사에서 뺍니다. 규칙이 바로 그 검사가 찾는 내용을 바꿨을 수 있기 때문이며, 해석기가 거부하는 경우는 빌드가 스스로 실패합니다.
 
 `unportable-embed-component`의 문구는 라이브러리의 호스트에 따라 다릅니다. `next`, `docusaurus`, `nextra`에서는 호스트가 접합된 자리에서 복사본을 렌더링하고 독립 내보내기만 렌더러가 필요하다고 말하고, 그 밖의 호스트에서는 둘 다 렌더링할 수 없다고 말합니다.
 
-`imported-embed-component`는 복사되는 컴포넌트 이름(`.` 앞부분)을 `target.imports`와 `doc.imports`에 대조합니다. 원본 문서가 자기 파일에서 import하고 임베드하는 문서는 import하지 않는 이름을 오류로 보고하는데, 내보내기가 `mdxjsEsm`을 버리므로 접합된 복사본이 그 이름의 바인딩이 없는 모듈에 놓이기 때문입니다. `render: section` 임베드에서만, `unportable-embed-component` 뒤에 보고합니다.
+`imported-embed-component`는 복사되는 컴포넌트 이름(`.` 앞부분)을 `target.imports`와 `doc.imports`에 대조합니다. 원본 문서가 자기 파일에서 import하고 임베드하는 문서는 import하지 않는 이름을 오류로 보고하는데, 내보내기가 `mdxjsEsm`을 버리므로 접합된 복사본이 그 이름의 바인딩이 없는 모듈에 놓이기 때문입니다. 페이지 자체의 `render: section` 펜스에서만, `unportable-embed-component` 뒤에 보고합니다.
 
 `private-embed-source`는 `private`가 아닌 문서의 복사나 표가 비공개 문서를 원본으로 쓰거나, 트리가 비공개 문서를 문서나 절 원본으로 직접 쓸 때의 경고입니다. 공개 페이지의 트리는 비공개 문서를 나열하지 않으므로 폴더 원본은 제외합니다. 복사본 안에 중첩된 임베드가 가져오는 비공개 문서도 아래와 같이 보고합니다. 준비 단계는 비공개 원본도 그대로 복사하므로, 이 검사가 공개 페이지에 적용하는 계약입니다.
 
 `excluded-embed-source`는 모든 원본 문서를 내용이 들어가는 페이지 기준으로 판정합니다. 규칙의 `sources`가 원본의 라이브러리 경로에 맞으면 그 규칙이 적용됩니다. `from`이 없거나 빈 규칙이 적용되면 다른 규칙의 허용과 상관없이 어느 페이지에도 들어갈 수 없습니다. 그 밖에는 적용되는 규칙 가운데 하나의 `from`이 페이지의 라이브러리 경로에 맞으면 들어갈 수 있고, 적용되는 규칙이 없으면 어디에나 들어갈 수 있습니다.
 
-복사와 표는 원본으로, 트리는 `resolveTree`로 읽은 나열 문서 전체로 판정하고 그 문서를 나열한 원본에 보고합니다. 복사 안에 중첩된 임베드가 가져오는 내용은 원본마다 `resolveEmbed`로 해석해 읽고, 바꾼 Markdown은 위와 같이 컴파일합니다. 그래서 중첩된 펜스는 `replace`가 남긴 모습으로 세고, 중첩된 트리는 렌더링할 때처럼 들어가는 페이지의 공개 여부로 나열합니다. 중첩된 문서는 그 페이지 기준으로 한 번씩 판정해 펜스 위치에 보고하고, 메시지는 원본, 페이지, 적용된 규칙을 밝힙니다.
+복사와 표는 원본으로, 트리는 `resolveTree`로 읽은 나열 문서 전체로 판정하고 그 문서를 나열한 원본에 보고합니다. 복사 안에 중첩된 임베드가 가져오는 내용은 블록의 기록에서 읽습니다. 그래서 중첩된 펜스는 `replace`가 남긴 모습을 라이브러리 자체의 컴파일러로 컴파일해 세고, 중첩된 트리는 렌더링할 때처럼 들어가는 페이지의 공개 여부로 나열합니다. 중첩된 문서는 그 페이지 기준으로 한 번씩 판정해 펜스 위치에 보고하고, 메시지는 원본, 페이지, 적용된 규칙을 밝힙니다.
 
-`embed-crosses-tabs`는 `embedTabs: "single"`일 때 `render: section` 블록 하나가 모든 원본에서 고르는 절을 함께 읽습니다. `replace`를 적용하고 중첩된 임베드까지 펼친 복사본이 `tabs` 종류 노드를 담거나, 블록이 고른 제목들이 원본에서 모두 같은 `tab` 노드 안에 있지 않으면 블록마다 한 번 펜스 위치에 보고합니다. 탭 밖의 제목과 문서 전체 원본은 그 자체로 한 자리로 셉니다. 정규화가 모은 탭만 보므로, cudoc이 쓴 그대로 두는 호스트 자체의 탭 컴포넌트는 보지 않습니다.
+`embed-crosses-tabs`는 `embedTabs: "single"`일 때 블록에서 실행된 모든 펜스, 즉 페이지 자체의 펜스와 중첩된 펜스의 기록을 펜스의 모든 원본에 걸쳐 읽습니다. 어느 펜스가 만든 사본이든 `replace`를 적용한 뒤 `tabs` 종류 노드를 담으면 블록마다 한 번 펜스 위치에 보고합니다. 한 펜스가 고른 제목들이 원본에서 모두 같은 `tab` 노드 안에 있지 않을 때도 같습니다. 탭 밖의 제목과 문서 전체 원본은 그 자체로 한 자리로 셉니다. 정규화가 모은 탭만 보므로, cudoc이 쓴 그대로 두는 호스트 자체의 탭 컴포넌트는 보지 않습니다.
 
-`disallowed-embed-component`는 `embedComponents`를 줄 때 `unportable-embed-component`가 모은 이름을 꺾쇠 없이 목록과 비교하고, 나머지를 복사본 안에 중첩된 임베드의 원본까지 원본마다 오류 하나로 보고합니다. 이름 없는 표현식은 `mdxTextExpression`처럼 노드 타입으로 보고하며, 목록에 그 타입을 쓸 수도 있습니다.
+`disallowed-embed-component`는 `embedComponents`를 줄 때 `unportable-embed-component`가 모은 이름을 꺾쇠 없이 목록과 비교하고, 나머지를 원본마다 오류 하나로 보고합니다. 복사본 안에 중첩된 임베드가 가져오는 원본은 문서와 참조마다 한 번, 그 절들이 담은 이름을 모두 밝혀 보고합니다. 이름 없는 표현식은 `mdxTextExpression`처럼 노드 타입으로 보고하며, 목록에 그 타입을 쓸 수도 있습니다.
 
-`duplicate-embed-section`은 페이지의 절을 문서 순서대로 셉니다. 페이지 자체의 모든 제목을 먼저 세고, 이어서 `render: section` 블록마다 복사하는 제목을 복사본 안에 중첩된 임베드까지 셉니다. 문서 전체를 복사하면 그 문서도 하나로 셉니다. 제목은 문서와 id로 세므로 두 블록이 가져온 같은 절은 하나이며, 중첩된 임베드의 절은 `replace`를 적용해 해석한 복사본에서 읽습니다. 이미 센 절을 더하는 블록은 그 절들을 밝혀 펜스 위치에 한 번 보고하고, 순환하는 블록은 `cyclic-embed`에 맡깁니다.
+`duplicate-embed-section`은 페이지의 절을 문서 순서대로 셉니다. 페이지 자체의 모든 제목을 먼저 세고, 이어서 `render: section` 블록마다 복사하는 제목을 중첩된 임베드까지 세며, 문서 전체를 복사하면 그 문서도 하나로 셉니다. 제목은 문서와 id로 세므로 두 블록이 가져온 같은 절은 하나입니다. 모든 사본의 절은 블록의 기록에서 `replace`를 적용한 뒤의 것으로 읽으므로, 규칙이 지운 절은 세지 않습니다. 이미 센 절을 더하는 블록은 그 절들을 밝혀 펜스 위치에 한 번 보고하고, 순환하는 블록은 `cyclic-embed`에 맡깁니다.
 
-`collectAnchors(tree: Root)`는 모든 제목 앵커와, `<a id="legacy"></a>`처럼 raw HTML의 요소가 선언하는 모든 id마다 `{ id, explicit }`를 반환합니다. HTML id는 작성자가 쓴 것이므로 명시적인 앵커로 셉니다. 제목의 `explicit`는 `data.cudoc.explicitId`를 반영하며, 작성자가 쓴 앵커와 슬러거가 만든 앵커를 가르는 값이자 `unstable-anchor-link`가 판단 기준으로 삼는 값입니다. `duplicate-anchor`는 제목 id만 비교합니다.
+`collectAnchors(tree: Root)`는 모든 제목 앵커, `<a id="legacy"></a>`처럼 raw HTML의 요소가 선언하는 모든 id, `<Panel id="demo" />`처럼 컴포넌트가 가진 문자열 `id`마다 `{ id, explicit }`를 반환합니다. 이 id들은 작성자가 쓴 것이므로 명시적인 앵커로 셉니다. 제목의 `explicit`는 `data.cudoc.explicitId`를 반영하며, 작성자가 쓴 앵커와 슬러거가 만든 앵커를 가르는 값이자 `unstable-anchor-link`가 판단 기준으로 삼는 값입니다. `duplicate-anchor`는 제목 id만 비교합니다.
 
 `unstable-anchor-link`는 `-<숫자>`로 끝나는 생성 앵커로 가는 링크에서, 접미사를 뗀 id가 같은 문서에 함께 있을 때에만 발생합니다. `#overview` 옆의 `#overview-1`은 같은 제목의 제목이 하나 더 끼어들면 옮겨 가는 슬러거의 구분 접미사이지만, 제목 글자 자체가 `version-2`를 만드는 `## Version 2`는 문제 삼지 않습니다.
 
@@ -821,7 +831,9 @@ cudoc lsp --config cudoc.config.mjs
 
 `collect --watch`는 같은 설정으로 [`watchDocuments`](#감시)를 실행하고 종료하지 않습니다. 첫 회차는 `outDir`에 이미 있는 것에서 이어 가고, 회차마다 JSON 한 줄(`documentCount`, 컴파일한 id 목록 `compiled`, `reused`, `blocks`, `reusedBlocks`, `outDir`, `elapsed`)을 출력하며, 실패한 회차는 오류를 출력하고 마지막 성공 출력을 그대로 둡니다.
 
-`check`는 마지막 수집이 `outDir`(기본 `.cudoc/documents`)에 출력한 라이브러리를 `loadLibrary`로 읽고, 같은 설정 파일의 선택적 `check` 키로 [참조 검사](#참조-검사)를 실행합니다. 이 키는 [`CheckOptions`](#참조-검사)의 모든 필드를 받습니다. 수집하거나 쓰는 것이 없으므로 컴파일러가 필요하지 않으며, 컴파일하는 Markdown은 `replace` 규칙이 다시 쓴 임베드 사본뿐이고 이는 독립 컴파일러가 읽습니다. 수집기가 별도 스크립트인 호스트는 같은 `outDir`를 가리키는 설정을 `check`에 줍니다.
+`check`는 마지막 수집이 `outDir`(기본 `.cudoc/documents`)에 출력한 라이브러리를 `loadLibrary`로 읽고, 같은 설정 파일의 선택적 `check` 키로 [참조 검사](#참조-검사)를 실행합니다. 이 키는 [`CheckOptions`](#참조-검사)의 모든 필드를 받습니다. 수집하거나 쓰는 것이 없으므로 컴파일러가 필요하지 않습니다. 수집기가 별도 스크립트인 호스트는 같은 `outDir`를 가리키는 설정을 `check`에 줍니다.
+
+`check`는 수집이 라이브러리 옆에 출력한 `embeds.json`을 `prepared`로 넘기며, 그 파일이 오래되었으면 실패합니다. `embeds.json`이 없으면 블록마다 직접 해석하며, `replace` 규칙이 다시 쓴 사본은 독립 컴파일러가 읽습니다.
 
 설정 최상위의 `roots` 또는 `sourceRoot`는 `loadLibrary`에 전달되므로 라이브러리를 수집할 때의 기준 경로와 같아야 합니다. 이 값은 문서가 디스크의 어디에 있는지 알려 주며, 최상위에도 `check` 아래에도 없으면 경로는 수집된 문서에 대해서만 확인합니다. 파일이 없는 이미지와, 문서도 파일도 가리키지 않는 링크는 보고하지 않습니다. 수집된 라이브러리가 없으면 `cudoc: no collected library in <outDir>; collect documents before checking them` 오류입니다.
 
@@ -842,16 +854,16 @@ serveLanguageServer(
 
 `input`에서 `Content-Length` 헤더로 구분한 JSON-RPC 2.0 메시지를 읽고, `output`에는 자신의 메시지만 씁니다. Language Server Protocol 중 다음 부분을 구현합니다.
 
-| 메시지                                          | 동작                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `initialize`                                    | `textDocumentSync` `{ openClose: true, change: 1, save: { includeText: false } }`와 `codeActionProvider` `{ codeActionKinds: ["quickfix"] }`를 담은 `capabilities`, 그리고 `serverInfo` `{ name: "cudoc", version }`으로 응답합니다. 클라이언트의 `capabilities.workspace.didChangeWatchedFiles.dynamicRegistration`이 true인지 기록합니다                                                                                      |
-| `initialized`, `textDocument/didSave`           | 클라이언트가 동적 등록을 지원하면 `initialized`에서 먼저 `client/registerCapability` 요청으로 `workspace/didChangeWatchedFiles`를 감시자 `**/*`와 함께 등록합니다. 둘 다 회차를 실행합니다. `previousCollection(outDir)`에서 시작해 `check`를 뺀 설정으로 `collectDocuments`를 실행하고 `checkReferences(library, config.check)`를 실행합니다. 회차는 한 번에 하나만 실행하며, 실행 중의 저장은 끝난 뒤 한 회차를 더 요청합니다 |
-| `workspace/didChangeWatchedFiles`               | 바뀐 파일 중 `outDir`, 그 이름을 딴 잠금, 준비, 백업 디렉터리, `.git`, `node_modules` 밖의 파일이 있으면 회차를 실행합니다. 체크아웃이나 다른 도구가 쓴 파일도 저장 없이 이렇게 검사에 반영됩니다                                                                                                                                                                                                                               |
-| `textDocument/didOpen`, `didChange`, `didClose` | 열린 문서마다 편집기의 글(전체 동기화)을 보관하며, 코드 액션이 이를 읽습니다                                                                                                                                                                                                                                                                                                                                                    |
-| `textDocument/codeAction`                       | 제안을 가진 진단마다 제안 하나당 `quickfix` 하나를 만들고 첫 번째를 우선으로 표시합니다. 진단 범위 안에서 처음 나오는 `reference`를 제안으로 바꿉니다                                                                                                                                                                                                                                                                           |
-| `cudoc/counterpart`                             | `{ textDocument: { uri } }`에 `{ language, uri }[]`로 응답합니다. `check.translations`의 언어들이 짝짓는 문서 중 존재하는 것입니다. `translations`가 없거나 어느 언어에도 속하지 않는 문서면 `[]`입니다                                                                                                                                                                                                                         |
-| `shutdown`                                      | 실행 중인 회차가 진단을 보낸 뒤 `null`로 응답합니다                                                                                                                                                                                                                                                                                                                                                                             |
-| `exit` 또는 `input`의 끝                        | `input` 읽기를 멈추고, `shutdown` 뒤라면 0, 아니면 1로 resolve합니다                                                                                                                                                                                                                                                                                                                                                            |
+| 메시지                                          | 동작                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `initialize`                                    | `textDocumentSync` `{ openClose: true, change: 1, save: { includeText: false } }`와 `codeActionProvider` `{ codeActionKinds: ["quickfix"] }`를 담은 `capabilities`, 그리고 `serverInfo` `{ name: "cudoc", version }`으로 응답합니다. 클라이언트의 `capabilities.workspace.didChangeWatchedFiles.dynamicRegistration`이 true인지 기록합니다                                                                                                |
+| `initialized`, `textDocument/didSave`           | 클라이언트가 동적 등록을 지원하면 `initialized`에서 먼저 `client/registerCapability` 요청으로 `workspace/didChangeWatchedFiles`를 감시자 `**/*`와 함께 등록합니다. 둘 다 회차를 실행합니다. `previousCollection(outDir)`에서 시작해 `check`를 뺀 설정으로 `collectDocuments`를 실행하고 `checkReferences(library, config.check, prepared)`를 실행합니다. 회차는 한 번에 하나만 실행하며, 실행 중의 저장은 끝난 뒤 한 회차를 더 요청합니다 |
+| `workspace/didChangeWatchedFiles`               | 바뀐 파일 중 `outDir`, 그 이름을 딴 잠금, 준비, 백업 디렉터리, `.git`, `node_modules` 밖의 파일이 있으면 회차를 실행합니다. 체크아웃이나 다른 도구가 쓴 파일도 저장 없이 이렇게 검사에 반영됩니다                                                                                                                                                                                                                                         |
+| `textDocument/didOpen`, `didChange`, `didClose` | 열린 문서마다 편집기의 글(전체 동기화)을 보관하며, 코드 액션이 이를 읽습니다                                                                                                                                                                                                                                                                                                                                                              |
+| `textDocument/codeAction`                       | 제안을 가진 진단마다 제안 하나당 `quickfix` 하나를 만들고 첫 번째를 우선으로 표시합니다. 진단 범위 안에서 처음 나오는 `reference`를 제안으로 바꿉니다                                                                                                                                                                                                                                                                                     |
+| `cudoc/counterpart`                             | `{ textDocument: { uri } }`에 `{ language, uri }[]`로 응답합니다. `check.translations`의 언어들이 짝짓는 문서 중 존재하는 것입니다. `translations`가 없거나 어느 언어에도 속하지 않는 문서면 `[]`입니다                                                                                                                                                                                                                                   |
+| `shutdown`                                      | 실행 중인 회차가 진단을 보낸 뒤 `null`로 응답합니다                                                                                                                                                                                                                                                                                                                                                                                       |
+| `exit` 또는 `input`의 끝                        | `input` 읽기를 멈추고, `shutdown` 뒤라면 0, 아니면 1로 resolve합니다                                                                                                                                                                                                                                                                                                                                                                      |
 
 그 밖의 요청에는 `-32601` 오류로 응답하고, 그 밖의 알림과 등록 요청에 대한 클라이언트의 응답은 무시합니다. 파일을 가리키지 않는 URI를 받은 `cudoc/counterpart`처럼 처리 중에 오류가 난 요청에는 오류 메시지를 담은 `-32603` 오류로 응답합니다.
 

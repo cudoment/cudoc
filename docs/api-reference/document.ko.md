@@ -90,7 +90,7 @@ type Host =
 
 markdown-it 어댑터가 호스트의 링크 규칙보다 먼저 주소를 치환한 링크나 이미지에는 작성자가 쓴 주소가 `data.cudocWrittenAddress`에 들어 있습니다([markdown-it 호스트](./adapters.ko.md#markdown-it)). 이런 노드는 그 주소에서 표지를 보고하고, `url`과 `data.hProperties`의 `href`, `src`는 다시 치환하지 않습니다. 그다음 이 속성을 지우므로 저장 트리에는 남지 않습니다.
 
-`componentUrlAttributes`는 컴포넌트 이름, 또는 모든 컴포넌트를 뜻하는 `*`를 문자열 값이 모두 주소인 속성 이름에 대응시킵니다. `COMPONENT_URL_ATTRIBUTES`가 나열하는 `href`, `src`, `poster`, `data`, `xlink:href`는 값이 주소처럼 보일 때만 주소입니다. `./`, `../`, `/`로 시작하는 경로, `guide/help`처럼 구분자가 있는 상대 경로, 조각, 스킴이 있는 URL이 그렇습니다. `setup.md`처럼 확장자가 있는 파일 이름도 주소이지만, `metrics.cpu` 같은 점이 든 이름을 자주 담는 `data`에서는 주소가 아닙니다.
+`componentUrlAttributes`는 컴포넌트 이름, 또는 모든 컴포넌트를 뜻하는 `*`를 문자열 값이 모두 주소인 속성 이름에 대응시킵니다. `COMPONENT_URL_ATTRIBUTES`가 나열하는 `href`, `src`, `poster`, `data`, `xlink:href`는 값이 주소처럼 보일 때만 주소입니다. `./`, `../`, `/`로 시작하는 경로, `guide/help`처럼 구분자가 있는 상대 경로, 조각, `?tab=2` 같은 쿼리, 스킴이 있는 URL이 그렇습니다. `setup.md`처럼 확장자가 있는 파일 이름도 주소이지만, `metrics.cpu` 같은 점이 든 이름을 자주 담는 `data`에서는 주소가 아닙니다.
 
 임베드는 문자열로 쓴 이런 속성을 다시 계산하고, `cudoc check`는 검사합니다. `componentUrlAttributes(node, option?)`는 MDX JSX 요소의 그런 속성을 돌려주고, `resolveComponentUrlAttributes(value)`는 옵션을 검증합니다. 이 옵션은 라이브러리 설정에 들어가므로, 바꾸면 모든 임베드를 다시 준비합니다.
 
@@ -356,7 +356,7 @@ type RenderOptions = {
 
 여기서 `components`는 **HTML 렌더러 콜백**이며 의미 매핑이나 React 컴포넌트와 다릅니다. `highlight`는 완성된 HTML 조각을 반환하고 빈 문자열이면 일반 코드 마크업으로 처리합니다. `node`는 렌더링하는 `code` 노드이므로, 구문 강조기가 `data.cudoc.lines`에 표시된 줄을 읽을 수 있습니다. 지원하지 않는 MDX, directive, 사용자 노드는 오류를 발생시킵니다.
 
-JavaScript 주석만 담은 MDX 표현식은 MDX처럼 아무것도 그리지 않습니다. `@cudoment/cudoc/document`의 `isCommentExpression(node)`가 이를 가려내며, Word 작성기도 이 표현식을 버립니다.
+JavaScript 주석만 담은 MDX 표현식은 MDX처럼 아무것도 그리지 않습니다. `@cudoment/cudoc/document`의 `isCommentExpression(node)`가 이를 가려내며, Word 작성기도 이 표현식을 버립니다. 줄 주석은 JavaScript의 줄 종결 문자 LF, CR, U+2028, U+2029 가운데 어느 것에서든 끝나므로, 다음 줄의 값은 코드입니다.
 
 모듈 export는 실행하지 않으며 raw HTML과 콜백 결과는 정화 없이 전달합니다. 신뢰하는 문서에 사용하거나 소비자가 별도 정화 정책을 적용해야 합니다.
 

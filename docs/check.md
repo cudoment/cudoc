@@ -88,7 +88,9 @@ A link to your own site written as an absolute URL is not external: list the sit
 
 A path on your own domain that another application serves, such as `/sdk/js/start` beside a documentation site, is out of scope once you list its prefix in `externalPaths`. Without that it is reported as a missing document, because the checker has no other way to know the page exists.
 
-A component's address written as a string, such as `<Button href="../setup.md">`, is checked like a link. `href`, `src`, `poster` and `xlink:href` count when the value looks like an address, such as `guide/help` or `setup.md`. `data` counts only as a path or a URL, so `<Chart data="sales" />` and `<Chart data="metrics.cpu" />` are left alone; the attributes [`componentUrlAttributes`](./api-reference/document.md#document-options) names always count. An address written as an expression is not read.
+A component's address written as a string, such as `<Button href="../setup.md">`, is checked like a link. `href`, `src`, `poster` and `xlink:href` count when the value looks like an address, such as `guide/help`, `setup.md` or `?tab=2`. `data` counts only as a path or a URL, so `<Chart data="sales" />` and `<Chart data="metrics.cpu" />` are left alone; the attributes [`componentUrlAttributes`](./api-reference/document.md#document-options) names always count. An address written as an expression is not read.
+
+A component's string `id`, such as `<Panel id="demo" />`, is an anchor a link can land on, as a heading's is.
 
 An anchor is a heading's id or an `id` written on an element in raw HTML, such as `<a id="legacy"></a>`. A fragment written percent-encoded, as hosts write a fragment that is not ASCII, matches the same anchor as the decoded one.
 
@@ -194,7 +196,7 @@ guide.md
         replacement 1 found no "was reworded away" in what this embed copies from reference, so nothing was changed. The source may have been reworded; literal rules are case-sensitive.
 ```
 
-Only a rule matching **none** of the selected sections is reported. A rule list applies to every selected section, so a rule aimed at one section of a `depth: 2` selection finds nothing in the others by design. Rules are tested in order, each against what the previous one produced, exactly as the resolver applies them. → [Find and replace](./embedding.md#find-and-replace)
+Only a rule matching **none** of the selected sections is reported. A rule list applies to every selected section, so a rule aimed at one section of a `depth: 2` selection finds nothing in the others by design. Rules are tested in order, each against what the previous one produced, exactly as the resolver applies them. When a `replace` rewrites an embed nested in the copy, that embed's rules are reported on the page that copies it. → [Find and replace](./embedding.md#find-and-replace)
 
 ## The empty-cell warning
 
@@ -291,7 +293,7 @@ guide.md
         this embed copies <Chart> out of widget. Neither this host nor standalone HTML export can render them. Keep embedded sections to Markdown, or pass a renderer for each name.
 ```
 
-It inspects what the embed would actually copy, not the whole source document. A `select` or `includeChildren: false` that leaves the component out keeps the warning quiet, so does a `replace` rule that rewrites the component into prose, and a `render: { type: table }` embed is skipped entirely, because only heading text travels. The checker compiles a rewritten copy with the standalone compiler, and one it cannot compile, such as Docusaurus MDX with a `{#id}` heading, is left unchecked rather than guessed at.
+It inspects what the embed would actually copy, not the whole source document. A `select` or `includeChildren: false` that leaves the component out keeps the warning quiet, so does a `replace` rule that rewrites the component into prose, and a `render: { type: table }` embed is skipped entirely, because only heading text travels. The check reads the copy that collection built with your site's own compiler, so Docusaurus MDX with a `{#id}` heading or an HTML comment is judged as the site renders it.
 
 An MDX comment, `{/* … */}`, is no component, and every renderer draws nothing for it.
 
@@ -312,11 +314,13 @@ export default {
 
 ## The duplicate-section warning
 
-A page that holds one section twice gets `duplicate-embed-section` at the copy that repeats it. The section may be the page's own, an earlier copy's, or one an embed nested in a copy brings along. A copy renames its heading ids, but not the `id` a component carries, so the page would repeat that id. Embed the section once, or embed a narrower one. A table embed copies no section and never counts.
+A page that holds one section twice gets `duplicate-embed-section` at the copy that repeats it. The section may be the page's own, an earlier copy's, or one an embed nested in a copy brings along. A copy renames its heading ids, but not the `id` a component carries, so the page would repeat that id. Embed the section once, or embed a narrower one. A section a `replace` rule removes from a copy is not on the page and does not count, and a table embed copies no section.
 
 ## Embed policies
 
-Four checks state what an embed may take, and a project turns on the ones it wants. They read the page the resolver builds: the sections it copies after `replace`, and what embeds nested in a copy bring along. So an anchored source with `select` is judged by the headings it really takes. → [Choosing sections](./embedding.md#choose-sections-inside-a-section)
+Four checks state what an embed may take, and a project turns on the ones it wants. They read what collection recorded in `embeds.json` while your site's own compiler built each block: the sections it copies after `replace`, and what embeds nested in a copy bring along. So an anchored source with `select` is judged by the headings it really takes. → [Choosing sections](./embedding.md#choose-sections-inside-a-section)
+
+An `embeds.json` from an earlier version stops `cudoc check` until you collect again. A block with no record cannot be judged, and with a policy set it is an error at its fence under that policy's code. That happens when `checkReferences` gets a library collected with an asynchronous compiler but no preparation. → [Programmatic use](#programmatic-use)
 
 ### Private sources
 
@@ -386,13 +390,19 @@ The command line adds two flags:
 
 ## Programmatic use
 
-`checkReferences` runs the same check on a library you pass it, and `formatCheckResult` writes the result as the command line prints it:
+`checkReferences` runs the same check on a library you pass it, and `formatCheckResult` writes the result as the command line prints it. Pass the library's preparation as well, as `collectDocuments` returns it, so the embed policies read what the host build splices:
 
 ```js
+import { collectDocuments } from "@cudoment/cudoc/node/watch"
 import { checkReferences } from "@cudoment/cudoc/node/check"
 import { formatCheckResult } from "@cudoment/cudoc/node/report"
 
-const result = checkReferences(library, { ignore: ["unstable-anchor-link"] })
+const { library, prepared } = await collectDocuments(config)
+const result = checkReferences(
+  library,
+  { ignore: ["unstable-anchor-link"] },
+  prepared,
+)
 if (result.issues.length) console.log(formatCheckResult(result))
 ```
 

@@ -88,7 +88,9 @@ export default {
 
 문서 사이트 옆에서 다른 애플리케이션이 담당하는 같은 도메인의 경로(`/sdk/js/start` 같은 경로)는 그 접두어를 `externalPaths`에 적어 두면 범위 밖이 됩니다. 적어 두지 않으면 문서 누락으로 보고하는데, 검사기가 그 페이지의 존재를 달리 알 방법이 없기 때문입니다.
 
-`<Button href="../setup.md">`처럼 문자열로 쓴 컴포넌트의 주소도 링크처럼 검사합니다. `href`, `src`, `poster`, `xlink:href`는 `guide/help`나 `setup.md`처럼 값이 주소처럼 보일 때만 셉니다. `data`는 경로나 URL일 때만 세므로 `<Chart data="sales" />`와 `<Chart data="metrics.cpu" />`는 그대로 둡니다. [`componentUrlAttributes`](./api-reference/document.ko.md#문서-옵션)가 지정한 속성은 항상 셉니다. 표현식으로 쓴 주소는 읽지 않습니다.
+`<Button href="../setup.md">`처럼 문자열로 쓴 컴포넌트의 주소도 링크처럼 검사합니다. `href`, `src`, `poster`, `xlink:href`는 `guide/help`, `setup.md`, `?tab=2`처럼 값이 주소처럼 보일 때만 셉니다. `data`는 경로나 URL일 때만 세므로 `<Chart data="sales" />`와 `<Chart data="metrics.cpu" />`는 그대로 둡니다. [`componentUrlAttributes`](./api-reference/document.ko.md#문서-옵션)가 지정한 속성은 항상 셉니다. 표현식으로 쓴 주소는 읽지 않습니다.
+
+`<Panel id="demo" />`처럼 컴포넌트가 가진 문자열 `id`는 제목의 id처럼 링크가 도착할 수 있는 앵커입니다.
 
 앵커는 제목의 id이거나, `<a id="legacy"></a>`처럼 raw HTML 요소에 쓴 `id`입니다. 호스트가 ASCII가 아닌 조각을 퍼센트 인코딩해서 쓰더라도, 인코딩한 조각과 풀어 쓴 조각은 같은 앵커에 맞습니다.
 
@@ -194,7 +196,7 @@ guide.md
         replacement 1 found no "was reworded away" in what this embed copies from reference, so nothing was changed. The source may have been reworded; literal rules are case-sensitive.
 ```
 
-**선택된 절 어디에서도** 맞지 않은 규칙만 보고합니다. 규칙 목록은 선택된 절 전부에 적용되므로, `depth: 2`로 여러 절을 고른 상태에서 한 절만 겨냥한 규칙은 나머지 절에서 아무것도 찾지 못하는 것이 정상입니다. 규칙은 해석기가 적용하는 방식 그대로, 순서대로 앞 규칙의 결과에 대고 확인합니다. → [찾기와 바꾸기](./embedding.ko.md#찾기와-바꾸기)
+**선택된 절 어디에서도** 맞지 않은 규칙만 보고합니다. 규칙 목록은 선택된 절 전부에 적용되므로, `depth: 2`로 여러 절을 고른 상태에서 한 절만 겨냥한 규칙은 나머지 절에서 아무것도 찾지 못하는 것이 정상입니다. 규칙은 해석기가 적용하는 방식 그대로, 순서대로 앞 규칙의 결과에 대고 확인합니다. `replace`가 복사본 안에 중첩된 임베드를 다시 쓰면, 그 임베드의 규칙은 복사하는 페이지에 보고합니다. → [찾기와 바꾸기](./embedding.ko.md#찾기와-바꾸기)
 
 ## 빈 셀 경고
 
@@ -291,7 +293,7 @@ guide.md
         this embed copies <Chart> out of widget. Neither this host nor standalone HTML export can render them. Keep embedded sections to Markdown, or pass a renderer for each name.
 ```
 
-검사 대상은 소스 문서 전체가 아니라 임베드가 실제로 복사하게 될 범위입니다. `select`나 `includeChildren: false`로 그 컴포넌트가 빠지거나 `replace` 규칙이 그 컴포넌트를 글로 바꾸면 경고도 울리지 않고, `render: { type: table }` 임베드는 제목 글자만 이동하므로 아예 건너뜁니다. 검사기는 다시 쓴 사본을 독립 컴파일러로 컴파일하며, `{#id}` 제목이 있는 Docusaurus MDX처럼 컴파일할 수 없는 사본은 추측하지 않고 검사에서 뺍니다.
+검사 대상은 소스 문서 전체가 아니라 임베드가 실제로 복사하게 될 범위입니다. `select`나 `includeChildren: false`로 그 컴포넌트가 빠지거나 `replace` 규칙이 그 컴포넌트를 글로 바꾸면 경고도 울리지 않고, `render: { type: table }` 임베드는 제목 글자만 이동하므로 아예 건너뜁니다. 검사는 수집이 사이트 자체의 컴파일러로 만든 사본을 읽으므로, `{#id}` 제목이나 HTML 주석이 든 Docusaurus MDX도 사이트가 렌더링하는 대로 판정합니다.
 
 MDX 주석 `{/* … */}`은 컴포넌트가 아니며, 어느 렌더러도 그 자리에 아무것도 그리지 않습니다.
 
@@ -312,11 +314,13 @@ export default {
 
 ## duplicate-section 경고
 
-같은 절을 두 번 담은 페이지는 그 절을 되풀이하는 복사 위치에서 `duplicate-embed-section`을 받습니다. 그 절은 페이지 자체의 절일 수도, 앞선 복사본의 절일 수도, 복사본 안에 중첩된 임베드가 가져온 절일 수도 있습니다. 복사본은 제목 id를 바꾸지만 컴포넌트가 가진 `id`는 바꾸지 않으므로, 페이지에 그 id가 되풀이됩니다. 그 절은 한 번만 임베드하거나 더 좁은 절을 임베드해야 합니다. 표 임베드는 절을 복사하지 않으므로 세지 않습니다.
+같은 절을 두 번 담은 페이지는 그 절을 되풀이하는 복사 위치에서 `duplicate-embed-section`을 받습니다. 그 절은 페이지 자체의 절일 수도, 앞선 복사본의 절일 수도, 복사본 안에 중첩된 임베드가 가져온 절일 수도 있습니다. 복사본은 제목 id를 바꾸지만 컴포넌트가 가진 `id`는 바꾸지 않으므로, 페이지에 그 id가 되풀이됩니다. 그 절은 한 번만 임베드하거나 더 좁은 절을 임베드해야 합니다. `replace` 규칙이 사본에서 지운 절은 페이지에 없으므로 세지 않으며, 표 임베드는 절을 복사하지 않습니다.
 
 ## 임베드 정책
 
-임베드가 무엇을 가져올 수 있는지 정하는 검사는 네 가지이며, 프로젝트가 필요한 것만 켭니다. 리졸버가 만드는 페이지, 즉 `replace`를 적용해 복사한 절과 복사본 안에 중첩된 임베드가 가져오는 내용을 읽습니다. 그래서 앵커가 있는 출처와 `select`는 실제로 가져오는 제목으로 판정합니다. → [절 고르기](./embedding.ko.md#섹션-안에서-섹션-고르기)
+임베드가 무엇을 가져올 수 있는지 정하는 검사는 네 가지이며, 프로젝트가 필요한 것만 켭니다. 수집이 사이트 자체의 컴파일러로 블록을 만들면서 `embeds.json`에 기록한 내용, 즉 `replace`를 적용해 복사한 절과 복사본 안에 중첩된 임베드가 가져오는 내용을 읽습니다. 그래서 앵커가 있는 출처와 `select`는 실제로 가져오는 제목으로 판정합니다. → [절 고르기](./embedding.ko.md#섹션-안에서-섹션-고르기)
+
+이전 버전의 `embeds.json`이 있으면 다시 수집할 때까지 `cudoc check`가 멈춥니다. 기록이 없는 블록은 판정할 수 없으며, 정책을 정했으면 펜스 위치에 그 정책의 코드로 오류가 됩니다. `checkReferences`가 비동기 컴파일러로 수집한 라이브러리를 준비 결과 없이 받을 때 그렇습니다. → [프로그래밍 방식](#프로그래밍-방식)
 
 ### 비공개 출처
 
@@ -386,13 +390,19 @@ check: {
 
 ## 프로그래밍 방식
 
-`checkReferences`는 넘겨받은 라이브러리에 같은 검사를 실행하고, `formatCheckResult`는 그 결과를 명령줄이 출력하는 형식 그대로 씁니다.
+`checkReferences`는 넘겨받은 라이브러리에 같은 검사를 실행하고, `formatCheckResult`는 그 결과를 명령줄이 출력하는 형식 그대로 씁니다. 임베드 정책이 호스트 빌드가 끼우는 내용을 읽도록, `collectDocuments`가 돌려주는 라이브러리의 준비 결과도 함께 넘깁니다.
 
 ```js
+import { collectDocuments } from "@cudoment/cudoc/node/watch"
 import { checkReferences } from "@cudoment/cudoc/node/check"
 import { formatCheckResult } from "@cudoment/cudoc/node/report"
 
-const result = checkReferences(library, { ignore: ["unstable-anchor-link"] })
+const { library, prepared } = await collectDocuments(config)
+const result = checkReferences(
+  library,
+  { ignore: ["unstable-anchor-link"] },
+  prepared,
+)
 if (result.issues.length) console.log(formatCheckResult(result))
 ```
 

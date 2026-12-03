@@ -501,3 +501,5 @@ The table pairs each symptom with the action that resolves it:
 | `render.order must be a list of names` | Quote a name holding `: `                                                                                                                                               |
 
 Embedding adjusts IDs and references to avoid collisions and rebases document links, images and the addresses a component holds as a string, such as `<Button href="../setup.md">`. A link inside the copied section that names only a fragment or a query, such as `#setup` or `?tab=2`, keeps meaning the document it was written in. It points into the copy when the copy carries that anchor, and at the source document otherwise. The [Node API reference](./api-reference/node.md) covers programmatic collection, async compilers, storage and manual rendering.
+
+A component's own `id`, such as `<Panel id="demo" />`, stays as written in the copy, so a fragment naming it keeps pointing at it there. That is also why a page should hold such a section once.

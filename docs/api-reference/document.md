@@ -90,7 +90,7 @@ A `cudoc-embed` or `cudoc-pagebreak` code block is skipped, and so are MDX expre
 
 `data.cudocWrittenAddress` on a link or image holds the address a markdown-it adapter replaced before the host's link rules read it ([markdown-it hosts](./adapters.md#markdown-it)). A node that has it is reported from that address, and nothing in its `url` or in the `href` or `src` of its `data.hProperties` is replaced again. The property is then removed, so no stored tree holds it.
 
-`componentUrlAttributes` maps a component name, or `*` for every component, to attribute names whose every string value is an address. `href`, `src`, `poster`, `data` and `xlink:href`, which `COMPONENT_URL_ATTRIBUTES` lists, hold one only when the value looks like one. That is a path starting with `./`, `../` or `/`, a relative path with a separator such as `guide/help`, a fragment or a URL with a scheme. A file name with an extension, such as `setup.md`, is an address too, except in `data`, which often holds a dotted name such as `metrics.cpu`.
+`componentUrlAttributes` maps a component name, or `*` for every component, to attribute names whose every string value is an address. `href`, `src`, `poster`, `data` and `xlink:href`, which `COMPONENT_URL_ATTRIBUTES` lists, hold one only when the value looks like one. That is a path starting with `./`, `../` or `/`, a relative path with a separator such as `guide/help`, a fragment, a query such as `?tab=2` or a URL with a scheme. A file name with an extension, such as `setup.md`, is an address too, except in `data`, which often holds a dotted name such as `metrics.cpu`.
 
 An embed rebases such an attribute written as a string, and `cudoc check` checks it. `componentUrlAttributes(node, option?)` returns those attributes of an MDX JSX element, and `resolveComponentUrlAttributes(value)` validates the option. It enters the library configuration, so changing it prepares every embed again.
 
@@ -356,7 +356,7 @@ type RenderOptions = {
 
 These `components` are **HTML renderer callbacks**, distinct from semantic mappings and from React components. `highlight` returns a complete HTML fragment; an empty string falls back to plain code markup. Its `node` is the `code` node being rendered, so a highlighter can read the lines `data.cudoc.lines` marks. Unsupported MDX/directive/custom nodes throw.
 
-An MDX expression holding JavaScript comments and nothing else renders as nothing, as MDX renders it; `isCommentExpression(node)` from `@cudoment/cudoc/document` tells one apart, and the Word writer drops it too.
+An MDX expression holding JavaScript comments and nothing else renders as nothing, as MDX renders it; `isCommentExpression(node)` from `@cudoment/cudoc/document` tells one apart, and the Word writer drops it too. A line comment ends at any of JavaScript's line terminators, LF, CR, U+2028 and U+2029, so a value on the next line is code.
 
 Module exports are not executed; raw HTML and callback output are passed through without sanitization. Treat this as a renderer for trusted documentation or add a separate sanitization policy in your consumer.
 

@@ -33,11 +33,14 @@ Starlight가 호스트에 더해지고, 내보내기는 기존 Markdown 폴더�
 - 앵커가 있는 임베드 원본은 `select`의 범위를 좁히므로, `reference.md#limits`와 `depth: 5`는 실패하는 대신 제한 아래의 `#####` 섹션을 복사합니다. `anchors`, `titles`, `depth`가 없는 선택과 앵커 제목을 가리키는 선택은 전과 같은 내용을 복사하고, 앵커가 있는 원본 옆의 `select.anchors`는 무시되지 않고 그 범위 안에서 고르며, 범위 밖 항목은 실패합니다. → [섹션 안에서 섹션 고르기](./embedding.ko.md#섹션-안에서-섹션-고르기)
 - `readExpandedDocument(outDir, id)`는 준비된 임베드를 끼우고 수집한 원문으로 확인한 저장 문서를 비공개 문서까지 반환하며, `generateDataset`도 `embeds: "expand"`로 같은 일을 합니다. 끼운 최상위 노드마다 블록의 `render`를 담은 `data.cudoc.embedded`가 붙습니다. → [준비된 임베드](./api-reference/node.ko.md#준비된-임베드)
 - 검사는 `severity`로 코드의 심각도를 올리거나 내리며, CLI, `--strict`, 언어 서버가 그 값을 봅니다. 새로 생긴 임베드 정책 네 가지는 `private-embed-source`, `embedSources` 규칙(`excluded-embed-source`), `embedTabs: "single"`(`embed-crosses-tabs`), `embedComponents`(`disallowed-embed-component`)입니다. 정책은 `replace`와 중첩된 임베드까지 반영한 빌드 결과 페이지로 판정하고, `from`이 없는 규칙은 다른 규칙의 허용과 상관없이 출처를 막습니다. → [임베드 정책](./check.ko.md#임베드-정책)
+- `embeds.json`은 스키마 3으로 바뀌어 사이트 자체의 컴파일러로 블록마다 가져온 내용을 기록하고, 임베드 정책이 이 기록을 읽으므로 이전 버전이 준비한 라이브러리는 다시 수집해야 합니다. `checkReferences`는 준비 결과를 세 번째 인수로 받고, 기록이 없는 블록은 정한 정책마다 오류가 됩니다. → [참조 검사](./api-reference/node.ko.md#참조-검사)
 - `docs` 호스트는 cudoc의 `aside` 대신 사이트의 `Infobox`로 모든 콜아웃을 그리며, 유형, 작성한 제목, 본문을 prop과 자식으로 넘기므로, 사이트가 `Infobox`를 MDX 컴포넌트로 제공해야 합니다. 복사한 콜아웃도 같은 컴포넌트를 받습니다. `calloutElement`는 다른 컴포넌트를 지정하고, `false`는 `aside`를 유지합니다. → [콜아웃](./syntax.ko.md#콜아웃)
 - 다른 디렉터리로 들어가는 복사본은 `<Button href="../setup.md">`처럼 컴포넌트가 문자열로 가진 주소를 쓴 그대로 두지 않고 Markdown 링크처럼 옮깁니다. 기본으로 값이 주소처럼 보이는 `href`, `src`, `poster`, `xlink:href`와 경로나 URL인 `data`를 옮기고, `componentUrlAttributes`로 더 지정하며, `cudoc check`가 모두 검사합니다. → [문서 옵션](./api-reference/document.ko.md#문서-옵션)
+- `<Link href="?tab=2">`처럼 쿼리만 있는 컴포넌트 주소도 복사본에서 Markdown 링크처럼 원본 문서를 가리키고, `cudoc check`가 검사합니다. → [문서 옵션](./api-reference/document.ko.md#문서-옵션)
+- `<Panel id="demo" />`처럼 컴포넌트가 가진 문자열 `id`는 검사가 찾는 앵커입니다. 복사본은 그 id를 쓴 그대로 두므로, 복사본 안에서 그 id를 가리키는 조각도 그 요소를 계속 가리킵니다. → [임베딩](./embedding.ko.md#문제-해결)
 - `cudoc check`는 복사본만이 아니라 모든 페이지에서 이 컴포넌트 주소를 읽으므로, 기존 페이지에도 `missing-document`, `missing-anchor`, `missing-asset` 보고가 새로 생길 수 있습니다. → [무엇을 보고하는가](./check.ko.md#무엇을-보고하는가)
 - `duplicate-embed-section`은 페이지 자체의 절과 복사본, 두 복사본, 중첩된 임베드를 모두 세어 한 페이지가 같은 절을 두 번 담을 때 경고합니다. 복사본은 컴포넌트의 id를 바꾸지 않기 때문입니다. → [duplicate-section 경고](./check.ko.md#duplicate-section-경고)
-- MDX 주석 `{/* … */}`은 컴포넌트가 아닙니다. 검사는 복사본의 주석을 더 이상 보고하지 않고, HTML과 Word 내보내기는 실패하던 자리에 아무것도 그리지 않습니다.
+- MDX 주석 `{/* … */}`은 컴포넌트가 아닙니다. 검사는 복사본의 주석을 더 이상 보고하지 않고, HTML과 Word 내보내기는 실패하던 자리에 아무것도 그리지 않습니다. 줄 주석은 LF뿐 아니라 CR, U+2028, U+2029에서도 끝나므로, 그 뒤의 값을 주석으로 여기지 않습니다.
 
 ## 1.1.0
 
