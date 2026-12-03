@@ -392,6 +392,13 @@ describe("what VitePress renders itself", () => {
     expect(reported).toEqual(["guide:UNKNOWN_CALLOUT_TYPE"])
   })
 
+  it("accepts componentUrlAttributes, which the collector reads", async () => {
+    const { html } = await render("# Guide\n\nBody.\n", {
+      componentUrlAttributes: { Button: ["to"] },
+    })
+    expect(html).toContain("Body.")
+  })
+
   it("renders an embedded code block the way it renders the page's own", async () => {
     const md = await createMarkdownRenderer(process.cwd(), {
       config(md) {

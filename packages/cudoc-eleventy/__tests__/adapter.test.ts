@@ -133,6 +133,14 @@ describe("actual Eleventy markdown-it renderer", () => {
     ).toThrow(/headingIds must be "host"/)
   })
 
+  it("accepts componentUrlAttributes, which the collector reads", () => {
+    expect(() =>
+      createMarkdownRenderer().use(cudocEleventy, {
+        componentUrlAttributes: { Button: ["to"] },
+      }),
+    ).not.toThrow()
+  })
+
   it("names setLibrary when it is handed to addPlugin", () => {
     // `eleventyConfig.addPlugin(cudocEleventy)` calls it with the Eleventy
     // configuration, which has no markdown-it rule chain to install into.

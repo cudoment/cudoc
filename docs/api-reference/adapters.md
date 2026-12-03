@@ -242,7 +242,7 @@ type TokenConversion = {
 - an invalid `syntax`;
 - `components`, which maps MDX elements that markdown-it never produces;
 - a `tableColumnLayout` or `tableColumnWidths` that is not an array of valid rules, checked by the same resolvers the remark adapters use and named by index, such as `tableColumnWidths[0]`;
-- `variables` or `linkReferences` that `resolveVariables` or `resolveLinkReferences` refuses.
+- `variables`, `linkReferences` or `componentUrlAttributes` that `resolveVariables`, `resolveLinkReferences` or `resolveComponentUrlAttributes` refuses.
 
 With `linkReferences`, a core rule before `inline` adds each shared definition to `env.references` under markdown-it's `normalizeReference` key, its address through `md.normalizeLink`, unless the page defines that label itself. The host therefore parses the references as links and rewrites their addresses as its own.
 

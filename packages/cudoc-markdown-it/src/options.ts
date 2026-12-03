@@ -9,6 +9,7 @@
 
 import type { Root } from "mdast"
 import {
+  resolveComponentUrlAttributes,
   resolveLinkReferences,
   resolveSyntax,
   resolveVariables,
@@ -44,20 +45,26 @@ export type HostPluginOptions = Omit<
   onDiagnostic?: (diagnostic: DocumentDiagnostic, documentId: string) => void
 }
 
-const KNOWN_KEYS = new Set<string>([
-  "syntax",
-  "calloutTypes",
-  "tableColumnLayout",
-  "tableColumnWidths",
-  "ignoreDiagnostics",
-  "variables",
-  "linkReferences",
-  "headingIds",
-  "onDocument",
-  "library",
-  "outDir",
-  "onDiagnostic",
-] satisfies (keyof HostPluginOptions)[])
+// Every key the type names: an option `DocumentOptions` gains fails the type
+// check until it is listed, so the adapter never refuses one the collector
+// takes from the same options object.
+const KNOWN_KEYS = new Set<string>(
+  Object.keys({
+    syntax: true,
+    calloutTypes: true,
+    tableColumnLayout: true,
+    tableColumnWidths: true,
+    ignoreDiagnostics: true,
+    variables: true,
+    linkReferences: true,
+    componentUrlAttributes: true,
+    headingIds: true,
+    onDocument: true,
+    library: true,
+    outDir: true,
+    onDiagnostic: true,
+  } satisfies Record<keyof HostPluginOptions, true>),
+)
 
 /**
  * Validates the options and resolves the syntax modes once.
@@ -86,6 +93,9 @@ export const resolveHostOptions = (
   resolveSyntax(options.syntax)
   resolveVariables(options.variables)
   resolveLinkReferences(options.linkReferences)
+  // Read by the reference check and by embeds from the collected library;
+  // accepted here so one options object serves the collector and the site.
+  resolveComponentUrlAttributes(options.componentUrlAttributes)
   // The table rules are checked the way the remark adapters check them, so
   // a mistyped rule fails here rather than inside the first page's render.
   for (const [key, resolve] of [

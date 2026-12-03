@@ -242,7 +242,7 @@ type TokenConversion = {
 - 잘못된 `syntax`
 - markdown-it이 만들지 않는 MDX 요소를 매핑하는 `components`
 - 유효한 규칙의 배열이 아닌 `tableColumnLayout`, `tableColumnWidths`(remark 어댑터와 같은 해석 함수로 검사하며 `tableColumnWidths[0]`처럼 위치를 알림)
-- `resolveVariables`나 `resolveLinkReferences`가 거부하는 `variables`, `linkReferences`
+- `resolveVariables`, `resolveLinkReferences`, `resolveComponentUrlAttributes`가 거부하는 `variables`, `linkReferences`, `componentUrlAttributes`
 
 `linkReferences`가 있으면 `inline` 앞의 core 규칙이 각 공유 정의를 markdown-it의 `normalizeReference` 키로 `env.references`에 더하고 주소는 `md.normalizeLink`로 정리합니다. 페이지가 그 레이블을 직접 정의했으면 더하지 않습니다. 따라서 호스트가 참조를 링크로 파싱하고, 주소도 자기 링크처럼 다시 씁니다.
 

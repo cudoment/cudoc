@@ -37,6 +37,7 @@ Starlight가 호스트에 더해지고, 내보내기는 기존 Markdown 폴더�
 - `docs` 호스트는 cudoc의 `aside` 대신 사이트의 `Infobox`로 모든 콜아웃을 그리며, 유형, 작성한 제목, 본문을 prop과 자식으로 넘기므로, 사이트가 `Infobox`를 MDX 컴포넌트로 제공해야 합니다. 복사한 콜아웃도 같은 컴포넌트를 받습니다. `calloutElement`는 다른 컴포넌트를 지정하고, `false`는 `aside`를 유지합니다. → [콜아웃](./syntax.ko.md#콜아웃)
 - 다른 디렉터리로 들어가는 복사본은 `<Button href="../setup.md">`처럼 컴포넌트가 문자열로 가진 주소를 쓴 그대로 두지 않고 Markdown 링크처럼 옮깁니다. 기본으로 값이 주소처럼 보이는 `href`, `src`, `poster`, `xlink:href`와 경로나 URL인 `data`를 옮기고, `componentUrlAttributes`로 더 지정하며, `cudoc check`가 모두 검사합니다. → [문서 옵션](./api-reference/document.ko.md#문서-옵션)
 - `<Link href="?tab=2">`처럼 쿼리만 있는 컴포넌트 주소도 복사본에서 Markdown 링크처럼 원본 문서를 가리키고, `cudoc check`가 검사합니다. → [문서 옵션](./api-reference/document.ko.md#문서-옵션)
+- VitePress와 Eleventy를 포함한 모든 호스트 어댑터가 `componentUrlAttributes`를 받으므로, 사이트와 수집기가 옵션 객체 하나를 함께 씁니다. → [markdown-it](./api-reference/adapters.ko.md#markdown-it)
 - `<Panel id="demo" />`처럼 컴포넌트가 가진 문자열 `id`는 검사가 찾는 앵커입니다. 복사본은 그 id를 쓴 그대로 두므로, 복사본 안에서 그 id를 가리키는 조각도 그 요소를 계속 가리킵니다. → [임베딩](./embedding.ko.md#문제-해결)
 - `cudoc check`는 복사본만이 아니라 모든 페이지에서 이 컴포넌트 주소를 읽으므로, 기존 페이지에도 `missing-document`, `missing-anchor`, `missing-asset` 보고가 새로 생길 수 있습니다. → [무엇을 보고하는가](./check.ko.md#무엇을-보고하는가)
 - `duplicate-embed-section`은 페이지 자체의 절과 복사본, 두 복사본, 중첩된 임베드를 모두 세어 한 페이지가 같은 절을 두 번 담을 때 경고합니다. 복사본은 컴포넌트의 id를 바꾸지 않기 때문입니다. → [duplicate-section 경고](./check.ko.md#duplicate-section-경고)
