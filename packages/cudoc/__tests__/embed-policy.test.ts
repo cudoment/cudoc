@@ -27,6 +27,7 @@ import {
   resolveEmbed,
 } from "../src/node/resolve-embed.js"
 import {
+  PREPARED_EMBEDS_SCHEMA_VERSION,
   expandPreparedEmbeds,
   prepareEmbeds,
   readExpandedDocument,
@@ -1664,6 +1665,85 @@ describe("a block's record against the check's own reading", () => {
       ["missing-embed-source", "warning", false],
       ["disallowed-embed-component", "error", true],
     ])
+  })
+
+  describe("a nested fence a replacement breaks", () => {
+    const files = {
+      "ok.md": "# Ok (#ok)\n\nOK_BODY\n",
+      "mid.md": "# Mid (#mid)\n\n" + fence("sources: [ok.md]"),
+      "page.md":
+        "# Page (#page)\n\n" +
+        fence(
+          'sources: [mid.md]\nreplace:\n  - find: "ok.md"\n    replace: "gone.md"',
+        ),
+    }
+    const shown = (issues: { documentId: string; code: string }[]) =>
+      issues.map((issue) => [
+        issue.documentId,
+        issue.code,
+        (issue as { reference?: string }).reference,
+        (issue as { severity?: string }).severity,
+      ])
+
+    it("is reported at the fence whose rules broke it, with no options", () => {
+      const issues = checkReferences(build(files)).issues
+      expect(shown(issues)).toEqual([
+        ["page", "missing-embed-source", "embed block 1", "error"],
+      ])
+      expect(issues[0]!.message).toContain("gone.md")
+      expect(issues[0]!.position?.start.line).toBe(3)
+    })
+
+    it("is reported once, in place of an unjudged policy, with options", () => {
+      expect(
+        shown(
+          checkReferences(build(files), {
+            embedComponents: [],
+          }).issues,
+        ),
+      ).toEqual([["page", "missing-embed-source", "embed block 1", "error"]])
+    })
+
+    it("is reported when the preparation passed has no record of it", () => {
+      const library = build(files)
+      // What preparation would hold if it went on past the block it could
+      // not resolve: everything but that block's record.
+      const prepared = {
+        schemaVersion: PREPARED_EMBEDS_SCHEMA_VERSION,
+        configuration: library.configuration,
+        sourceHashes: Object.fromEntries(
+          library.documents.map((doc) => [doc.id, doc.source.hash]),
+        ),
+        blocks: {},
+        dependencies: {},
+        provenance: {},
+      }
+      const issues = checkReferences(
+        library,
+        {},
+        prepared as unknown as Parameters<typeof checkReferences>[2],
+      ).issues
+      expect(shown(issues)).toEqual([
+        ["page", "missing-embed-source", "embed block 1", "error"],
+      ])
+    })
+
+    it("names a missing section after a rewritten anchor", () => {
+      expect(
+        shown(
+          checkReferences(
+            build({
+              ...files,
+              "page.md":
+                "# Page (#page)\n\n" +
+                fence(
+                  'sources: [mid.md]\nreplace:\n  - find: "ok.md"\n    replace: "ok.md#absent"',
+                ),
+            }),
+          ).issues,
+        ),
+      ).toEqual([["page", "missing-embed-anchor", "embed block 1", "error"]])
+    })
   })
 
   it("leaves a policy unjudged by an error that does not say why resolution stopped", () => {

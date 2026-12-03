@@ -1641,12 +1641,23 @@ export function checkReferences(
     doc: StoredDocument,
     value: string,
     number: number,
-  ): { record?: EmbedProvenance; missing?: string; failed?: true } => {
+  ): {
+    record?: EmbedProvenance
+    missing?: string
+    failed?: true
+    error?: string
+  } => {
     if (prepared) {
       const record = prepared.provenance[embedKey(doc.id, value, number)]
-      return record
-        ? { record }
-        : { missing: "the preparation has no record of it" }
+      if (record) return { record }
+      // Preparation keeps no record of a block it could not resolve. When
+      // the library resolves here, the reason it failed can still be named.
+      const missing = "the preparation has no record of it"
+      if (library.asyncCompiler) return { missing }
+      const error = resolutionError(doc, value, number)
+      return error === undefined
+        ? { missing }
+        : { missing, failed: true, error }
     }
     if (library.asyncCompiler)
       return {
@@ -1660,13 +1671,38 @@ export function checkReferences(
       resolveEmbed(resolving, parseEmbedBlock(value, doc.id, number), context)
     } catch (error) {
       // What it took before failing is still judged; the rest cannot be.
+      const message = (error as Error).message.replace(/^cudoc: /, "")
       return {
         record: trace,
         failed: true,
-        missing: `it does not resolve here (${(error as Error).message.replace(/^cudoc: /, "")})`,
+        error: message,
+        missing: `it does not resolve here (${message})`,
       }
     }
     return { record: trace }
+  }
+  /**
+   * Why a block does not resolve with the library's own compiler, or
+   * `undefined` when it does. `withoutReplace` reads it with its own
+   * `replace` rules left out.
+   */
+  function resolutionError(
+    doc: StoredDocument,
+    value: string,
+    number: number,
+    withoutReplace = false,
+  ): string | undefined {
+    try {
+      const spec = parseEmbedBlock(value, doc.id, number)
+      resolveEmbed(
+        resolving,
+        withoutReplace ? { ...spec, replace: undefined } : spec,
+        { documentId: doc.id, prefix: `embed-${number}` },
+      )
+    } catch (error) {
+      return (error as Error).message.replace(/^cudoc: /, "")
+    }
+    return undefined
   }
   /**
    * The policies a configuration sets that only a block's record can
@@ -2704,6 +2740,39 @@ export function checkReferences(
 
       if (record)
         judgeRecord(doc, record, blockNumber, fencePosition, nestedTakes)
+      // A nested fence that `replace` broke fails only on this page: its own
+      // document resolves it, and every check above reads the fence as
+      // written. The failure is named here, at the fence whose rules broke
+      // it, unless an error above already says why the block stops, or the
+      // block fails the same way without its rules, which the document the
+      // failure lies in reports itself. A library loaded without its compiler
+      // is read with the standalone one, whose refusal to compile a rewrite
+      // says nothing about the host's.
+      if (
+        failed &&
+        recorded.error !== undefined &&
+        !(
+          resolving !== library &&
+          recorded.error.startsWith("replaced Markdown could not compile")
+        ) &&
+        !cycle &&
+        spec.replace?.length &&
+        !issues
+          .slice(reportedBefore)
+          .some(
+            (issue) =>
+              issue.documentId === doc.id && STOPPING_CODES.has(issue.code),
+          ) &&
+        resolutionError(doc, node.value ?? "", blockNumber, true) !==
+          recorded.error
+      )
+        report(doc, {
+          code: failureCode(recorded.error),
+          severity: "error",
+          message: `embed block ${blockNumber} does not resolve once its replace rules rewrite what it copies: ${recorded.error}`,
+          reference: `embed block ${blockNumber}`,
+          position: fencePosition,
+        })
       // A block with no record, or one whose resolution stopped partway for
       // a reason no error above names, passes no policy the options set. An
       // error that says why it stopped fails the check by itself, unless the
@@ -2844,6 +2913,30 @@ const STOPPING_CODES: ReadonlySet<ReferenceIssueCode> = new Set([
   "invalid-embed-spec",
   "cyclic-embed",
 ])
+
+/**
+ * The code a resolver failure maps to, read from the message the resolver
+ * throws: a source it cannot find, a section it cannot find, a section a
+ * rule cannot rewrite, a cycle, or anything else a fence states wrongly.
+ */
+const failureCode = (message: string): ReferenceIssueCode => {
+  if (/^cyclic embed:/.test(message)) return "cyclic-embed"
+  if (/^(missing section|no sections matched)\b/.test(message))
+    return "missing-embed-anchor"
+  if (
+    /a replace rule cannot (tell|rewrite)|^missing source range|^rebuild .* with source snapshots/.test(
+      message,
+    )
+  )
+    return "unreplaceable-embed-section"
+  if (
+    /^(missing document|embed source |a folder source|no documents in folder|folder .* holds only private)/.test(
+      message,
+    )
+  )
+    return "missing-embed-source"
+  return "invalid-embed-spec"
+}
 
 /** `severity`, checked: known codes, each `error` or `warning`. */
 const resolveSeverities = (

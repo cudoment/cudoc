@@ -501,6 +501,8 @@ A failed pass, a document that does not compile or an embed whose source is miss
 
 `prepared` is the preparation the host build splices, whose `provenance` the embed policies read. One that does not belong to `library`, by schema, configuration or document hashes, throws `cudoc: stale prepared embeds; recollect documents before checking them`. Without it each block is resolved here as `prepareEmbeds` would resolve it, which a library with an asynchronous compiler cannot do.
 
+A block whose `replace` rules break a fence nested in what it copies fails only on that page. The check reports that failure at the block's fence under the code it maps to, such as `missing-embed-source` for a source the rewrite names and the library lacks. It does so with or without `options`, and for a block a passed preparation lacks when the library resolves here. A block that fails the same way without its rules is left to the document the failure lies in.
+
 A block the preparation lacks, or one that stops resolving partway, is reported at its fence under each policy `options` sets. What it took before it stopped is still judged. A block that stops is left to the error saying why when the page has one at error after `severity`: `missing-embed-source`, `missing-embed-anchor`, `unreplaceable-embed-section`, `invalid-embed-spec` or `cyclic-embed`. Each report is an error saying the block cannot be judged, unless `severity` lowers its code:
 
 | Set in `options`                                                                                                                                            | Reported as                  |

@@ -501,6 +501,8 @@ watchDocuments(config: CollectConfig, options?: {
 
 `prepared`는 호스트 빌드가 끼우는 준비 결과이며, 임베드 정책은 그 `provenance`를 읽습니다. 스키마, 설정, 문서 해시가 `library`와 맞지 않으면 `cudoc: stale prepared embeds; recollect documents before checking them`을 던집니다. 이 인수가 없으면 블록마다 `prepareEmbeds`와 같은 방식으로 여기서 해석하며, 비동기 컴파일러를 가진 라이브러리는 그렇게 할 수 없습니다.
 
+`replace` 규칙이 복사한 내용 속의 중첩 펜스를 깨뜨린 블록은 그 페이지에서만 실패합니다. 검사는 이 실패를 블록의 펜스 위치에 원인에 맞는 코드로 보고합니다. 예를 들어 바꾼 글이 라이브러리에 없는 원본을 가리키면 `missing-embed-source`입니다. `options`가 있든 없든 보고하며, 전달한 준비 결과에 없는 블록도 여기서 해석할 수 있으면 보고합니다. 규칙 없이도 같은 이유로 실패하는 블록은 실패가 있는 문서의 보고에 맡깁니다.
+
 준비 결과에 없는 블록이나 해석하다 멈춘 블록은 `options`가 정한 정책마다 펜스 위치에 보고합니다. 멈추기 전에 가져온 내용은 그대로 판정합니다. 멈춘 이유를 밝히는 오류가 `severity`를 적용한 뒤에도 오류로 페이지에 있으면 그 오류에 맡깁니다. 그런 코드는 `missing-embed-source`, `missing-embed-anchor`, `unreplaceable-embed-section`, `invalid-embed-spec`, `cyclic-embed`입니다. 보고는 모두 그 블록을 판정할 수 없다고 알리는 오류이며, `severity`가 그 코드를 낮추면 경고입니다.
 
 | `options`에 정한 것                                                                                                                                                      | 보고하는 코드                |
