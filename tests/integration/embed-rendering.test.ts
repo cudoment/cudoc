@@ -23,7 +23,10 @@ import cudocEmbed from "cudoc-remark/embed"
 import { collectDocuments } from "@cudoment/cudoc/node/watch"
 import { checkReferences } from "@cudoment/cudoc/node/check"
 import type { Library } from "@cudoment/cudoc/node/library"
-import { readExpandedDocument } from "@cudoment/cudoc/node/prepare-embeds"
+import {
+  readExpandedDocument,
+  type PreparedEmbeds,
+} from "@cudoment/cudoc/node/prepare-embeds"
 import type { DocumentNode } from "@cudoment/cudoc/document"
 import { HOST_CASES, OPTIONS as HOST_OPTIONS, SYNTAX } from "./hosts.js"
 
@@ -106,6 +109,7 @@ describe("docs profile: a copied section renders as its original", () => {
   let docs: string
   let outDir: string
   let library: Library
+  let prepared: PreparedEmbeds
 
   const render = async (name: string) => {
     const file = path.join(docs, name)
@@ -132,7 +136,7 @@ describe("docs profile: a copied section renders as its original", () => {
     fs.writeFileSync(path.join(docs, "copy.mdx"), COPY)
     const compile = await HOST_CASES.find((host) => host.name === "docs")!
       .compiler!()
-    ;({ library } = await collectDocuments({
+    ;({ library, prepared } = await collectDocuments({
       ...OPTIONS,
       sourceRoot: docs,
       outDir,
@@ -187,17 +191,18 @@ describe("docs profile: a copied section renders as its original", () => {
   })
 
   it("allows the copy when its components are on the list, and refuses it when not", () => {
-    const allowed = checkReferences(library, {
-      embedComponents: ["Infobox", "Chart"],
-      embedTabs: "single",
-    })
+    const allowed = checkReferences(
+      library,
+      { embedComponents: ["Infobox", "Chart"], embedTabs: "single" },
+      prepared,
+    )
     expect(
       allowed.issues.filter((issue) => issue.severity === "error"),
     ).toEqual([])
     // A comment is no component, so only the chart is named.
     for (const issue of allowed.issues)
       expect(issue.message).not.toContain("mdxFlowExpression")
-    const refused = checkReferences(library, { embedComponents: [] })
+    const refused = checkReferences(library, { embedComponents: [] }, prepared)
     expect(
       refused.issues
         .filter((issue) => issue.code === "disallowed-embed-component")

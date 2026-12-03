@@ -259,7 +259,11 @@ export function serveLanguageServer(
       refuseOtherCompiler(collectConfig)
       const result = await collectDocuments(collectConfig, state)
       state = { library: result.library, prepared: result.prepared }
-      const checked = checkReferences(result.library, checkOptions)
+      const checked = checkReferences(
+        result.library,
+        checkOptions,
+        result.prepared,
+      )
       const byFile = new Map<string, Diagnostic[]>()
       for (const issue of checked.issues) {
         const file = fileOf(issue)

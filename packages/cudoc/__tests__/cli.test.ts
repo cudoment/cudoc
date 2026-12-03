@@ -178,6 +178,71 @@ describe("cudoc check", () => {
     ).toBe(1)
   })
 
+  it("judges embed policies by what the collection's preparation took", async () => {
+    // The host's MDX takes an HTML comment that the standalone compiler
+    // refuses, so only the preparation knows the replaced copy's sources.
+    const fence = (body: string) => "```cudoc-embed\n" + body + "\n```\n"
+    const check = {
+      severity: { "private-embed-source": "error" },
+      embedSources: [{ sources: ["secret.mdx"] }],
+    }
+    const { configFile, docs, outDir } = project(
+      {
+        "secret.mdx": "# Secret (#secret)\n\nSECRET_BODY\n",
+        "open.mdx": "# Open (#open)\n\nOPEN_BODY\n",
+        "mid.mdx":
+          "# Mid (#mid)\n\n<!-- for authors -->\n\n" +
+          fence("sources: [open.mdx]"),
+        "page.mdx":
+          "# Page (#page)\n\n" +
+          fence(
+            'sources: [mid.mdx]\nreplace:\n  - find: "open.mdx"\n    replace: "secret.mdx"',
+          ),
+      },
+      { host: "docusaurus", private: ["secret.mdx"], check },
+    )
+    const { collectDocuments } = await import("../src/node/watch.js")
+    const { compileDocument } = await import("../src/markdown.js")
+    await collectDocuments({
+      sourceRoot: docs,
+      outDir,
+      host: "docusaurus",
+      private: ["secret.mdx"],
+      compiler: (source, { options }) =>
+        compileDocument(source.replace(/<!--[\s\S]*?-->/g, ""), options),
+      compilerId: "commenting-host",
+    })
+    const result = await run([
+      "check",
+      "--config",
+      configFile,
+      "--format",
+      "json",
+    ])
+    expect(result.code).toBe(1)
+    const issues = (
+      JSON.parse(result.out) as {
+        issues: { documentId: string; code: string; severity: string }[]
+      }
+    ).issues.map((issue) => [issue.documentId, issue.code, issue.severity])
+    expect(issues).toEqual([
+      ["page", "private-embed-source", "error"],
+      ["page", "excluded-embed-source", "error"],
+    ])
+    // A preparation from an earlier layout asks for a new collection.
+    const file = path.join(outDir, "embeds.json")
+    fs.writeFileSync(
+      file,
+      JSON.stringify({
+        ...JSON.parse(fs.readFileSync(file, "utf8")),
+        schemaVersion: 2,
+      }),
+    )
+    const stale = await run(["check", "--config", configFile])
+    expect(stale.code).toBe(1)
+    expect(stale.errors).toMatch(/stale prepared embeds; recollect documents/)
+  })
+
   it("checks a table column with the extractor its configuration registers", async () => {
     // A stored library carries no functions, so collection passing is not
     // enough: the check resolves the table again and needs the extractor too.

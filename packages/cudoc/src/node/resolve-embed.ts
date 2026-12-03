@@ -35,11 +35,19 @@ import {
  */
 export { compareNames, documentName, nfc } from "./tree.js"
 import { parseSrcSet } from "./local-target.js"
-import { transformedSection } from "./replace.js"
+import { matchedRules, sectionText, transformedSection } from "./replace.js"
 import { embedSections } from "./embed-sections.js"
-import { embedTraces, type EmbedTake } from "./embed-trace.js"
+import {
+  copiedSections,
+  embedTraces,
+  holdsTabs,
+  tabOf,
+  unportableComponents,
+  type EmbedProvenanceFence,
+} from "./embed-trace.js"
 import {
   EXTERNAL_URL,
+  componentId,
   decodeComponent,
   declaredIds,
   documentIndex,
@@ -772,8 +780,13 @@ function rebase(
   placed: WeakSet<object>,
 ) {
   const ids = new Set<string>()
+  // A component's own `id` stays as written in the copy, so a fragment
+  // naming it keeps pointing inside the copy.
+  const kept = new Set<string>()
   visitNodes(tree as unknown as DocumentNode, (node) => {
     idsInNode(node).forEach((id) => ids.add(id))
+    const id = componentId(node)
+    if (id) kept.add(id)
   })
   // Worked out once, and only when the copy has an element to move.
   let directories: { from: string; to: string } | undefined
@@ -781,7 +794,8 @@ function rebase(
     if (EXTERNAL_URL.test(url)) return url
     if (url.startsWith("#")) {
       const id = decodeComponent(url.slice(1))
-      return ids.has(id) ? `#${prefix}${id}` : `${document.route}${url}`
+      if (ids.has(id)) return `#${prefix}${id}`
+      return kept.has(id) ? url : `${document.route}${url}`
     }
     const match = url.match(/^([^?#]*)(.*)$/)!
     // No path means the page the link sits on, which in a copy is the
@@ -1526,34 +1540,6 @@ const marked = (root: Root, spec: EmbedSpec): Root => {
   return root
 }
 
-/**
- * What a traced resolution records for one selected section: the section
- * and, when it stands on the page as copied text, the copy before its nested
- * fences are expanded and every section it puts there.
- */
-const tracedTake = (
-  document: StoredDocument,
-  selected: { anchorId?: string; tree: Root },
-  whole: boolean,
-  copy: Root,
-  take: Pick<EmbedTake, "render" | "reference" | "nested">,
-  copying: boolean,
-): EmbedTake => {
-  const sections: string[] = whole ? [document.id] : []
-  if (copying)
-    visitNodes(selected.tree as unknown as DocumentNode, (node) => {
-      if (node.type !== "heading") return
-      const id = getHeadingAnchorId(node as never)
-      if (id) sections.push(`${document.id}#${id}`)
-    })
-  return {
-    document,
-    ...(selected.anchorId ? { anchorId: selected.anchorId } : {}),
-    ...take,
-    ...(copying ? { copy: structuredClone(copy), sections } : {}),
-  }
-}
-
 /** Resolve a configured embed from immutable persisted documents. */
 export function resolveEmbed(
   library: Library,
@@ -1578,22 +1564,56 @@ export function resolveEmbed(
   if (destination)
     for (const id of declaredIds(destination.tree)) reserved.add(id)
   const active: string[] = []
-  // What the checker asked to see of this resolution, if anything.
+  // What preparation asked to record of this resolution, if anything,
+  // started over on every attempt.
   const trace = embedTraces.get(context)
+  if (trace) {
+    trace.fences = []
+    trace.takes = []
+  }
+  // The fences each document holds as written, to tell a nested fence a
+  // copy rewrote from one its document has.
+  const written = new Map<string, Set<string>>()
+  const writtenFences = (document: StoredDocument) => {
+    let values = written.get(document.id)
+    if (!values) {
+      const found = new Set<string>()
+      visitNodes(document.tree as unknown as DocumentNode, (node) => {
+        if (node.type === "code" && node.lang === "cudoc-embed")
+          found.add(node.value ?? "")
+      })
+      written.set(document.id, (values = found))
+    }
+    return values
+  }
   // Every document a block read, so a later preparation can tell whether the
   // block is still current; `*` when an extractor ran, which may read anything.
   const dependencies = new Set<string>()
   /**
-   * `nested` is the depth below the page's own fence; `onPage` says whether
-   * a copy made here stands on the page as text, which it does only through
-   * copies all the way up, not inside a table's rows.
+   * `parent` is the recorded fence whose copy holds this one, absent for the
+   * page's own; `onPage` says whether a copy made here stands on the page as
+   * text, which it does only through copies all the way up, not inside a
+   * table's rows; `rewritten` that the copy holding it changed its text.
    */
   const expand = (
     spec: EmbedSpec,
     from: string,
-    nested = 0,
+    parent?: number,
     onPage = true,
+    rewritten = false,
   ): Root => {
+    let fence = -1
+    if (trace) {
+      const record: EmbedProvenanceFence = { document: from }
+      if (parent !== undefined) record.parent = parent
+      if (rewritten) record.rewritten = true
+      if (spec.replace?.length)
+        record.rules = spec.replace.map((rule) => ({
+          find: rule.find,
+          ...(rule.regex ? { regex: true as const } : {}),
+        }))
+      fence = trace.fences.push(record) - 1
+    }
     // A tree copies no section, so nothing in it expands or cycles; what it
     // depends on is every document a line was read from.
     if (typeof spec.render === "object" && spec.render.type === "tree") {
@@ -1610,10 +1630,10 @@ export function resolveEmbed(
             false,
           ).documents)
             trace.takes.push({
-              document: documentIndex(library).byId.get(id)!,
+              fence,
+              document: id,
               render: "tree",
               reference,
-              nested: nested > 0,
             })
       if (usesExtractor(spec.render.columns ?? DEFAULT_TREE_COLUMNS))
         dependencies.add("*")
@@ -1642,47 +1662,77 @@ export function resolveEmbed(
             : [
                 {
                   anchorId: undefined,
+                  heading: undefined,
                   title: String(document.frontmatter.title ?? document.id),
                   tree: document.tree,
                 },
               ]
         if (!selected.length)
           throw new Error(`cudoc: no sections matched in ${document.id}`)
+        const rules = spec.replace ?? []
         for (const selectedSection of selected) {
           const section = transformedSection(
             document,
             selectedSection.anchorId,
             selectedSection.tree,
-            spec.replace ?? [],
+            rules,
             library,
             spec.select?.includeChildren,
-            trace?.standalone,
           )
           if (trace)
-            trace.takes.push(
-              tracedTake(
-                document,
-                selectedSection,
-                !anchor && !spec.select,
-                section,
-                {
-                  render:
-                    typeof spec.render === "object"
-                      ? spec.render.type
-                      : "section",
-                  reference: source,
-                  nested: nested > 0,
-                },
-                copying,
-              ),
-            )
+            trace.takes.push({
+              fence,
+              document: document.id,
+              ...(selectedSection.anchorId
+                ? { anchor: selectedSection.anchorId }
+                : {}),
+              render:
+                typeof spec.render === "object" ? spec.render.type : "section",
+              reference: source,
+              ...(rules.length && document.source
+                ? {
+                    matched: matchedRules(
+                      sectionText(
+                        document,
+                        selectedSection.anchorId,
+                        spec.select?.includeChildren,
+                      ),
+                      rules,
+                    ),
+                  }
+                : {}),
+              ...(copying
+                ? {
+                    copy: {
+                      tab: tabOf(
+                        document.id,
+                        document.tree,
+                        selectedSection.heading,
+                      ),
+                      tabs: holdsTabs(section),
+                      components: unportableComponents(section),
+                      sections: copiedSections(
+                        document.id,
+                        section,
+                        !anchor && !spec.select,
+                      ),
+                    },
+                  }
+                : {}),
+            })
           const expandNodes = (node: DocumentNode) => {
             if (!node.children) return
             node.children = node.children.flatMap((child) => {
               if (child.type === "code" && child.lang === "cudoc-embed") {
                 const inner = parseEmbedBlock(child.value!, document.id)
                 return marked(
-                  expand(inner, document.id, nested + 1, copying),
+                  expand(
+                    inner,
+                    document.id,
+                    fence,
+                    copying,
+                    !!trace && !writtenFences(document).has(child.value!),
+                  ),
                   inner,
                 ).children as unknown as DocumentNode[]
               }

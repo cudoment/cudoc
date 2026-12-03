@@ -42,6 +42,33 @@ export const idsInNode = (node: DocumentNode): string[] => {
   return ids
 }
 
+/**
+ * The id a component's string `id` attribute gives it, as
+ * `<Panel id="demo" />` writes it. The site draws that element with the id,
+ * so a link can land on it; a copy keeps it as written, unlike the ids a
+ * copy renames.
+ */
+export const componentId = (node: DocumentNode): string | undefined => {
+  if (
+    (node.type !== "mdxJsxFlowElement" && node.type !== "mdxJsxTextElement") ||
+    !Array.isArray(node.attributes)
+  )
+    return undefined
+  for (const attribute of node.attributes as {
+    type?: string
+    name?: string
+    value?: unknown
+  }[])
+    if (
+      attribute.type === "mdxJsxAttribute" &&
+      attribute.name === "id" &&
+      typeof attribute.value === "string" &&
+      attribute.value
+    )
+      return attribute.value
+  return undefined
+}
+
 type DocumentIndex = {
   size: number
   byId: Map<string, StoredDocument>

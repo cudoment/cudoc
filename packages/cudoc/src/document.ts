@@ -205,11 +205,12 @@ export function componentUrlAttributes(
 /**
  * What a default attribute's value has to look like to be read as an
  * address: a path starting with `./`, `../` or `/`, a relative path with a
- * separator such as `guide/help`, a fragment, or a URL with a scheme. `data`
+ * separator such as `guide/help`, a fragment, a query such as `?tab=2`, or a
+ * URL with a scheme. `data`
  * takes nothing else, since it often holds a dotted name such as
  * `metrics.cpu` or a version such as `1.2.0`.
  */
-const PATH = /^(?:\.{0,2}\/|#|[a-z][\w+.-]*:|[^\s?#/]+\/)/i
+const PATH = /^(?:\.{0,2}\/|[#?]|[a-z][\w+.-]*:|[^\s?#/]+\/)/i
 /**
  * The other default attributes also read a file name with an extension,
  * such as `setup.md` or `pic.png`. `<Video src="dQw4w9WgXcQ" />` holds a
@@ -299,7 +300,8 @@ export function capturedImage(node: DocumentNode): CapturedImage | undefined {
  * it is no component, and every other renderer draws nothing for it too.
  *
  * The value is read from the start the way JavaScript reads it: white space,
- * a line comment to the end of its line or a block comment to its `*\/`, in
+ * a line comment to the end of its line, at LF, CR, U+2028 or U+2029, or a
+ * block comment to its `*\/`, in
  * any order, until the first token that is none of them. So `// /*` is a
  * line comment, and the lines after it are code.
  */
@@ -311,8 +313,9 @@ export function isCommentExpression(node: DocumentNode): boolean {
   while (at < value.length) {
     if (/\s/.test(value[at]!)) at++
     else if (value.startsWith("//", at)) {
-      const end = value.indexOf("\n", at)
-      at = end < 0 ? value.length : end + 1
+      // A line comment ends at any of JavaScript's line terminators.
+      const end = value.slice(at).search(/[\n\r\u2028\u2029]/)
+      at = end < 0 ? value.length : at + end + 1
     } else if (value.startsWith("/*", at)) {
       const end = value.indexOf("*/", at + 2)
       // An unclosed comment is no comment: MDX fails on it.

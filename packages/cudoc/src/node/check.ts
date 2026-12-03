@@ -25,7 +25,6 @@ import { TABLE_NOTE_MARKER, VARIABLE_MARKER } from "../internal/markers.js"
 import {
   capturedImage,
   componentUrlAttributes,
-  isCommentExpression,
   isCudoc,
   resolveSyntax,
   visibleHeadingText,
@@ -38,21 +37,32 @@ import {
   buildEmbedRow,
   extractCell,
   namesTreeNode,
+  parseEmbedBlock,
   parseEmbedSpec,
   resolveDocumentReference,
   resolveEmbed,
   resolveTree,
   resolveTreeSource,
 } from "./resolve-embed.js"
-import type { EmbedSpec, Replacement, TreeRender } from "./resolve-embed.js"
+import type { EmbedSpec, TreeRender } from "./resolve-embed.js"
 import {
   compileReplacedSection,
+  matchedRules,
   replacedSectionSource,
   sectionText,
   unreplaceableSection,
 } from "./replace.js"
 import { embedSections } from "./embed-sections.js"
-import { embedTraces, type EmbedTake } from "./embed-trace.js"
+import {
+  embedTraces,
+  type EmbedProvenance,
+  type EmbedProvenanceTake,
+} from "./embed-trace.js"
+import {
+  PREPARED_EMBEDS_SCHEMA_VERSION,
+  embedKey,
+  type PreparedEmbeds,
+} from "./prepare-embeds.js"
 import { getHeadingAnchorId } from "../internal/core/query/sections.js"
 import { documentTitle } from "../metadata.js"
 import {
@@ -62,7 +72,12 @@ import {
 } from "./local-target.js"
 import { localCandidates } from "./local-candidates.js"
 import { resolveRoots, type SourceRoot } from "./roots.js"
-import { EXTERNAL_URL, decodeComponent, idsInNode } from "./references.js"
+import {
+  EXTERNAL_URL,
+  componentId,
+  decodeComponent,
+  idsInNode,
+} from "./references.js"
 import { withoutCode } from "./source-tables.js"
 import { readTables } from "./parsed-tables.js"
 import {
@@ -254,6 +269,10 @@ export function collectAnchors(tree: Root): Anchor[] {
     if (node.type !== "heading") {
       for (const id of idsInNode(node))
         if (id) anchors.push({ id, explicit: true })
+      // A component's string `id`, as `<Panel id="demo" />` writes it, is
+      // the element the site draws, and a link can land on it.
+      const id = componentId(node)
+      if (id) anchors.push({ id, explicit: true })
       return
     }
     const id = node.data?.hProperties?.id
@@ -407,33 +426,6 @@ const locateInText = (
   return undefined
 }
 
-/**
- * Components in a tree that no portable renderer can turn into HTML.
- *
- * `documentToHast` renders an unknown `mdx*` or directive node only when the
- * caller supplies an explicit HTML callback for it, and throws otherwise. A
- * component sitting in a document is the author's business, because the host
- * that owns it renders it. A component sitting in a section that an embed
- * copies is different: the copy lands in another document, and standalone HTML
- * export then has to render a name it was never given.
- *
- * `mdxjsEsm` and `yaml` are excluded because the renderer drops them rather
- * than failing.
- */
-const unportableComponents = (tree: Root): string[] => {
-  const names = new Set<string>()
-  walkNodes(tree as unknown as DocumentNode, (node) => {
-    if (node.type === "mdxjsEsm" || node.type === "yaml") return
-    // A comment written as an MDX expression renders as nothing anywhere.
-    if (isCommentExpression(node)) return
-    if (!node.type.startsWith("mdx") && !node.type.endsWith("Directive")) return
-    // A host's component for a Markdown image renders as that image.
-    if (capturedImage(node)) return
-    names.add(node.name ? `<${node.name}>` : node.type)
-  })
-  return [...names]
-}
-
 /** The visible text of a heading, used to spot an anchor that failed to parse. */
 const headingText = (node: DocumentNode): string => {
   let text = ""
@@ -578,37 +570,6 @@ const blockPosition = (
 
 /** A YAML parser error carries where it gave up; a validation error does not. */
 type Located = { linePos?: [{ line: number; col: number }, ...unknown[]] }
-
-/**
- * Whether a rule finds anything, asked the way the resolver asks it.
- *
- * Rules run in order and each sees the previous one's output, so a later rule
- * can legitimately depend on an earlier substitution. Testing them against the
- * untouched slice would report those as unmatched.
- */
-const matchedRules = (slice: string, rules: Replacement[]): boolean[] => {
-  const matched: boolean[] = []
-  let value = slice
-  rules.forEach((rule, index) => {
-    try {
-      if (rule.regex) {
-        const pattern = new RegExp(rule.find, rule.flags ?? "g")
-        matched[index] = pattern.test(value)
-        value = value.replace(
-          new RegExp(rule.find, rule.flags ?? "g"),
-          rule.replace,
-        )
-      } else {
-        matched[index] = value.includes(rule.find)
-        value = value.split(rule.find).join(rule.replace)
-      }
-    } catch {
-      // An unusable pattern is the resolver's error to raise, not a miss.
-      matched[index] = true
-    }
-  })
-  return matched
-}
 
 /** The anchor pattern compiled to match an id whole, or nothing. */
 const compileAnchorPattern = (pattern: string | undefined) => {
@@ -961,10 +922,23 @@ const isFile = (file: string) => {
 
 const IMAGE_FILE = /\.(?:png|jpe?g|gif|svg|webp|avif|bmp|ico)$/i
 
+/**
+ * Checks every reference of a collected library. The embed policies that
+ * depend on what a block takes, nested fences and `replace` included, read
+ * `prepared`, the preparation the host build splices, which must belong to
+ * `library`. Without it each block is resolved here as `prepareEmbeds`
+ * would resolve it, which a library with an asynchronous compiler cannot
+ * do; such a block is then reported under each policy the options set.
+ */
 export function checkReferences(
   library: Library,
   options: CheckOptions = {},
+  prepared?: PreparedEmbeds,
 ): CheckResult {
+  if (prepared && !preparedFor(library, prepared))
+    throw new Error(
+      "cudoc: stale prepared embeds; recollect documents before checking them",
+    )
   const roots =
     options.roots !== undefined || options.sourceRoot !== undefined
       ? resolveRoots(options)
@@ -1509,11 +1483,12 @@ export function checkReferences(
   }
 
   /**
-   * What an embed copies from one selected section: the section as
-   * collected, or, under replacement rules, its rewritten Markdown compiled
-   * again, which is the copy the resolver builds and expands. Without a
-   * synchronous host compiler, which `cudoc check` never has, the standalone
-   * compiler reads the rewritten Markdown with the library's options.
+   * What an embed copies from one selected section, for the cycle and table
+   * cell checks, which must run on a block preparation could not resolve:
+   * the section as collected, or, under replacement rules, its rewritten
+   * Markdown compiled again. Without a synchronous host compiler, which
+   * `cudoc check` never has, the standalone compiler reads the rewritten
+   * Markdown with the library's options.
    *
    * `undefined` when the copy cannot be built here: the resolver refuses the
    * rules, the snapshot or a repeated section id, which fails the build on
@@ -1642,114 +1617,259 @@ export function checkReferences(
   }
 
   /**
-   * What one source of `spec` puts on `page` at any depth, as the resolver
-   * builds it: the sections it copies or reads as rows and the documents
-   * its trees list, through every nested fence as `replace` left it, with
-   * a nested tree listed by `page`'s own privacy. The checker reads the
-   * nested part, which the fences as written do not show. A resolution that
-   * fails partway, which is reported on its own, gives what it took before
-   * failing; replaced Markdown is compiled standalone, as `copiedTree` does.
+   * What a block took, as preparation records it with the library's own
+   * compiler: read from `prepared`, or, without it, recorded here by
+   * resolving the block exactly as `prepareEmbeds` would, which only a
+   * library without an asynchronous compiler allows. `undefined` with the
+   * reason when there is no record.
    */
-  const traced = new Map<string, EmbedTake[]>()
-  const takesOf = (
-    spec: EmbedSpec,
-    reference: string,
-    page: StoredDocument,
-  ): EmbedTake[] => {
-    const key = JSON.stringify([page.id, reference, spec])
-    const known = traced.get(key)
-    if (known) return known
-    const context = { documentId: page.id }
-    const trace = { takes: [] as EmbedTake[], standalone: true }
+  const recordOf = (
+    doc: StoredDocument,
+    value: string,
+    number: number,
+  ): EmbedProvenance | string => {
+    if (prepared)
+      return (
+        prepared.provenance[embedKey(doc.id, value, number)] ??
+        "the preparation has no record of it"
+      )
+    if (library.asyncCompiler)
+      return "the library compiles asynchronously and no preparation was passed"
+    const context = { documentId: doc.id, prefix: `embed-${number}` }
+    const trace: EmbedProvenance = { fences: [], takes: [] }
     embedTraces.set(context, trace)
     try {
-      resolveEmbed(library, { ...spec, sources: [reference] }, context)
-    } catch {
-      // reported where the build would fail
+      resolveEmbed(library, parseEmbedBlock(value, doc.id, number), context)
+    } catch (error) {
+      return `it does not resolve here (${(error as Error).message.replace(/^cudoc: /, "")})`
     }
-    traced.set(key, trace.takes)
-    return trace.takes
+    return trace
   }
+  /**
+   * The policies a configuration sets that only a block's record can
+   * judge, each with the code it reports under.
+   */
+  const recordPolicies: [ReferenceIssueCode, string][] = [
+    ...(sourceRules.length
+      ? [
+          ["excluded-embed-source", "embedSources"] as [
+            ReferenceIssueCode,
+            string,
+          ],
+        ]
+      : []),
+    ...(singleTab
+      ? [["embed-crosses-tabs", "embedTabs"] as [ReferenceIssueCode, string]]
+      : []),
+    ...(allowedComponents
+      ? [
+          ["disallowed-embed-component", "embedComponents"] as [
+            ReferenceIssueCode,
+            string,
+          ],
+        ]
+      : []),
+    ...(
+      [
+        "private-embed-source",
+        "unportable-embed-component",
+        "duplicate-embed-section",
+        "unmatched-embed-replacement",
+      ] as const
+    )
+      .filter((code) => severities.has(code))
+      .map((code): [ReferenceIssueCode, string] => [
+        code,
+        `its severity for ${code}`,
+      ]),
+  ]
 
   /**
-   * Each section a copy names on the page itself, as `id#anchor` for every
-   * heading it copies and the document id for a whole document. The copy
-   * is read as collected, `replace` rules aside, since a rule rewrites text
-   * and leaves the section what it is; what nested fences add comes from
-   * `takesOf`. A table or a tree copies no section and adds nothing.
+   * The embed policies a block's record answers: the components and tabs
+   * its copies carry, and what its nested fences took and how their rules
+   * matched, as the host build splices them. The page's own fence names its
+   * sources itself, which the caller checks as written.
    */
-  const copiedSections = (spec: EmbedSpec, from: string): string[] => {
-    if (spec.render !== undefined && spec.render !== "section") return []
-    const out: string[] = []
-    for (const source of spec.sources ?? []) {
-      let resolved: ReturnType<typeof resolveDocumentReference>
-      try {
-        resolved = resolveDocumentReference(library, String(source), from)
-      } catch {
-        continue
-      }
-      const { document, anchor } = resolved
-      let ranges: DocumentNode[][]
-      try {
-        ranges =
-          anchor || spec.select
-            ? embedSections(document.tree, anchor, spec.select).map((section) =>
-                sectionRange(
-                  document.tree,
-                  section.heading as unknown as DocumentNode,
-                  spec.select?.includeChildren,
-                ),
-              )
-            : [(document.tree as unknown as DocumentNode).children ?? []]
-      } catch {
-        continue
-      }
-      if (!anchor && !spec.select) out.push(document.id)
-      for (const nodes of ranges)
-        for (const node of nodes)
-          walkNodes(node, (inner) => {
-            const id =
-              inner.type === "heading" &&
-              getHeadingAnchorId(inner as unknown as Heading)
-            if (id) out.push(`${document.id}#${id}`)
+  const judgeRecord = (
+    doc: StoredDocument,
+    record: EmbedProvenance,
+    blockNumber: number,
+    fencePosition: Position | undefined,
+    nestedTakes: EmbedProvenanceTake[],
+  ) => {
+    const arrives = `It arrives through an embed nested in what embed block ${blockNumber} takes.`
+    const verbOf = (take: EmbedProvenanceTake) =>
+      take.render === "tree"
+        ? "lists"
+        : take.render === "table"
+          ? "takes rows from"
+          : "copies"
+
+    // Components, once per source document and reference: the page's own
+    // fence by the source it names, a nested one by the source it spells.
+    const groups = new Map<
+      string,
+      { take: EmbedProvenanceTake; names: Set<string> }
+    >()
+    for (const take of record.takes) {
+      if (!take.copy?.components.length) continue
+      const key = JSON.stringify([
+        take.fence > 0,
+        take.document,
+        take.reference,
+      ])
+      const group = groups.get(key) ?? { take, names: new Set<string>() }
+      take.copy.components.forEach((name) => group.names.add(name))
+      groups.set(key, group)
+    }
+    for (const { take, names: found } of groups.values()) {
+      const target = byId.get(take.document)
+      if (!target) continue
+      const names = [...found]
+      const nested = take.fence > 0
+      const where = nested
+        ? { reference: take.reference, position: fencePosition }
+        : { reference: take.reference }
+      report(doc, {
+        code: "unportable-embed-component",
+        severity: "warning",
+        message: `${
+          mdxHost
+            ? `this embed copies ${names.join(", ")} out of ${target.id}. The host renders them where the copy is spliced in, but standalone HTML export has no renderer for them and fails.`
+            : `this embed copies ${names.join(", ")} out of ${target.id}. Neither this host nor standalone HTML export can render them.`
+        } ${nested ? `${arrives} ` : ""}Keep embedded sections to Markdown, or pass a renderer for each name.`,
+        ...where,
+      })
+      if (allowedComponents) {
+        const disallowed = names.filter(
+          (name) => !allowedComponents.has(name.replace(/^<|>$/g, "")),
+        )
+        if (disallowed.length)
+          report(doc, {
+            code: "disallowed-embed-component",
+            severity: "error",
+            message: `this embed copies ${disallowed.join(", ")} out of ${target.id}, and embedComponents allows only ${[...allowedComponents].join(", ") || "none"} in a copy. ${nested ? arrives : "Keep the section to what the list allows, or add the component to it."}`,
+            ...where,
           })
-    }
-    return out
-  }
-
-  /**
-   * The tab each heading of a document stands in, by heading node, `null`
-   * for a heading outside every tab.
-   */
-  const headingTabs = new Map<
-    StoredDocument,
-    Map<DocumentNode, DocumentNode | null>
-  >()
-  const tabOf = (
-    document: StoredDocument,
-    heading: DocumentNode,
-  ): DocumentNode | null => {
-    let tabs = headingTabs.get(document)
-    if (!tabs) {
-      const found = new Map<DocumentNode, DocumentNode | null>()
-      const walk = (node: DocumentNode, tab: DocumentNode | null) => {
-        if (node.type === "heading") found.set(node, tab)
-        const inner = node.data?.cudoc?.kind === "tab" ? node : tab
-        node.children?.forEach((child) => walk(child, inner))
       }
-      walk(document.tree as unknown as DocumentNode, null)
-      headingTabs.set(document, found)
-      tabs = found
+      // A component the source file imports for itself does not travel
+      // with the copy: the export drops the import, and the embedding
+      // document has no binding for the name unless it imports it too.
+      if (nested) continue
+      const orphaned = names
+        .map((name) => name.replace(/^<|>$/g, "").split(".")[0]!)
+        .filter(
+          (name) =>
+            target.imports?.includes(name) && !doc.imports?.includes(name),
+        )
+      if (orphaned.length)
+        report(doc, {
+          code: "imported-embed-component",
+          severity: "error",
+          message: `this embed copies ${orphaned.map((name) => `<${name}>`).join(", ")} out of ${target.id}, which imports ${orphaned.length === 1 ? "it" : "them"} in its own file. ${doc.id} has no such import, so the spliced copy cannot render ${orphaned.length === 1 ? "it" : "them"}. Provide the component through the host's shared components, import it in ${doc.id} as well, or move it out of the embedded section.`,
+          ...where,
+        })
     }
-    return tabs.get(heading) ?? null
-  }
-  /** Whether a tree holds a whole group of tabs. */
-  const holdsTabs = (tree: Root): boolean => {
-    let found = false
-    walkNodes(tree as unknown as DocumentNode, (node) => {
-      if (node.data?.cudoc?.kind === "tabs") found = true
+
+    // One tab's content per fence: the tabs its copied headings stand in,
+    // and whether a copy holds a whole group, reported once per block.
+    if (singleTab)
+      for (let fence = 0; fence < record.fences.length; fence++) {
+        const copies = record.takes.filter(
+          (take) => take.fence === fence && take.copy,
+        )
+        const tabs = new Set(copies.map((take) => take.copy!.tab))
+        const group = copies.find((take) => take.copy!.tabs)
+        if (!group && tabs.size <= 1) continue
+        const mixed = tabs.has(null)
+          ? "inside and outside a tab"
+          : "different tabs"
+        report(doc, {
+          code: "embed-crosses-tabs",
+          severity: "error",
+          message:
+            fence === 0
+              ? group
+                ? `embed block ${blockNumber} copies a whole group of tabs, and embedTabs allows one tab's content per copy. Embed a section inside one tab instead.`
+                : `embed block ${blockNumber} copies headings from ${mixed}, and embedTabs allows one tab's content per copy. Split it into one embed per tab.`
+              : group
+                ? `embed block ${blockNumber} copies a whole group of tabs from ${group.document}, and embedTabs allows one tab's content per copy. ${arrives}`
+                : `embed block ${blockNumber} copies headings from ${mixed} of ${[...new Set(copies.map((take) => take.document))].join(", ")}, and embedTabs allows one tab's content per copy. ${arrives}`,
+          reference:
+            fence === 0
+              ? `embed block ${blockNumber}`
+              : (group ?? copies[0]!).reference,
+          position: fencePosition,
+        })
+        break
+      }
+
+    // What an embed nested in the copy brings along is content from its
+    // sources too, though this page never names them: each document once,
+    // where the page did not name it already.
+    const named = new Set(
+      record.takes
+        .filter((take) => take.fence === 0)
+        .map((take) => take.document),
+    )
+    const privateReported = new Set(named)
+    const refusedReported = new Set(named)
+    for (const take of nestedTakes) {
+      const document = byId.get(take.document)
+      if (!document) continue
+      if (
+        !doc.private &&
+        document.private &&
+        !privateReported.has(document.id)
+      ) {
+        privateReported.add(document.id)
+        report(doc, {
+          code: "private-embed-source",
+          severity: "warning",
+          message: `${privateSource(doc, document, verbOf(take))} ${arrives}`,
+          reference: take.reference,
+          position: fencePosition,
+        })
+      }
+      const refused = refusedBy(document, doc)
+      if (refused.length && !refusedReported.has(document.id)) {
+        refusedReported.add(document.id)
+        report(doc, {
+          code: "excluded-embed-source",
+          severity: "error",
+          message: `${refusedMessage(document, doc, verbOf(take), refused)}. ${arrives}`,
+          reference: take.reference,
+          position: fencePosition,
+        })
+      }
+    }
+
+    // A nested fence the copy holding it rewrote runs rules its own
+    // document never shows, so a rule that finds nothing is this page's to
+    // hear about; one as written is reported on its own document.
+    record.fences.forEach((fence, index) => {
+      if (index === 0 || !fence.rewritten || !fence.rules?.length) return
+      const matched = new Map<string, boolean[]>()
+      for (const take of record.takes) {
+        if (take.fence !== index || !take.matched) continue
+        const hits = matched.get(take.document) ?? fence.rules!.map(() => false)
+        take.matched.forEach((hit, rule) => {
+          if (hit) hits[rule] = true
+        })
+        matched.set(take.document, hits)
+      }
+      for (const [source, hits] of matched)
+        fence.rules!.forEach((rule, at) => {
+          if (hits[at]) return
+          report(doc, {
+            code: "unmatched-embed-replacement",
+            severity: "warning",
+            message: `replacement ${at + 1} of an embed nested in what embed block ${blockNumber} takes found no "${rule.find}" in what it copies from ${source}, so nothing was changed. The embed that copies it rewrote that nested embed${rule.regex ? "" : "; literal rules are case-sensitive"}.`,
+            reference: rule.find,
+            position: fencePosition,
+          })
+        })
     })
-    return found
   }
 
   /**
@@ -2302,21 +2422,27 @@ export function checkReferences(
         start: { line: fence.line, column: fence.column },
         end: { line: fence.line, column: fence.column },
       }
-      // What the fences nested in this block's sources put on the page,
-      // as the resolver builds it after `replace`.
-      const nestedTakes = cycle
-        ? []
-        : (spec.sources ?? []).flatMap((reference) =>
-            takesOf(spec, String(reference), doc).filter((take) => take.nested),
-          )
+      // What the block took, its nested fences included, as preparation
+      // resolved it with the library's own compiler.
+      const recorded = recordOf(doc, node.value ?? "", blockNumber)
+      const record = typeof recorded === "string" ? undefined : recorded
+      if (typeof recorded === "string")
+        for (const [code, policy] of recordPolicies)
+          report(doc, {
+            code,
+            severity: "error",
+            message: `embed block ${blockNumber} cannot be judged against ${policy}: ${recorded}. The check reads what preparation took for each block; collect the documents again, or pass checkReferences the preparation the host build uses.`,
+            reference: `embed block ${blockNumber}`,
+            position: fencePosition,
+          })
+      const takes = record?.takes ?? []
+      const nestedTakes = takes.filter((take) => take.fence > 0)
       // What this copy puts on the page that the page already holds, its
-      // own sections and the copies before it alike.
-      if (!cycle) {
+      // own sections and the copies before it alike, as they stand after
+      // `replace`.
+      if (record) {
         const repeated = new Set<string>()
-        for (const key of [
-          ...copiedSections(spec, doc.id),
-          ...nestedTakes.flatMap((take) => take.sections ?? []),
-        ]) {
+        for (const key of takes.flatMap((take) => take.copy?.sections ?? [])) {
           if (onPage.has(key)) repeated.add(key)
           onPage.add(key)
         }
@@ -2330,10 +2456,6 @@ export function checkReferences(
           })
       }
       const copying = spec.render === undefined || spec.render === "section"
-      // The tabs the copied headings stand in, `null` for none, and whether
-      // a copied section holds a whole group of them.
-      const tabsTaken = new Set<DocumentNode | null>()
-      let groupTaken = false
       for (const reference of spec.sources ?? []) {
         checkedReferences++
         // The resolver's own reading of the source, so an embed this passes
@@ -2418,18 +2540,6 @@ export function checkReferences(
           continue
         }
 
-        if (singleTab && copying)
-          for (const section of copied) {
-            // The copy as built: `replace` can turn blocks into tabs.
-            const copy = copiedTree(target, section, spec)
-            if (copy && holdsTabs(copy)) groupTaken = true
-            tabsTaken.add(
-              section.heading
-                ? tabOf(target, section.heading as unknown as DocumentNode)
-                : null,
-            )
-          }
-
         // Replacement runs on the original Markdown, not the tree, so the
         // text is read through `sectionText`, as the resolver reads it. A rule
         // that matches no slice changed nothing, and the embed silently shows
@@ -2475,9 +2585,11 @@ export function checkReferences(
           })
         }
 
-        // What the rest inspects is the copy itself, after the rules above
-        // have rewritten it, as the resolver builds it. A section whose copy
-        // cannot be built here is left out rather than guessed at.
+        // A table's rows are read from the copy itself, after the rules
+        // above have rewritten it, as the resolver builds it. A section whose
+        // copy cannot be built here is left out rather than guessed at.
+        if (typeof spec.render !== "object" || spec.render.type !== "table")
+          continue
         const copies = copied.flatMap((section) => {
           const tree = copiedTree(target, section, spec)
           return tree ? [{ anchorId: section.anchorId, tree }] : []
@@ -2487,187 +2599,48 @@ export function checkReferences(
         // the body holds never travels. What can go wrong is a column that
         // finds nothing in a row: the resolver renders an empty cell, and the
         // author would only notice by reading the page.
-        if (typeof spec.render === "object" && spec.render?.type === "table") {
-          const columns = spec.render.columns ?? DEFAULT_TABLE_COLUMNS
-          for (const section of copies) {
-            const row = buildEmbedRow(target, section.anchorId, section.tree)
-            columns.forEach((column, index) => {
-              // A shorthand column is best effort: `summary` of a section
-              // that opens with a table is legitimately blank. A column
-              // written as a mapping states what every row must have.
-              if (typeof column === "string") return
-              let problem: string | undefined
-              try {
-                problem = extractCell(library, column, row, {
-                  documentId: doc.id,
-                }).problem
-              } catch (error) {
-                // An extractor the configuration does not register is a
-                // setting problem, reported once per column like a bad key.
-                report(doc, {
-                  code: "invalid-embed-spec",
-                  severity: "error",
-                  message: (error as Error).message.replace(/^cudoc: /, ""),
-                  reference: String(reference),
-                })
-                return
-              }
-              if (!problem) return
-              const header =
-                typeof column === "string"
-                  ? column
-                  : (column.header ??
-                    (typeof column.value === "string" ? column.value : ""))
+        const columns = spec.render.columns ?? DEFAULT_TABLE_COLUMNS
+        for (const section of copies) {
+          const row = buildEmbedRow(target, section.anchorId, section.tree)
+          columns.forEach((column, index) => {
+            // A shorthand column is best effort: `summary` of a section
+            // that opens with a table is legitimately blank. A column
+            // written as a mapping states what every row must have.
+            if (typeof column === "string") return
+            let problem: string | undefined
+            try {
+              problem = extractCell(library, column, row, {
+                documentId: doc.id,
+              }).problem
+            } catch (error) {
+              // An extractor the configuration does not register is a
+              // setting problem, reported once per column like a bad key.
               report(doc, {
-                code: "empty-embed-cell",
-                severity: "warning",
-                message: `column ${index + 1}${header ? ` "${header}"` : ""} is empty for the row from ${row.document.id}${row.section.anchorId ? `#${row.section.anchorId}` : ""}: ${problem}`,
+                code: "invalid-embed-spec",
+                severity: "error",
+                message: (error as Error).message.replace(/^cudoc: /, ""),
                 reference: String(reference),
               })
-            })
-          }
-          continue
-        }
-
-        const names = [
-          ...new Set(
-            copies.flatMap((section) => unportableComponents(section.tree)),
-          ),
-        ]
-        if (names.length)
-          report(doc, {
-            code: "unportable-embed-component",
-            severity: "warning",
-            message: mdxHost
-              ? `this embed copies ${names.join(", ")} out of ${target.id}. The host renders them where the copy is spliced in, but standalone HTML export has no renderer for them and fails. Keep embedded sections to Markdown, or pass a renderer for each name.`
-              : `this embed copies ${names.join(", ")} out of ${target.id}. Neither this host nor standalone HTML export can render them. Keep embedded sections to Markdown, or pass a renderer for each name.`,
-            reference: String(reference),
-          })
-
-        // A component the source file imports for itself does not travel
-        // with the copy: the export drops the import, and the embedding
-        // document has no binding for the name unless it imports it too.
-        const orphaned = names
-          .map((name) => name.replace(/^<|>$/g, "").split(".")[0]!)
-          .filter(
-            (name) =>
-              target.imports?.includes(name) && !doc.imports?.includes(name),
-          )
-        if (allowedComponents) {
-          const disallowed = names.filter(
-            (name) => !allowedComponents.has(name.replace(/^<|>$/g, "")),
-          )
-          if (disallowed.length)
+              return
+            }
+            if (!problem) return
+            const header =
+              typeof column === "string"
+                ? column
+                : (column.header ??
+                  (typeof column.value === "string" ? column.value : ""))
             report(doc, {
-              code: "disallowed-embed-component",
-              severity: "error",
-              message: `this embed copies ${disallowed.join(", ")} out of ${target.id}, and embedComponents allows only ${[...allowedComponents].join(", ") || "none"} in a copy. Keep the section to what the list allows, or add the component to it.`,
+              code: "empty-embed-cell",
+              severity: "warning",
+              message: `column ${index + 1}${header ? ` "${header}"` : ""} is empty for the row from ${row.document.id}${row.section.anchorId ? `#${row.section.anchorId}` : ""}: ${problem}`,
               reference: String(reference),
             })
-        }
-
-        if (orphaned.length)
-          report(doc, {
-            code: "imported-embed-component",
-            severity: "error",
-            message: `this embed copies ${orphaned.map((name) => `<${name}>`).join(", ")} out of ${target.id}, which imports ${orphaned.length === 1 ? "it" : "them"} in its own file. ${doc.id} has no such import, so the spliced copy cannot render ${orphaned.length === 1 ? "it" : "them"}. Provide the component through the host's shared components, import it in ${doc.id} as well, or move it out of the embedded section.`,
-            reference: String(reference),
-          })
-      }
-
-      if (groupTaken || tabsTaken.size > 1)
-        report(doc, {
-          code: "embed-crosses-tabs",
-          severity: "error",
-          message: groupTaken
-            ? `embed block ${blockNumber} copies a whole group of tabs, and embedTabs allows one tab's content per copy. Embed a section inside one tab instead.`
-            : `embed block ${blockNumber} copies headings from ${tabsTaken.has(null) ? "inside and outside a tab" : "different tabs"}, and embedTabs allows one tab's content per copy. Split it into one embed per tab.`,
-          reference: `embed block ${blockNumber}`,
-          position: fencePosition,
-        })
-
-      // What an embed nested in the copy brings along is content from its
-      // sources too, though this page never names them: each document once,
-      // where the page did not name it already.
-      const arrives = `It arrives through an embed nested in what embed block ${blockNumber} takes.`
-      const named = new Set(
-        (spec.sources ?? []).flatMap((reference) => {
-          try {
-            return [
-              resolveDocumentReference(library, String(reference), doc.id)
-                .document.id,
-            ]
-          } catch {
-            return []
-          }
-        }),
-      )
-      const privateReported = new Set(named)
-      const refusedReported = new Set(named)
-      const verbOf = (take: EmbedTake) =>
-        take.render === "tree"
-          ? "lists"
-          : take.render === "table"
-            ? "takes rows from"
-            : "copies"
-      for (const take of nestedTakes) {
-        const { document } = take
-        if (
-          !doc.private &&
-          document.private &&
-          !privateReported.has(document.id)
-        ) {
-          privateReported.add(document.id)
-          report(doc, {
-            code: "private-embed-source",
-            severity: "warning",
-            message: `${privateSource(doc, document, verbOf(take))} ${arrives}`,
-            reference: take.reference,
-            position: fencePosition,
-          })
-        }
-        const refused = refusedBy(document, doc)
-        if (refused.length && !refusedReported.has(document.id)) {
-          refusedReported.add(document.id)
-          report(doc, {
-            code: "excluded-embed-source",
-            severity: "error",
-            message: `${refusedMessage(document, doc, verbOf(take), refused)}. ${arrives}`,
-            reference: take.reference,
-            position: fencePosition,
           })
         }
       }
-      for (const take of nestedTakes) {
-        if (!take.copy) continue
-        if (
-          singleTab &&
-          !groupTaken &&
-          tabsTaken.size <= 1 &&
-          holdsTabs(take.copy)
-        ) {
-          groupTaken = true
-          report(doc, {
-            code: "embed-crosses-tabs",
-            severity: "error",
-            message: `embed block ${blockNumber} copies a whole group of tabs from ${take.document.id}, and embedTabs allows one tab's content per copy. ${arrives}`,
-            reference: take.reference,
-            position: fencePosition,
-          })
-        }
-        if (!allowedComponents) continue
-        const disallowed = unportableComponents(take.copy).filter(
-          (name) => !allowedComponents.has(name.replace(/^<|>$/g, "")),
-        )
-        if (disallowed.length)
-          report(doc, {
-            code: "disallowed-embed-component",
-            severity: "error",
-            message: `this embed copies ${disallowed.join(", ")} out of ${take.document.id}, and embedComponents allows only ${[...allowedComponents].join(", ") || "none"} in a copy. ${arrives}`,
-            reference: take.reference,
-            position: fencePosition,
-          })
-      }
+
+      if (record)
+        judgeRecord(doc, record, blockNumber, fencePosition, nestedTakes)
     })
   }
 
@@ -2758,40 +2731,6 @@ export function checkReferences(
     documentCount: library.documents.length,
     checkedReferences,
   }
-}
-
-/**
- * The nodes of the section `heading` starts, in the tree it stands in: up to
- * the next heading as deep or shallower, or with `includeChildren: false` up
- * to the next heading at all.
- */
-const sectionRange = (
-  tree: Root,
-  heading: DocumentNode,
-  includeChildren?: boolean,
-): DocumentNode[] => {
-  let range: DocumentNode[] = [heading]
-  const find = (parent: DocumentNode) => {
-    const children = parent.children ?? []
-    const index = children.indexOf(heading)
-    if (index >= 0) {
-      let end = index + 1
-      while (
-        end < children.length &&
-        !(
-          children[end]!.type === "heading" &&
-          (includeChildren === false ||
-            (children[end]!.depth ?? 0) <= (heading.depth ?? 0))
-        )
-      )
-        end++
-      range = children.slice(index, end)
-      return true
-    }
-    return children.some(find)
-  }
-  find(tree as unknown as DocumentNode)
-  return range
 }
 
 /** Why a published page should not hold a private document's content. */
@@ -2905,3 +2844,16 @@ const normalize = (value: string): string | undefined => {
   }
   return out.join("/")
 }
+
+/**
+ * Whether a preparation is the one `library` was published with: the same
+ * layout, configuration and document sources.
+ */
+const preparedFor = (library: Library, prepared: PreparedEmbeds): boolean =>
+  prepared.schemaVersion === PREPARED_EMBEDS_SCHEMA_VERSION &&
+  prepared.configuration === library.configuration &&
+  typeof prepared.provenance === "object" &&
+  Object.keys(prepared.sourceHashes).length === library.documents.length &&
+  library.documents.every(
+    (document) => prepared.sourceHashes[document.id] === document.source?.hash,
+  )
