@@ -258,11 +258,12 @@ With `textReferences`, a `text` token and a container's or an alert's title are 
 
 The brace stays a reference because VitePress compiles a page as a Vue template, where an author writes the reference so that `{{` is not read as an interpolation, and a library collected there is embedded into such pages. A list in a table cell, which is parsed apart from the page's text, keeps such a brace the same way. A container's title is Markdown VitePress renders inline, so a backslash escape in it is read too; an alert's title is written into the page as it is.
 
-Three details keep the converted tree equivalent to the remark lineage's:
+Four details keep the converted tree equivalent to the remark lineage's:
 
 - Column alignment, which markdown-it reports only as an inline style on each cell, is collected onto the table node's `align` array.
 - A heading permalink is marked `data.cudoc.kind: "permalink"` while the tokens are converted, before normalization, so any transform that reads a heading's own text can exclude it; its `href` is corrected afterwards, once the id is resolved. Only a link whose class is markdown-it-anchor's default `header-anchor` counts as one.
 - A native alert title that only repeats its own type, which a host may insert for an untitled `> [!TIP]`, is dropped, so the same Markdown produces the same callout on every host.
+- The paragraph VitePress leaves empty when it cuts an alert's `[!TYPE] Title` line out of it is dropped, so a title on a line of its own is not followed by an empty `<p>`.
 
 The plugin pushes its `md.core` rule last, so native anchors, links and containers are already tokens when cudoc reads them. Two earlier core rules prepare for it.
 

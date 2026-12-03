@@ -284,7 +284,18 @@ export function tokensToAst(
   /** Converts one token, or returns false for a token nothing here maps. */
   const consume = (token: Token): boolean => {
     if (token.nesting === -1) {
-      stack.pop()
+      const closed = stack.pop()!
+      // VitePress cuts the `[!TYPE] Title` line out of the alert's first
+      // paragraph and keeps the paragraph, which is empty when the title line
+      // stood alone. The title is the alert's first child, so that paragraph
+      // would be an empty `<p>` after it.
+      const lead = closed.children?.[1]
+      if (
+        token.type === "github_alert_close" &&
+        lead?.type === "paragraph" &&
+        !lead.children?.length
+      )
+        closed.children!.splice(1, 1)
       return true
     }
     if (token.type === "inline") {

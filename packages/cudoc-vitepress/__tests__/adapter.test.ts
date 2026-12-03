@@ -107,6 +107,27 @@ describe("what VitePress renders itself", () => {
     return { html: md.render(source, env), env, md }
   }
 
+  it("leaves no empty paragraph after a callout title on its own line", async () => {
+    const { html } = await render(
+      "> [!NOTE] Title only\n\n> [!TIP] Before a list\n> - one\n\n> [!WARNING] Spaced\n>\n> Body\n\n> [!NOTE]\n> Untitled body\n",
+      { syntax: { callout: "both" } },
+    )
+    expect(html).not.toMatch(/<p><\/p>/)
+    expect(html).toMatch(/Title only<\/p>\s*<\/aside>/)
+    expect(html).toMatch(/Before a list<\/p>\s*<ul>/)
+    expect(html).toMatch(/Spaced<\/p>\s*<p>Body<\/p>/)
+    expect(html).toMatch(/NOTE<\/p>\s*<p>Untitled body<\/p>/)
+    // An alert left to VitePress's own box loses the empty paragraph too.
+    const off = await render(
+      "> [!NOTE] Title only\n\n> [!TIP] Listed\n> - one\n",
+      {
+        syntax: { callout: "off" },
+      },
+    )
+    expect(off.html).toContain("github-alert")
+    expect(off.html).not.toMatch(/<p><\/p>/)
+  })
+
   it("keeps emoji shortcodes and the [[toc]] table of contents", async () => {
     const { html } = await render(
       "# Guide\n\nShipped :tada:\n\n[[toc]]\n\n## Install\n\n## Configure\n",
