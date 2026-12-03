@@ -12,16 +12,12 @@
 // demo's link to the documentation site names a page and an id this build
 // has, and each address an earlier site published for a demo sends the
 // reader on to its feature tour.
-//
-// A host still published as its test example (see `docs-site/demos.mjs`)
-// may leave a Markdown link as the host wrote it, as Next.js and Eleventy
-// do; those are listed as kept rather than failed.
 import fs from "node:fs"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { parse as parseLoose } from "node-html-parser"
 import * as parse5 from "parse5"
-import { DEMOS, isHostDemo } from "./demos.mjs"
+import { DEMOS } from "./demos.mjs"
 
 /**
  * A page as a browser reads it. A host that minifies its pages leaves out
@@ -44,7 +40,6 @@ export function verifySite(
   { version, commit, base = "/cudoc/", demos = DEMOS } = {},
 ) {
   const problems = []
-  const kept = []
   const site = `https://cudoment.github.io${base}`
   const pages = fs
     .readdirSync(dir, { recursive: true })
@@ -116,10 +111,7 @@ export function verifySite(
         const [file, fragment] = value.split("#")
         const name = decodeURIComponent((file ?? "").split("?")[0])
         if (demo && /\.mdx?$/.test(name)) {
-          if (isHostDemo(demo))
-            problems.push(`${page}: ${value} links a Markdown file`)
-          else if (!fromBase) kept.push(`${page}: ${value}`)
-          else problems.push(`${page}: ${value} links a Markdown file`)
+          problems.push(`${page}: ${value} links a Markdown file`)
           continue
         }
         const target = fromBase
@@ -172,17 +164,15 @@ export function verifySite(
         `version.json states commit ${stated.commit ?? "nothing"}, not ${commit}`,
       )
   }
-  return { problems, kept, pages: pages.length, links }
+  return { problems, pages: pages.length, links }
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const [dir, version, commit] = process.argv.slice(2)
-  const { problems, kept, pages, links } = verifySite(dir, {
+  const { problems, pages, links } = verifySite(dir, {
     version,
     commit,
   })
-  for (const link of kept)
-    console.log(`docs-site: kept as the host wrote it: ${link}`)
   if (problems.length) {
     console.error(problems.join("\n"))
     process.exitCode = 1

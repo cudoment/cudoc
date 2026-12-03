@@ -86,7 +86,7 @@ The default export of `cudoc-remark/embed` accepts `{ sourceRoot?: string, roots
 
 `sourceFromFile: true` compares the page with its snapshot as the file on disk reads, for a host that hands the compiler the page without its front matter, as Astro does.
 
-`localLinks: true` points local addresses at what the site serves, for a host that leaves them as written, as `@next/mdx` does. It reads the routes from `<outDir>/pages.json`, so the collected `routeBase`, `routeSuffix` and `routes` apply, and resolves the roots for every page. A missing `pages.json` and a value that is not a boolean throw. It is off by default.
+`localLinks: true` points local addresses at what the site serves, for a host that leaves them as written, as `@next/mdx` does. It reads the routes from `<outDir>/pages.json`, so the collected `routeBase`, `routeSuffix` and `routes` apply, and resolves the roots for every page. A missing `pages.json` and a value that is not a boolean throw. It is off by default. Leave it off on Nextra, which resolves `.md` links itself and cannot compile the image elements it writes into a `.md` page.
 
 | Address                                       | Becomes                                                                                        |
 | --------------------------------------------- | ---------------------------------------------------------------------------------------------- |

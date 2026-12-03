@@ -24,13 +24,14 @@ npm run build
 npm run dev
 ```
 
-| Directory                                           | Host configuration    | Build           | Development or view                      | Example page         | Published demo                                                                                  |
+| Directory                                           | Host configuration    | Build           | Development or view                      | Example page         | Host demo                                                                                       |
 | --------------------------------------------------- | --------------------- | --------------- | ---------------------------------------- | -------------------- | ----------------------------------------------------------------------------------------------- |
-| [next-mdx](./next-mdx/next.config.mjs)              | Next.js + `@next/mdx` | `npm run build` | `npm run dev`                            | `/portable`          | none: the [Next.js demo](../demos/next/README.md) is published instead                          |
-| [docusaurus](./docusaurus/docusaurus.config.mjs)    | Docusaurus            | `npm run build` | `npm start`                              | `/docs/portable`     | none: the [Docusaurus demo](../demos/docusaurus/README.md) is published instead                 |
-| [nextra](./nextra/next.config.mjs)                  | Nextra                | `npm run build` | `npm run dev`                            | `/portable`          | none: the [Nextra demo](../demos/nextra/README.md) is published instead                         |
-| [vitepress](./vitepress/docs/.vitepress/config.mjs) | VitePress             | `npm run build` | `npx vitepress preview docs` after build | `/portable.html`     | none: the [VitePress demo](../demos/vitepress/README.md) is published instead                   |
-| [eleventy](./eleventy/eleventy.config.mjs)          | Eleventy              | `npm run build` | `npx eleventy --serve`                   | `/portable/`         | none: the [Eleventy demo](../demos/eleventy/README.md) is published instead                     |
+| [next-mdx](./next-mdx/next.config.mjs)              | Next.js + `@next/mdx` | `npm run build` | `npm run dev`                            | `/portable`          | [Next.js](../demos/next/README.md)                                                              |
+| [docusaurus](./docusaurus/docusaurus.config.mjs)    | Docusaurus            | `npm run build` | `npm start`                              | `/docs/portable`     | [Docusaurus](../demos/docusaurus/README.md)                                                     |
+| [nextra](./nextra/next.config.mjs)                  | Nextra                | `npm run build` | `npm run dev`                            | `/portable`          | [Nextra](../demos/nextra/README.md)                                                             |
+| [vitepress](./vitepress/docs/.vitepress/config.mjs) | VitePress             | `npm run build` | `npx vitepress preview docs` after build | `/portable.html`     | [VitePress](../demos/vitepress/README.md)                                                       |
+| [eleventy](./eleventy/eleventy.config.mjs)          | Eleventy              | `npm run build` | `npx eleventy --serve`                   | `/portable/`         | [Eleventy](../demos/eleventy/README.md)                                                         |
+| [starlight](./starlight/astro.config.mjs)           | Starlight on Astro    | `npm run build` | `npm run dev`                            | `/portable/`         | [Starlight](../demos/starlight/README.md)                                                       |
 | [export](./export/package.json)                     | HTML export           | `npm run build` | Open `site/index.html`                   | `site/portable.html` | its showcase, on the [documentation site](https://cudoment.github.io/cudoc/showcase/index.html) |
 
 Commands in the table run inside the corresponding example directory after `npm ci`. Next.js also provides `dev:webpack` and `build:webpack`.

@@ -193,7 +193,7 @@ describe("the host demos", () => {
       tour: "docs/tour/",
       moved: ["portable/index.html"],
     },
-    { name: "next", dir: "examples/next-mdx", page: "portable/index.html" },
+    { name: "next", dir: "demos/next", page: "portable/index.html" },
   ]
 
   it("follows a demo's links from the path the site is served under", () => {
@@ -206,7 +206,7 @@ describe("the host demos", () => {
           '<a href="/cudoc/demos/next/reference/#limits">Limits</a>',
           '<a href="/cudoc/demos/next/reference/#v-(%40v1)">as written</a>',
           '<a href="/cudoc/demos/next/guide">Guide</a>',
-          '<a href="reference.md#limits">kept</a>',
+          '<a href="reference.md#limits">relative</a>',
           '<a href="/reference/">outside the site</a>',
           '<a href="/cudoc/demos/next/gone/">missing</a>',
         ].join(""),
@@ -220,17 +220,14 @@ describe("the host demos", () => {
       // A page cudoc-export wrote spells nothing from the root, the site's
       // own path included.
       write(dir, "index.html", '<a href="/cudoc/demos/next/guide">demo</a>')
-      const { problems, kept } = verifySite(dir, { demos }) as {
+      const { problems } = verifySite(dir, { demos }) as {
         problems: string[]
-        kept: string[]
       }
       expect([...problems].sort()).toEqual([
         "demos/next/portable/index.html: /cudoc/demos/next/gone/ names a missing file",
         "demos/next/portable/index.html: /reference/ is spelled from the domain root",
+        "demos/next/portable/index.html: reference.md#limits links a Markdown file",
         "index.html: /cudoc/demos/next/guide is spelled from the domain root",
-      ])
-      expect(kept).toEqual([
-        "demos/next/portable/index.html: reference.md#limits",
       ])
     } finally {
       fs.rmSync(dir, { recursive: true, force: true })
@@ -259,12 +256,11 @@ describe("the host demos", () => {
         '<meta http-equiv="refresh" content="0; url=/cudoc/demos/host/docs/">',
       )
       write(dir, "version.json", '{"version":"1.2.0","commit":"abc"}')
-      const { problems, kept } = verifySite(dir, {
+      const { problems } = verifySite(dir, {
         demos,
         version: "1.2.0",
         commit: "def",
-      }) as { problems: string[]; kept: string[] }
-      expect(kept).toEqual([])
+      }) as { problems: string[] }
       expect([...problems].sort()).toEqual([
         "demos/host/index.html: /cudoc/demos/host/docs/reference.md links a Markdown file",
         "demos/host/index.html: /cudoc/demos/host/img/missing.png names a missing file",
