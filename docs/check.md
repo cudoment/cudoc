@@ -1,6 +1,6 @@
 # Reference checking
 
-**English** | [한국어](./check.ko.md) · [All guides](./README.md)
+**English** | [한국어](./check.ko.md) | [All guides](./README.md)
 
 `cudoc check` reports every unresolved reference (link, anchor, image or embed) and every table that does not render as written, in one pass.
 

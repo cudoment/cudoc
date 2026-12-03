@@ -1,6 +1,6 @@
 # AST datasets
 
-**English** | [한국어](./dataset.ko.md) · [All guides](./README.md)
+**English** | [한국어](./dataset.ko.md) | [All guides](./README.md)
 
 `cudoc dataset` writes a filtered copy of the compiled documents, as AST JSON with a manifest, for indexing or another downstream consumer.
 

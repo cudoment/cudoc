@@ -1,6 +1,6 @@
 # Node APIs
 
-**English** | [한국어](./node.ko.md) · [API reference](./README.md)
+**English** | [한국어](./node.ko.md) | [API reference](./README.md)
 
 These entry points read or write files and belong in Node.js build or server code. Relative paths resolve from the current working directory unless noted.
 

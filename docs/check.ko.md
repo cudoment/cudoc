@@ -1,6 +1,6 @@
 # 참조 검사
 
-[English](./check.md) | **한국어** · [전체 가이드](./README.ko.md)
+[English](./check.md) | **한국어** | [전체 가이드](./README.ko.md)
 
 `cudoc check`는 해석되지 않는 참조(링크, 앵커, 이미지, 임베드)와 쓴 그대로 그려지지 않는 표를 한 번에 모두 보고합니다.
 
@@ -194,7 +194,7 @@ guide.md
         replacement 1 found no "was reworded away" in what this embed copies from reference, so nothing was changed. The source may have been reworded; literal rules are case-sensitive.
 ```
 
-**선택된 절 어디에서도** 맞지 않은 규칙만 보고합니다. 규칙 목록은 선택된 절 전부에 적용되므로, `depth: 2`로 여러 절을 고른 상태에서 한 절만 겨냥한 규칙은 나머지 절에서 아무것도 찾지 못하는 것이 정상입니다. 규칙은 해석기가 적용하는 방식 그대로, 순서대로 앞 규칙의 결과에 대고 확인합니다. → [찾기·바꾸기](./embedding.ko.md#찾기바꾸기)
+**선택된 절 어디에서도** 맞지 않은 규칙만 보고합니다. 규칙 목록은 선택된 절 전부에 적용되므로, `depth: 2`로 여러 절을 고른 상태에서 한 절만 겨냥한 규칙은 나머지 절에서 아무것도 찾지 못하는 것이 정상입니다. 규칙은 해석기가 적용하는 방식 그대로, 순서대로 앞 규칙의 결과에 대고 확인합니다. → [찾기와 바꾸기](./embedding.ko.md#찾기와-바꾸기)
 
 ## 빈 셀 경고
 

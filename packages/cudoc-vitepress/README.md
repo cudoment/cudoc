@@ -6,7 +6,7 @@ The reused section stays in step with its source, and `cudoc check` checks every
 
 An embed is not an `@include`: it takes one section of a real page by its heading, with no region marked in the source, and puts that section's own text into the page at build time. → [Why not a shared component?](https://github.com/cudoment/cudoc#cant-i-just-import-a-shared-component)
 
-ESM · Node.js 22+
+ESM, Node.js 22+
 
 ```sh
 npm install @cudoment/cudoc cudoc-vitepress
@@ -36,7 +36,7 @@ Each of `headingAnchor`, `badge`, `tableCellList`, `tableCellSpan`, `tableNote`,
 Tested with VitePress 1.6.4 and markdown-it 14; VitePress 2, which vitepress.dev's Getting Started installs as `vitepress@next`, and markdown-it 15 are not supported yet. → [Supported versions](https://github.com/cudoment/cudoc/tree/main/docs/README.md#supported-versions)
 
 - [Demo](https://cudoment.github.io/cudoc/demos/vitepress/): the `vitepress init` default theme with a Markdown handbook and a feature tour, as VitePress 1.6.4 renders them
-- [Usage guide](https://github.com/cudoment/cudoc/tree/main/docs/vitepress.md) · [한국어 가이드](https://github.com/cudoment/cudoc/tree/main/docs/vitepress.ko.md)
+- [Usage guide](https://github.com/cudoment/cudoc/tree/main/docs/vitepress.md) | [한국어 가이드](https://github.com/cudoment/cudoc/tree/main/docs/vitepress.ko.md)
 - [Markdown syntax](https://github.com/cudoment/cudoc/tree/main/docs/syntax.md)
 - [Embedding](https://github.com/cudoment/cudoc/tree/main/docs/embedding.md)
 - [Standalone HTML alongside a host](https://github.com/cudoment/cudoc/tree/main/docs/export.md#export-alongside-an-existing-site)

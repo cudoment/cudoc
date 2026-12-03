@@ -8,7 +8,7 @@ cudoc은 한 사람이 관리하므로, 분명한 보고나 작고 초점이 분
 
 ## 문제 보고
 
-[버그 신고 양식](https://github.com/cudoment/cudoc/issues/new?template=bug_report.yml)으로 이슈를 엽니다. 양식은 호스트 이름·버전, cudoc 버전, 문제를 보여 주는 가장 작은 문서를 비롯한 정보를 묻습니다. 대개 이 세 가지로 재현 여부가 정해집니다. 먼저 [지원 버전](./docs/README.ko.md#지원-버전)을 확인합니다. 지원 범위 밖의 호스트 버전도 보고할 가치가 있지만, 그 사실을 함께 적어야 합니다.
+[버그 신고 양식](https://github.com/cudoment/cudoc/issues/new?template=bug_report.yml)으로 이슈를 엽니다. 양식은 호스트 이름, 버전, cudoc 버전, 문제를 보여 주는 가장 작은 문서를 비롯한 정보를 묻습니다. 대개 이 세 가지로 재현 여부가 정해집니다. 먼저 [지원 버전](./docs/README.ko.md#지원-버전)을 확인합니다. 지원 범위 밖의 호스트 버전도 보고할 가치가 있지만, 그 사실을 함께 적어야 합니다.
 
 질문이나 제안도 이슈로 남길 수 있습니다. 보안 문제는 이슈 대신 [SECURITY.ko.md](./SECURITY.ko.md)에 적힌 대로 비공개로 신고합니다.
 

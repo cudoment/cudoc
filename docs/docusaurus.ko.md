@@ -1,6 +1,6 @@
 # Docusaurus
 
-[English](./docusaurus.md) | **한국어** · [전체 가이드](./README.ko.md)
+[English](./docusaurus.md) | **한국어** | [전체 가이드](./README.ko.md)
 
 Docusaurus 사이트에 cudoc을 설정합니다. Markdown 문법 확장을 먼저 켜고, 그다음 문서 임베드를 더하며, 마지막의 HTML 내보내기는 선택 사항입니다.
 
@@ -308,7 +308,7 @@ Docusaurus 빌드 결과와 수집 데이터는 변경되지 않습니다. → [
 | 한 절 임베드        | `sources: [reference.md#limits]` | [임베드](./embedding.ko.md#섹션-가져오기)       |
 | 제목 요약 표        | `select: { depth: 2 }`           | [임베드](./embedding.ko.md#제목-요약-표-만들기) |
 | 문서 트리           | `render: { type: tree }`         | [임베드](./embedding.ko.md#문서-트리-그리기)    |
-| 사본의 문구 치환    | `replace: [{ find, replace }]`   | [임베드](./embedding.ko.md#찾기바꾸기)          |
+| 사본의 문구 치환    | `replace: [{ find, replace }]`   | [임베드](./embedding.ko.md#찾기와-바꾸기)       |
 
 ## Docusaurus에서 알아 둘 점
 

@@ -154,7 +154,7 @@ Starlight 빌드와 수집한 데이터는 바뀌지 않습니다. → [내보�
 | 절 하나 임베드       | `sources: [reference.md#limits]`   | [임베딩](./embedding.ko.md#섹션-가져오기)       |
 | 제목 요약 표         | `select: { depth: 2 }`             | [임베딩](./embedding.ko.md#제목-요약-표-만들기) |
 | 문서 트리            | `render: { type: tree }`           | [임베딩](./embedding.ko.md#문서-트리-그리기)    |
-| 복사본의 글자 바꾸기 | `replace: [{ find, replace }]`     | [임베딩](./embedding.ko.md#찾기바꾸기)          |
+| 복사본의 글자 바꾸기 | `replace: [{ find, replace }]`     | [임베딩](./embedding.ko.md#찾기와-바꾸기)       |
 
 ## Starlight에서 알아 둘 점
 

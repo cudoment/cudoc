@@ -1,6 +1,6 @@
 # Eleventy
 
-**English** | [한국어](./eleventy.ko.md) · [All guides](./README.md)
+**English** | [한국어](./eleventy.ko.md) | [All guides](./README.md)
 
 Set up cudoc in an Eleventy site: the Markdown extensions first, then document embedding, and an optional HTML export at the end.
 

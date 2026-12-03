@@ -6,7 +6,7 @@ The reused section stays in step with its source, and `cudoc check` checks every
 
 An embed is not a template include: it takes one section of a real page by its heading and puts that section's own text into the page at build time. → [Why not a shared component?](https://github.com/cudoment/cudoc#cant-i-just-import-a-shared-component)
 
-ESM · Node.js 22+
+ESM, Node.js 22+
 
 ```sh
 npm install @cudoment/cudoc cudoc-eleventy markdown-it-attrs markdown-it-anchor
@@ -41,7 +41,7 @@ Each of `headingAnchor`, `badge`, `tableCellList`, `tableCellSpan`, `tableNote`,
 Tested with Eleventy 3.1.7 and markdown-it 14; markdown-it 15 is not supported yet. → [Supported versions](https://github.com/cudoment/cudoc/tree/main/docs/README.md#supported-versions)
 
 - [Demo](https://cudoment.github.io/cudoc/demos/eleventy/): the `eleventy-base-blog` starter with a Markdown handbook and a feature tour, as Eleventy 3.1.7 renders them
-- [Usage guide](https://github.com/cudoment/cudoc/tree/main/docs/eleventy.md) · [한국어 가이드](https://github.com/cudoment/cudoc/tree/main/docs/eleventy.ko.md)
+- [Usage guide](https://github.com/cudoment/cudoc/tree/main/docs/eleventy.md) | [한국어 가이드](https://github.com/cudoment/cudoc/tree/main/docs/eleventy.ko.md)
 - [Markdown syntax](https://github.com/cudoment/cudoc/tree/main/docs/syntax.md)
 - [Embedding](https://github.com/cudoment/cudoc/tree/main/docs/embedding.md)
 - [Standalone HTML alongside a host](https://github.com/cudoment/cudoc/tree/main/docs/export.md#export-alongside-an-existing-site)

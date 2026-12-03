@@ -1,6 +1,6 @@
 # cudoc guides
 
-**English** | [한국어](./README.ko.md) · [Project home](../README.md)
+**English** | [한국어](./README.ko.md) | [Project home](../README.md)
 
 This page leads to the setup guide for each host, the host demos, the supported versions, the `.md`/`.mdx` choice and the guide to each cudoc feature.
 

@@ -1,6 +1,6 @@
 # AST 데이터셋
 
-[English](./dataset.md) | **한국어** · [전체 가이드](./README.ko.md)
+[English](./dataset.md) | **한국어** | [전체 가이드](./README.ko.md)
 
 `cudoc dataset`은 컴파일한 문서를 필터링한 사본을 AST JSON과 manifest로 만들어 인덱싱이나 다른 후속 소비자에게 제공합니다.
 

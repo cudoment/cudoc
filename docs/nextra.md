@@ -1,6 +1,6 @@
 # Nextra
 
-**English** | [한국어](./nextra.ko.md) · [All guides](./README.md)
+**English** | [한국어](./nextra.ko.md) | [All guides](./README.md)
 
 Set up cudoc in a Nextra site: the Markdown extensions first, then document embedding, and an optional HTML export at the end.
 

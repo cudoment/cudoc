@@ -18,7 +18,7 @@ cudoc은 지금 있는 Markdown 문서와 사용 중인 사이트 생성기에 �
 - **문서 임베드**는 빌드할 때 다른 문서나 그 문서의 절을 페이지로 가져오므로, 같은 사실을 한 번만 쓰면 됩니다.
 - **내보내기**는 같은 문서를 HTML 사이트, 단일 HTML 페이지, PDF, Word로 만듭니다.
 
-작성자는 컴포넌트를 임포트하지 않고 평소처럼 Markdown을 씁니다. 이제 문서에는 독자가 둘입니다. 하나는 문서를 여는 사람이고, 다른 하나는 그보다 훨씬 자주 문서를 읽는 검색 파이프라인·에이전트·모델 같은 기계입니다. cudoc은 원본 하나로 두 독자 모두에게 같은 문서를 제공합니다.
+작성자는 컴포넌트를 임포트하지 않고 평소처럼 Markdown을 씁니다. 이제 문서에는 독자가 둘입니다. 하나는 문서를 여는 사람이고, 다른 하나는 그보다 훨씬 자주 문서를 읽는 검색 파이프라인, 에이전트, 모델 같은 기계입니다. cudoc은 원본 하나로 두 독자 모두에게 같은 문서를 제공합니다.
 
 **설정 가이드:** [Next.js](./docs/next.ko.md) | [Docusaurus](./docs/docusaurus.ko.md) | [Nextra](./docs/nextra.ko.md) | [VitePress](./docs/vitepress.ko.md) | [Eleventy](./docs/eleventy.ko.md) | [Starlight](./docs/starlight.ko.md) | [아직 생성기가 없음](./docs/export-quickstart.ko.md) | [호스트마다 필요한 조건](#사이트-생성기-고르기)
 
@@ -150,7 +150,7 @@ HTML, PDF, Word 내보내기는 어느 호스트에서든 같은 수집 결과�
 | 접근 | - 계정<br />-- 이메일 인증<br />- 액세스 토큰 |
 ```
 
-확장 문법은 명시적 제목 앵커, 배지, 제목이 붙는 콜아웃, 표 셀 안의 중첩 목록, 셀 병합, 표 주석, 제목·강조 줄이 있는 코드 블록, 탭, 공유 변수, 공유 링크 정의입니다. 호스트에도 고유 표기가 있는 기능은 cudoc 문법과 호스트 고유 문법 중 하나만 쓰거나 둘 다 받아들이도록 고를 수 있으므로, 기존 페이지를 한 줄도 손대지 않고 cudoc을 들일 수 있습니다. 쓰지 않는 기능은 끌 수 있으며, 끈 기능의 문법은 쓴 글자 그대로 남습니다. → [Markdown 문법](./docs/syntax.ko.md)
+확장 문법은 명시적 제목 앵커, 배지, 제목이 붙는 콜아웃, 표 셀 안의 중첩 목록, 셀 병합, 표 주석, 제목, 강조 줄이 있는 코드 블록, 탭, 공유 변수, 공유 링크 정의입니다. 호스트에도 고유 표기가 있는 기능은 cudoc 문법과 호스트 고유 문법 중 하나만 쓰거나 둘 다 받아들이도록 고를 수 있으므로, 기존 페이지를 한 줄도 손대지 않고 cudoc을 들일 수 있습니다. 쓰지 않는 기능은 끌 수 있으며, 끈 기능의 문법은 쓴 글자 그대로 남습니다. → [Markdown 문법](./docs/syntax.ko.md)
 
 ### 통째로가 아니라 골라서 가져옵니다
 
@@ -187,7 +187,7 @@ MDX 호스트에서는 등록해 둔 로더가 그 문서를 임베드한 페이
 | HTML 내보내기 | `cudoc-export build` | 오프라인 전달, 파일 하나로 첨부, 리뷰 회차, 정적 배포     |
 | AST 데이터셋  | `cudoc dataset`      | RAG 파이프라인, 검색 인덱스, MCP 서버, 에이전트 참고 자료 |
 
-HTML 내보내기는 사이트, 스타일·그림을 품은 단일 페이지, 리뷰 메모를 받는 페이지 가운데 하나를 만듭니다. 하이퍼링크는 로컬 파일로 잇기, 배포 URL로 바꾸기, 링크 없애기의 세 정책 가운데 하나로 처리합니다. 그래서 같은 내용을 디스크에서 열든, 메시지에 첨부하든, 웹에 올리든 그대로 동작합니다.
+HTML 내보내기는 사이트, 스타일과 그림을 품은 단일 페이지, 리뷰 메모를 받는 페이지 가운데 하나를 만듭니다. 하이퍼링크는 로컬 파일로 잇기, 배포 URL로 바꾸기, 링크 없애기의 세 정책 가운데 하나로 처리합니다. 그래서 같은 내용을 디스크에서 열든, 메시지에 첨부하든, 웹에 올리든 그대로 동작합니다.
 
 완성된 예시가 저장소에 함께 들어 있습니다. 문서 여섯 개로 된 API 핸드북을 [설정 파일 하나](./examples/export/showcase.config.mjs)로 두 언어의 사이트, 문서별 파일, 표지와 목차가 붙은 묶음 파일로 내보냈고, 설정 세 개를 더해 [단일 페이지](./examples/export/standalone-output/getting-started.html), [리뷰용 페이지](./examples/export/annotate-output/getting-started.html), [호스팅 리뷰](./examples/export/review-output/)로도 내보냈습니다. [PDF](./examples/export/showcase-output/northlight-handbook.pdf)와 [Word 파일](./examples/export/showcase-output/northlight-handbook.docx)은 바로 열어 볼 수 있고, [사이트](./examples/export/showcase-output/index.html)는 문서 사이트에서 보거나 저장소를 내려받아 디스크에서 열 수 있으며, 이 결과를 만든 Markdown은 [원본 문서](./examples/export/showcase/)에서 비교할 수 있습니다. → [완성 예시](./docs/export.ko.md#완성-예시)
 

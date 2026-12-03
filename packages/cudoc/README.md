@@ -2,7 +2,7 @@
 
 `@cudoment/cudoc` is the core of cudoc: document semantics, compilation, AST queries, cross-document embedding, reference checking, datasets and the `cudoc` CLI.
 
-ESM · Node.js 22+
+ESM, Node.js 22+
 
 ```sh
 npm install @cudoment/cudoc
@@ -34,7 +34,7 @@ The core has no React runtime dependency.
 
 Each of `headingAnchor`, `badge`, `tableCellList`, `tableCellSpan`, `tableNote`, `callout`, `link`, `codeMeta` and `tabs` takes `host`, `cudoc`, `both` or `off` independently. The representative callout is `> [!NOTE] Title`. Authors do not register any cudoc components in the recommended setup. Syntax-only rendering needs no stored JSON; cross-document embedding requires document collection.
 
-- [Usage guide](https://github.com/cudoment/cudoc/tree/main/README.md#pick-your-site-generator) · [한국어 가이드](https://github.com/cudoment/cudoc/tree/main/README.ko.md#사이트-생성기-고르기)
+- [Usage guide](https://github.com/cudoment/cudoc/tree/main/README.md#pick-your-site-generator) | [한국어 가이드](https://github.com/cudoment/cudoc/tree/main/README.ko.md#사이트-생성기-고르기)
 - [Markdown syntax](https://github.com/cudoment/cudoc/tree/main/docs/syntax.md)
 - [Embedding](https://github.com/cudoment/cudoc/tree/main/docs/embedding.md)
 - [Reference checking](https://github.com/cudoment/cudoc/tree/main/docs/check.md)

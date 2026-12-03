@@ -1,6 +1,6 @@
 # Document embedding
 
-**English** | [한국어](./embedding.ko.md) · [All guides](./README.md)
+**English** | [한국어](./embedding.ko.md) | [All guides](./README.md)
 
 An embed reuses a collected document or section in another page. This page covers collection, selection, summary tables, trees, replacement and refresh.
 

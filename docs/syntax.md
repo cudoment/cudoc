@@ -1,6 +1,6 @@
 # Markdown syntax
 
-**English** | [한국어](./syntax.ko.md) · [All guides](./README.md)
+**English** | [한국어](./syntax.ko.md) | [All guides](./README.md)
 
 This page describes the Markdown features cudoc adds. A site turns each one off, or chooses its form: cudoc syntax, the host's own syntax or both.
 
