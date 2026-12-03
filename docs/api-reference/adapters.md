@@ -90,13 +90,13 @@ The default export of `cudoc-remark/embed` accepts `{ sourceRoot?: string, roots
 
 `localLinks: true` points local addresses at what the site serves, for a host that leaves them as written, as `@next/mdx` does. It reads the routes from `<outDir>/pages.json`, so the collected `routeBase`, `routeSuffix` and `routes` apply, and resolves the roots for every page. A missing `pages.json` and a value that is not a boolean throw. It is off by default. Leave it off on Nextra, which resolves `.md` links itself and cannot compile the image elements it writes into a `.md` page.
 
-| Address                                       | Becomes                                                                                        |
-| --------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| Relative link or definition to a `.md`/`.mdx` | The route of the collected document it names, with the query and fragment as written           |
-| Relative image or image reference             | An `img` element whose `src` comes from an `import` at the top of the page, one per file       |
-| Link spliced in by an embed                   | Unchanged: the resolver already wrote a route or a fragment of the page                        |
-| Image spliced in by an embed                  | An import of the file its library path, such as `/assets/flow.png`, names under the roots      |
-| Anything else                                 | Unchanged: external and root-relative URLs, fragments, files that are missing or not collected |
+| Address                                       | Becomes                                                                                                                                                                                |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Relative link or definition to a `.md`/`.mdx` | The route of the collected document it names, with the query and fragment as written                                                                                                   |
+| Relative image or image reference             | An `img` element whose `src` comes from an `import` at the top of the page, one per file, named `_cudocImage<n>` apart from every name the page's `import` and `export` blocks declare |
+| Link spliced in by an embed                   | Unchanged: the resolver already wrote a route or a fragment of the page                                                                                                                |
+| Image spliced in by an embed                  | An import of the file its library path, such as `/assets/flow.png`, names under the roots                                                                                              |
+| Anything else                                 | Unchanged: external and root-relative URLs, fragments, files that are missing or not collected                                                                                         |
 
 The page's own addresses are resolved from `file.path`, so a page outside every root still links to collected documents. An image counts when it ends in `.avif`, `.bmp`, `.gif`, `.ico`, `.jpg`, `.jpeg`, `.png`, `.svg` or `.webp` and the file exists. The element's `src` is the import itself or its `src` field, which is what Next.js gives a static image import. The element is drawn through the page's `img` component, as a Markdown image is. The loader fingerprints `pages.json` too, so a recollection that changes a route reaches pages already compiled.
 

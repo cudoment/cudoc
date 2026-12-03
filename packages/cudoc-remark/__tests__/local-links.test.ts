@@ -10,6 +10,7 @@ import os from "node:os"
 import path from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { compile } from "@mdx-js/mdx"
+import { Parser } from "acorn"
 import remarkGfm from "remark-gfm"
 import { buildDocuments } from "@cudoment/cudoc/node/library"
 import { prepareEmbeds } from "@cudoment/cudoc/node/prepare-embeds"
@@ -168,6 +169,38 @@ describe("localLinks", () => {
     expect(code).toContain('href: "/handbook/guide/start/#start"')
     expect(code).toContain('import _cudocImage0 from "./assets/flow.png"')
     expect(code).not.toContain('"/assets/flow.png"')
+  })
+
+  it("names an image import apart from every binding the page's own module code declares", async () => {
+    const value = [
+      'export const _cudocImage0 = "my exported data"',
+      'import _cudocImage1, { a as _cudocImage2 } from "./data.js"',
+      "export function _cudocImage3() {}",
+      "export class _cudocImage4 {}",
+      "export const { _cudocImage5, list: [_cudocImage6] } = {}",
+      "",
+      "# Page",
+      "",
+      "![Flow](../assets/flow.png)",
+      "![Logo](../assets/logo.svg)",
+      "",
+    ].join("\n")
+    const code = String(
+      await compile(
+        { value, path: path.join(docs(), "guide/module.mdx") },
+        {
+          remarkPlugins: [
+            [embed, { sourceRoot: docs(), outDir, localLinks: true }],
+          ],
+        },
+      ),
+    )
+    expect(code).toContain('import _cudocImage7 from "../assets/flow.png"')
+    expect(code).toContain('import _cudocImage8 from "../assets/logo.svg"')
+    // The module the bundler reads declares each name once.
+    expect(() =>
+      Parser.parse(code, { ecmaVersion: "latest", sourceType: "module" }),
+    ).not.toThrow()
   })
 
   it("is off by default", async () => {

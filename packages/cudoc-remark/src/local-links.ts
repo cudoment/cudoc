@@ -83,6 +83,91 @@ export type LocalLinkContext = {
   routes: Map<string, string>
   /** The imports the rewritten images need, added to the page once it is done. */
   imports: Map<string, string>
+  /**
+   * The names the page's own module code declares, which an image import
+   * must not take. Read from the page when its links are rewritten.
+   */
+  declared?: Set<string>
+}
+
+/** Every name a binding pattern declares, `{ a, b: [c] }` giving a and c. */
+const patternNames = (pattern: unknown, names: Set<string>): void => {
+  const node = pattern as {
+    type?: string
+    name?: string
+    properties?: { type: string; value?: unknown; argument?: unknown }[]
+    elements?: unknown[]
+    left?: unknown
+    argument?: unknown
+  } | null
+  if (!node) return
+  switch (node.type) {
+    case "Identifier":
+      names.add(node.name!)
+      return
+    case "ObjectPattern":
+      for (const property of node.properties ?? [])
+        patternNames(
+          property.type === "RestElement" ? property.argument : property.value,
+          names,
+        )
+      return
+    case "ArrayPattern":
+      for (const element of node.elements ?? []) patternNames(element, names)
+      return
+    case "AssignmentPattern":
+      patternNames(node.left, names)
+      return
+    case "RestElement":
+      patternNames(node.argument, names)
+  }
+}
+
+/** The module-level names a statement of the page's ESM declares. */
+const statementNames = (statement: unknown, names: Set<string>): void => {
+  const node = statement as {
+    type?: string
+    id?: unknown
+    declarations?: { id: unknown }[]
+    declaration?: unknown
+    specifiers?: { local?: unknown }[]
+  }
+  switch (node.type) {
+    case "ImportDeclaration":
+      for (const specifier of node.specifiers ?? [])
+        patternNames(specifier.local, names)
+      return
+    case "VariableDeclaration":
+      for (const declaration of node.declarations ?? [])
+        patternNames(declaration.id, names)
+      return
+    case "FunctionDeclaration":
+    case "ClassDeclaration":
+      patternNames(node.id, names)
+      return
+    case "ExportNamedDeclaration":
+    case "ExportDefaultDeclaration":
+      if (node.declaration) statementNames(node.declaration, names)
+  }
+}
+
+/** The names the page's `import` and `export` blocks declare. */
+const declaredNames = (tree: DocumentNode): Set<string> => {
+  const names = new Set<string>()
+  for (const node of tree.children ?? []) {
+    if (node.type !== "mdxjsEsm") continue
+    let program = (node.data as { estree?: { body?: unknown[] } } | undefined)
+      ?.estree
+    if (!program && typeof node.value === "string")
+      try {
+        program = estree(node.value) as unknown as { body?: unknown[] }
+      } catch {
+        continue
+      }
+    for (const statement of program?.body ?? [])
+      statementNames(statement, names)
+  }
+  return names
 }
 
 /** The route a relative link to a collected document stands for, or nothing. */
@@ -138,7 +223,14 @@ const importedImage = (
   if (!specifier.startsWith(".")) specifier = `./${specifier}`
   let name = context.imports.get(specifier)
   if (!name) {
-    name = `_cudocImage${context.imports.size}`
+    const used = new Set(context.imports.values())
+    let index = 0
+    while (
+      context.declared?.has(`_cudocImage${index}`) ||
+      used.has(`_cudocImage${index}`)
+    )
+      index++
+    name = `_cudocImage${index}`
     context.imports.set(specifier, name)
   }
   // A bundler that serves an image as an object, as Next.js does, puts its
@@ -179,6 +271,11 @@ export function rewriteLocalLinks(
   context: LocalLinkContext,
   embedded: boolean,
 ): void {
+  // A copy brings no module code of its own: its imports are dropped.
+  if (!embedded) {
+    context.declared ??= new Set()
+    for (const name of declaredNames(tree)) context.declared.add(name)
+  }
   // The first definition of a label is the one a reference uses.
   const definitions = new Map<string, DocumentNode>()
   const collect = (node: DocumentNode) => {
