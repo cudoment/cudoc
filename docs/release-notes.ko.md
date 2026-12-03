@@ -14,6 +14,10 @@ Starlight가 호스트에 더해지고, 내보내기는 기존 Markdown 폴더�
 - VS Code용 cudoc 확장 프로그램 `cudoment.cudoc`은 프로젝트가 설치한 `@cudoment/cudoc`의 `cudoc lsp`를 `cudoc.config.mjs`(`cudoc.configPath`)가 있는 작업 영역 폴더마다 실행합니다. 신뢰한 작업 영역에서 설정이 `compiler`를 지정할 때만 시작하며, 검사 진단과 빠른 수정을 보여 주고 문서의 번역본을 옆에 엽니다. → [VS Code에서](./check.ko.md#vs-code에서)
 - `cudoc lsp`는 파일 감시를 지원하는 편집기에서, 체크아웃처럼 디스크의 파일이 바뀔 때에도 다시 검사합니다.
 - 모든 호스트 가이드는 컴파일러를 포함한 수집기의 설정 전체를 `cudoc.config.mjs`에 두고, `collect.mjs`, `cudoc check`, `cudoc lsp`, 확장 프로그램이 이 파일을 읽습니다. 이전 가이드로 만든 사이트는 수집기 설정을 컴파일러와 함께 이 파일의 기본 내보내기로 옮기고, `collect.mjs`가 그 설정을 `collectDocuments`에 넘기게 합니다. Docusaurus와 Nextra 사이트는 `documentOptions`도 이 파일에서 가져옵니다. → [Docusaurus](./docusaurus.ko.md#5단계--수집기-추가), [Nextra](./nextra.ko.md#5단계--수집기-추가), [VitePress](./vitepress.ko.md#4단계--수집기-추가), [Eleventy](./eleventy.ko.md#5단계--수집기-추가)
+- `@cudoment/cudoc/styles.css`가 VitePress에서도 코드 제목을 코드 블록에 붙여 그립니다. 전에는 테마의 여백 때문에 블록이 제목보다 16px 아래에 놓였고, 휴대폰 폭에서는 제목보다 넓었습니다. 휴대폰 폭에서 탭 안의 코드 블록이 탭 테두리를 넘지 않습니다.
+- VitePress에서 제목만 한 줄에 쓴 콜아웃의 제목 뒤에 빈 문단이 생기지 않습니다. 페이지와 수집한 트리 모두 같습니다.
+- VitePress와 Eleventy에서 `callout: "cudoc"`, `"off"`는 `:::` 컨테이너를 호스트에 맡깁니다. 제목 없는 `::: info`는 VitePress의 INFO 제목을, `::: danger`는 DANGER를 유지하고, `::: details`는 상자를 유지하며 `host`, `both`에서도 상자를 유지합니다. VitePress 가이드는 이제 `callout: "cudoc"`을 권합니다. → [VitePress](./vitepress.ko.md#2단계--markdown-옵션을-공용-모듈에-두기)
+- 수집한 라이브러리를 감시하는 개발 서버가 재수집을 알아챕니다. 게시할 때 디렉터리를 바꾼 뒤 라이브러리 파일의 시각을 갱신하므로, Docusaurus, Nextra, Starlight가 1초 안에 반영합니다.
 - 내보내기 시작 가이드는 빈 디렉터리나 MkDocs, Hugo 같은 도구의 Markdown 폴더에서 시작해 HTML, PDF, Word로 끝납니다. 가이드의 명령은 PDF와 Word까지 새 프로젝트에서 검사합니다. → [내보내기 시작하기](./export-quickstart.ko.md)
 - 로컬 대상을 찾지 못한 링크나 그림은 빌드를 멈추는 대신 모든 형식에서 글자나 대체 텍스트를 남기고 `missing-target`으로 보고합니다. 이전 동작은 `missingTargets: "error"`(CLI `--missing-targets error`)로 유지합니다. → [내보내기 링크와 자산](./api-reference/adapters.ko.md#내보내기-링크와-자산)
 
