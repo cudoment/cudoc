@@ -34,3 +34,7 @@ examples/export/review-samples/report.md
 
 # The stylesheet golden fixture is compared byte for byte.
 packages/cudoc-export/__tests__/__fixtures__/
+
+# The VS Code extension: compiled tests and the downloaded editor
+editors/vscode/out/
+editors/vscode/.vscode-test/

@@ -13,3 +13,8 @@ dist/
 
 # Built locally: the documentation site and its staging copy.
 /.cudoc/
+
+# The VS Code extension: compiled tests, the downloaded editor and the package.
+editors/vscode/out/
+editors/vscode/.vscode-test/
+editors/vscode/*.vsix

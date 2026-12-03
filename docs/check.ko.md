@@ -65,7 +65,7 @@ export default {
 | `unmatched-tree-order`        | 경고   | 트리의 `order`가 첫 층의 어느 줄도 가리키지 않음                                                                               |
 | `table-column-count`          | 오류   | 표의 행이 구분 행보다 셀이 많거나 적음. 머리 행이 다르면 아예 표가 되지 않음                                                   |
 | `table-unclosed-code`         | 오류   | 표 셀의 코드 스팬이 닫히지 않음. 대개 그 안의 `\|`가 셀을 나눈 경우                                                            |
-| `path-case-mismatch`          | 오류   | 링크나 이미지가 문서·파일을 다른 대소문자로 가리켜 대소문자를 무시하는 디스크에서만 찾아짐                                     |
+| `path-case-mismatch`          | 오류   | 링크나 이미지가 문서나 파일을 다른 대소문자로 가리켜 대소문자를 무시하는 디스크에서만 찾아짐                                   |
 | `missing-translation`         | 경고   | `translations`를 쓸 때, 다른 언어로 된 대응 문서가 없음                                                                        |
 | `translation-anchor-mismatch` | 경고   | `translations`를 쓸 때, 번역 문서에 있는 명시 앵커가 이 문서에 없음                                                            |
 | `translation-visibility`      | 경고   | `translations`를 쓸 때, 공개 문서의 번역 문서가 비공개임                                                                       |
@@ -74,7 +74,7 @@ export default {
 | `empty-alt`                   | 경고   | `requireAlt`를 쓸 때, 이미지에 대체 텍스트가 없음                                                                              |
 | `unused-asset`                | 경고   | `unusedAssets`를 쓸 때, 어느 문서도 링크하거나 보여 주지 않는 파일                                                             |
 | `undefined-variable`          | 오류   | `variables`를 쓸 때, `(=이름)` 표지가 수집에 정의된 어떤 변수도 가리키지 않아 쓴 그대로 보임                                   |
-| `undefined-link-reference`    | 경고   | `linkReferences`를 쓸 때, 전체·축약 참조가 아무도 정의하지 않은 레이블을 가리켜 글자로 보임                                    |
+| `undefined-link-reference`    | 경고   | `linkReferences`를 쓸 때, 전체 참조나 축약 참조가 아무도 정의하지 않은 레이블을 가리켜 글자로 보임                             |
 | `unmatched-table-note`        | 경고   | 표 주석을 읽을 때, `X*` 같은 셀 표지에 맞는 주석이 표 아래에 없거나, 표지를 쓰는 표 아래에 어느 셀도 가리키지 않는 주석이 있음 |
 
 외부 URL은 범위 밖입니다. `https://example.com`에 도달할 수 있는지 확인하는 것은 실패 양상이 다른 네트워크 작업이고, 별도 도구가 담당할 일입니다.
@@ -350,9 +350,30 @@ cudoc lsp --config cudoc.config.mjs
 
 편집기가 연결될 때와 저장할 때마다 `cudoc collect`가 읽는 설정으로 라이브러리를 `cudoc collect --watch`처럼 증분 수집하고, 설정의 `check` 옵션으로 검사합니다. 각 문제는 해당 파일의 해당 줄에 표시되며, 검사가 제안하는 수정(비슷한 문서 이름, 변수, 대소문자)은 참조 부분만 바꾸는 빠른 수정으로 제공됩니다. `translations`를 설정하면 `cudoc/counterpart` 요청이 문서의 다른 언어 버전을 반환하므로, 번역본을 옆에 여는 명령을 만들 수 있습니다.
 
+VS Code처럼 서버 대신 파일을 감시하는 편집기에서는 체크아웃처럼 디스크의 파일이 바뀔 때에도 회차를 실행합니다. 서버가 `outDir`에 직접 쓰는 파일로는 회차를 실행하지 않습니다.
+
 설정으로는 사이트가 수집할 때 쓰는 설정을 컴파일러까지 그대로 넘깁니다. Next.js에서는 가이드의 `cudoc.config.mjs`가 그 설정입니다. Docusaurus, Nextra, VitePress, Eleventy 가이드의 `cudoc.config.mjs`는 검사만 설정하므로, 수집 스크립트의 설정 전체를 `compiler`와 `compilerId`까지 포함해 기본 export로 내보내고 그 옆에 `check` 옵션을 둔 `.mjs` 모듈을 `cudoc lsp`에 넘깁니다.
 
 서버는 수집이 늘 그렇듯 `outDir`에 라이브러리를 쓰므로, 사이트 빌드는 편집기가 마지막으로 검사한 라이브러리를 읽습니다. 검사 전용 파일을 넘기면 그 컴파일러가 라이브러리를 수집한 컴파일러와 다르므로, 서버는 사이트가 읽는 라이브러리를 바꾸지 않고 아무것도 수집하지 않은 채 두 컴파일러를 밝힌 오류를 기록합니다. 이 거부는 `outDir`에 그 라이브러리가 있어야 동작합니다. 새로 클론했거나 `.cudoc`을 지운 뒤에는 서버가 받은 파일로 수집하므로, 사이트를 먼저 한 번 빌드합니다.
+
+### VS Code에서
+
+cudoc 확장 프로그램은 이 서버를 대신 실행하며, Visual Studio Marketplace와 Open VSX에서 이름은 `cudoment.cudoc`입니다. 확장 보기에서 설치하거나 `code --install-extension cudoment.cudoc`로 설치합니다. 확장 프로그램에는 서버가 들어 있지 않습니다.
+
+설정 파일이 있는 작업 영역 폴더마다 서버를 하나씩, 그 파일의 폴더에서 프로젝트가 설치한 `@cudoment/cudoc`로 실행합니다. 이 패키지는 1.2.0 이상이어야 하며, 서버는 Node.js 22 이상으로 실행합니다. 찾을 위치는 두 설정이 정합니다.
+
+| 설정               | 기본값             | 의미                                    |
+| ------------------ | ------------------ | --------------------------------------- |
+| `cudoc.configPath` | `cudoc.config.mjs` | 작업 영역 폴더 기준의 설정 모듈입니다   |
+| `cudoc.nodePath`   | `node`             | 서버를 실행하는 Node.js 실행 파일입니다 |
+
+설정이 사이트의 컴파일러를 가져와 실행하므로, 제한 모드에서는 확장 프로그램이 동작하지 않습니다. 작업 영역을 신뢰해야 시작합니다. 설정의 기본 export에 `compiler`가 없을 때도 시작하지 않습니다. 위의 검사 전용 파일에는 없으므로 `cudoc.configPath`가 앞 문단의 모듈을 가리키게 합니다. 설정 파일이 없는 폴더는 그대로 두며, 그 밖의 이유는 **cudoc** 출력 채널에 쓰고 알림으로 한 번 보여 줍니다.
+
+명령 팔레트에는 cudoc 명령이 세 가지 있습니다.
+
+- **cudoc: Restart Language Server**는 설정이나 설치한 패키지가 바뀐 뒤 모든 서버를 다시 시작합니다.
+- **cudoc: Open Translation**은 `cudoc/counterpart`로 현재 문서의 번역본을 옆에 엽니다.
+- **cudoc: Show Output**은 서버의 기록과 서버가 없는 폴더의 이유를 보여 줍니다.
 
 ## 하지 않는 것
 

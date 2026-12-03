@@ -84,6 +84,44 @@ jobs:
       # versions come from the example lockfiles, so nothing else installs.
       - run: node tests/scripts/guide-consumers.mjs
 
+  extension:
+    name: VS Code extension
+    runs-on: ubuntu-latest
+    # The editor test downloads VS Code; a run that cannot fails here rather
+    # than skipping.
+    env:
+      CUDOC_SKIP_BROWSER_DOWNLOAD: "1"
+      CUDOC_STRICT: "1"
+    defaults:
+      run:
+        working-directory: editors/vscode
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            editors/vscode/package-lock.json
+      # The editor test runs the language server of this commit's packages.
+      - run: npm ci
+        working-directory: .
+      - run: npm run build
+        working-directory: .
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run test:unit
+      # Packages cudoc.vsix, installs it in a downloaded VS Code and runs the
+      # editor test there, in an untrusted folder and in a trusted workspace.
+      - run: xvfb-run -a npm run test:electron
+      - run: npm run test:package
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cudoc-vsix
+          path: editors/vscode/cudoc.vsix
+          if-no-files-found: error
+
   examples:
     name: Example sites
     runs-on: ubuntu-latest

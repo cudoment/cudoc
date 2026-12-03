@@ -1,0 +1,10 @@
+{
+  "name": "cudoc-test-host",
+  "description": "Carries the editor test suite; the extension under test is installed from cudoc.vsix.",
+  "version": "0.0.0",
+  "publisher": "cudoment",
+  "private": true,
+  "engines": {
+    "vscode": "^1.91.0"
+  }
+}

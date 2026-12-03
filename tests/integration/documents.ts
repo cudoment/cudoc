@@ -45,6 +45,7 @@ export const documents = (): string[] => {
     ...markdown("docs"),
     ...readme("packages"),
     ...readme("examples"),
+    ...readme("editors"),
   ]
 }
 

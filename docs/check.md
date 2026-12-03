@@ -350,9 +350,30 @@ cudoc lsp --config cudoc.config.mjs
 
 When the editor connects, and after every save, it collects the library incrementally from the configuration `cudoc collect` reads, as `cudoc collect --watch` does, and checks it with the configuration's `check` options. Each issue appears on its line in its file, and a correction the check suggests, a near document name, variable or letter case, is offered as a quick fix that replaces just the reference. With `translations` configured, the request `cudoc/counterpart` returns the other languages' versions of a document, for a command that opens the translation beside it.
 
+An editor that watches files for the server, as VS Code does, also starts a pass when a file changes on disk, as a checkout changes it. A file the server writes itself, in `outDir`, starts none.
+
 Give it the configuration the site collects with, compiler included. On Next.js that is the guide's `cudoc.config.mjs`. On Docusaurus, Nextra, VitePress and Eleventy the guide's `cudoc.config.mjs` only configures the check, so give `cudoc lsp` an `.mjs` module whose default export is the collector's whole configuration, `compiler` and `compilerId` included, with the `check` options beside them.
 
 The server writes the library to `outDir` as collection always does, so a site's build reads what the editor last checked. Given the check-only file, whose compiler differs from the one the library was collected with, it collects nothing and logs an error naming both, rather than replace the library the site reads. The refusal needs that library in `outDir`: in a fresh clone, or after `.cudoc` is deleted, the server collects with the file it is given, so build the site once first.
+
+### In VS Code
+
+The cudoc extension, `cudoment.cudoc` on the Visual Studio Marketplace and Open VSX, runs this server for you. Install it from the Extensions view or with `code --install-extension cudoment.cudoc`; it has no server of its own.
+
+It starts one server for each workspace folder that holds the configuration file, from that file's folder, with the `@cudoment/cudoc` the project installs. That package has to be 1.2.0 or later, and Node.js 22 or later runs it. Two settings say where to look:
+
+| Setting            | Default            | Meaning                                                    |
+| ------------------ | ------------------ | ---------------------------------------------------------- |
+| `cudoc.configPath` | `cudoc.config.mjs` | The configuration module, relative to the workspace folder |
+| `cudoc.nodePath`   | `node`             | The Node.js executable that runs the server                |
+
+The extension stays off in Restricted Mode, because the configuration imports and runs the site's compiler; trust the workspace to start it. It also stays off when the configuration's default export has no `compiler`, as in the check-only file above. Point `cudoc.configPath` at the module the previous paragraphs describe instead. A folder without the file is left alone, and any other reason is written to the **cudoc** output channel and shown once as a notification.
+
+The Command Palette has three cudoc commands:
+
+- **cudoc: Restart Language Server** starts every server again, after the configuration or the installed package changes.
+- **cudoc: Open Translation** opens the active document's translation beside it, through `cudoc/counterpart`.
+- **cudoc: Show Output** shows the servers' log and the reasons a folder has none.
 
 ## What it does not do
 
