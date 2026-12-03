@@ -4,7 +4,7 @@
 
 Docusaurus 사이트에 cudoc을 설정합니다. Markdown 문법 확장을 먼저 켜고, 그다음 문서 임베드를 더하며, 마지막의 HTML 내보내기는 선택 사항입니다.
 
-**먼저 보기:** [Docusaurus 데모](https://cudoment.github.io/cudoc/demos/docusaurus/docs/portable/)는 [실행 가능한 예제](../examples/docusaurus/docusaurus.config.mjs)를 Docusaurus 3.10.2로 빌드한 사이트이며, 빌드에 쓴 Markdown 원문으로 가는 링크가 함께 있습니다. → [호스트별 데모](./README.ko.md#호스트별-데모)
+**먼저 보기:** [Docusaurus 데모](https://cudoment.github.io/cudoc/demos/docusaurus/)는 공식 classic 스타터에 이 가이드의 설정을 더해 Docusaurus 3.10.2로 빌드한 사이트이며, [소스](../demos/docusaurus/docusaurus.config.js)도 함께 볼 수 있습니다. → [호스트별 데모](./README.ko.md#호스트별-데모)
 
 단계는 순서대로 따릅니다. 1–3단계는 Markdown 문법 확장을 켜고, 4–6단계는 한 문서가 다른 문서를 재사용하게 하는 문서 임베드를 더하며, 7단계는 선택 사항입니다.
 

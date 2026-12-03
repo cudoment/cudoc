@@ -4,7 +4,7 @@
 
 Set up cudoc in a Docusaurus site: the Markdown extensions first, then document embedding, and an optional HTML export at the end.
 
-**See it first:** the [Docusaurus demo](https://cudoment.github.io/cudoc/demos/docusaurus/docs/portable/) is the [runnable example](../examples/docusaurus/docusaurus.config.mjs) built by Docusaurus 3.10.2, with links to the Markdown it was built from. → [Host demos](./README.md#host-demos)
+**See it first:** the [Docusaurus demo](https://cudoment.github.io/cudoc/demos/docusaurus/) is the official classic starter with this guide's setup, built by Docusaurus 3.10.2, with [its source](../demos/docusaurus/docusaurus.config.js) beside it. → [Host demos](./README.md#host-demos)
 
 Follow the steps in order. Steps 1–3 enable the Markdown extensions; steps 4–6 add document embedding, which lets one document reuse another; step 7 is optional.
 

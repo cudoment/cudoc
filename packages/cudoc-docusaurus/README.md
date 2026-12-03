@@ -33,7 +33,7 @@ Each of `headingAnchor`, `badge`, `tableCellList`, `tableCellSpan`, `tableNote`,
 
 Tested with Docusaurus 3.10.2; supported from 3.10 within 3.x. → [Supported versions](https://github.com/cudoment/cudoc/tree/main/docs/README.md#supported-versions)
 
-- [Demo](https://cudoment.github.io/cudoc/demos/docusaurus/docs/portable/): the shared example documents as Docusaurus 3.10.2 renders them
+- [Demo](https://cudoment.github.io/cudoc/demos/docusaurus/): the official classic starter with a Markdown handbook and a feature tour, as Docusaurus 3.10.2 renders them
 - [Usage guide](https://github.com/cudoment/cudoc/tree/main/docs/docusaurus.md) · [한국어 가이드](https://github.com/cudoment/cudoc/tree/main/docs/docusaurus.ko.md)
 - [Markdown syntax](https://github.com/cudoment/cudoc/tree/main/docs/syntax.md)
 - [Embedding](https://github.com/cudoment/cudoc/tree/main/docs/embedding.md)

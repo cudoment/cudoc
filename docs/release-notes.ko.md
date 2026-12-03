@@ -20,6 +20,8 @@ Starlight가 호스트에 더해지고, 내보내기는 기존 Markdown 폴더�
 - 수집한 라이브러리를 감시하는 개발 서버가 재수집을 알아챕니다. 게시할 때 디렉터리를 바꾼 뒤 라이브러리 파일의 시각을 갱신하므로, Docusaurus, Nextra, Starlight가 1초 안에 반영합니다.
 - 내보내기 시작 가이드는 빈 디렉터리나 MkDocs, Hugo 같은 도구의 Markdown 폴더에서 시작해 HTML, PDF, Word로 끝납니다. 가이드의 명령은 PDF와 Word까지 새 프로젝트에서 검사합니다. → [내보내기 시작하기](./export-quickstart.ko.md)
 - 로컬 대상을 찾지 못한 링크나 그림은 빌드를 멈추는 대신 모든 형식에서 글자나 대체 텍스트를 남기고 `missing-target`으로 보고합니다. 이전 동작은 `missingTargets: "error"`(CLI `--missing-targets error`)로 유지합니다. → [내보내기 링크와 자산](./api-reference/adapters.ko.md#내보내기-링크와-자산)
+- Docusaurus 데모는 이제 공식 classic 스타터에 가이드대로 cudoc을 설정한 사이트입니다. Northlight 핸드북과 기능마다 Markdown 원문 아래에 결과를 보여 주는 기능 둘러보기를 담고, 옛 주소는 둘러보기로 이어집니다. → [호스트별 데모](./README.ko.md#호스트별-데모)
+- 내보내기 쇼케이스의 Northlight 핸드북이 탭, 강조 줄이 있는 코드 제목, 변수, 셀 병합, 표 각주, 공유 링크 참조를 씁니다. 핸드북의 HTML, PDF, Word 예시도 다시 만들었습니다. → [내보내기](./export.ko.md#완성-예시)
 
 ## 1.1.0
 

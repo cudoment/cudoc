@@ -24,18 +24,20 @@ A syntax-only setup ends at host configuration. Document embedding needs collect
 
 ## Host demos
 
-Each host renders the same two Markdown files with cudoc. Each demo is published as that host built it. [`portable.md`](../examples/fixtures/portable.md) uses the syntax extensions and embeds three views of [`reference.md`](../examples/fixtures/reference.md): a summary of its headings, one section reworded, and an outline. Open a demo beside the two files to compare what an author writes with what the host draws.
+Each demo is a site its host built with cudoc, published as the host built it. The Docusaurus demo is the host's official starter set up as its guide says. It shows the Northlight handbook and a feature tour that gives each feature's Markdown above its result.
 
-| Host              | Demo, built by the host                                                                | Guide                         | Runnable example                                                         |
-| ----------------- | -------------------------------------------------------------------------------------- | ----------------------------- | ------------------------------------------------------------------------ |
-| Next.js 16.4.2    | [Portable documents](https://cudoment.github.io/cudoc/demos/next/portable/)            | [Next.js](./next.md)          | [`examples/next-mdx`](../examples/next-mdx/next.config.mjs)              |
-| Docusaurus 3.10.2 | [Portable documents](https://cudoment.github.io/cudoc/demos/docusaurus/docs/portable/) | [Docusaurus](./docusaurus.md) | [`examples/docusaurus`](../examples/docusaurus/docusaurus.config.mjs)    |
-| Nextra 4.6.0      | [Portable documents](https://cudoment.github.io/cudoc/demos/nextra/portable)           | [Nextra](./nextra.md)         | [`examples/nextra`](../examples/nextra/next.config.mjs)                  |
-| VitePress 1.6.4   | [Portable documents](https://cudoment.github.io/cudoc/demos/vitepress/portable.html)   | [VitePress](./vitepress.md)   | [`examples/vitepress`](../examples/vitepress/docs/.vitepress/config.mjs) |
-| Eleventy 3.1.7    | [Portable documents](https://cudoment.github.io/cudoc/demos/eleventy/portable/)        | [Eleventy](./eleventy.md)     | [`examples/eleventy`](../examples/eleventy/eleventy.config.mjs)          |
-| Starlight 0.43.2  | [Portable documents](https://cudoment.github.io/cudoc/demos/starlight/portable/)       | [Starlight](./starlight.md)   | [`examples/starlight`](../examples/starlight/astro.config.mjs)           |
+The other demos render the same two Markdown files. [`portable.md`](../examples/fixtures/portable.md) uses the syntax extensions and embeds three views of [`reference.md`](../examples/fixtures/reference.md): a summary of its headings, one section reworded, and an outline. Open such a demo beside the two files to compare what an author writes with what the host draws.
 
-A demo is its example built from the example's own lockfile, so it shows the tested release the next table names, and its navigation links to the two Markdown files, its guide and its code. The demos deploy with this documentation site when a release completes. The site itself is not a host demo: `cudoc-export` built it from the README and `docs/` with no site generator, and [Export](./export.md#complete-examples) shows the other pages it makes.
+| Host              | Demo, built by the host                                                              | Guide                         | Runnable example                                                         |
+| ----------------- | ------------------------------------------------------------------------------------ | ----------------------------- | ------------------------------------------------------------------------ |
+| Next.js 16.4.2    | [Portable documents](https://cudoment.github.io/cudoc/demos/next/portable/)          | [Next.js](./next.md)          | [`examples/next-mdx`](../examples/next-mdx/next.config.mjs)              |
+| Docusaurus 3.10.2 | [Handbook and feature tour](https://cudoment.github.io/cudoc/demos/docusaurus/)      | [Docusaurus](./docusaurus.md) | [`demos/docusaurus`](../demos/docusaurus/docusaurus.config.js)           |
+| Nextra 4.6.0      | [Portable documents](https://cudoment.github.io/cudoc/demos/nextra/portable)         | [Nextra](./nextra.md)         | [`examples/nextra`](../examples/nextra/next.config.mjs)                  |
+| VitePress 1.6.4   | [Portable documents](https://cudoment.github.io/cudoc/demos/vitepress/portable.html) | [VitePress](./vitepress.md)   | [`examples/vitepress`](../examples/vitepress/docs/.vitepress/config.mjs) |
+| Eleventy 3.1.7    | [Portable documents](https://cudoment.github.io/cudoc/demos/eleventy/portable/)      | [Eleventy](./eleventy.md)     | [`examples/eleventy`](../examples/eleventy/eleventy.config.mjs)          |
+| Starlight 0.43.2  | [Portable documents](https://cudoment.github.io/cudoc/demos/starlight/portable/)     | [Starlight](./starlight.md)   | [`examples/starlight`](../examples/starlight/astro.config.mjs)           |
+
+A demo installs from its own lockfile, which locks the tested release the next table names. Its navigation links to its guide and its source, and on the demos built from an example, to the two Markdown files. The demos deploy with this documentation site when a release completes. The site itself is not a host demo: `cudoc-export` built it from the README and `docs/` with no site generator, and [Export](./export.md#complete-examples) shows the other pages it makes.
 
 Two differences between the demos come from the hosts rather than from cudoc:
 

@@ -20,6 +20,7 @@ import remarkGfm from "remark-gfm"
 import type { Root, Table, TableRow } from "mdast"
 import { ROOT } from "./hosts.js"
 import { readGuide } from "../scripts/guide-steps.mjs"
+import { DEMOS, isHostDemo } from "../../docs-site/demos.mjs"
 
 type Step = ReturnType<typeof readGuide>[number]
 
@@ -295,4 +296,34 @@ describe.each(ROWS)("the $host demo", ({ host, example, tested, adapter }) => {
     expect(readme).toContain(`Tested with ${release}`)
     expect(readme).toContain(`as ${release} renders them`)
   })
+
+  // A host with a demo under demos/ is offered at that demo's home page,
+  // where its feature tour starts. A host without one has no such case,
+  // rather than a skipped one, which `CUDOC_STRICT` would fail.
+  const hostDemo = DEMOS.find((demo) => isHostDemo(demo) && demo.name === guide)
+  if (hostDemo)
+    it("is linked at its demo's home page", () => {
+      const home = `https://cudoment.github.io/cudoc/demos/${guide}/`
+      const links = (file: string) =>
+        [
+          ...fs
+            .readFileSync(path.join(ROOT, file), "utf8")
+            .matchAll(
+              /https:\/\/cudoment\.github\.io\/cudoc\/demos\/[^\s)"'>]+/g,
+            ),
+        ].map(([url]) => url)
+      for (const file of [
+        "README.md",
+        "README.ko.md",
+        "docs/README.md",
+        "docs/README.ko.md",
+        `docs/${guide}.md`,
+        `docs/${guide}.ko.md`,
+        `packages/${adapter}/README.md`,
+      ])
+        expect(
+          links(file).filter((url) => url.includes(`/demos/${guide}/`)),
+          file,
+        ).toEqual([home])
+    })
 })

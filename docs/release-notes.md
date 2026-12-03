@@ -20,6 +20,8 @@ Starlight joins the hosts, and the export takes an existing Markdown folder as i
 - A development server that watches the collected library sees a recollection: publishing touches the library's files after it swaps the directory in, which Docusaurus, Nextra and Starlight now pick up within a second.
 - The export quickstart starts from an empty directory or from the Markdown folder of MkDocs, Hugo or another tool, and ends with HTML, PDF and Word. Its commands are checked in a new project, PDF and Word included. → [Export quickstart](./export-quickstart.md)
 - A link or an image whose local target is not found keeps its text, or its alternative text, in every format and is reported as `missing-target`, where it used to stop the build. `missingTargets: "error"` (CLI `--missing-targets error`) keeps the old behavior. → [Export links and assets](./api-reference/adapters.md#export-links-and-assets)
+- The Docusaurus demo is now the official classic starter set up as its guide says. It shows the Northlight handbook and a feature tour that gives each feature's Markdown above its result, and its old address leads to the tour. → [Host demos](./README.md#host-demos)
+- The Northlight handbook of the export showcase uses tabs, code titles with highlighted lines, variables, merged cells, a table note and a shared link reference. Its HTML, PDF and Word samples are rebuilt. → [Export](./export.md#complete-examples)
 
 ## 1.1.0
 
