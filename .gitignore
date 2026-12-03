@@ -18,3 +18,7 @@ dist/
 editors/vscode/out/
 editors/vscode/.vscode-test/
 editors/vscode/*.vsix
+
+# Host demos: the library each one collects. Each demo's own .gitignore lists
+# its build output and the documents demos/content/sync.mjs copies in.
+demos/*/.cudoc/

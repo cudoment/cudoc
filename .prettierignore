@@ -38,3 +38,12 @@ packages/cudoc-export/__tests__/__fixtures__/
 # The VS Code extension: compiled tests and the downloaded editor
 editors/vscode/out/
 editors/vscode/.vscode-test/
+
+# Host demos: each starter's own files keep the starter's formatting, and the
+# build output and the documents demos/content/sync.mjs copies in are generated.
+demos/*/.cudoc/
+demos/docusaurus/build/
+demos/docusaurus/.docusaurus/
+demos/docusaurus/docs/
+demos/docusaurus/src/
+demos/docusaurus/*.js
