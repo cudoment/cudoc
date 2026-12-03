@@ -6,5 +6,5 @@
     "types": ["node"]
   },
   "include": ["src/**/*.ts"],
-  "references": [{ "path": "../cudoc-remark" }]
+  "references": [{ "path": "../cudoc" }, { "path": "../cudoc-remark" }]
 }

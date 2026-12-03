@@ -289,3 +289,25 @@ for (const host of BUILT_HOSTS) {
     })
   })
 }
+
+/**
+ * Docusaurus reads a page's description from the file itself, so the
+ * reference page, which opens with `## Limits (#limits)`, was described as
+ * "Limits (#limits)" until `cudocParseFrontMatter` handed it the text cudoc
+ * shows.
+ */
+{
+  const built = builtPage("docusaurus", "build/docs/reference/index.html")
+  const suite = "html" in built ? describe : describe.skip
+  suite("docusaurus: built page metadata", () => {
+    if ("missing" in built)
+      it.skip(`needs a build (${built.missing})`, () => {})
+    it("describes and titles the page without cudoc's heading markers", () => {
+      const page = parse("html" in built ? built.html : "")
+      expect(
+        page.querySelector('meta[name="description"]')?.getAttribute("content"),
+      ).toBe("Limits")
+      expect(clean(page.querySelector("title")!.text)).toMatch(/^Reference \|/)
+    })
+  })
+}

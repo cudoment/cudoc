@@ -27,6 +27,8 @@ Use `markdown.format: "detect"` for `.md` and `.mdx`, and import `@cudoment/cudo
 
 A heading ID that Docusaurus's slugger would change reaches it as a trailing `{#id}`, which it keeps as written, so an anchor such as `(#v1.2)` is the same in the page and its table of contents.
 
+Set `markdown.parseFrontMatter` to `cudocParseFrontMatter(options)` with the same options: Docusaurus reads a page's title and description from the file, and the hook hands it the text without cudoc's heading markers.
+
 For embedding, use the actual Docusaurus compiler during collection and add `cudoc-remark/embed` afterward in the rendering pipeline.
 
 Each of `headingAnchor`, `badge`, `tableCellList`, `tableCellSpan`, `tableNote`, `callout`, `link`, `codeMeta` and `tabs` takes `host`, `cudoc`, `both` or `off` independently. The representative callout is `> [!NOTE] Title`. Authors do not register any cudoc components in the recommended setup. Syntax-only rendering needs no stored JSON; cross-document embedding requires document collection.

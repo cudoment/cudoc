@@ -12,7 +12,7 @@
 
 `tableColumnWidths`는 `tableColumnLayout`과 같은 검증을 거쳐 그보다 먼저 실행됩니다. `ignoreDiagnostics`, `variables`, `linkReferences`는 `normalizeDocument`에 그대로 전달하며, 먼저 `resolveVariables`와 `resolveLinkReferences`로 검증합니다([문서 옵션](./document.ko.md#문서-옵션)).
 
-플러그인은 자체 파서를 들여오지 않습니다. Markdown과 MDX는 호스트의 프로세서가 파싱하고, GFM은 호스트 또는 `remark-gfm`으로 설치합니다. 플러그인은 frontmatter 파싱을 설치하고 공통 Docusaurus 파이프라인에 directive 파싱을 추가합니다.
+플러그인은 자체 파서를 들여오지 않습니다. Markdown과 MDX는 호스트의 프로세서가 파싱하고, GFM은 호스트 또는 `remark-gfm`으로 설치합니다. 플러그인은 frontmatter 파싱만 설치합니다. Docusaurus가 자체 `remark-directive`를 등록하며, 다른 메이저 버전을 한 번 더 등록하면 `16:9[link](…)` 같은 글을 directive로 읽기 때문입니다.
 
 플러그인은 다섯 단계로 실행됩니다.
 
@@ -136,7 +136,17 @@ createHostPlugins(
 
 slugger는 글자에서 만든 ID도 기록하므로, 순서가 반대인 `## Setup` 다음 `## Intro (#setup)`에서는 Docusaurus에서 명시한 ID 쪽이 `setup-1`이 되고, 모든 ID를 문서 순서대로 slugger에 넣는 Nextra에서도 같습니다. markdown-it 호스트와 독립 컴파일은 명시한 ID에 `setup`을 남기고 앞의 제목에 번호를 붙입니다. 명시한 ID를 가진 제목을 앞에 쓰거나 다른 제목에도 ID를 직접 지정하면 모든 호스트가 같은 값을 냅니다.
 
-페이지의 `#` 제목은 항상 ID를 제목에 둡니다. Docusaurus는 `{#id}`를 떼어 내기 전에 그 제목 글자에서 페이지 제목을 읽기 때문에, 표식이 제목에 섞이게 됩니다. 따라서 그 제목의 id를 slugger가 바꾸는 경우(`(#v1.0)` 등)에는 바뀐 값이 나오므로, 페이지 제목에는 slug 형태의 id를 써야 합니다.
+페이지의 `#` 제목은 항상 ID를 제목에 둡니다. Docusaurus는 `{#id}`를 떼어 내기 전에 그 제목 글자에서 페이지 제목을 읽기 때문에, 표식이 제목에 섞이게 됩니다. 따라서 그 제목의 id를 slugger가 바꾸는 경우(`(#v1.0)` 등)에는 바뀐 값이 나오므로, 페이지 제목에는 slug 형태의 id를 써야 합니다. 이어서 Docusaurus 테마는 자체 `{#id}`를 포함해 어떤 id도 `h1`에 그리지 않습니다.
+
+`cudoc-docusaurus`는 Docusaurus의 `markdown.parseFrontMatter`에 넣을 훅을 돌려주는 `cudocParseFrontMatter(options?)`도 내보냅니다. Docusaurus는 페이지 제목과 설명을 컴파일한 페이지가 아니라 파일에서 정규식으로 읽습니다. 훅이 없으면 `# Features (#features)`의 페이지 제목은 "Features (#features)", 설명은 "features)"가 됩니다.
+
+```ts
+cudocParseFrontMatter(
+  options?: Pick<DocumentOptions, "syntax" | "variables">,
+): (params: ParseFrontMatterParams) => Promise<ParsedFrontMatter>
+```
+
+훅은 Docusaurus의 `defaultParseFrontMatter`를 호출하고 그 머리말을 그대로 둡니다. 코드 펜스 밖 모든 제목에서 `syntax`가 읽는 `(#id)`와 `(@badge)` 표식을 잘라 내고, `variables`의 각 항목을 값으로 바꾼 본문을 돌려줍니다. Docusaurus는 페이지를 파일 자체에서 컴파일하므로 `h1`, `contentTitle`, 목차는 바뀌지 않습니다. `syntax`나 `variables`가 잘못되면 설정을 불러올 때 오류를 던집니다.
 
 Nextra는 자체 `[#id]`를 포함한 모든 제목 ID를 slugger에 통과시키므로, ID는 이미 slug 형태일 때만 철자가 유지됩니다. `(#v1.2)`는 `id="v12"`로, `(#release-2)`는 그대로 렌더링됩니다. 이 slugger는 ID를 문서 순서대로 받으므로, Docusaurus에서처럼 앞선 제목의 글자가 이미 만든 ID를 뒤에서 명시하면 명시한 쪽이 `-1`을 받습니다. 영문 소문자, 숫자, 하이픈으로 쓴 앵커는, 같은 ID를 만들 글자의 제목보다 앞에 있으면 모든 호스트에서 같게 해석됩니다.
 

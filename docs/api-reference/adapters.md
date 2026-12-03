@@ -12,7 +12,7 @@ The recommended options are the `DocumentOptions` fields `syntax`, `host`, `form
 
 `tableColumnWidths` resolves with the same validation as `tableColumnLayout` and runs before it. `ignoreDiagnostics`, `variables` and `linkReferences` are handed to `normalizeDocument` unchanged, validated first by `resolveVariables` and `resolveLinkReferences` ([document options](./document.md#document-options)).
 
-The plugin brings no parser of its own: the host's processor parses Markdown and MDX, and GFM comes from the host or `remark-gfm`. It installs frontmatter parsing and adds directive parsing in the portable Docusaurus pipeline.
+The plugin brings no parser of its own: the host's processor parses Markdown and MDX, and GFM comes from the host or `remark-gfm`. It installs frontmatter parsing and no directive parsing: Docusaurus registers its own `remark-directive`, and a second one of another major reads text such as `16:9[link](…)` as a directive.
 
 The plugin runs in five steps:
 
@@ -136,7 +136,17 @@ The third plugin exists because Docusaurus runs an id already on a heading throu
 
 The slugger records the ids it makes from text as well. In the reverse order, `## Setup` followed by `## Intro (#setup)`, it is therefore the explicit id that comes out as `setup-1` on Docusaurus, and on Nextra, whose slugger also takes every id in document order. The markdown-it hosts and standalone compilation keep `setup` on the explicit one and number the earlier heading instead. Write the heading with the explicit id first, or give the other heading an id of its own, and every host agrees.
 
-The page's `#` heading always keeps its id there: Docusaurus reads the page title from that heading's text before it takes a `{#id}` out, so the marker would become part of the title. An id on that heading that the slugger changes, `(#v1.0)` for instance, therefore comes out changed there, so give a page heading a slug-shaped id.
+The page's `#` heading always keeps its id there: Docusaurus reads the page title from that heading's text before it takes a `{#id}` out, so the marker would become part of the title. An id on that heading that the slugger changes, `(#v1.0)` for instance, therefore comes out changed there, so give a page heading a slug-shaped id. Docusaurus's theme then draws the `h1` without any id, its own `{#id}` included.
+
+`cudoc-docusaurus` also exports `cudocParseFrontMatter(options?)`, which returns a hook for Docusaurus's `markdown.parseFrontMatter`. Docusaurus reads a page's title and description from the file with regular expressions, not from the compiled page. Without the hook, `# Features (#features)` titles the page "Features (#features)" and describes it as "features)".
+
+```ts
+cudocParseFrontMatter(
+  options?: Pick<DocumentOptions, "syntax" | "variables">,
+): (params: ParseFrontMatterParams) => Promise<ParsedFrontMatter>
+```
+
+The hook calls Docusaurus's `defaultParseFrontMatter` and keeps its front matter. It returns the content with the `(#id)` and `(@badge)` markers that `syntax` reads cut from each heading outside code fences, and each `variables` entry replaced. Docusaurus compiles the page from the file itself, so the `h1`, `contentTitle` and table of contents stay unchanged. An invalid `syntax` or `variables` throws as the configuration loads.
 
 Nextra runs every heading id through its slugger, its own `[#id]` included, so there an id keeps its spelling only when it is slug-shaped already: `(#v1.2)` renders as `id="v12"`, `(#release-2)` unchanged. That slugger takes the ids in document order, so, as on Docusaurus, an explicit id that an earlier heading's text already produced is the one numbered `-1`. An anchor written in lowercase letters, digits and hyphens, on a heading that comes before any heading whose text would make the same id, resolves the same on every host.
 

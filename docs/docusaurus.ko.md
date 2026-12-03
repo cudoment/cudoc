@@ -57,7 +57,7 @@ export const documentOptions = { syntax: {} }
 
 ```js
 // docusaurus.config.mjs
-import { cudocRemarkPlugins } from "cudoc-docusaurus"
+import { cudocParseFrontMatter, cudocRemarkPlugins } from "cudoc-docusaurus"
 import { documentOptions } from "./cudoc.config.mjs"
 
 export default {
@@ -65,7 +65,10 @@ export default {
   title: "My docs",
   url: "https://docs.example.com",
   baseUrl: "/",
-  markdown: { format: "detect" },
+  markdown: {
+    format: "detect",
+    parseFrontMatter: cudocParseFrontMatter(documentOptions),
+  },
   presets: [
     [
       "classic",
@@ -83,6 +86,8 @@ export default {
 ```
 
 `remarkPlugins`가 아니라 반드시 `beforeDefaultRemarkPlugins`여야 합니다. cudoc이 제목 앵커를 배정하고 나면 Docusaurus가 그 뒤에 자체 제목 id와 목차를 만들므로, cudoc을 나중에 실행하면 둘이 서로 어긋난 채로 남습니다.
+
+`parseFrontMatter`는 페이지가 보여 주는 글을 Docusaurus에 넘깁니다. Docusaurus는 페이지 제목과 설명을 파일에서 직접 읽으므로, 이 훅이 없으면 `# Features (#features)`의 페이지 제목이 "Features (#features)"가 됩니다. → [Docusaurus와 Nextra](./api-reference/adapters.ko.md#docusaurus와-nextra)
 
 ## 3단계 — 스타일시트 가져오기
 
@@ -104,7 +109,7 @@ export default {
 ```js
 // docusaurus.config.mjs
 import path from "node:path"
-import { cudocRemarkPlugins } from "cudoc-docusaurus"
+import { cudocParseFrontMatter, cudocRemarkPlugins } from "cudoc-docusaurus"
 import embed from "cudoc-remark/embed"
 import { libraryLoader } from "cudoc-remark/loader"
 import { documentOptions } from "./cudoc.config.mjs"
@@ -114,7 +119,10 @@ export default {
   title: "My docs",
   url: "https://docs.example.com",
   baseUrl: "/",
-  markdown: { format: "detect" },
+  markdown: {
+    format: "detect",
+    parseFrontMatter: cudocParseFrontMatter(documentOptions),
+  },
   presets: [
     [
       "classic",
@@ -316,7 +324,7 @@ cudocRemarkPlugins({ syntax: { headingAnchor: "both", callout: "both" } })
 
 순서가 반대이면 호스트마다 달라집니다. 앞선 제목의 글자가 이미 만든 id를 뒤에서 명시하면(`## Setup` 다음 `## Intro (#setup)`) 여기와 Nextra에서는 명시한 쪽이 `setup-1`이 되지만, VitePress, Eleventy, 독립 내보내기는 명시한 id에 `setup`을 남기고 앞의 제목에 번호를 붙입니다. 명시한 id를 가진 제목을 앞에 쓰거나, 다른 제목에도 id를 직접 지정합니다.
 
-페이지의 `#` 제목은 항상 id를 제목에 둡니다. Docusaurus가 `{#id}`를 떼어 내기 전에 그 글자에서 페이지 제목을 읽기 때문입니다. 그 제목에는 slug 형태의 id를 써야 하며, `(#v1.0)` 같은 id는 거기서 `v10`이 됩니다.
+페이지의 `#` 제목은 항상 id를 제목에 둡니다. Docusaurus가 `{#id}`를 떼어 내기 전에 그 글자에서 페이지 제목을 읽기 때문입니다. 그 제목에는 slug 형태의 id를 써야 하며, `(#v1.0)` 같은 id는 거기서 `v10`이 됩니다. Docusaurus 테마는 `#` 제목을 id 없이 그리므로, 그 id 대신 페이지 자체로 링크해야 합니다.
 
 임베드로 들어온 제목은 페이지의 앵커가 되지만 목차 항목은 되지 않습니다. Docusaurus가 임베드 플러그인이 실행되기 전에 목차를 만들기 때문입니다.
 

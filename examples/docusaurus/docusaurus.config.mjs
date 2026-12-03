@@ -1,9 +1,9 @@
 import path from "node:path"
-import { cudocRemarkPlugins } from "cudoc-docusaurus"
+import { cudocParseFrontMatter, cudocRemarkPlugins } from "cudoc-docusaurus"
 import embed from "cudoc-remark/embed"
 import { libraryLoader } from "cudoc-remark/loader"
 import exportAst from "@cudoment/cudoc/embed"
-import { cudocOptions } from "../fixtures/cudoc-options.mjs"
+import { cudocOptions, portableOptions } from "../fixtures/cudoc-options.mjs"
 import { demo, demoBase, installedVersion } from "../fixtures/demo.mjs"
 
 /**
@@ -29,6 +29,9 @@ const config = {
   onBrokenLinks: "throw",
   markdown: {
     format: "detect",
+    // Docusaurus reads a page's title and description from the file itself;
+    // this hands it the text without cudoc's heading markers.
+    parseFrontMatter: cudocParseFrontMatter(portableOptions),
     hooks: {
       onBrokenMarkdownLinks: "throw",
     },

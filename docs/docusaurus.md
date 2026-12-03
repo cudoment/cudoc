@@ -57,7 +57,7 @@ Merge this into `docusaurus.config.mjs`, keeping your site's other settings:
 
 ```js
 // docusaurus.config.mjs
-import { cudocRemarkPlugins } from "cudoc-docusaurus"
+import { cudocParseFrontMatter, cudocRemarkPlugins } from "cudoc-docusaurus"
 import { documentOptions } from "./cudoc.config.mjs"
 
 export default {
@@ -65,7 +65,10 @@ export default {
   title: "My docs",
   url: "https://docs.example.com",
   baseUrl: "/",
-  markdown: { format: "detect" },
+  markdown: {
+    format: "detect",
+    parseFrontMatter: cudocParseFrontMatter(documentOptions),
+  },
   presets: [
     [
       "classic",
@@ -83,6 +86,8 @@ export default {
 ```
 
 It must be `beforeDefaultRemarkPlugins`, not `remarkPlugins`. cudoc assigns heading anchors, and Docusaurus generates its own heading IDs and table of contents afterwards; running cudoc second would leave the two disagreeing.
+
+`parseFrontMatter` gives Docusaurus the text a page shows. Docusaurus reads each page's title and description from the file itself, so without it `# Features (#features)` titles the page "Features (#features)". → [Docusaurus and Nextra](./api-reference/adapters.md#docusaurus-and-nextra)
 
 ## Step 3 — Import the stylesheet
 
@@ -104,7 +109,7 @@ The embed plugin goes in the same `docs` options, in `remarkPlugins`, so it runs
 ```js
 // docusaurus.config.mjs
 import path from "node:path"
-import { cudocRemarkPlugins } from "cudoc-docusaurus"
+import { cudocParseFrontMatter, cudocRemarkPlugins } from "cudoc-docusaurus"
 import embed from "cudoc-remark/embed"
 import { libraryLoader } from "cudoc-remark/loader"
 import { documentOptions } from "./cudoc.config.mjs"
@@ -114,7 +119,10 @@ export default {
   title: "My docs",
   url: "https://docs.example.com",
   baseUrl: "/",
-  markdown: { format: "detect" },
+  markdown: {
+    format: "detect",
+    parseFrontMatter: cudocParseFrontMatter(documentOptions),
+  },
   presets: [
     [
       "classic",
@@ -316,7 +324,7 @@ Supported native forms are listed in the [syntax guide](./syntax.md).
 
 The reverse order differs between hosts. An ID that an earlier heading's text already produced, `## Setup` followed by `## Intro (#setup)`, comes out as `setup-1` here and on Nextra, where VitePress, Eleventy and the standalone export keep `setup` on the explicit one and number the earlier heading. Write the heading with the explicit ID first, or give the other heading its own ID.
 
-The page's `#` heading always keeps its ID on the heading, because Docusaurus reads the page title from its text before taking a `{#id}` out. Give that heading a slug-shaped ID, since one such as `(#v1.0)` comes out as `v10` there.
+The page's `#` heading always keeps its ID on the heading, because Docusaurus reads the page title from its text before taking a `{#id}` out. Give that heading a slug-shaped ID, since one such as `(#v1.0)` comes out as `v10` there. Docusaurus's theme draws the `#` heading without an ID, so link to the page itself rather than to that ID.
 
 Headings that arrive through an embed are anchors on the page but not entries in the table of contents, which Docusaurus builds before the embed plugin runs.
 
