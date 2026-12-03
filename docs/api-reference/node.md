@@ -342,7 +342,7 @@ Resolution clones source ASTs and never mutates the original source or AST. When
 
 The returned root carries `data.cudocEmbedPrefix`, `cudoc-<document id>-<prefix or embed>-` with the id spelled by [`idToken`](./document.md#document-options), which the renderer uses to namespace footnote labels. It also carries `data.cudocDependencies`: the sorted ids of every document the resolution read, the fence's sources and those of every embed nested in them. They include `"*"` when a `{ extractor }` column ran, since an extractor may read any document. For a tree, they are the documents its lines were read from.
 
-IDs, footnotes and definitions are namespaced; links/images and supported raw HTML attributes are rebased. Each node is rebased once, by the innermost copy that holds it.
+IDs, footnotes and definitions are namespaced; links/images and supported raw HTML attributes are rebased. Each node is rebased once, by the innermost copy that holds it. A copy's ids take the prefix `<prefix>-<n>-` with the first `n` that makes none of them an id already reserved. Reserved ids are the page's, those of earlier copies and every component's string `id` on the page or in the copy, which stays as written.
 
 A node an inner copy already rebased, or a table or a tree wrote, holds addresses on the page. So a copy around it renames its ids, points a bare fragment that names one of the copy's ids at that id's new name, and leaves every other address as it is. Read again as a source path, a route could name another document when `routes` gives one document another's path, and a path that climbed out of the library would be spelled from the wrong directory.
 

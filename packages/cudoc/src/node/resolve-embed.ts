@@ -1561,8 +1561,17 @@ export function resolveEmbed(
     })
     return root
   }
-  if (destination)
+  // A component's string `id` stays as written wherever it lands, so a
+  // copy's heading ids are chosen around those on the page as well.
+  const reserveComponentIds = (tree: object) =>
+    visitNodes(tree as DocumentNode, (node) => {
+      const id = componentId(node)
+      if (id) reserved.add(id)
+    })
+  if (destination) {
     for (const id of declaredIds(destination.tree)) reserved.add(id)
+    reserveComponentIds(destination.tree)
+  }
   const active: string[] = []
   // What preparation asked to record of this resolution, if anything,
   // started over on every attempt.
@@ -1755,6 +1764,7 @@ export function resolveEmbed(
           visitNodes(section as unknown as DocumentNode, (node) => {
             sectionIds.push(...idsInNode(node))
           })
+          reserveComponentIds(section)
           do {
             prefix = `${context.prefix ?? "embed"}-${++occurrence}-`
           } while (sectionIds.some((id) => reserved.has(`${prefix}${id}`)))

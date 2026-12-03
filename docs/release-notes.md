@@ -40,6 +40,7 @@ Starlight joins the hosts, and the export takes an existing Markdown folder as i
 - Every host adapter accepts `componentUrlAttributes`, VitePress and Eleventy included, so the site and its collector share one options object. → [markdown-it](./api-reference/adapters.md#markdown-it)
 - A component's string `id`, such as `<Panel id="demo" />`, is an anchor the check finds, and a fragment naming it in a copy keeps pointing at it, since the copy keeps that id as written. → [Embedding](./embedding.md#resolve-problems)
 - `cudoc check` reads those component addresses on every page, not only in copies, so an existing page can get new `missing-document`, `missing-anchor` or `missing-asset` reports. → [What it reports](./check.md#what-it-reports)
+- A copy's heading ids are numbered past every component's string `id` on the page and in the copy, so none repeats one. → [Embedding](./api-reference/node.md#embedding)
 - `duplicate-embed-section` warns when a page holds one section twice, its own and a copy or two copies, nested embeds included, since a copy keeps its components' ids. → [The duplicate-section warning](./check.md#the-duplicate-section-warning)
 - An MDX comment, `{/* … */}`, is no component: the check no longer reports it in a copy, and the HTML and Word export draw nothing for it where they used to fail. A line comment ends at CR, U+2028 and U+2029 as well as LF, so a value after it is never taken for a comment.
 

@@ -1506,3 +1506,41 @@ describe("a component address that is only a query", () => {
     ])
   })
 })
+
+describe("a copy's heading ids", () => {
+  const fence = (body: string) => "```cudoc-embed\n" + body + "\n```\n"
+  const ids = (library: Library) =>
+    walk(
+      resolveEmbed(
+        library,
+        { sources: ["leaf.mdx"] },
+        { documentId: "page", prefix: "embed-1" },
+      ) as unknown as DocumentNode,
+    ).flatMap((node) => {
+      const id =
+        node.type === "heading"
+          ? node.data?.hProperties?.id
+          : (
+              node.attributes as { name: string; value: unknown }[] | undefined
+            )?.find((entry) => entry.name === "id")?.value
+      return typeof id === "string" ? [id] : []
+    })
+
+  it("never take an id a component on the page carries", () => {
+    const library = build({
+      "leaf.mdx": "# Leaf (#leaf)\n\nWords.\n",
+      "page.mdx":
+        '# Page (#page)\n\n<Panel id="embed-1-1-leaf" />\n\n' +
+        fence("sources: [leaf.mdx]"),
+    })
+    expect(ids(library)).toEqual(["embed-1-2-leaf"])
+  })
+
+  it("never take an id a component in the copy keeps", () => {
+    const library = build({
+      "leaf.mdx": '# Leaf (#leaf)\n\n<Panel id="embed-1-1-leaf" />\n',
+      "page.mdx": "# Page (#page)\n\n" + fence("sources: [leaf.mdx]"),
+    })
+    expect(ids(library)).toEqual(["embed-1-2-leaf", "embed-1-1-leaf"])
+  })
+})
