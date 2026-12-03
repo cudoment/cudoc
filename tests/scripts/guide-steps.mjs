@@ -41,12 +41,12 @@ export function readGuide(file, section) {
   const steps = []
   for (const [index, node] of nodes.entries()) {
     // "Stop here if you only want the syntax extensions", which the Korean
-    // guides end with "여기서 멈추셔도 됩니다": a site the reader may leave as
-    // it is, so it has to build as it is.
+    // guides write as "여기서 멈추어도 됩니다" or "여기서 멈춥니다": a site
+    // the reader may leave as it is, so it has to build as it is.
     if (
       node.type === "paragraph" &&
       node.children[0]?.type === "strong" &&
-      /^Stop here|여기서 멈추/.test(title(node.children[0]))
+      /^Stop here|여기서 멈(?:추|춥)/.test(title(node.children[0]))
     ) {
       steps.push({ kind: "stop" })
       continue

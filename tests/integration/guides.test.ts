@@ -24,7 +24,14 @@ import { DEMOS, isHostDemo } from "../../docs-site/demos.mjs"
 
 type Step = ReturnType<typeof readGuide>[number]
 
-const GUIDES = ["next", "docusaurus", "nextra", "vitepress", "eleventy"]
+const GUIDES = [
+  "next",
+  "docusaurus",
+  "nextra",
+  "vitepress",
+  "eleventy",
+  "starlight",
+]
 
 describe("the Korean guides give the steps of the English ones", () => {
   it.each(GUIDES)("docs/%s.ko.md", (guide) => {
@@ -41,6 +48,7 @@ describe("the Korean guides give the steps of the English ones", () => {
     ["nextra", "nextra"],
     ["vitepress", "vitepress"],
     ["eleventy", "eleventy"],
+    ["starlight", "starlight"],
   ])("docs/%s.md pins what examples/%s pins", (guide, example) => {
     // The example is where a pin is shown to build; the guide check
     // compares the audits of both, and this keeps the two lists one.
