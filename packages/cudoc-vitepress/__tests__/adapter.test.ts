@@ -73,7 +73,7 @@ it("captures native link destinations inside and outside extended table cells", 
   expect(html.match(/href="\.\/reference.html#section"/g) ?? []).toHaveLength(3)
   expect(JSON.stringify(env.cudoc)).toContain("./reference.html#section")
   expect(JSON.stringify(env.cudoc)).not.toContain('"kind":"callout"')
-  expect(html).toContain("custom-block warning")
+  expect(html).toContain("warning custom-block")
   expect(html).toContain('class="cudoc-badge">1.0</span>')
 
   // A heading records the badge it shows, as it does a `(@…)` badge.
@@ -127,6 +127,60 @@ describe("what VitePress renders itself", () => {
     expect(off.html).toContain("github-alert")
     expect(off.html).not.toMatch(/<p><\/p>/)
   })
+
+  /**
+   * Each container's opening, title included, as a page shows it: an alert's
+   * box is left out, and white space is read as a browser lays it out, since
+   * the page's serializer may break lines around an inline element of a title.
+   */
+  const containerOpenings = (html: string) =>
+    (
+      html.match(
+        /<(?:div|details) class="[^"]*custom-block[^"]*">\s*(?:<p class="custom-block-title">[\s\S]*?<\/p>|<summary>[\s\S]*?<\/summary>)/g,
+      ) ?? []
+    )
+      .filter((opening) => !opening.includes("github-alert"))
+      .map((opening) => opening.replace(/\s+/g, " ").replace(/> </g, "><"))
+  const CONTAINERS =
+    "::: info\nInfo body\n:::\n\n::: danger\nDanger body\n:::\n\n::: tip **Bold** title\nTip body\n:::\n\n::: details\nHidden\n:::\n\n::: details Open me\nHidden\n:::\n"
+
+  it.each(["cudoc", "off"] as const)(
+    "draws containers exactly as VitePress alone under callout %s",
+    async (callout) => {
+      disposeMdItInstance()
+      const alone = await createMarkdownRenderer(process.cwd(), {})
+      const expected = containerOpenings(
+        alone.render(CONTAINERS, { relativePath: "guide.md" }),
+      )
+      expect(expected).toHaveLength(5)
+      expect(expected.join("\n")).toContain("INFO")
+      expect(expected.join("\n")).toContain("DANGER")
+      const { html, env } = await render(
+        `${CONTAINERS}\n> [!NOTE] Still a callout\n> Body\n`,
+        { syntax: { callout } },
+      )
+      expect(containerOpenings(html)).toEqual(expected)
+      // A container is the host's box, not a callout of the collected tree.
+      const callouts = JSON.stringify(env.cudoc).match(/"kind":"callout"/g)
+      expect(callouts ?? []).toHaveLength(callout === "cudoc" ? 1 : 0)
+      if (callout === "cudoc") expect(html).toContain('data-callout="note"')
+    },
+  )
+
+  it.each(["host", "both"] as const)(
+    "reads containers as callouts under callout %s, details as VitePress's box",
+    async (callout) => {
+      const { html } = await render(CONTAINERS, { syntax: { callout } })
+      expect(html).toContain('data-callout="note"')
+      expect(html).toContain('data-callout="caution"')
+      expect(html).toMatch(
+        /<details class="details custom-block">\s*<summary>Details<\/summary>/,
+      )
+      expect(html).toMatch(
+        /<details class="details custom-block">\s*<summary>Open me<\/summary>/,
+      )
+    },
+  )
 
   it("keeps emoji shortcodes and the [[toc]] table of contents", async () => {
     const { html } = await render(

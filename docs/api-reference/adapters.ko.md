@@ -240,7 +240,9 @@ type TokenConversion = {
 
 `tokensToAst`는 실제 markdown-it 토큰을 호스트 처리 후 mdast로 변환하며 Markdown을 두 번 파싱하지 않습니다. 호스트의 `token` 훅이 공통 변환보다 먼저 호출되므로 호스트 고유 요소가 기본 변환을 대체할 수 있고, 표 셀 인라인 파싱도 같은 설정의 파서를 사용합니다. `tokensToAst`는 모든 호스트가 공통으로 만드는 블록, 인라인 토큰, 담고 있는 문자로 바꾸는 `emoji` 토큰(VitePress가 켜는 markdown-it-emoji), `github_alert_*`, `markdown-it-container` 블록을 처리합니다.
 
-컨테이너 이름이 대소문자 구분 없이 `note`, `tip`, `important`, `warning`, `caution`, `info`, `danger`이거나, 콜아웃 타입의 별칭인 호스트 이름 `default`, `error`, `warn`이거나, 등록한 `calloutTypes` 항목이면 콜아웃이 되고, `container_details_*`는 펼칠 수 있는 `details` 인용문이 됩니다. 콜아웃이 호스트 문법을 받지 않으면 모든 markdown-it 호스트가 이런 컨테이너를 VitePress처럼 `custom-block`과 컨테이너 이름을 클래스로 가진 `div`로 그리고, 제목은 `custom-block-title` 클래스의 문단이 됩니다. `callout: "off"`에서는 알림도 `github-alert` 클래스와 호스트의 제목을 가진 상자로 남습니다.
+`callout: "host"`, `"both"`에서는 컨테이너 이름이 대소문자 구분 없이 콜아웃 타입, `info`, `danger`, 별칭 `default`, `error`, `warn`, 등록한 `calloutTypes` 항목 가운데 하나이면 콜아웃이 됩니다. 이때 `container_details_*`는 VitePress의 클래스 `details`, `custom-block`을 가진, 펼칠 수 있는 `details` 인용문이 됩니다.
+
+`cudoc`, `off`에서는 컨테이너를 읽지 않고 아래처럼 호스트 방식으로 열고 닫으므로, 페이지는 VitePress의 `INFO` 제목과 `details` 상자를 포함해 호스트 혼자 그린 모양을 보여 줍니다. `callout: "off"`에서는 알림도 `github-alert` 클래스와 호스트의 제목을 가진 상자로 남습니다.
 
 VitePress의 `code-group`, `raw`나 사이트가 등록한 컨테이너처럼 그 밖의 컨테이너는 호스트 방식으로 열고 닫습니다. 여는 토큰과 닫는 토큰은 각각 호스트가 렌더링하는 `html` 노드가 되고, 그 사이의 내용은 페이지의 나머지와 똑같이 변환하므로 코드 그룹이나 상자 안의 제목 앵커와 임베드도 그대로 동작합니다.
 
