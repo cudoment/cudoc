@@ -195,7 +195,7 @@ The host `starlight` reads `title="…"` as a code title and Starlight's `<Tabs 
 
 `createStarlightCompiler` imports `unified` and `parseFrontmatter` from the site's installed `@astrojs/markdown-remark`, a peer dependency. For each page it blanks the front matter to spaces with `parseFrontmatter(source, { frontmatter: "empty-with-spaces" })`, so every offset still counts from the top of the file. It then builds `unified({ remarkPlugins: [remarkDirective, ...cudoc, ...remarkPlugins, restore, capture.remark], rehypePlugins: [capture.rehype] })`, with the directive syntax Starlight's asides are written in.
 
-`restore` turns each text or leaf directive that no plugin handled back into its source text, as Starlight's own restoration does on the site, so `12:00:30` is not collected as a `:30` directive. The standalone compiler does the same for the host `starlight`.
+`restore` turns each text or leaf directive that no plugin handled back into its source text, as Starlight's own restoration does on the site, so `12:00:30` is not collected as a `:30` directive. The standalone compiler does the same for the hosts `starlight` and `docusaurus`, whose sites both give such directives back as text.
 
 It renders `.mdx` with that processor's `createMdxRenderer` and `.md` with its `createRenderer`, both without syntax highlighting, and returns the [capture](#compiler-capture).
 

@@ -31,7 +31,7 @@ ninety days before they take effect.
 - The weather alerts endpoint opens in beta for the Business and Enterprise
   plans. → [Weather alerts](reference/endpoints.md#alerts)
 - The synthetic station `TEST-01` accepts `simulate` to reproduce any error
-  code. → [Error codes](reference/errors.md#errors)
+  code. → [Error codes](reference/errors.md)
 
 ## 2026-07-02 (#r-2026-07-02)
 

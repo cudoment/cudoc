@@ -20,10 +20,10 @@ type DirectiveNode = {
 }
 
 /**
- * Starlight turns each text or leaf directive no plugin handled back into the
- * text it was written as, so `12:00:30` stays a time rather than a `:30`
- * directive. The standalone compiler does the same for that host, from the
- * source the directive's offsets point into.
+ * Starlight and Docusaurus turn each text or leaf directive no plugin handled
+ * back into the text it was written as, so `12:00:30` stays a time rather than
+ * a `:30` directive. The standalone compiler does the same for those hosts,
+ * from the source the directive's offsets point into.
  */
 function restoreDirectives(tree: Root, source: string): void {
   const visit = (node: DirectiveNode) => {
@@ -99,7 +99,7 @@ export function compileDocument(
     if (directiveHost(options.host)) processor.use(remarkDirective)
     tree = processor.runSync(processor.parse(source)) as Root
   }
-  if (options.host === "starlight") restoreDirectives(tree, source)
+  if (directiveHost(options.host)) restoreDirectives(tree, source)
   const frontmatter = frontmatterOf(tree)
   const imports = importedNames(tree)
   tree.children = tree.children.filter(

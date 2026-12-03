@@ -195,7 +195,7 @@ Docusaurus 예제는 버전별 내부 MDX 프로세서 진입점을 사용합니
 
 `createStarlightCompiler`는 피어 의존성인 사이트의 `@astrojs/markdown-remark`에서 `unified`와 `parseFrontmatter`를 가져옵니다. 페이지마다 `parseFrontmatter(source, { frontmatter: "empty-with-spaces" })`로 머리말을 공백으로 지우므로, 모든 오프셋이 그대로 파일 맨 위부터 셉니다. 이어서 Starlight asides의 지시문 문법을 더해 `unified({ remarkPlugins: [remarkDirective, ...cudoc, ...remarkPlugins, restore, capture.remark], rehypePlugins: [capture.rehype] })`를 만듭니다.
 
-`restore`는 처리한 플러그인이 없는 텍스트 디렉티브와 리프 디렉티브를 원문 글자로 되돌립니다. 사이트에서 Starlight가 하는 복원과 같으므로 `12:00:30`이 `:30` 디렉티브로 수집되지 않습니다. 독립 컴파일러도 호스트 `starlight`에서 같게 처리합니다.
+`restore`는 처리한 플러그인이 없는 텍스트 디렉티브와 리프 디렉티브를 원문 글자로 되돌립니다. 사이트에서 Starlight가 하는 복원과 같으므로 `12:00:30`이 `:30` 디렉티브로 수집되지 않습니다. 독립 컴파일러도 호스트 `starlight`와 `docusaurus`에서 같게 처리합니다. 두 사이트 모두 이런 디렉티브를 글자로 되돌리기 때문입니다.
 
 `.mdx`는 그 처리기의 `createMdxRenderer`로, `.md`는 `createRenderer`로 구문 강조 없이 렌더링하고, [캡처](#컴파일러-캡처)를 돌려줍니다.
 

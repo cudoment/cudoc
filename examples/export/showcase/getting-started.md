@@ -120,7 +120,7 @@ will use most:
 | `stale`         | boolean | `true` when the reading is older than fifteen minutes.                       |
 
 A missing station returns `404` with a machine-readable `code`, listed under
-[Error codes](reference/errors.md#errors). Branch on the code; the `message` is
+[Error codes](reference/errors.md). Branch on the code; the `message` is
 for humans and may change between releases.
 
 Two response headers matter from the first request on. `X-Limit-Minute` and
@@ -171,7 +171,7 @@ Before switching from the test key to a live one, check that your client:
 
 - reads `units` instead of assuming metric;
 - treats `stale: true` as a reason to show the reading's age, not to drop it;
-- handles every code in [Error codes](reference/errors.md#errors), including
+- handles every code in [Error codes](reference/errors.md), including
   `station_retired`, which arrives one day for any long-running client;
 - logs `X-Request-Id` from every response, so support can find the request;
 - ignores fields it does not know, since additive changes ship without notice

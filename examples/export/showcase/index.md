@@ -138,13 +138,13 @@ station `OSL-01`.
 
 ## Where to start (#start)
 
-1. Read [Getting started](getting-started.md#getting-started) for a key, a
+1. Read [Getting started](getting-started.md) for a key, a
    first request and a polling schedule.
 2. Keep [Rate limits][rate limits] open while you design that
    schedule; the request costs table tells you what each call weighs.
-3. Handle every code in [Error codes](reference/errors.md#errors) before you
+3. Handle every code in [Error codes](reference/errors.md) before you
    switch to a live key.
-4. Check the [release notes](release-notes.md#release-notes) before upgrading
+4. Check the [release notes](release-notes.md) before upgrading
    a client.
 
 > [!TIP] Reading this on paper?
