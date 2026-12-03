@@ -66,10 +66,12 @@ export const DEMOS = [
   // example's old page as `moved` (demos/README.md, "Add a host demo").
   {
     name: "next",
-    dir: "examples/next-mdx",
-    page: "portable/index.html",
+    dir: "demos/next",
+    page: "index.html",
+    tour: "docs/tour/",
     exported: "out",
     build: () => ["run", "build"],
+    moved: ["portable/index.html"],
   },
   {
     name: "nextra",

@@ -4,7 +4,7 @@
 
 Next.js App Router 사이트에 cudoc을 설정합니다. Markdown 문법 확장을 먼저 켜고, 그다음 문서 임베드를 더하며, 마지막의 HTML 내보내기는 선택 사항입니다.
 
-**먼저 보기:** [Next.js 데모](https://cudoment.github.io/cudoc/demos/next/portable/)는 [실행 가능한 예제](../examples/next-mdx/next.config.mjs)를 Next.js 16.4.6으로 빌드한 사이트이며, 빌드에 쓴 Markdown 원문으로 가는 링크가 함께 있습니다. → [호스트별 데모](./README.ko.md#호스트별-데모)
+**먼저 보기:** [Next.js 데모](https://cudoment.github.io/cudoc/demos/next/)는 `create-next-app` 스타터에 이 가이드의 설정을 더해 Next.js 16.4.6으로 빌드한 사이트이며, [소스](../demos/next/next.config.ts)도 함께 볼 수 있습니다. → [호스트별 데모](./README.ko.md#호스트별-데모)
 
 단계는 순서대로 따릅니다. 1–4단계는 Markdown 문법 확장을 켜고, 5–6단계는 한 문서가 다른 문서를 재사용하게 하는 문서 임베드를 더하며, 7단계와 8단계는 선택 사항입니다.
 
@@ -231,6 +231,20 @@ Next.js 빌드 결과와 수집 데이터는 변경되지 않습니다. → [내
 **7단계 없이는 `.md` 파일로 거는 링크가 쓴 그대로 남습니다.** Next.js는 `app/` 아래 파일로 페이지 경로를 정하고 `@next/mdx`는 링크 주소를 바꾸지 않으므로, `[Limits](reference.md#limits)`는 사이트가 제공하지 않는 파일을 가리킵니다. `localLinks`를 켜거나(7단계), 문서와 `linkReferences` 모두 `/reference#limits`처럼 경로로 링크해야 합니다.
 
 **직접 구성한 remark 파이프라인.** 기본 수집기는 위의 표준 cudoc/GFM 구성을 전제로 합니다. 파이프라인이 다르다면 수집과 소스 치환에 반드시 그 컴파일러를 써야 합니다. → [컴파일러 캡처](./api-reference/adapters.ko.md#컴파일러-캡처)
+
+**구문 색과 강조 줄.** `@next/mdx`에는 구문 강조기가 없어 코드 블록이 평범한 글자로 나옵니다. `rehype-pretty-code` 같은 rehype 강조기를 remark 플러그인처럼 문자열 이름으로 `rehypePlugins`에 더합니다. cudoc은 메타에서 `title="…"`을 떼고 `{…}`는 남기며, `rehype-pretty-code`가 그 줄을 강조 줄로 표시합니다.
+
+**`create-next-app`에서 시작하기.** 스타터의 기본값인 `src/` 아래 TypeScript와 Tailwind CSS 4에서는 위 단계에서 일곱 곳을 바꿉니다. [Next.js 데모](../demos/next/next.config.ts)가 이렇게 설정한 스타터입니다.
+
+| 위치                     | 바꿀 점                                                                                                                                                              |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `next.config.ts`         | 2, 5, 7단계의 설정을 TypeScript로 이 파일에 둡니다                                                                                                                   |
+| `src/mdx-components.tsx` | `src/`가 있는 프로젝트에서는 Next.js가 이 파일을 `src/`에서 읽습니다                                                                                                 |
+| `src/app/layout.tsx`     | 4단계의 스타일시트 가져오기를 이 파일에 둡니다                                                                                                                       |
+| `turbopack.rules`        | Tailwind를 실행하는 스타터의 `*.css` 규칙 옆에 `*.{md,mdx}` 규칙을 더합니다. 객체를 통째로 바꾸면 모든 페이지에서 Tailwind가 빠집니다                                |
+| Markdown 스타일          | Tailwind의 기본 스타일이 모든 요소를 초기화해 Markdown 페이지가 평범한 글자로 나옵니다. Next.js MDX 가이드의 권장대로 `@tailwindcss/typography`의 `prose`로 감쌉니다 |
+| `next build --webpack`   | 스타터는 Turbopack에만 Tailwind를 연결합니다. webpack에서는 데모의 `webpack` 함수처럼 Next.js의 CSS 규칙에 `@tailwindcss/webpack`을 더합니다                         |
+| `cacheComponents`        | 정적 내보내기(`output: "export"`)는 Cache Components를 담을 수 없으므로, 이를 끄고 `partialPrefetching`도 함께 끕니다                                                |
 
 ## 다음으로
 

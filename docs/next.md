@@ -4,7 +4,7 @@
 
 Set up cudoc in a Next.js App Router site: the Markdown extensions first, then document embedding, and an optional HTML export at the end.
 
-**See it first:** the [Next.js demo](https://cudoment.github.io/cudoc/demos/next/portable/) is the [runnable example](../examples/next-mdx/next.config.mjs) built by Next.js 16.4.6, with links to the Markdown it was built from. → [Host demos](./README.md#host-demos)
+**See it first:** the [Next.js demo](https://cudoment.github.io/cudoc/demos/next/) is the `create-next-app` starter with this guide's setup, built by Next.js 16.4.6, with [its source](../demos/next/next.config.ts) beside it. → [Host demos](./README.md#host-demos)
 
 Follow the steps in order. Steps 1–4 enable the Markdown extensions; steps 5–6 add document embedding, which lets one document reuse another; steps 7 and 8 are optional.
 
@@ -231,6 +231,20 @@ The first eight rows are the syntax extensions from steps 1–4 and the last fiv
 **Links to `.md` files stay as written without step 7.** Next.js routes pages by the files under `app/`, and `@next/mdx` leaves a link's address alone, so `[Limits](reference.md#limits)` points at a file the site does not serve. Turn on `localLinks` (step 7), or link to the route, `/reference#limits`, in documents and in `linkReferences` alike.
 
 **A custom remark pipeline.** The generic collector matches the standard cudoc/GFM setup above. If your pipeline differs, collection and source replacement must use that same compiler. → [Compiler capture](./api-reference/adapters.md#compiler-capture)
+
+**Syntax colours and highlighted lines.** `@next/mdx` has no highlighter, so a code block is plain text. Add a rehype highlighter such as `rehype-pretty-code` to `rehypePlugins`, named as a string like the remark plugins. cudoc takes `title="…"` out of the meta and leaves `{…}`, which `rehype-pretty-code` marks as highlighted lines.
+
+**Starting from `create-next-app`.** The starter's defaults, TypeScript and Tailwind CSS 4 in `src/`, change seven things in the steps above. The [Next.js demo](../demos/next/next.config.ts) is that starter set up this way.
+
+| Where                    | Change                                                                                                                                                                |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `next.config.ts`         | Holds the configuration of steps 2, 5 and 7, in TypeScript                                                                                                            |
+| `src/mdx-components.tsx` | Next.js reads the file from `src/` in a project that has one                                                                                                          |
+| `src/app/layout.tsx`     | Holds the stylesheet import from step 4                                                                                                                               |
+| `turbopack.rules`        | Add the `*.{md,mdx}` rule beside the starter's `*.css` rule, which runs Tailwind; replacing the object drops Tailwind from every page                                 |
+| Markdown styles          | Tailwind's base styles reset every element, so a page of Markdown shows plain text; wrap it in `@tailwindcss/typography`'s `prose`, as the Next.js MDX guide suggests |
+| `next build --webpack`   | The starter connects Tailwind for Turbopack only; under webpack add `@tailwindcss/webpack` to Next.js's CSS rules, as the demo's `webpack` function does              |
+| `cacheComponents`        | A static export (`output: "export"`) cannot hold Cache Components, so turn them off and `partialPrefetching` with them                                                |
 
 ## Next
 

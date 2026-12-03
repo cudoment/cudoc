@@ -155,6 +155,19 @@ export const HOSTS: Record<string, DemoHost> = {
       result: 'a[role="option"]',
     },
   },
+  next: {
+    out: "out",
+    home: "index.html",
+    tour: "docs/tour/index.html",
+    homeUrl: "/",
+    tourUrl: "/docs/tour/",
+    landmark: 'img[alt="Next.js logo"]',
+    content: "article.prose",
+    codeTitle: ".cudoc-code-title",
+    highlighted: "[data-highlighted-line]",
+    // The starter follows the system's theme and has no menu: its header
+    // fits a phone.
+  },
   // TODO(demos): a row for each host demo added to DEMOS.
 }
 

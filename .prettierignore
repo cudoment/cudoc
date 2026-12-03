@@ -71,3 +71,10 @@ demos/nextra/out/
 demos/nextra/src/
 demos/nextra/*.js
 demos/nextra/next.config.mjs
+demos/next/.next/
+demos/next/out/
+demos/next/docs/
+demos/next/src/
+demos/next/*.ts
+demos/next/eslint.config.mjs
+demos/next/tsconfig.json
