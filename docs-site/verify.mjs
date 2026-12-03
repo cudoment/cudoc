@@ -79,9 +79,12 @@ export function verifySite(
       target = `${target}.html`
     if (!fs.existsSync(path.join(dir, target)))
       problems.push(`${page}: ${value} names a missing file`)
+    // A browser looks for the fragment as written first, then decoded, so
+    // an id that holds `%40` itself, as markdown-it-anchor writes one, opens.
     else if (
       fragment &&
       target.endsWith(".html") &&
+      !idsOf(target).has(fragment) &&
       !idsOf(target).has(decodeURIComponent(fragment))
     )
       problems.push(`${page}: ${value} names a missing id`)

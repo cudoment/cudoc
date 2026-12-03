@@ -204,13 +204,18 @@ describe("the host demos", () => {
         "demos/next/portable/index.html",
         [
           '<a href="/cudoc/demos/next/reference/#limits">Limits</a>',
+          '<a href="/cudoc/demos/next/reference/#v-(%40v1)">as written</a>',
           '<a href="/cudoc/demos/next/guide">Guide</a>',
           '<a href="reference.md#limits">kept</a>',
           '<a href="/reference/">outside the site</a>',
           '<a href="/cudoc/demos/next/gone/">missing</a>',
         ].join(""),
       )
-      write(dir, "demos/next/reference/index.html", '<h2 id="limits">L</h2>')
+      write(
+        dir,
+        "demos/next/reference/index.html",
+        '<h2 id="limits">L</h2><h2 id="v-(%40v1)">V</h2>',
+      )
       write(dir, "demos/next/guide.html", "<p>guide</p>")
       // A page cudoc-export wrote spells nothing from the root, the site's
       // own path included.
