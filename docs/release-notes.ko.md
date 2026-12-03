@@ -30,6 +30,11 @@ Starlight가 호스트에 더해지고, 내보내기는 기존 Markdown 폴더�
 - Next.js 데모는 `create-next-app` 스타터에 같은 방식으로 cudoc을 설정했습니다. Markdown은 `@tailwindcss/typography`로, 코드는 `rehype-pretty-code`로 꾸미며, 이 강조기가 펜스의 `{…}`가 지정한 줄을 표시합니다. Next.js 가이드는 이 스타터로 만든 사이트가 바꿀 점과 강조기를 더하는 방법을 안내합니다. → [Next.js](./next.ko.md#nextjs에서-알아-둘-점)
 - 내보내기 쇼케이스의 Northlight 핸드북이 탭, 강조 줄이 있는 코드 제목, 변수, 셀 병합, 표 각주, 공유 링크 참조를 씁니다. 핸드북의 HTML, PDF, Word 예시도 다시 만들었습니다. → [내보내기](./export.ko.md#완성-예시)
 - Next.js 예제와 검증한 버전을 Next.js 16.4.6으로, Nextra는 Next.js 15.5.29로 올립니다. 두 버전은 `npm audit`가 16.4.2와 15.5.28에 보고하는 권고를 고치며, 자체 호스팅 앱의 응답 주입([GHSA-pc58-hwjq-p385](https://github.com/advisories/GHSA-pc58-hwjq-p385))도 그 가운데 하나입니다. → [지원 버전](./README.ko.md#지원-버전)
+- 앵커가 있는 임베드 원본은 `select`의 범위를 좁히므로, `reference.md#limits`와 `depth: 5`는 실패하는 대신 제한 아래의 `#####` 섹션을 복사합니다. `anchors`, `titles`, `depth`가 없는 선택과 앵커 제목을 가리키는 선택은 전과 같은 내용을 복사하고, 앵커가 있는 원본 옆의 `select.anchors`는 무시되지 않고 그 범위 안에서 고릅니다. → [섹션 안에서 섹션 고르기](./embedding.ko.md#섹션-안에서-섹션-고르기)
+- `readExpandedDocument(outDir, id)`는 준비된 임베드를 끼우고 수집한 원문으로 확인한 저장 문서를 비공개 문서까지 반환하며, `generateDataset`도 `embeds: "expand"`로 같은 일을 합니다. 끼운 최상위 노드마다 블록의 `render`를 담은 `data.cudoc.embedded`가 붙습니다. → [준비된 임베드](./api-reference/node.ko.md#준비된-임베드)
+- 검사는 `severity`로 코드의 심각도를 올리거나 내리며, CLI, `--strict`, 언어 서버가 그 값을 봅니다. 임베드 정책 네 가지가 새로 생겼습니다. `private-embed-source`, `embedSources` 규칙(`excluded-embed-source`), `embedTabs: "single"`(`embed-crosses-tabs`), `embedComponents`(`disallowed-embed-component`)입니다. → [임베드 정책](./check.ko.md#임베드-정책)
+- `docs` 호스트는 cudoc의 `aside` 대신 사이트의 `Infobox`로 모든 콜아웃을 그리며, 유형, 작성한 제목, 본문을 prop과 자식으로 넘깁니다. 복사한 콜아웃도 같은 컴포넌트를 받습니다. `calloutElement`는 다른 컴포넌트를 지정하고, `false`는 `aside`를 유지합니다. → [콜아웃](./syntax.ko.md#콜아웃)
+- MDX 주석 `{/* … */}`은 컴포넌트가 아닙니다. 검사는 복사본의 주석을 더 이상 보고하지 않고, HTML과 Word 내보내기는 실패하던 자리에 아무것도 그리지 않습니다.
 
 ## 1.1.0
 

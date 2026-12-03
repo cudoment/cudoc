@@ -265,6 +265,7 @@ A consumer that reads stored trees, a search indexer, a dataset generator or a r
 - Callouts, badges, permalinks, page breaks, table notes (`tableNote`), tabs (`tabs` and `tab`), code blocks with a title or lines (`code`), links made from shared references (`reference`) and lowered native tags (`element`) are the `data.cudoc` kinds above.
 - A lowered native tag other than `br`, `a` and `img` is a `strong` (inline) or `blockquote` (block) whose `hName` is the tag and whose `hProperties` are its attributes, marked `kind: "element"`, so read its `hName` before its type. The kinds [presentation](#presentation) adds for the screen (`codeFrame`, `codeTitle`, `tabInput`, `tabLabel`) are never stored, since collection takes them off, in the compiler capture and in the AST export.
 - `private` and `imports` live on the manifest entry, not in the tree.
+- A stored tree holds no `data.cudoc.embedded`. That mark exists only on the top-level nodes a prepared embed splices in, as `{ render: "section" | "table" | "tree" }` beside the node's own `data.cudoc`, whose `kind` is then absent on a node that had none. → [Prepared embeds](./node.md#prepared-embeds)
 
 ## Presentation
 
@@ -275,14 +276,17 @@ type TabElements = {
   tabs: string | { name: string; group?: string }
   tab: string | { name: string; value?: string; label?: string; default?: string }
 }
+type CalloutElement = string | { name: string; type?: string; title?: string }
 type PresentationTarget = {
   host: Host
   format?: "md" | "mdx"
   tabElements?: TabElements | false
+  calloutElement?: CalloutElement | false
 }
 presentDocument(tree: Root, target: PresentationTarget): void
 withoutPresentation<Tree extends Root>(tree: Tree): Tree
 resolveTabElements(value: unknown): TabElements | false | undefined
+resolveCalloutElement(value: unknown): CalloutElement | false | undefined
 ```
 
 Normalization leaves what a document means; `presentDocument` mutates a normalized tree into what `target` draws on screen.
@@ -305,7 +309,13 @@ Otherwise, before each tab it inserts a radio and its label, both marked `presen
 
 `resolveTabElements(value)` validates the option, throwing for anything but `undefined`, `false` or both entries naming a component (`/^[A-Za-z_$][\w$]*(\.[A-Za-z_$][\w$]*)*$/`) with only the props listed above. On the `docs` host a table note not drawn yet is drawn with the profile's own notes: it is marked `presentation: true` and each of its paragraphs takes `hName: "Footnote"`.
 
-`withoutPresentation` mutates and returns the tree with each node marked `presentation: true` taken off. A frame gives way to its code block, a tab's radio and label go altogether, and a group drawn with tab elements gets its group and tab data back. A table note drawn with the host's notes gets its own data back, and every code block gets the meta it was written with back from `data.cudocMeta`.
+A callout not drawn yet is drawn with the site's callout element when there is one: `target.calloutElement`, or `Infobox` on the `docs` host unless that is `false`. Its `hName` becomes the component's name and its `hProperties` become `{ [type]: cudoc.type }`, plus `{ [title]: cudoc.title }` when the callout has a written title. The prop names default to `type` and `title`.
+
+The title paragraph leaves the children, so the component receives the body alone; it is kept with the previous `hName` and `hProperties` in `data.cudocCallout`, and `presentation: true` goes on `data.cudoc`. A callout element is not used on `nextra` with `format: "md"`, for the reason tab elements are not.
+
+`resolveCalloutElement(value)` validates that option the way `resolveTabElements` does: a component name, or `{ name, type?, title? }` whose props are attribute names.
+
+`withoutPresentation` mutates and returns the tree with each node marked `presentation: true` taken off. A frame gives way to its code block, a tab's radio and label go altogether, and a group drawn with tab elements gets its group and tab data back. A callout drawn with a callout element gets its `aside` markup and title paragraph back, a table note drawn with the host's notes its own data, and every code block gets the meta it was written with back from `data.cudocMeta`.
 
 `cudoc-remark`'s prepare plugin presents a page after normalizing it, with the configured host and the file's format. The [compiler capture](./adapters.md#compiler-capture) takes the presentation off before storing, and the remark embed plugin presents spliced content with the target the prepare plugin left on the file, or else the host the library's manifest records. The markdown-it plugin presents the page's tree before composing its HTML, after collection has stored it. `cudoc-export` presents a copy of each document as `html`. A stored library, a dataset and the Word file therefore hold the semantics alone.
 
@@ -340,6 +350,8 @@ type RenderOptions = {
 ```
 
 These `components` are **HTML renderer callbacks**, distinct from semantic mappings and from React components. `highlight` returns a complete HTML fragment; an empty string falls back to plain code markup. Its `node` is the `code` node being rendered, so a highlighter can read the lines `data.cudoc.lines` marks. Unsupported MDX/directive/custom nodes throw.
+
+An MDX expression holding JavaScript comments and nothing else renders as nothing, as MDX renders it; `isCommentExpression(node)` from `@cudoment/cudoc/document` tells one apart, and the Word writer drops it too.
 
 Module exports are not executed; raw HTML and callback output are passed through without sanitization. Treat this as a renderer for trusted documentation or add a separate sanitization policy in your consumer.
 

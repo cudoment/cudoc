@@ -420,6 +420,7 @@ expandPreparedEmbeds(
   target: PreparedTarget | (() => PreparedTarget),
   onBlock?: (block: Root, documentId: string) => void,
 ): Root
+readExpandedDocument(outDir: string, documentId: string): Root
 type PreparedTarget = { outDir: string; documentId: string; source: string }
 ```
 
@@ -434,6 +435,10 @@ type PreparedTarget = { outDir: string; documentId: string; source: string }
 `embeds.json`과 `manifest.json`은 해석한 `outDir`마다 한 번 파싱하고, 두 파일의 inode, 크기, 수정 시각이 그대로인 동안 유지하므로 페이지마다 또는 블록마다 묻는 호스트가 파일을 다시 파싱하지 않습니다. 출력할 때마다 두 파일이 모두 교체되므로 재수집 뒤의 다음 호출은 새 파일을 읽습니다.
 
 `expandPreparedEmbeds`는 모든 호스트 통합이 수행하는 접합입니다. `tree`의 `cudoc-embed` 펜스를 문서 순서대로 각 펜스의 준비된 블록 복사본의 자식으로 바꾸고, 제자리에서 수정한 같은 트리를 반환합니다. remark 임베드 플러그인, markdown-it 어댑터, `cudoc-export`의 `library` 모드가 모두 이 함수로 접합합니다.
+
+각 블록은 최상위 노드에 `data.cudoc.embedded = { render }`를 표시합니다. `render`는 블록 펜스에 따라 `"section"`, `"table"`, `"tree"` 가운데 하나이며, 노드의 기존 `data.cudoc` 옆에 합칩니다. 블록 안 더 깊은 노드와 페이지 자체의 노드에는 표시가 없습니다. 이 표시를 그리는 렌더러는 없습니다. → [의미 AST](./document.ko.md#의미-ast)
+
+`readExpandedDocument`는 `outDir` 라이브러리의 `documents/<id>.json`을 읽고, `sources/<id>.json`의 원문을 대상의 `source`로 삼아 `expandPreparedEmbeds`로 준비된 블록을 끼웁니다. 그래서 오래된 `embeds.json`은 호스트 빌드에서처럼 오류를 던집니다. 비공개 문서도 다른 문서처럼 읽고, manifest에 없는 id는 `cudoc: missing document <id> in <outDir>` 오류입니다. 새 트리를 반환합니다.
 
 `target`은 출력된 라이브러리(`outDir`), 임베드하는 문서와 수집 당시의 원문이며, 첫 펜스를 만났을 때에만 읽으므로 임베드가 없는 문서에는 라이브러리가 필요하지 않고, 함수를 넘기면 대상을 찾는 작업을 그때까지 미룹니다. `onBlock`은 각 복사본을 접합하기 전에 받습니다. 준비된 블록이 없는 펜스는 `cudoc: prepared embed missing in <id>; recollect documents` 오류입니다.
 
@@ -529,6 +534,10 @@ watchDocuments(config: CollectConfig, options?: {
 | `empty-embed-cell`            | 경고   |
 | `unportable-embed-component`  | 경고   |
 | `imported-embed-component`    | 오류   |
+| `private-embed-source`        | 경고   |
+| `excluded-embed-source`       | 오류   |
+| `embed-crosses-tabs`          | 오류   |
+| `disallowed-embed-component`  | 오류   |
 | `cyclic-embed`                | 오류   |
 | `unmatched-tree-order`        | 경고   |
 | `table-column-count`          | 오류   |
@@ -562,6 +571,10 @@ watchDocuments(config: CollectConfig, options?: {
 | `requireTitle`        | `missing-title`을 보고                                                                                                                                                                                                   |
 | `requireAlt`          | `empty-alt`를 보고                                                                                                                                                                                                       |
 | `unusedAssets`        | 작업 디렉터리 기준 글롭 패턴. 그에 맞는 모든 파일을 어떤 문서든 참조해야 함                                                                                                                                              |
+| `severity`            | 코드마다 원래 심각도 대신 쓸 `"error"` 또는 `"warning"`                                                                                                                                                                  |
+| `embedSources`        | `EmbedSourceRule[]`. 각 규칙은 `{ sources: string[]; from?: string[] }`이며 어떤 문서를 어디에 임베드할 수 있는지 정함                                                                                                   |
+| `embedTabs`           | `"any"`(기본값) 또는 `"single"`. `single`이면 복사 하나가 탭 하나의 내용만 담음                                                                                                                                          |
+| `embedComponents`     | 복사한 절이 담을 수 있는 컴포넌트 이름                                                                                                                                                                                   |
 
 문서 링크는 라이브러리 좌표에서 해석합니다. 상대 경로는 문서의 라이브러리 경로를 기준으로, 루트 상대 경로는 라이브러리 경로 그대로, 그리고 `withoutBase`가 있으면 배포 기본 경로를 뗀 형태로 한 번 더 찾는데 이는 내보내기가 경로를 찾는 방식과 같습니다. 라이브러리 맨 위보다 더 올라가는 상대 경로는 어떤 문서도 가리키지 않습니다.
 
@@ -578,6 +591,8 @@ watchDocuments(config: CollectConfig, options?: {
 이 함수는 URL이 가리킬 수 있는 파일을 차례로 시도합니다. 먼저 URL이 가리키는 라이브러리 경로로 루트 아래에서 찾고, 다음으로 기본 경로를 뗀 루트 상대 경로로 각 자산 디렉터리 아래에서 찾습니다. `parseSrcSet(value)`는 HTML 표준이 읽는 방식대로 `srcset`의 `{ url, descriptor }` 후보를 반환합니다. URL은 다음 ASCII 공백까지이고, URL 끝의 쉼표는 구분자로 보며, 빈 후보는 건너뛰고, 설명자는 괄호 밖의 다음 쉼표까지입니다. 임베드 해석기와 내보내기가 모두 이 함수로 `srcset`을 읽습니다.
 
 `siteOrigins`는 출처 URL 목록입니다. 각 항목은 `scheme://host[:port]`로 줄이며, 파싱되지 않거나 `http`·`https`가 아니면 예외를 던집니다. 링크나 이미지의 절대 URL이 그 가운데 하나로 시작하고(대소문자 무시), 그 뒤가 `/`, `?`, `#`이거나 아무것도 없으면, 출처 뒤의 루트 상대 경로로 위의 모든 단계를 거쳐 검사하고 보고에는 쓴 그대로의 URL을 씁니다.
+
+`severity`는 코드를 `"error"`나 `"warning"`에 대응시키며, 결과를 반환하기 전에 모든 문제에 적용합니다. 그래서 CLI의 종료 코드, `--strict`, 언어 서버가 그 심각도를 봅니다. 내보낸 `REFERENCE_ISSUE_CODES`에 없는 키나 두 값이 아닌 값은 `TypeError`를 던집니다. 아래 임베드 옵션 네 가지도 같은 방식으로 검증합니다.
 
 `anchorPattern`은 모든 명시 제목 앵커 전체에 맞춰 보는 정규식 소스입니다(`u` 플래그로 `^(?:pattern)$`). 컴파일되지 않으면 예외를 던지고, 맞지 않는 앵커는 앵커 표기 위치에 `invalid-anchor-format`으로 보고합니다.
 
@@ -683,9 +698,9 @@ markdown-it은 이스케이프 여부와 관계없이 머리 행에 `|`가 있�
 
 `empty-embed-cell`은 표 출력이 수행하는 추출을 `buildEmbedRow`와 `extractCell`로 똑같이 수행하되, 매핑으로 쓴 모든 열을 선택된 모든 절에 대고 돌려서 값이 없는 셀마다 열 번호와 머리 글자, 행의 절, 추출기의 `problem` 글자를 보고합니다. 축약형 열은 보고하지 않습니다. 표로 시작하는 절의 `summary`가 비는 것은 정상이기 때문입니다. 등록되지 않은 추출기를 부르는 `{ extractor }` 열은 검사를 중단하는 대신 행마다 `invalid-embed-spec`으로 보고합니다.
 
-`unportable-embed-component`는 임베드가 실제로 복사하게 될 내용을 검사합니다. 선택은 해석기가 쓰는 것과 같은 [`collectSections`](../../packages/cudoc/src/sections.ts)로 적용하므로, `includeChildren: false`와 `select`가 복사 범위를 좁히는 만큼 검사 범위도 함께 좁혀지고, 원본에 적은 절(`reference.md#limits`)은 해석기와 같은 방식으로 `select`와 결합합니다. `render: { type: table }` 임베드는 제목 글자만 이동하므로 건너뜁니다.
+`unportable-embed-component`는 임베드가 실제로 복사하게 될 내용을 검사합니다. 선택은 해석기가 쓰는 것과 같은 [embed-sections.ts](../../packages/cudoc/src/node/embed-sections.ts)의 `embedSections`로 적용하므로, `includeChildren: false`와 `select`가 복사 범위를 좁히는 만큼 검사 범위도 함께 좁혀지고, 원본에 적은 절(`reference.md#limits`)은 `select`가 고르는 범위가 됩니다. `render: { type: table }` 임베드는 제목 글자만 이동하므로 건너뜁니다.
 
-보고 대상은 타입이 `mdx`로 시작하거나 `Directive`로 끝나는 노드이며, [`documentToHast`](../../packages/cudoc/src/render.ts)가 거부하지 않고 버리는 `mdxjsEsm`과 `yaml`은 제외합니다. `select.anchors`가 존재하지 않는 절을 가리키면 `collectSections`가 예외를 던지는데, 빌드도 같은 오류를 내기 때문에 삼키지 않고 `missing-embed-anchor`로 보고합니다.
+보고 대상은 타입이 `mdx`로 시작하거나 `Directive`로 끝나는 노드이며, [`documentToHast`](../../packages/cudoc/src/render.ts)가 거부하지 않고 버리는 `mdxjsEsm`, `yaml`, `isCommentExpression`이 받아들이는 표현식은 제외합니다. `select.anchors`가 존재하지 않는 절을 가리키면 `embedSections`가 예외를 던지는데, 빌드도 같은 오류를 내기 때문에 삼키지 않고 `missing-embed-anchor`로 보고합니다.
 
 `replace` 규칙이 있으면 사본은 수집된 그대로의 절이 아니라 다시 쓴 Markdown을 다시 컴파일한 결과이며, `cyclic-embed`, `empty-embed-cell`, `unportable-embed-component`, `imported-embed-component`가 모두 그 사본을 읽습니다. 그래서 컴포넌트를 글로 바꾸는 규칙이 있으면 보고할 것이 남지 않습니다. 다시 쓰는 과정은 해석기의 것과 같으며, 둘 다 [replace.ts](../../packages/cudoc/src/node/replace.ts)에서 가져옵니다. 사본은 몇 가지 검사와 연쇄가 읽든 검사 한 번에 한 번만 컴파일합니다.
 
@@ -696,6 +711,16 @@ markdown-it은 이스케이프 여부와 관계없이 머리 행에 `|`가 있�
 `unportable-embed-component`의 문구는 라이브러리의 호스트에 따라 다릅니다. `next`, `docusaurus`, `nextra`에서는 호스트가 접합된 자리에서 복사본을 렌더링하고 독립 내보내기만 렌더러가 필요하다고 말하고, 그 밖의 호스트에서는 둘 다 렌더링할 수 없다고 말합니다.
 
 `imported-embed-component`는 복사되는 컴포넌트 이름(`.` 앞부분)을 `target.imports`와 `doc.imports`에 대조합니다. 원본 문서가 자기 파일에서 import하고 임베드하는 문서는 import하지 않는 이름을 오류로 보고하는데, 내보내기가 `mdxjsEsm`을 버리므로 접합된 복사본이 그 이름의 바인딩이 없는 모듈에 놓이기 때문입니다. `render: section` 임베드에서만, `unportable-embed-component` 뒤에 보고합니다.
+
+`private-embed-source`는 `private`가 아닌 문서의 복사나 표가 비공개 문서를 원본으로 쓰거나, 트리가 비공개 문서를 문서나 절 원본으로 직접 쓸 때의 경고입니다. 공개 페이지의 트리는 비공개 문서를 나열하지 않으므로 폴더 원본은 제외합니다. 준비 단계는 비공개 원본도 그대로 복사하므로, 이 검사가 공개 페이지에 적용하는 계약입니다.
+
+`excluded-embed-source`는 모든 원본 문서를 내용이 들어가는 페이지 기준으로 판정합니다. 규칙의 `sources`가 원본의 라이브러리 경로에 맞으면 그 규칙이 적용되고, 적용되는 규칙 가운데 하나의 `from`이 페이지의 라이브러리 경로에 맞으면 들어갈 수 있습니다. 적용되는 규칙이 없으면 어디에나 들어갈 수 있습니다.
+
+복사와 표는 원본으로, 트리는 `resolveTree`로 읽은 나열 문서 전체로 판정하고 그 문서를 나열한 원본에 보고합니다. 복사 안에 중첩된 임베드의 원본은 `replace` 규칙이 남긴 사본에서 깊이와 상관없이 같은 페이지 기준으로 판정해 펜스 위치에 보고합니다. 메시지는 원본, 페이지, 적용된 규칙을 밝힙니다.
+
+`embed-crosses-tabs`는 `embedTabs: "single"`일 때 `render: section` 블록 하나가 모든 원본에서 고르는 절을 함께 읽습니다. 고른 절이 `tabs` 종류 노드를 담거나, 고른 제목들이 모두 같은 `tab` 노드 안에 있지 않으면 블록마다 한 번 펜스 위치에 보고합니다. 탭 밖의 제목과 문서 전체 원본은 그 자체로 한 자리로 셉니다. 정규화가 모은 탭만 보므로, cudoc이 쓴 그대로 두는 호스트 자체의 탭 컴포넌트는 보지 않습니다.
+
+`disallowed-embed-component`는 `embedComponents`를 줄 때 `unportable-embed-component`가 모은 이름을 꺾쇠 없이 목록과 비교하고, 나머지를 원본마다 오류 하나로 보고합니다. 이름 없는 표현식은 `mdxTextExpression`처럼 노드 타입으로 보고하며, 목록에 그 타입을 쓸 수도 있습니다.
 
 `collectAnchors(tree: Root)`는 모든 제목 앵커와, `<a id="legacy"></a>`처럼 raw HTML의 요소가 선언하는 모든 id마다 `{ id, explicit }`를 반환합니다. HTML id는 작성자가 쓴 것이므로 명시적인 앵커로 셉니다. 제목의 `explicit`는 `data.cudoc.explicitId`를 반영하며, 작성자가 쓴 앵커와 슬러거가 만든 앵커를 가르는 값이자 `unstable-anchor-link`가 판단 기준으로 삼는 값입니다. `duplicate-anchor`는 제목 id만 비교합니다.
 
@@ -717,6 +742,7 @@ markdown-it은 이스케이프 여부와 관계없이 머리 행에 `|`가 있�
 | `documents`, `scopes` | 선택. 포함할 문서와 scope                                                                                                                      |
 | `projectionId`        | 기본 `custom`                                                                                                                                  |
 | `requireVersion`      | 기본 true                                                                                                                                      |
+| `embeds`              | `"keep"`(기본값) 또는 `"expand"`. `cudoc-embed` 펜스를 수집한 그대로 둘지, 준비된 블록으로 바꿀지 정함                                         |
 
 `inputDir` 맨 위의 `manifest.json`, `meta.json`은 건너뛰며, 하위 디렉터리에 있는 같은 이름의 문서는 다른 문서와 똑같이 다룹니다. 문서 ID는 확장자 없는 정확한 상대 경로입니다. 명시한 ID가 없으면 오류입니다.
 
@@ -724,7 +750,9 @@ markdown-it은 이스케이프 여부와 관계없이 머리 행에 `|`가 있�
 
 `library`가 없을 때 `inputDir`가 라이브러리의 `manifest.json` 옆에 있는 `documents` 디렉터리이면 그 라이브러리를 읽으므로, 수집 결과에서 바로 만든 데이터셋에는 비공개 문서가 들어가지 않습니다. 데이터셋의 manifest처럼 `schemaVersion`이 숫자가 아닌 `manifest.json`은 라이브러리로 보지 않습니다. 그 밖의 입력에서는 scope가 첫 경로 조각이고 비공개 문서는 없습니다.
 
-생성기는 저장된 AST를 필터링하며 아무것도 해석하지 않습니다. `cudoc-embed` 블록은 수집된 모습 그대로 `code` 노드로 남으므로, 임베드한 절은 데이터셋에서 그 절을 가진 문서에만 들어 있습니다.
+`embeds: "keep"`이면 생성기는 저장된 AST를 필터링하며 아무것도 해석하지 않습니다. `cudoc-embed` 블록은 수집된 모습 그대로 `code` 노드로 남으므로, 임베드한 절은 데이터셋에서 그 절을 가진 문서에만 들어 있습니다. `embeds: "expand"`이면 각 트리를 라이브러리의 `embeds.json`과 원문 스냅숏으로 `readExpandedDocument`처럼 끼운 뒤 검증하고 필터링합니다.
+
+라이브러리를 주지도 찾지도 못하거나 그 라이브러리에 `embeds.json`이 없으면 오류를 던집니다. 끼운 노드에는 `data.cudoc.embedded`가 있으므로 필터링이나 소비자가 복사와 표, 트리를 구분할 수 있습니다. 비공개 문서는 데이터셋에서 빠지지만, 그 문서를 복사한 공개 페이지는 복사본을 담습니다.
 
 출력은 `documents/<id>.json`과 `manifest.json`입니다. manifest에는 스키마 `"1.0.0"`, 필터링 ID·옵션, 문서 수, scope, `{ id, hash, outputHash }`가 있습니다. `hash`는 UTF-8로 읽은 입력 파일, `outputHash`는 직렬화한 출력 AST를 대상으로 합니다. 입력과 출력을 검증하며 파일별 오류는 원인을 보존하고 출력을 중단합니다. 필터링 의미는 [projectAst](./document.ko.md#필터링)에 있습니다.
 

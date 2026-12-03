@@ -60,6 +60,10 @@ Every issue carries one of these codes and a severity:
 | `unreplaceable-embed-section` | error    | A `replace` rule targets a section inside another block whose text, read on its own, is not that section                        |
 | `empty-embed-cell`            | warning  | A defined table column found nothing in one of its rows                                                                         |
 | `imported-embed-component`    | error    | An embed copies a component its source file imports for itself                                                                  |
+| `private-embed-source`        | warning  | A published page copies, tabulates or lists a private document                                                                  |
+| `excluded-embed-source`       | error    | With `embedSources`, an embed takes content from a document its rules keep off that page                                        |
+| `embed-crosses-tabs`          | error    | With `embedTabs: "single"`, one copy holds a group of tabs or headings from more than one tab                                   |
+| `disallowed-embed-component`  | error    | With `embedComponents`, a copy carries a component the list does not name                                                       |
 | `unstable-anchor-link`        | warning  | A link depends on a generated anchor that document order can move                                                               |
 | `unportable-embed-component`  | warning  | An embed copies a component that HTML export cannot render                                                                      |
 | `unmatched-tree-order`        | warning  | A tree's `order` names no line of its first level                                                                               |
@@ -286,6 +290,8 @@ guide.md
 
 It inspects what the embed would actually copy, not the whole source document. A `select` or `includeChildren: false` that leaves the component out keeps the warning quiet, so does a `replace` rule that rewrites the component into prose, and a `render: { type: table }` embed is skipped entirely, because only heading text travels. The checker compiles a rewritten copy with the standalone compiler, and one it cannot compile, such as Docusaurus MDX with a `{#id}` heading, is left unchecked rather than guessed at.
 
+An MDX comment, `{/* … */}`, is no component, and every renderer draws nothing for it.
+
 There are two ways out. Keep embedded sections to Markdown, which is what makes a fact reusable in the first place. Or, if both HTML export and the component matter, give the exporter a renderer for each name:
 
 ```js
@@ -301,23 +307,68 @@ export default {
 }
 ```
 
+## Embed policies
+
+Four checks state what an embed may take, and a project turns on the ones it wants. They read the same sections the resolver copies, so an anchored source with `select` is judged by the headings it really takes. → [Choosing sections](./embedding.md#choose-sections-inside-a-section)
+
+### Private sources
+
+A published page that copies a section from a private document, takes table rows from one or names one in a tree's `sources` gets `private-embed-source`. Preparation still copies it: a private document stays embeddable, and the check is where a project decides. A site whose published pages must pass it raises the code to an error with `severity`.
+
+```js
+export default {
+  sourceRoot: "docs",
+  private: ["internal/**"],
+  check: { severity: { "private-embed-source": "error" } },
+}
+```
+
+### Source rules
+
+`embedSources` says which documents may take content from which, in the glob dialect of `exclude`, matched against library paths. A document a rule's `sources` match may land only on a page its `from` matches, and on no page when `from` is absent or empty. Where several rules match one source, any of them allows it.
+
+```js
+check: {
+  embedSources: [
+    { sources: ["drafts/**"], from: ["drafts/**"] },
+    { sources: ["archive/**"] },
+  ],
+}
+```
+
+Here a draft may be embedded only into another draft, and an archived page into nothing. The rules hold for a copy, a table's rows and a tree's lines alike. They hold for every page the content lands on: when a page embeds a section that embeds a draft in turn, the draft lands on that page too and is judged there. Each breach is an `excluded-embed-source` error naming the source, the page and the rules.
+
+### One tab per copy
+
+`embedTabs: "single"` keeps one copy to the content of one tab. A copy whose section holds a whole group of tabs is reported, and so is one whose selected headings stand in different tabs, or some in a tab and some outside every tab. Several anchors or several `sources` in one block count together, so split such a copy into one embed per tab. The default, `any`, reports nothing.
+
+### Allowed components
+
+`embedComponents` lists the components a copied section may carry, by name, such as `["Infobox", "Chart"]`. When it is given, a copy carrying any other component is a `disallowed-embed-component` error naming each one. The names are those `unportable-embed-component` reports, which that warning still reports beside it. A table embed copies no component and is not checked.
+
 ## Options
 
 `check` in your collection configuration takes these options:
 
-| Option          | Effect                                                                                                       |
-| --------------- | ------------------------------------------------------------------------------------------------------------ |
-| `ignore`        | Codes to leave out of the result entirely                                                                    |
-| `assetDirs`     | Extra roots for images, matching your host's `public` or `static`                                            |
-| `externalPaths` | Root-relative prefixes another app serves on your domain, such as `/sdk`; links into them are not checked    |
-| `siteOrigins`   | Origins your site is served from, such as `https://docs.example.com`; absolute URLs on them are checked      |
-| `translations`  | Languages as `{ code, prefix?, suffix? }`; translations are compared, as [above](#translations)              |
-| `anchorPattern` | A regular expression every explicit anchor must match whole, such as `[a-z0-9]+(?:-[a-z0-9]+)*`              |
-| `requireTitle`  | Reports a document with neither a `#` heading with text nor a front matter `title`                           |
-| `requireAlt`    | Reports an image without alternative text                                                                    |
-| `unusedAssets`  | Glob patterns from the working directory, such as `public/img/**`; files nothing references are reported     |
-| `withoutBase`   | A function removing your deployment base from a root-relative path, so only an `.mjs` configuration gives it |
-| `sourceRoot`    | Overrides the library's own root; `roots` does the same for several directories                              |
+| Option            | Effect                                                                                                                         |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `ignore`          | Codes to leave out of the result entirely                                                                                      |
+| `severity`        | A severity per code in place of its own, such as `{ "unmatched-embed-replacement": "error" }`; an unknown code fails the check |
+| `embedSources`    | Rules `{ sources, from? }` naming which documents may be embedded into which, as [above](#source-rules)                        |
+| `embedTabs`       | `"single"` keeps one copy to one tab's content, as [above](#one-tab-per-copy); default `"any"`                                 |
+| `embedComponents` | The components a copied section may carry, as [above](#allowed-components)                                                     |
+| `assetDirs`       | Extra roots for images, matching your host's `public` or `static`                                                              |
+| `externalPaths`   | Root-relative prefixes another app serves on your domain, such as `/sdk`; links into them are not checked                      |
+| `siteOrigins`     | Origins your site is served from, such as `https://docs.example.com`; absolute URLs on them are checked                        |
+| `translations`    | Languages as `{ code, prefix?, suffix? }`; translations are compared, as [above](#translations)                                |
+| `anchorPattern`   | A regular expression every explicit anchor must match whole, such as `[a-z0-9]+(?:-[a-z0-9]+)*`                                |
+| `requireTitle`    | Reports a document with neither a `#` heading with text nor a front matter `title`                                             |
+| `requireAlt`      | Reports an image without alternative text                                                                                      |
+| `unusedAssets`    | Glob patterns from the working directory, such as `public/img/**`; files nothing references are reported                       |
+| `withoutBase`     | A function removing your deployment base from a root-relative path, so only an `.mjs` configuration gives it                   |
+| `sourceRoot`      | Overrides the library's own root; `roots` does the same for several directories                                                |
+
+A severity set in `severity` is the one the command line, `--strict` and the language server see.
 
 The command line adds two flags:
 

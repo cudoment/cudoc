@@ -106,6 +106,8 @@ Host types `info`/`default`, `danger`/`error` and `warn` map to `note`, `caution
 
 The blockquote above replaces an imported `Infobox`. While documents still contain the component, configure `host: "docs"` and `syntax: { callout: "both", headingAnchor: "both", link: "both" }` in the site's rendering and collection pipelines alike, which accepts static `Infobox`, `Link` and `IconLink` forms alongside Markdown. The profile is a normalization preset, not an integration: the site still needs its own compiler wiring and stylesheet. Verify existing types and titles, dynamic props and custom component mappings on representative pages before removing the imports.
 
+On the `docs` host a page draws every callout with the site's own `Infobox`, whichever form it was written in and whether an embed copied it in. The component receives `type` in lower case, `title` only when the callout has a written title, and the body as children. The remark adapters' `calloutElement` option names another component and its props, such as `{ name: "Notice", type: "tone", title: "heading" }`, and `false` keeps cudoc's own `aside`. A Nextra `.md` page always gets the `aside`, as with tabs.
+
 ## Lists inside table cells
 
 A table cell holds a list, nested or ordered, when `<br>` separates its lines and a line starts with a list marker:

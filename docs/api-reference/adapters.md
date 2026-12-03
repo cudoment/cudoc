@@ -8,7 +8,7 @@ This page states the signatures and contracts of the remark and markdown-it adap
 
 `cudocPrepare`, the default export of `cudoc-remark` and `cudoc-remark/prepare`, is a unified plugin that accepts `CudocRemarkOptions`. Source: [prepare.ts](../../packages/cudoc-remark/src/prepare.ts), [options.ts](../../packages/cudoc-remark/src/options.ts).
 
-The recommended options are the `DocumentOptions` fields `syntax`, `host`, `format`, `calloutTypes`, `components`, `headingIds`, `tableColumnWidths`, `ignoreDiagnostics`, `variables` and `linkReferences`, plus `tableColumnLayout`, `toc`, `transforms` and `tabElements`. `tabElements` names the site's own components to draw tabs with on an MDX host ([presentation](./document.md#presentation)) and is validated by `resolveTabElements`. Omitting options or passing `syntax: {}` uses component-free defaults.
+The recommended options are the `DocumentOptions` fields `syntax`, `host`, `format`, `calloutTypes`, `components`, `headingIds`, `tableColumnWidths`, `ignoreDiagnostics`, `variables` and `linkReferences`, plus `tableColumnLayout`, `toc`, `transforms`, `tabElements` and `calloutElement`. `tabElements` names the site's own components to draw tabs with on an MDX host and is validated by `resolveTabElements`. `calloutElement` names the component to draw callouts with, `Infobox` by default on the `docs` host, and is validated by `resolveCalloutElement`. → [Presentation](./document.md#presentation) Omitting options or passing `syntax: {}` uses component-free defaults.
 
 `tableColumnWidths` resolves with the same validation as `tableColumnLayout` and runs before it. `ignoreDiagnostics`, `variables` and `linkReferences` are handed to `normalizeDocument` unchanged, validated first by `resolveVariables` and `resolveLinkReferences` ([document options](./document.md#document-options)).
 
@@ -18,7 +18,7 @@ The plugin runs in five steps:
 
 1. Resolve options and reject unknown top-level keys.
 2. Remove the `[cudoc-library]` link reference definition that `cudoc-remark/loader` appends, so it never reaches the rendered page or an exported tree.
-3. By default, call `normalizeDocument` with the source text, which leaves front matter as written, and add diagnostics to the VFile. Then [present](./document.md#presentation) the page for the configured host, the file's format and `tabElements`, and keep that target in `file.data.cudocPresentation`, where the embed plugin finds it for the content it splices into the same file. This step also applies without a file path and when `format: "md"` is explicit.
+3. By default, call `normalizeDocument` with the source text, which leaves front matter as written, and add diagnostics to the VFile. Then [present](./document.md#presentation) the page for the configured host, the file's format, `tabElements` and `calloutElement`, and keep that target in `file.data.cudocPresentation`, where the embed plugin finds it for the content it splices into the same file. This step also applies without a file path and when `format: "md"` is explicit.
 4. Run optional custom `transforms.pre`/`post` in a traversal after normalization. Here pre/post mean traversal entry/exit, not before/after the built-in normalization stage.
 5. Collect optional TOC; add its ESM export only when the effective format is `mdx`. An explicit `format` takes precedence over the file extension.
 

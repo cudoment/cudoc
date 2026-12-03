@@ -420,6 +420,7 @@ expandPreparedEmbeds(
   target: PreparedTarget | (() => PreparedTarget),
   onBlock?: (block: Root, documentId: string) => void,
 ): Root
+readExpandedDocument(outDir: string, documentId: string): Root
 type PreparedTarget = { outDir: string; documentId: string; source: string }
 ```
 
@@ -434,6 +435,10 @@ A single block that fails is thrown as `cudoc: <sourcePath>, embed <number>: <me
 `embeds.json` and `manifest.json` are parsed once per resolved `outDir` and kept while neither file's inode, size and modification time change, so a host that asks once per page, or once per block, does not parse them again. Every publication replaces both, so the next call after a recollection reads the new files.
 
 `expandPreparedEmbeds` is the splice every host integration performs: it replaces each `cudoc-embed` fence in `tree`, in document order, with the children of a copy of its prepared block, and returns the same tree, modified in place. The remark embed plugin, the markdown-it adapter and `cudoc-export`'s `library` mode all splice through it.
+
+Each block marks its top-level nodes with `data.cudoc.embedded = { render }`, where `render` is `"section"`, `"table"` or `"tree"` as the block's fence says, merged beside the node's own `data.cudoc`. Nodes deeper in a block and the page's own nodes carry no mark. Nothing renders it. → [Semantic AST](./document.md#semantic-ast)
+
+`readExpandedDocument` reads `documents/<id>.json` from the library in `outDir` and splices its prepared blocks through `expandPreparedEmbeds`, with the source text of `sources/<id>.json` as the target's `source`. A stale `embeds.json` therefore throws as it does for a host build. A private document is read like any other, and an id the manifest lacks throws `cudoc: missing document <id> in <outDir>`. It returns a new tree.
 
 `target` names the published library (`outDir`), the embedding document and its source as collected. It is read only when the first fence is met, so a document without embeds needs no library, and a function defers the work of finding the target until then. `onBlock` receives each copy before it is spliced in. A fence without a prepared block throws `cudoc: prepared embed missing in <id>; recollect documents`.
 
@@ -529,6 +534,10 @@ This table lists each code and its severity; the paragraphs below give the rules
 | `empty-embed-cell`            | warning  |
 | `unportable-embed-component`  | warning  |
 | `imported-embed-component`    | error    |
+| `private-embed-source`        | warning  |
+| `excluded-embed-source`       | error    |
+| `embed-crosses-tabs`          | error    |
+| `disallowed-embed-component`  | error    |
 | `cyclic-embed`                | error    |
 | `unmatched-tree-order`        | warning  |
 | `table-column-count`          | error    |
@@ -562,6 +571,10 @@ Links and images are checked as the tree stores them. A reference-style one, whi
 | `requireTitle`        | Reports `missing-title`                                                                                                                                                                                                                                |
 | `requireAlt`          | Reports `empty-alt`                                                                                                                                                                                                                                    |
 | `unusedAssets`        | Glob patterns, from the working directory, for files every one of which some document should reference                                                                                                                                                 |
+| `severity`            | A severity per code, `"error"` or `"warning"`, in place of the code's own                                                                                                                                                                              |
+| `embedSources`        | `EmbedSourceRule[]`, each `{ sources: string[]; from?: string[] }`: which documents may be embedded into which                                                                                                                                         |
+| `embedTabs`           | `"any"` (default) or `"single"`, which keeps one copy to one tab's content                                                                                                                                                                             |
+| `embedComponents`     | The component names a copied section may carry                                                                                                                                                                                                         |
 
 A document link resolves in library coordinates: a relative path against the document's library path and a root-relative path as a library path directly. When `withoutBase` is given, a root-relative path is looked up once more with the deployment base removed, the way the exporter looks a route up. A relative path that climbs above the top of the library names no document.
 
@@ -578,6 +591,8 @@ Local links and images then resolve through [`resolveLocalTarget`](../../package
 It tries the files a URL may name in order: under the roots by the library path the URL names, then under each asset directory by the root-relative path with the base removed. `parseSrcSet(value)` returns the `{ url, descriptor }` candidates of a `srcset` as the HTML standard reads them. A URL runs to the next ASCII white space, commas it ends with are separators, empty candidates are skipped, and a descriptor runs to the next comma outside parentheses. The embed resolver and the exporter both read `srcset` with it.
 
 `siteOrigins` lists origins as URLs; each is reduced to `scheme://host[:port]` and one that does not parse, or is not `http` or `https`, throws. An absolute link or image URL starting with one of them, compared without letter case and followed by `/`, `?`, `#` or nothing, is checked as the root-relative path after it, through every step above. It is reported with the URL as written.
+
+`severity` maps codes to `"error"` or `"warning"`, applied to every issue before the result is returned, so the CLI's exit code, `--strict` and the language server see it. A key that is not in the exported `REFERENCE_ISSUE_CODES`, or a value other than those two, throws a `TypeError`. The four embed options below are validated the same way.
 
 `anchorPattern` is a regular expression source matched against every explicit heading anchor whole (`^(?:pattern)$` with the `u` flag), one that does not compile throws, and a mismatch is `invalid-anchor-format`, placed at the anchor's marker.
 
@@ -683,9 +698,9 @@ A host that reads a block differently from Markdown, such as a VitePress compone
 
 `empty-embed-cell` runs the same extraction a table render performs, through `buildEmbedRow` and `extractCell`, over every selected section of every column written as a mapping. It reports each cell whose value is missing with the column's number and header, the row's section and the extractor's `problem` text. Shorthand columns are not reported: `summary` of a section that opens with a table is legitimately blank. An `{ extractor }` column naming an unregistered extractor is reported as `invalid-embed-spec` once per row instead of aborting the check.
 
-`unportable-embed-component` inspects what an embed would actually copy. The selection is applied with [`collectSections`](../../packages/cudoc/src/sections.ts), the same function the resolver uses, so `includeChildren: false` and `select` narrow the inspected tree the way they narrow the copy. A section named in the source (`reference.md#limits`) is combined with `select` as the resolver combines them, and a `render: { type: table }` embed is skipped because only heading text travels.
+`unportable-embed-component` inspects what an embed would actually copy. The selection is applied with `embedSections` in [embed-sections.ts](../../packages/cudoc/src/node/embed-sections.ts), the same function the resolver uses, so `includeChildren: false` and `select` narrow the inspected tree the way they narrow the copy. A section named in the source (`reference.md#limits`) is the scope `select` chooses in, and a `render: { type: table }` embed is skipped because only heading text travels.
 
-A node whose type begins with `mdx` or ends with `Directive` is reported, excluding `mdxjsEsm` and `yaml`, which [`documentToHast`](../../packages/cudoc/src/render.ts) drops rather than refusing. When `select.anchors` names a section that does not exist, `collectSections` throws and that is reported as `missing-embed-anchor` rather than swallowed, because the build raises the same error.
+A node whose type begins with `mdx` or ends with `Directive` is reported, excluding `mdxjsEsm`, `yaml` and an expression `isCommentExpression` accepts, which [`documentToHast`](../../packages/cudoc/src/render.ts) drops rather than refusing. When `select.anchors` names a section that does not exist, `embedSections` throws and that is reported as `missing-embed-anchor` rather than swallowed, because the build raises the same error.
 
 Under `replace` rules the copy is not the section as collected but its rewritten Markdown compiled again, and `cyclic-embed`, `empty-embed-cell`, `unportable-embed-component` and `imported-embed-component` all read that copy, so a rule that rewrites a component into prose leaves nothing to report. The rewriting is the resolver's own: both import it from [replace.ts](../../packages/cudoc/src/node/replace.ts). Each copy is compiled once per check, however many inspections and chains read it.
 
@@ -696,6 +711,16 @@ A section whose copy cannot be built is left out of those four inspections rathe
 `unportable-embed-component`'s wording depends on the library's host: for `next`, `docusaurus` and `nextra` it says the host renders the copy where it is spliced in and only standalone export needs a renderer. For every other host it says neither can render it.
 
 `imported-embed-component` compares the copied components' names (the part before any `.`) against `target.imports` and `doc.imports`. A name the source document imports in its own file and the embedding document does not is reported as an error. That is an error because the export drops `mdxjsEsm` and the spliced copy lands in a module with no binding for it. It is reported only for a `render: section` embed, after `unportable-embed-component`.
+
+`private-embed-source` is a warning on a document without `private` whose copy or table names a private document as a source, and whose tree names one directly as a document or section source. A folder source is left out, since a tree on a public page lists no private document. Preparation copies a private source all the same, so the check is the contract a project holds its published pages to.
+
+`excluded-embed-source` judges every source document against the page the content lands on. A rule applies to a source when its `sources` match the source's library path, and the source may land on the page when any applying rule's `from` matches the page's library path; with no applying rule it may land anywhere.
+
+A copy and a table are judged by their sources. A tree is judged by every document it lists, read through `resolveTree`, and reported against the source that lists it. The sources of embeds nested in a copy, at any depth and in the copy `replace` rules leave, are judged against the same page and placed on the fence. Each message names the source, the page and the applying rules.
+
+`embed-crosses-tabs`, with `embedTabs: "single"`, reads every section one `render: section` block selects across all its sources. It reports the block once, at its fence, when a selected section holds a node of kind `tabs`. It does the same when the selected headings do not all stand in the same `tab` node, where a heading outside every tab and a whole-document source count as one place of their own. Only tabs normalization gathered are seen, so a host's own tab components that cudoc leaves as written are not.
+
+`disallowed-embed-component`, with `embedComponents`, compares the names `unportable-embed-component` collects, without angle brackets, against the list, and reports the rest as one error per source. An expression without a name is reported by its node type, such as `mdxTextExpression`, which the list may also name.
 
 `collectAnchors(tree: Root)` returns `{ id, explicit }` for every heading anchor and for every id an element in raw HTML declares, such as `<a id="legacy"></a>`, which counts as explicit because an author wrote it. For a heading, `explicit` reflects `data.cudoc.explicitId`, which is what separates an author's anchor from a slugger's, and therefore what `unstable-anchor-link` keys on. `duplicate-anchor` compares heading ids only.
 
@@ -717,6 +742,7 @@ A section whose copy cannot be built is left out of those four inspections rathe
 | `documents`, `scopes` | Optional; the documents and scopes to include                                                                                                                            |
 | `projectionId`        | Default `custom`                                                                                                                                                         |
 | `requireVersion`      | Default true                                                                                                                                                             |
+| `embeds`              | `"keep"` (default) or `"expand"`: whether a `cudoc-embed` fence stays as collected or is replaced by its prepared block                                                  |
 
 A `manifest.json` or `meta.json` at the top of `inputDir` is skipped; a document with either name in a subdirectory is a document like any other. Document IDs are exact extensionless relative paths. Explicitly requested missing IDs throw.
 
@@ -724,7 +750,9 @@ With `library`, its manifest's root bases decide where a document's scope segmen
 
 Without `library`, an `inputDir` named `documents` beside a library's `manifest.json` reads that library, so a dataset made straight from a collection leaves its private documents out. A `manifest.json` whose `schemaVersion` is not a number, such as a dataset's own, is not a library's. For any other input the scope is the first path segment and nothing is private.
 
-The generator projects the stored ASTs and resolves nothing: a `cudoc-embed` block stays the `code` node it was collected as, so an embedded section appears in the dataset only in the document that owns it.
+With `embeds: "keep"`, the generator projects the stored ASTs and resolves nothing: a `cudoc-embed` block stays the `code` node it was collected as, so an embedded section appears in the dataset only in the document that owns it. With `embeds: "expand"`, each tree is spliced as `readExpandedDocument` splices it, against the library's `embeds.json` and source snapshots, then validated and projected.
+
+It throws when no library is given or found, and when that library has no `embeds.json`. A spliced node carries `data.cudoc.embedded`, so a projection or a consumer can tell a copy from a table or a tree. Private documents stay out of the dataset, though a public page that copies one carries the copy.
 
 Output is `documents/<id>.json` plus `manifest.json`, containing schema `"1.0.0"`, projection ID/options, document count, scopes and `{ id, hash, outputHash }` entries. `hash` covers input file bytes decoded as UTF-8; `outputHash` covers serialized projected AST. Input and output are validated. File-specific failures retain their cause and abort publication. See [projectAst](./document.md#projection) for filtering semantics.
 

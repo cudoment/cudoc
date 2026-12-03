@@ -265,6 +265,7 @@ Docusaurus가 `src`를 `require()` 호출로 적어 만드는 `img` JSX 요소�
 - 콜아웃, 배지, permalink, 쪽 나누기, 표 주석(`tableNote`), 탭(`tabs`와 `tab`), 제목이나 강조 줄이 있는 코드 블록(`code`), 공유 참조로 만든 링크(`reference`), 변환한 HTML 태그(`element`)는 위의 `data.cudoc` 종류입니다. [표현](#표현) 단계가 화면용으로 더하는 종류(`codeFrame`, `codeTitle`, `tabInput`, `tabLabel`)는 수집 과정, 즉 컴파일러 캡처와 AST 내보내기에서 지우므로 저장되지 않습니다.
 - `br`, `a`, `img`가 아닌 변환한 HTML 태그는 인라인이면 `strong`, 블록이면 `blockquote`이고, `hName`이 태그, `hProperties`가 그 속성이며 `kind: "element"`로 표시합니다. 따라서 그 노드는 타입보다 `hName`을 먼저 읽어야 합니다.
 - `private`와 `imports`는 트리가 아닌 manifest 항목에 있습니다.
+- 저장된 트리에는 `data.cudoc.embedded`가 없습니다. 이 표시는 준비된 임베드가 끼운 최상위 노드에만 노드 자체의 `data.cudoc` 옆에 `{ render: "section" | "table" | "tree" }`로 붙고, 원래 `data.cudoc`이 없던 노드에서는 `kind`가 없습니다. → [준비된 임베드](./node.ko.md#준비된-임베드)
 
 ## 표현
 
@@ -275,14 +276,17 @@ type TabElements = {
   tabs: string | { name: string; group?: string }
   tab: string | { name: string; value?: string; label?: string; default?: string }
 }
+type CalloutElement = string | { name: string; type?: string; title?: string }
 type PresentationTarget = {
   host: Host
   format?: "md" | "mdx"
   tabElements?: TabElements | false
+  calloutElement?: CalloutElement | false
 }
 presentDocument(tree: Root, target: PresentationTarget): void
 withoutPresentation<Tree extends Root>(tree: Tree): Tree
 resolveTabElements(value: unknown): TabElements | false | undefined
+resolveCalloutElement(value: unknown): CalloutElement | false | undefined
 ```
 
 정규화는 문서가 뜻하는 내용만 남기고, `presentDocument`는 정규화된 트리를 `target`이 화면에 그리는 형태로 직접 변경합니다.
@@ -305,7 +309,13 @@ resolveTabElements(value: unknown): TabElements | false | undefined
 
 `resolveTabElements(value)`는 이 옵션을 검증하며, `undefined`, `false`, 또는 두 항목이 모두 컴포넌트 이름(`/^[A-Za-z_$][\w$]*(\.[A-Za-z_$][\w$]*)*$/`)과 위에 나열한 prop만 가리키는 경우가 아니면 오류를 발생시킵니다. `docs` 호스트에서는 아직 그리지 않은 표 주석을 이 프로필의 주석 컴포넌트로 그립니다. 주석에 `presentation: true`를 표시하고, 각 문단에 `hName: "Footnote"`를 줍니다.
 
-`withoutPresentation`은 `presentation: true`로 표시된 노드를 걷어 낸 트리를 직접 변경해 반환합니다. 프레임은 감싸고 있던 코드 블록으로 돌아가고, 탭의 라디오와 레이블은 통째로 사라지며, 탭 요소로 그린 그룹은 그룹과 탭의 데이터를 되찾습니다. 호스트의 주석 컴포넌트로 그린 표 주석은 자기 데이터를 되찾고, 모든 코드 블록은 `data.cudocMeta`에서 작성 그대로의 메타를 되찾습니다.
+아직 그리지 않은 콜아웃은 사이트의 콜아웃 요소가 있으면 그 요소로 그립니다. 요소는 `target.calloutElement`이고, `false`가 아니면 `docs` 호스트에서는 `Infobox`입니다. `hName`은 컴포넌트 이름이 되고, `hProperties`는 `{ [type]: cudoc.type }`이 되며 작성한 제목이 있으면 `{ [title]: cudoc.title }`도 더합니다. prop 이름의 기본값은 `type`과 `title`입니다.
+
+제목 문단은 자식에서 빠지므로 컴포넌트는 본문만 받습니다. 빠진 문단은 이전 `hName`, `hProperties`와 함께 `data.cudocCallout`에 보관하고, `data.cudoc`에 `presentation: true`를 표시합니다. 탭 요소와 같은 이유로 `format: "md"`의 `nextra`에서는 콜아웃 요소를 쓰지 않습니다.
+
+`resolveCalloutElement(value)`는 `resolveTabElements`와 같은 방식으로 이 옵션을 검증합니다. 컴포넌트 이름 하나, 또는 prop이 속성 이름인 `{ name, type?, title? }`만 받습니다.
+
+`withoutPresentation`은 `presentation: true`로 표시된 노드를 걷어 낸 트리를 직접 변경해 반환합니다. 프레임은 감싸고 있던 코드 블록으로 돌아가고, 탭의 라디오와 레이블은 통째로 사라지며, 탭 요소로 그린 그룹은 그룹과 탭의 데이터를 되찾습니다. 콜아웃 요소로 그린 콜아웃은 `aside` 마크업과 제목 문단을, 호스트의 주석 컴포넌트로 그린 표 주석은 자기 데이터를 되찾고, 모든 코드 블록은 `data.cudocMeta`에서 작성 그대로의 메타를 되찾습니다.
 
 `cudoc-remark`의 prepare 플러그인은 정규화한 뒤 설정한 호스트와 파일 형식으로 페이지를 표현합니다. [컴파일러 캡처](./adapters.ko.md#컴파일러-캡처)는 저장하기 전에 표현을 걷어 내고, remark 임베드 플러그인은 prepare 플러그인이 파일에 남긴 대상, 없으면 라이브러리 매니페스트에 기록된 호스트로 끼워 넣은 내용을 표현합니다. markdown-it 플러그인은 수집이 트리를 저장한 뒤, HTML을 조립하기 전에 페이지 트리를 표현합니다. `cudoc-export`는 각 문서의 사본을 `html`로 표현합니다. 따라서 저장된 라이브러리, 데이터셋, Word 파일에는 의미만 남습니다.
 
@@ -340,6 +350,8 @@ type RenderOptions = {
 ```
 
 여기서 `components`는 **HTML 렌더러 콜백**이며 의미 매핑이나 React 컴포넌트와 다릅니다. `highlight`는 완성된 HTML 조각을 반환하고 빈 문자열이면 일반 코드 마크업으로 처리합니다. `node`는 렌더링하는 `code` 노드이므로, 구문 강조기가 `data.cudoc.lines`에 표시된 줄을 읽을 수 있습니다. 지원하지 않는 MDX, directive, 사용자 노드는 오류를 발생시킵니다.
+
+JavaScript 주석만 담은 MDX 표현식은 MDX처럼 아무것도 그리지 않습니다. `@cudoment/cudoc/document`의 `isCommentExpression(node)`가 이를 가려내며, Word 작성기도 이 표현식을 버립니다.
 
 모듈 export는 실행하지 않으며 raw HTML과 콜백 결과는 정화 없이 전달합니다. 신뢰하는 문서에 사용하거나 소비자가 별도 정화 정책을 적용해야 합니다.
 

@@ -8,7 +8,7 @@
 
 `cudoc-remark`와 `cudoc-remark/prepare`의 기본 export인 `cudocPrepare`는 `CudocRemarkOptions`를 받는 unified 플러그인입니다. 소스: [prepare.ts](../../packages/cudoc-remark/src/prepare.ts), [options.ts](../../packages/cudoc-remark/src/options.ts).
 
-권장 옵션은 `DocumentOptions`의 `syntax`, `host`, `format`, `calloutTypes`, `components`, `headingIds`, `tableColumnWidths`, `ignoreDiagnostics`, `variables`, `linkReferences`에 `tableColumnLayout`, `toc`, `transforms`, `tabElements`를 더한 구성입니다. `tabElements`는 MDX 호스트에서 탭을 그릴 사이트 컴포넌트를 지정하며([표현](./document.ko.md#표현)) `resolveTabElements`로 검증합니다. 옵션을 생략하거나 `syntax: {}`를 전달하면 컴포넌트 없는 기본 설정을 사용합니다.
+권장 옵션은 `DocumentOptions`의 `syntax`, `host`, `format`, `calloutTypes`, `components`, `headingIds`, `tableColumnWidths`, `ignoreDiagnostics`, `variables`, `linkReferences`에 `tableColumnLayout`, `toc`, `transforms`, `tabElements`, `calloutElement`를 더한 구성입니다. `tabElements`는 MDX 호스트에서 탭을 그릴 사이트 컴포넌트를 지정하며 `resolveTabElements`로 검증합니다. `calloutElement`는 콜아웃을 그릴 컴포넌트를 지정하며, `docs` 호스트의 기본값은 `Infobox`이고 `resolveCalloutElement`로 검증합니다. → [표현](./document.ko.md#표현) 옵션을 생략하거나 `syntax: {}`를 전달하면 컴포넌트 없는 기본 설정을 사용합니다.
 
 `tableColumnWidths`는 `tableColumnLayout`과 같은 검증을 거쳐 그보다 먼저 실행됩니다. `ignoreDiagnostics`, `variables`, `linkReferences`는 `normalizeDocument`에 그대로 전달하며, 먼저 `resolveVariables`와 `resolveLinkReferences`로 검증합니다([문서 옵션](./document.ko.md#문서-옵션)).
 
@@ -18,7 +18,7 @@
 
 1. 옵션을 해석하고 알 수 없는 최상위 키를 거부합니다.
 2. `cudoc-remark/loader`가 덧붙인 `[cudoc-library]` 링크 참조 정의를 제거하므로, 이 정의는 렌더링된 페이지에도 내보낸 트리에도 남지 않습니다.
-3. 기본 설정에서는 소스와 함께 `normalizeDocument`를 호출하되 frontmatter는 쓴 그대로 두고, 진단은 VFile에 추가합니다. 이어서 설정한 호스트, 파일 형식, `tabElements`로 페이지를 [표현](./document.ko.md#표현)하고, 임베드 플러그인이 같은 파일에 끼워 넣는 내용에 쓰도록 그 대상을 `file.data.cudocPresentation`에 보관합니다. 이 단계는 파일 경로가 없거나 `format: "md"`를 명시해도 적용합니다.
+3. 기본 설정에서는 소스와 함께 `normalizeDocument`를 호출하되 frontmatter는 쓴 그대로 두고, 진단은 VFile에 추가합니다. 이어서 설정한 호스트, 파일 형식, `tabElements`, `calloutElement`로 페이지를 [표현](./document.ko.md#표현)하고, 임베드 플러그인이 같은 파일에 끼워 넣는 내용에 쓰도록 그 대상을 `file.data.cudocPresentation`에 보관합니다. 이 단계는 파일 경로가 없거나 `format: "md"`를 명시해도 적용합니다.
 4. 정규화 후 순회에서 사용자 `transforms.pre`/`post`를 실행합니다. 여기서 pre/post는 순회 진입, 종료를 뜻하며 내장 정규화 전, 후가 아닙니다.
 5. 선택적 TOC를 수집하고 적용 형식이 `mdx`일 때만 ESM export를 추가합니다. 명시한 `format`은 파일 확장자보다 우선합니다.
 

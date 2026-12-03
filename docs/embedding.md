@@ -72,6 +72,20 @@ render: section
 
 `select` takes `anchors`, exact `titles` and `depth`, a number or an array from 1 to 6, and a section must pass every filter written. Prefer an anchor where a title may change, and do not select a parent and its child together unless the child's content is meant to repeat.
 
+### Choose sections inside a section
+
+A source with an anchor scopes `select` to that section. `anchors`, `titles` and `depth` then choose among the headings inside it, the anchored heading included, and nothing outside it is taken. This block copies every `#####` section under Limits:
+
+````md
+```cudoc-embed
+sources: [reference.md#limits]
+select:
+  depth: 5
+```
+````
+
+Without `anchors`, `titles` or `depth`, the anchored section itself is copied, and `includeChildren` shapes it. A selection that names the anchored heading takes that one section. A table embed builds its rows from the same headings, and `cudoc check` reads them the same way.
+
 ## Create a heading summary table
 
 A table embed makes one row per selected heading; this one lists the `##` sections of two documents:
