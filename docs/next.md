@@ -236,15 +236,15 @@ The first eight rows are the syntax extensions from steps 1–4 and the last fiv
 
 **Starting from `create-next-app`.** The starter's defaults, TypeScript and Tailwind CSS 4 in `src/`, change seven things in the steps above. The [Next.js demo](../demos/next/next.config.ts) is that starter set up this way.
 
-| Where                    | Change                                                                                                                                                                |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `next.config.ts`         | Holds the configuration of steps 2, 5 and 7, in TypeScript                                                                                                            |
-| `src/mdx-components.tsx` | Next.js reads the file from `src/` in a project that has one                                                                                                          |
-| `src/app/layout.tsx`     | Holds the stylesheet import from step 4                                                                                                                               |
-| `turbopack.rules`        | Add the `*.{md,mdx}` rule beside the starter's `*.css` rule, which runs Tailwind; replacing the object drops Tailwind from every page                                 |
-| Markdown styles          | Tailwind's base styles reset every element, so a page of Markdown shows plain text; wrap it in `@tailwindcss/typography`'s `prose`, as the Next.js MDX guide suggests |
-| `next build --webpack`   | The starter connects Tailwind for Turbopack only; under webpack add `@tailwindcss/webpack` to Next.js's CSS rules, as the demo's `webpack` function does              |
-| `cacheComponents`        | A static export (`output: "export"`) cannot hold Cache Components, so turn them off and `partialPrefetching` with them                                                |
+| Where                    | Change                                                                                                                                                                                                                                                                     |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `next.config.ts`         | Holds the configuration of steps 2, 5 and 7, in TypeScript                                                                                                                                                                                                                 |
+| `src/mdx-components.tsx` | Next.js reads the file from `src/` in a project that has one                                                                                                                                                                                                               |
+| `src/app/layout.tsx`     | Holds the stylesheet import from step 4                                                                                                                                                                                                                                    |
+| `turbopack.rules`        | Add the `*.{md,mdx}` rule beside the starter's `*.css` rule, which runs Tailwind; replacing the object drops Tailwind from every page                                                                                                                                      |
+| Markdown styles          | Tailwind's base styles reset every element, so a page of Markdown shows plain text; wrap it in `@tailwindcss/typography`'s `prose`, as the Next.js MDX guide suggests. It pins `postcss-selector-parser` 6.0.10, which carries an advisory, so pin 6.1.6 under `overrides` |
+| `next build --webpack`   | The starter connects Tailwind for Turbopack only; under webpack add `@tailwindcss/webpack` to Next.js's CSS rules, as the demo's `webpack` function does                                                                                                                   |
+| `cacheComponents`        | A static export (`output: "export"`) cannot hold Cache Components, so turn them off and `partialPrefetching` with them                                                                                                                                                     |
 
 ## Next
 

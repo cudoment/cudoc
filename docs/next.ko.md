@@ -236,15 +236,15 @@ Next.js 빌드 결과와 수집 데이터는 변경되지 않습니다. → [내
 
 **`create-next-app`에서 시작하기.** 스타터의 기본값인 `src/` 아래 TypeScript와 Tailwind CSS 4에서는 위 단계에서 일곱 곳을 바꿉니다. [Next.js 데모](../demos/next/next.config.ts)가 이렇게 설정한 스타터입니다.
 
-| 위치                     | 바꿀 점                                                                                                                                                              |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `next.config.ts`         | 2, 5, 7단계의 설정을 TypeScript로 이 파일에 둡니다                                                                                                                   |
-| `src/mdx-components.tsx` | `src/`가 있는 프로젝트에서는 Next.js가 이 파일을 `src/`에서 읽습니다                                                                                                 |
-| `src/app/layout.tsx`     | 4단계의 스타일시트 가져오기를 이 파일에 둡니다                                                                                                                       |
-| `turbopack.rules`        | Tailwind를 실행하는 스타터의 `*.css` 규칙 옆에 `*.{md,mdx}` 규칙을 더합니다. 객체를 통째로 바꾸면 모든 페이지에서 Tailwind가 빠집니다                                |
-| Markdown 스타일          | Tailwind의 기본 스타일이 모든 요소를 초기화해 Markdown 페이지가 평범한 글자로 나옵니다. Next.js MDX 가이드의 권장대로 `@tailwindcss/typography`의 `prose`로 감쌉니다 |
-| `next build --webpack`   | 스타터는 Turbopack에만 Tailwind를 연결합니다. webpack에서는 데모의 `webpack` 함수처럼 Next.js의 CSS 규칙에 `@tailwindcss/webpack`을 더합니다                         |
-| `cacheComponents`        | 정적 내보내기(`output: "export"`)는 Cache Components를 담을 수 없으므로, 이를 끄고 `partialPrefetching`도 함께 끕니다                                                |
+| 위치                     | 바꿀 점                                                                                                                                                                                                                                                                             |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `next.config.ts`         | 2, 5, 7단계의 설정을 TypeScript로 이 파일에 둡니다                                                                                                                                                                                                                                  |
+| `src/mdx-components.tsx` | `src/`가 있는 프로젝트에서는 Next.js가 이 파일을 `src/`에서 읽습니다                                                                                                                                                                                                                |
+| `src/app/layout.tsx`     | 4단계의 스타일시트 가져오기를 이 파일에 둡니다                                                                                                                                                                                                                                      |
+| `turbopack.rules`        | Tailwind를 실행하는 스타터의 `*.css` 규칙 옆에 `*.{md,mdx}` 규칙을 더합니다. 객체를 통째로 바꾸면 모든 페이지에서 Tailwind가 빠집니다                                                                                                                                               |
+| Markdown 스타일          | Tailwind의 기본 스타일이 모든 요소를 초기화해 Markdown 페이지가 평범한 글자로 나옵니다. Next.js MDX 가이드의 권장대로 `@tailwindcss/typography`의 `prose`로 감쌉니다. 이 플러그인은 보안 권고가 있는 `postcss-selector-parser` 6.0.10을 고정하므로 `overrides`로 6.1.6을 고정합니다 |
+| `next build --webpack`   | 스타터는 Turbopack에만 Tailwind를 연결합니다. webpack에서는 데모의 `webpack` 함수처럼 Next.js의 CSS 규칙에 `@tailwindcss/webpack`을 더합니다                                                                                                                                        |
+| `cacheComponents`        | 정적 내보내기(`output: "export"`)는 Cache Components를 담을 수 없으므로, 이를 끄고 `partialPrefetching`도 함께 끕니다                                                                                                                                                               |
 
 ## 다음으로
 
