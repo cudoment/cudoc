@@ -1517,6 +1517,53 @@ describe("a block's record against the check's own reading", () => {
       issue.reference,
     ])
 
+  it("judges a block preparation resolved by its record, not by tracing a cycle", async () => {
+    // The host reads the replaced nested fence's `page.mdx` as `secret.mdx`,
+    // which the check's own reading would follow back to the page.
+    const files = {
+      "secret.mdx": "# Secret (#secret)\n\nSECRET_BODY\n",
+      "open.mdx": "# Open (#open)\n\nOPEN_BODY\n",
+      "mid.mdx": "# Mid (#mid)\n\n" + fence("sources: [open.mdx]"),
+      "page.mdx":
+        "# Page (#page)\n\n" +
+        fence(
+          'sources: [mid.mdx]\nreplace:\n  - find: "open.mdx"\n    replace: "page.mdx"',
+        ),
+    }
+    const { docs, outDir } = workspace(files)
+    const library = await buildDocumentsAsync({
+      sourceRoot: docs,
+      outDir,
+      host: "docusaurus",
+      compilerId: "renaming-host",
+      private: ["secret.mdx"],
+      compiler: async (source, { options }) =>
+        compileDocument(
+          source.replace("sources: [page.mdx]", "sources: [secret.mdx]"),
+          options,
+        ),
+    })
+    const prepared = await prepareEmbeds(library, outDir)
+    expect(
+      checkReferences(
+        library,
+        {
+          severity: { "private-embed-source": "error" },
+          embedSources: [{ sources: ["secret.mdx"] }],
+        },
+        prepared,
+      ).issues.map((issue) => [
+        issue.documentId,
+        issue.code,
+        issue.reference,
+        issue.message.includes("cannot be judged"),
+      ]),
+    ).toEqual([
+      ["page", "private-embed-source", "secret.mdx", false],
+      ["page", "excluded-embed-source", "secret.mdx", false],
+    ])
+  })
+
   describe("a component a nested copy brings", () => {
     const leaf = (imports: boolean) =>
       (imports ? 'import Chart from "./chart.jsx"\n\n' : "") +
@@ -1595,6 +1642,51 @@ describe("a block's record against the check's own reading", () => {
         {},
       ),
     ).toEqual([])
+  })
+
+  it("does not let an error lowered to a warning pass a policy it left unjudged", () => {
+    const files = {
+      "widget.mdx": "# W (#w)\n\n<Chart />\n",
+      "page.md":
+        "# Page (#page)\n\n" + fence("sources: [absent.mdx, widget.mdx]"),
+    }
+    const issues = checkReferences(build(files), {
+      embedComponents: [],
+      severity: { "missing-embed-source": "warning" },
+    }).issues
+    expect(
+      issues.map((issue) => [
+        issue.code,
+        issue.severity,
+        issue.message.includes("cannot be judged"),
+      ]),
+    ).toEqual([
+      ["missing-embed-source", "warning", false],
+      ["disallowed-embed-component", "error", true],
+    ])
+  })
+
+  it("leaves a policy unjudged by an error that does not say why resolution stopped", () => {
+    const files = {
+      "x.md": "# X (#x)\n\nWords.\n",
+      "mid.md": "# Mid (#mid)\n\n" + fence("sources: [gone.md]"),
+      "page.md": "# Page (#page)\n\n" + fence("sources: [x.md, mid.md]"),
+    }
+    const issues = checkReferences(build(files), {
+      embedSources: [{ sources: ["x.md"] }],
+    }).issues
+    expect(
+      issues.map((issue) => [
+        issue.documentId,
+        issue.code,
+        issue.reference,
+        issue.message.includes("cannot be judged"),
+      ]),
+    ).toEqual([
+      ["mid", "missing-embed-source", "gone.md", false],
+      ["page", "excluded-embed-source", "x.md", false],
+      ["page", "excluded-embed-source", "embed block 1", true],
+    ])
   })
 })
 

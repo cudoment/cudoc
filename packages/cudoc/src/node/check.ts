@@ -1618,13 +1618,6 @@ export function checkReferences(
   }
 
   /**
-   * What a block took, as preparation records it with the library's own
-   * compiler: read from `prepared`, or, without it, recorded here by
-   * resolving the block exactly as `prepareEmbeds` would, which only a
-   * library without an asynchronous compiler allows. `undefined` with the
-   * reason when there is no record.
-   */
-  /**
    * A library loaded without any compiler, as `cudoc check` loads one
    * with no `embeds.json` beside it, was never prepared for a host build,
    * so the standalone compiler reads what `replace` rewrites.
@@ -1637,6 +1630,13 @@ export function checkReferences(
           compiler: (source, context) =>
             compileDocument(source, context.options),
         }
+  /**
+   * What a block took, as preparation records it with the library's own
+   * compiler: read from `prepared`, or, without it, recorded here by
+   * resolving the block exactly as `prepareEmbeds` would, which only a
+   * library without an asynchronous compiler allows. `undefined` with the
+   * reason when there is no record.
+   */
   const recordOf = (
     doc: StoredDocument,
     value: string,
@@ -2470,7 +2470,13 @@ export function checkReferences(
       // What this fence has reported so far, to tell whether a block that
       // does not resolve was already reported for that.
       const reportedBefore = issues.length
-      const cycle = embedCycle(spec, doc.id, [])
+      // A block the library's own compiler resolved is judged by what it
+      // took, and the check's own reading of its sources, which can differ
+      // from the host's, traces cycles only for a block it has no such
+      // record of.
+      const recorded = recordOf(doc, node.value ?? "", blockNumber)
+      const resolvedBlock = recorded.record !== undefined && !recorded.failed
+      const cycle = resolvedBlock ? undefined : embedCycle(spec, doc.id, [])
       if (cycle)
         report(doc, {
           code: "cyclic-embed",
@@ -2491,7 +2497,7 @@ export function checkReferences(
       // A block in a cycle is left to `cyclic-embed`, reported above.
       const { record, missing, failed } = cycle
         ? { record: undefined, missing: "it never finishes", failed: true }
-        : recordOf(doc, node.value ?? "", blockNumber)
+        : recorded
       const takes = record?.takes ?? []
       const nestedTakes = takes.filter((take) => take.fence > 0)
       // What this copy puts on the page that the page already holds, its
@@ -2699,7 +2705,9 @@ export function checkReferences(
       if (record)
         judgeRecord(doc, record, blockNumber, fencePosition, nestedTakes)
       // A block with no record, or one whose resolution stopped partway for
-      // a reason no error above names, passes no policy the options set.
+      // a reason no error above names, passes no policy the options set. An
+      // error that says why it stopped fails the check by itself, unless the
+      // project lowered it to a warning.
       if (
         missing &&
         !(
@@ -2708,7 +2716,9 @@ export function checkReferences(
             .slice(reportedBefore)
             .some(
               (issue) =>
-                issue.documentId === doc.id && issue.severity === "error",
+                issue.documentId === doc.id &&
+                STOPPING_CODES.has(issue.code) &&
+                (severities.get(issue.code) ?? issue.severity) === "error",
             )
         )
       )
@@ -2821,6 +2831,19 @@ const privateSource = (
   `this embed ${verb} ${target.id}, which is private, into ${doc.id}, which is not, so the published page shows content its source keeps out of exports and datasets. Embed from a public document, or make ${doc.id} private too.`
 
 const KNOWN_CODES: ReadonlySet<string> = new Set(REFERENCE_ISSUE_CODES)
+
+/**
+ * The codes that say why an embed stops resolving, as the resolver throws for
+ * the same reasons. One of them at error on a block's page stands in for the
+ * policies the block's record could not answer.
+ */
+const STOPPING_CODES: ReadonlySet<ReferenceIssueCode> = new Set([
+  "missing-embed-source",
+  "missing-embed-anchor",
+  "unreplaceable-embed-section",
+  "invalid-embed-spec",
+  "cyclic-embed",
+])
 
 /** `severity`, checked: known codes, each `error` or `warning`. */
 const resolveSeverities = (

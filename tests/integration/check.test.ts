@@ -75,6 +75,16 @@ type Case = {
   also?: (result: CheckResult) => void
 }
 
+/**
+ * Whether the options set an embed policy, which the check judges from what
+ * preparation took, so a case with one cannot pass without its preparation.
+ */
+const setsPolicy = (options: CheckOptions | undefined) =>
+  options !== undefined &&
+  (["embedSources", "embedTabs", "embedComponents", "severity"] as const).some(
+    (key) => options[key] !== undefined,
+  )
+
 /** Two languages told apart by a file suffix, as `guide.ko.md`. */
 const TRANSLATIONS: CheckOptions["translations"] = [
   { code: "en" },
@@ -397,7 +407,8 @@ for (const host of HOST_CASES) {
   suite(`${host.name}: reference checking`, () => {
     let workspace: string
     type Attempt =
-      { result: CheckResult; library: Library } | { rejected: string }
+      | { result: CheckResult; library: Library; unprepared?: string }
+      | { rejected: string }
     const results = new Map<ReferenceIssueCode, Attempt>()
     const placed = new Map<string, Attempt>()
     let clean: CheckResult
@@ -441,10 +452,16 @@ for (const host of HOST_CASES) {
       // The embed policies read what preparation took with the host's own
       // compiler. A case whose embed cannot resolve has no preparation, as
       // collection would publish none; the check reports that embed itself.
+      // A case that sets a policy needs the preparation to judge it, so its
+      // failure is kept for the case to fail on.
+      let unprepared: string | undefined
       const prepared = await prepareEmbeds(
         library,
         path.join(workspace, id, "library"),
-      ).catch(() => undefined)
+      ).catch((error: Error) => {
+        if (setsPolicy(setup.options)) unprepared = error.message
+        return undefined
+      })
       // Patterns for unreferenced files are read from the working directory.
       const cwd = process.cwd()
       process.chdir(path.join(workspace, id))
@@ -452,6 +469,7 @@ for (const host of HOST_CASES) {
         return {
           result: checkReferences(library, setup.options, prepared),
           library,
+          ...(unprepared === undefined ? {} : { unprepared }),
         }
       } finally {
         process.chdir(cwd)
@@ -632,10 +650,14 @@ for (const host of HOST_CASES) {
           expect(attempted.rejected).toBeTruthy()
           return
         }
+        // A policy judged without the preparation it reads is no verdict.
+        expect(attempted.unprepared).toBeUndefined()
         const result = attempted.result
         const matching = result.issues.filter(
           (issue) => issue.code === entry.code,
         )
+        for (const issue of matching)
+          expect(issue.message).not.toContain("cannot be judged")
 
         expect(
           matching,
