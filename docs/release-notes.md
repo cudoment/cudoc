@@ -4,6 +4,12 @@
 
 This page lists each version's changes, newest first. All eight packages share one version; [Supported versions](./README.md#supported-versions) says what each kind of release may change.
 
+## 1.2.0
+
+The export takes an existing Markdown folder as it is: a link or an image whose target is missing no longer stops the build.
+
+- A link or an image whose local target is not found keeps its text, or its alternative text, in every format and is reported as `missing-target`, where it used to stop the build. `missingTargets: "error"` (CLI `--missing-targets error`) keeps the old behavior. → [Export links and assets](./api-reference/adapters.md#export-links-and-assets)
+
 ## 1.1.0
 
 The export turns grey, the HTML export takes scripts of your own and lays a site out for a phone, and a tree embed is easier to tap on a host site.

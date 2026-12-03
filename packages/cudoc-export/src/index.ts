@@ -134,6 +134,12 @@ export type SiteOptions = DocumentOptions & {
   documents?: string[]
   /** Fails a standalone page that needs anything outside itself. */
   strict?: boolean
+  /**
+   * A link or an image whose local target is not found: `"warn"` (the
+   * default) keeps a link's text and an image's alternative text and reports
+   * a `missing-target` diagnostic; `"error"` stops the build.
+   */
+  missingTargets?: "warn" | "error"
   standalone?: StandaloneOptions
   /** The document the site opens on, by file name, such as `README.md`. */
   home?: string
@@ -223,7 +229,15 @@ export type SiteDependency = {
   url: string
 }
 
-export type SiteDiagnostic = NavigationDiagnostic
+/** A link or an image whose local target is not found, under `missingTargets: "warn"`. */
+export type MissingTargetDiagnostic = {
+  code: "missing-target"
+  message: string
+  document: string
+  url: string
+}
+
+export type SiteDiagnostic = NavigationDiagnostic | MissingTargetDiagnostic
 
 export type SiteResult = {
   outDir: string

@@ -1,5 +1,5 @@
 import path from "node:path"
-import type { Root, RootContent } from "hast"
+import type { Element, Root, RootContent } from "hast"
 import type { Library, StoredDocument } from "@cudoment/cudoc/node/library"
 
 export type SiteLinkMode = "relative" | "host" | "none"
@@ -142,11 +142,32 @@ export function createTargets(library: Library, base?: URL) {
 export type RewrittenLink =
   string | { href: string; attributes: Record<string, string> }
 
-/** Apply to the complete page, including generated navigation and raw HTML. */
+/** A link turned into its text: what hyperlink removal and a missing target leave. */
+const unlink = (node: Element): void => {
+  if (node.tagName === "a") node.tagName = "span"
+  for (const key of [
+    "href",
+    "xLinkHref",
+    "target",
+    "rel",
+    "download",
+    "ping",
+    "hrefLang",
+    "referrerPolicy",
+    "tabIndex",
+  ])
+    delete node.properties[key]
+  if (node.properties.role === "link") delete node.properties.role
+}
+
+/**
+ * Apply to the complete page, including generated navigation and raw HTML.
+ * A rewrite that gives null keeps the link's text alone.
+ */
 export function rewritePageLinks(
   tree: Root,
   mode: SiteLinkMode,
-  rewrite: (url: string) => RewrittenLink,
+  rewrite: (url: string) => RewrittenLink | null,
 ): void {
   const walk = (node: Root | RootContent) => {
     // A link the page shell resolved through the policy already, marked so
@@ -160,25 +181,16 @@ export function rewritePageLinks(
       if (final && mode !== "none") {
         // Kept as the shell wrote it.
       } else if (mode === "none") {
-        if (node.tagName === "a") node.tagName = "span"
-        for (const key of [
-          "href",
-          "xLinkHref",
-          "target",
-          "rel",
-          "download",
-          "ping",
-          "hrefLang",
-          "referrerPolicy",
-          "tabIndex",
-        ])
-          delete node.properties[key]
-        if (node.properties.role === "link") delete node.properties.role
+        unlink(node)
       } else {
         for (const key of ["href", "xLinkHref"]) {
           const url = node.properties[key]
           if (typeof url !== "string" || externalUrl(url)) continue
           const rewritten = rewrite(url)
+          if (rewritten === null) {
+            unlink(node)
+            break
+          }
           if (typeof rewritten === "string") node.properties[key] = rewritten
           else {
             node.properties[key] = rewritten.href

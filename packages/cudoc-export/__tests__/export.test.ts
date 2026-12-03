@@ -737,7 +737,7 @@ describe("a local target outside every root", () => {
       .querySelectorAll("a")
       .map((a) => a.getAttribute("href") ?? "")
 
-  it("stops the build as a resource under every policy", () => {
+  it("stops the build as a resource under every policy, with missingTargets error", () => {
     // A resource stays local under every policy, and nothing is copied from
     // outside the roots, even a file that is there.
     for (const links of ["relative", "host", "none"] as const) {
@@ -753,6 +753,7 @@ describe("a local target outside every root", () => {
           buildSite({
             ...site,
             links,
+            missingTargets: "error",
             ...(links === "host" ? { hostUrl: HOST } : {}),
           }),
         links,
@@ -775,9 +776,13 @@ describe("a local target outside every root", () => {
       PNG,
     )
     // Private, so the only copy that loads the image is the embedded one.
-    expect(() => buildSite({ ...site, private: ["internal/**"] })).toThrow(
-      "missing local target ../outside.png in guide",
-    )
+    expect(() =>
+      buildSite({
+        ...site,
+        private: ["internal/**"],
+        missingTargets: "error",
+      }),
+    ).toThrow("missing local target ../outside.png in guide")
   })
 
   it("stops it as a link only where the link would be copied", async () => {
@@ -792,6 +797,7 @@ describe("a local target outside every root", () => {
       const result = await buildExport({
         ...site,
         links,
+        missingTargets: "error",
         ...(links === "host" ? { hostUrl: HOST } : {}),
         formats: ["html", "docx"],
         granularity: "both",
@@ -825,6 +831,55 @@ describe("a local target outside every root", () => {
       ).toEqual([])
     expect(read(removed.outDir, "guide.html")).toContain("outside")
     expect(fs.existsSync(path.join(removed.outDir, "outside.md"))).toBe(false)
+  })
+
+  it("keeps a link's text and an image's alternative text by default, and reports each once", async () => {
+    const site = workspace({
+      "guide.md":
+        "# Guide\n\n[Outside page](../outside.md) and [again](../outside.md).\n\n![Request flow](missing.png)\n\n[Glossary](g)\n",
+    })
+    const result = await buildExport({
+      ...site,
+      formats: ["html", "docx"],
+      granularity: "both",
+    })
+    for (const file of ["guide.html", "guide.print.html", VOLUME_FILE]) {
+      const page = parse(read(site.outDir, file))
+      expect(
+        hrefs(site.outDir, file).filter(
+          (href) => href.includes("outside") || href === "g",
+        ),
+        file,
+      ).toEqual([])
+      expect(page.querySelector("main img"), file).toBeNull()
+      expect(page.querySelector("main")!.text, file).toContain("Outside page")
+      expect(page.querySelector("main")!.text, file).toContain("Request flow")
+      expect(page.querySelector("main")!.text, file).toContain("Glossary")
+    }
+    for (const file of ["guide.docx", "volume.docx"]) {
+      const zip = await JSZip.loadAsync(
+        fs.readFileSync(path.join(site.outDir, file)),
+      )
+      const xml = (await zip.file("word/document.xml")?.async("string")) ?? ""
+      expect(xml, file).toContain("Outside page")
+      expect(
+        (await zip.file("word/_rels/document.xml.rels")?.async("string")) ?? "",
+        file,
+      ).not.toContain("outside.md")
+    }
+    expect(
+      result.diagnostics
+        .filter((d) => d.code === "missing-target")
+        .map((d) => `${d.document} ${"url" in d ? d.url : ""}`)
+        .sort(),
+    ).toEqual(["guide ../outside.md", "guide g", "guide missing.png"])
+  })
+
+  it("accepts only warn or error for missingTargets", () => {
+    const site = workspace({ "guide.md": "# Guide\n" })
+    expect(() =>
+      buildSite({ ...site, missingTargets: "ignore" as "warn" }),
+    ).toThrow('missingTargets must be "warn" or "error"')
   })
 })
 

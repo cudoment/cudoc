@@ -18,6 +18,7 @@ const USAGE = `Usage: cudoc-export <build|annotations|install-browser>
 
 cudoc-export build [sourceRoot] [--out-dir site] [--config config.mjs|.json|.yml]
   [--mode site|standalone|annotate] [--document id]... [--strict]
+  [--missing-targets warn|error]
   [--format html|pdf|docx] [--granularity documents|volume|both]
   [--library directory] [--links relative|host|none]
   [--host-url https://example.com/] [--site-url https://example.com/]
@@ -44,6 +45,7 @@ const VALUE_FLAGS = [
   "--paper",
   "--mode",
   "--document",
+  "--missing-targets",
 ]
 const BOOLEAN_FLAGS = ["--landscape", "--theme-switch", "--strict"]
 
@@ -131,6 +133,13 @@ try {
         : {}),
       ...(documents.length ? { documents } : {}),
       ...(flags.has("--strict") ? { strict: true } : {}),
+      ...(options["--missing-targets"]
+        ? {
+            missingTargets: options[
+              "--missing-targets"
+            ] as SiteOptions["missingTargets"],
+          }
+        : {}),
       ...(flags.has("--theme-switch") ? { themeSwitch: true } : {}),
       ...(Object.keys(page).length ? { page } : {}),
     })

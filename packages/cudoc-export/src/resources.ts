@@ -60,7 +60,12 @@ export const fileIdentity = (file: string): string => {
   return ino === 0n ? `path:${fs.realpathSync.native(file)}` : `${dev}:${ino}`
 }
 
-export function createResources(roots: LocalTargetRoots, guard: ResourceGuard) {
+export function createResources(
+  roots: LocalTargetRoots,
+  guard: ResourceGuard,
+  /** Called instead of failing for a target that is not found; without it, a missing target stops the build. */
+  onMissing?: (url: string, doc: StoredDocument) => void,
+) {
   const recorded = new Map<
     string,
     { source: string; real: string; kinds: Set<ResourceKind> }
@@ -115,18 +120,23 @@ export function createResources(roots: LocalTargetRoots, guard: ResourceGuard) {
     record,
     /**
      * A document's local resource: its root-relative output path and what
-     * followed the path, or null for a URL that is external after all.
+     * followed the path, null for a URL that is external after all, or
+     * `"missing"` for a target that is not found when `onMissing` is given.
      */
     resolve(
       url: string,
       doc: StoredDocument,
       kind: ResourceKind,
-    ): Resource | null {
+    ): Resource | null | "missing" {
       const target = resolveLocalTarget(url, doc.sourcePath, roots)
       if (target.kind === "external") return null
       // A link reaching outside every root resolves to nothing, and the error
       // names the link and the document carrying it, which is what an author
       // needs to fix it.
+      if (target.kind === "missing" && onMissing) {
+        onMissing(url, doc)
+        return "missing"
+      }
       if (target.kind === "missing")
         throw new Error(
           `cudoc-export: missing local target ${url} in ${doc.id}; check the collection roots and assetDirs`,
