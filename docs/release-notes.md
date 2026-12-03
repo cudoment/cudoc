@@ -9,6 +9,7 @@ This page lists each version's changes, newest first. All nine packages share on
 Starlight joins the hosts, and the export takes an existing Markdown folder as it is: a link or an image whose target is missing no longer stops the build.
 
 - `cudoc-starlight`, a new package, sets up cudoc in a Starlight site on Astro 7 through Astro's `unified()` processor: the syntax extensions, embedding, reference checking and export, with Starlight's asides and code frames kept. A recollection re-renders every page, and the development server restarts. → [Starlight](./starlight.md)
+- `createStarlightCompiler` takes the `remarkPlugins`, `gfm` and `smartypants` the site gives `unified()`, so collection reads a page as the site does. The integration reads its paths from Astro's root, wherever Astro runs. → [Starlight adapter](./api-reference/adapters.md#starlight)
 - The host `starlight` reads Starlight's asides, code titles and tabs as cudoc's under host syntax. → [Starlight adapter](./api-reference/adapters.md#starlight)
 - On Starlight, a relative link to a collected `.md` or `.mdx` file opens that page, and a text directive nothing handles, such as the `:30` of `12:00:30`, stays text in the collected tree as it does on the site. → [Starlight](./starlight.md#starlight-specifics)
 - The Starlight demo is the official Starlight starter set up as its guide says, with the handbook and the feature tour; its old address leads to the tour. → [Host demos](./README.md#host-demos)

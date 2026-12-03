@@ -101,7 +101,7 @@ import config from "./cudoc.config.mjs"
 await collectDocuments(config)
 ```
 
-컴파일러는 `.md`와 `.mdx`를 Astro의 `unified()` 렌더러로 렌더링합니다. 그래서 수집과 사이트는 구조상 모든 Markdown 옵션이 일치합니다.
+컴파일러는 `.md`와 `.mdx`를 Astro의 `unified()` 렌더러로 렌더링합니다. 사이트가 자신의 `unified()`에 `remarkPlugins`, `gfm`, `smartypants`를 주면 `createStarlightCompiler`에도 같은 값을 줘야 합니다. 셋 모두 수집이 보관하는 내용을 바꾸기 때문입니다. → [Starlight 어댑터](./api-reference/adapters.ko.md#starlight)
 
 ## 6단계 — 빌드 전마다 수집 실행
 

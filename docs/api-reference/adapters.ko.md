@@ -177,17 +177,17 @@ Docusaurus 예제는 버전별 내부 MDX 프로세서 진입점을 사용합니
 
 `cudoc-starlight`는 Astro의 `unified()` Markdown 처리기로 Starlight 사이트에 cudoc을 설치하고, 수집할 페이지를 그 처리기와 같은 방식으로 컴파일합니다. 소스: [index.ts](../../packages/cudoc-starlight/src/index.ts).
 
-| 내보내기                                   | 설명                                                                                                                                                |
-| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 기본 `cudocStarlight(options?)`            | Astro 통합입니다. `options`는 `HostPluginOptions`에 `sourceRoot`(기본값 `src/content/docs`)와 `outDir`(기본값 `.cudoc/documents`)를 더한 것입니다   |
-| `cudocRemarkPlugins(options?)`             | 통합이 설치하는 remark 플러그인으로, 호스트 `starlight`로 `createHostPlugins`가 만듭니다                                                            |
-| `createStarlightCompiler(options?)`        | 수집용 `AsyncDocumentCompiler`입니다. `options`는 `HostPluginOptions`에 사이트가 `unified()`에 준 remark 플러그인인 `remarkPlugins`를 더한 것입니다 |
-| `promoteAnchorIds`, `HostPluginOptions` 등 | 다른 remark 어댑터처럼 `cudoc-remark`에서 다시 내보냅니다                                                                                           |
+| 내보내기                                   | 설명                                                                                                                                                                                     |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 기본 `cudocStarlight(options?)`            | Astro 통합입니다. `options`는 `HostPluginOptions`에 `sourceRoot`(기본값 `src/content/docs`)와 `outDir`(기본값 `.cudoc/documents`)를 더한 것입니다                                        |
+| `cudocRemarkPlugins(options?)`             | 통합이 설치하는 remark 플러그인으로, 호스트 `starlight`로 `createHostPlugins`가 만듭니다                                                                                                 |
+| `createStarlightCompiler(options?)`        | 수집용 `AsyncDocumentCompiler`입니다. `options`(`CudocStarlightCompilerOptions`)는 `HostPluginOptions`에 사이트가 `unified()`에 준 `remarkPlugins`, `gfm`, `smartypants`를 더한 것입니다 |
+| `promoteAnchorIds`, `HostPluginOptions` 등 | 다른 remark 어댑터처럼 `cudoc-remark`에서 다시 내보냅니다                                                                                                                                |
 
 통합은 `astro:config:setup`에서 `markdown.processor`가 `@astrojs/markdown-remark`의 `unified()`이기를 요구합니다. Astro 7의 기본값인 `satteri()`를 포함해 다른 처리기는 그 이름을 알리는 오류입니다. 통합은 처리기의 `remarkPlugins` 맨 앞에 네 항목을 넣으므로, 통합을 어떤 순서로 나열해도 Starlight의 asides보다 먼저 실행됩니다:
 
 1. `headingIds: "generate"`로 정규화하는 `cudocRemarkPlugins(options)`입니다. Astro는 rehype 단계에서 제목에 id를 붙이고 페이지가 지정한 id를 기록하지 않습니다. 그래서 cudoc이 GitHub의 slugger로 모든 id를 먼저 정하고 명시적 id와 같은 이름이 될 제목에는 번호를 붙이며, Astro는 그 id를 유지합니다.
-2. `sourceRoot`, `outDir`, `sourceFromFile: true`를 받은 임베드 플러그인입니다. Astro가 머리말을 뺀 페이지를 처리기에 넘기기 때문입니다.
+2. `sourceRoot`, `outDir`, `sourceFromFile: true`를 받은 임베드 플러그인입니다. Astro가 머리말을 뺀 페이지를 처리기에 넘기기 때문입니다. 두 경로는 링크 플러그인처럼 Astro의 `config.root`를 기준으로 해석하므로, Astro를 다른 디렉터리에서 실행해도 라이브러리를 찾습니다.
 3. 수집한 `.md`나 `.mdx` 파일을 가리키는 상대 링크와 정의를 `<outDir>/pages.json`에 있는 그 문서의 경로로 바꾸고 쿼리와 프래그먼트는 남기는 플러그인으로, Astro는 이런 링크를 그대로 둡니다. 파일이 바뀌면 다시 읽고 파일이 없으면 아무것도 바꾸지 않으므로 문법만 쓰는 사이트는 수집이 필요 없습니다. 그림은 상대 경로 그림을 직접 제공하는 Astro에 맡깁니다.
 4. 아무 일도 하지 않는 플러그인으로, 옵션에 `embeds.json`과 `manifest.json`의 SHA-256을 담습니다. Astro는 설정이 지난 빌드와 다르면 콘텐츠 저장소를 비우므로, 다시 수집하면 모든 페이지를 다시 렌더링합니다.
 
@@ -196,6 +196,8 @@ Docusaurus 예제는 버전별 내부 MDX 프로세서 진입점을 사용합니
 호스트 `starlight`는 호스트 문법에서 `title="…"`을 코드 제목으로, Starlight의 `<Tabs syncKey>`와 `<TabItem label>`을 탭으로 읽습니다. 호스트 콜아웃 문법에서는 `:::note`, `:::tip`, `:::caution`, `:::danger`와 등록한 종류를 콜아웃으로 읽습니다. `.mdx` 페이지는 다른 MDX 호스트처럼 컴포넌트를 이어 붙일 수 있습니다.
 
 `createStarlightCompiler`는 피어 의존성인 사이트의 `@astrojs/markdown-remark`에서 `unified`와 `parseFrontmatter`를 가져옵니다. 페이지마다 `parseFrontmatter(source, { frontmatter: "empty-with-spaces" })`로 머리말을 공백으로 지우므로, 모든 오프셋이 그대로 파일 맨 위부터 셉니다. 이어서 Starlight asides의 지시문 문법을 더해 `unified({ remarkPlugins: [remarkDirective, ...cudoc, ...remarkPlugins, restore, capture.remark], rehypePlugins: [capture.rehype] })`를 만듭니다.
+
+`remarkPlugins`, `gfm`, `smartypants`는 수집이 보관하는 Markdown 트리를 바꾸므로, 사이트가 준 값 그대로 이 `unified()`에 넣습니다. `gfm: false`가 없으면 수집기는 `~~text~~`를 삭제선으로 읽고, `smartypants: false`가 없으면 따옴표를 둥글게 바꾸고 `--`를 대시로 바꿉니다. 사이트가 자신의 `unified()`에 이 중 하나를 주면 여기에도 같은 값을 줘야 합니다. `rehypePlugins`와 `remarkRehype`는 수집이 보관하지 않는 HTML만 바꿉니다.
 
 `restore`는 처리한 플러그인이 없는 텍스트 디렉티브와 리프 디렉티브를 원문 글자로 되돌립니다. 사이트에서 Starlight가 하는 복원과 같으므로 `12:00:30`이 `:30` 디렉티브로 수집되지 않습니다. 독립 컴파일러도 호스트 `starlight`와 `docusaurus`에서 같게 처리합니다. 두 사이트 모두 이런 디렉티브를 글자로 되돌리기 때문입니다.
 

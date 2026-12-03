@@ -101,7 +101,7 @@ import config from "./cudoc.config.mjs"
 await collectDocuments(config)
 ```
 
-The compiler renders each page with Astro's own `unified()` renderers for `.md` and `.mdx`, so collection and the site agree on every Markdown option by construction.
+The compiler renders each page with Astro's own `unified()` renderers for `.md` and `.mdx`. A site that gives its `unified()` `remarkPlugins`, `gfm` or `smartypants` passes the same values to `createStarlightCompiler`, since each changes what collection keeps. → [Starlight adapter](./api-reference/adapters.md#starlight)
 
 ## Step 6 — Collect before every build
 

@@ -44,6 +44,19 @@ export type CudocStarlightIntegrationOptions = CudocStarlightOptions & {
   outDir?: string
 }
 
+/**
+ * The collector's options: cudoc's, and the options of the site's `unified()`
+ * that change the Markdown tree, which the site passes to both.
+ */
+export type CudocStarlightCompilerOptions = CudocStarlightOptions & {
+  /** The remark plugins the site gives `unified()`. */
+  remarkPlugins?: PluggableList
+  /** As the site gives `unified()`: GitHub-Flavored Markdown, on by default. */
+  gfm?: boolean
+  /** As the site gives `unified()`: SmartyPants typography, on by default. */
+  smartypants?: NonNullable<Parameters<typeof unified>[0]>["smartypants"]
+}
+
 /** The part of Astro's `unified()` processor the adapter reads and extends. */
 type UnifiedProcessor = {
   name: string
@@ -197,15 +210,18 @@ export default function cudocStarlight(
         )
         for (const file of files) addWatchFile(file)
         // In front of Starlight's asides and of every later integration's
-        // plugins, whichever order the integrations are listed in.
+        // plugins, whichever order the integrations are listed in. Paths
+        // are read from the site's root, which need not be the directory
+        // Astro runs in.
         const root = fileURLToPath(config.root)
+        const collected = path.resolve(root, sourceRoot)
         processor.options.remarkPlugins.unshift(
           ...plugins,
-          [embed, { sourceRoot, outDir, sourceFromFile: true }],
           [
-            documentLinks,
-            { sourceRoot: path.resolve(root, sourceRoot), outDir: library },
+            embed,
+            { sourceRoot: collected, outDir: library, sourceFromFile: true },
           ],
+          [documentLinks, { sourceRoot: collected, outDir: library }],
           [libraryVersion, { library: libraryStamp(files) }],
         )
       },
@@ -265,15 +281,23 @@ const restoreDirectives: Plugin<[{ source: string }]> =
  *
  * Astro hands its renderer the page with the front matter taken out, and the
  * collector blanks it to spaces instead, so every offset still counts from the
- * top of the file. `remarkPlugins` are the site's own, if it gives
- * `unified()` any; Starlight's asides need only the directive syntax here.
- * A text or leaf directive nothing handled goes back to its text last, as
- * Starlight restores it, so `12:00:30` is a time rather than a `:30`.
+ * top of the file. `remarkPlugins`, `gfm` and `smartypants` are the site's
+ * own, as it gives them to `unified()`, since each changes the Markdown tree
+ * collection keeps; Starlight's asides need only the directive syntax here.
+ * `rehypePlugins` and `remarkRehype` change only the HTML, which collection
+ * does not keep. A text or leaf directive nothing handled goes back to its
+ * text last, as Starlight restores it, so `12:00:30` is a time rather than a
+ * `:30`.
  */
 export function createStarlightCompiler(
-  options: CudocStarlightOptions & { remarkPlugins?: PluggableList } = {},
+  options: CudocStarlightCompilerOptions = {},
 ): AsyncDocumentCompiler {
-  const { remarkPlugins: sitePlugins = [], ...documentOptions } = options
+  const {
+    remarkPlugins: sitePlugins = [],
+    gfm,
+    smartypants,
+    ...documentOptions
+  } = options
   const plugins = cudocRemarkPlugins(documentOptions)
   return async (source, { filePath, options: config }) => {
     const capture = createCompilerCapture()
@@ -291,6 +315,8 @@ export function createStarlightCompiler(
         capture.remark,
       ] as Options["remarkPlugins"],
       rehypePlugins: [capture.rehype] as Options["rehypePlugins"],
+      ...(gfm === undefined ? {} : { gfm }),
+      ...(smartypants === undefined ? {} : { smartypants }),
     }) as unknown as UnifiedProcessor
     const shared = { syntaxHighlight: false }
     if (config.format === "mdx") {

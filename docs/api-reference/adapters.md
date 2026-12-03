@@ -177,17 +177,17 @@ The Docusaurus example uses an internal version-specific MDX processor entry poi
 
 `cudoc-starlight` installs cudoc in a Starlight site through Astro's `unified()` Markdown processor and compiles pages for collection the way that processor does. Source: [index.ts](../../packages/cudoc-starlight/src/index.ts).
 
-| Export                                           | What it is                                                                                                                                      |
-| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| default `cudocStarlight(options?)`               | An Astro integration. `options` is `HostPluginOptions` plus `sourceRoot` (default `src/content/docs`) and `outDir` (default `.cudoc/documents`) |
-| `cudocRemarkPlugins(options?)`                   | The remark plugins the integration installs, from `createHostPlugins` with the host `starlight`                                                 |
-| `createStarlightCompiler(options?)`              | An `AsyncDocumentCompiler` for collection. `options` is `HostPluginOptions` plus `remarkPlugins`, the site's own remark plugins in `unified()`  |
-| `promoteAnchorIds`, `HostPluginOptions` and more | Re-exported from `cudoc-remark`, as the other remark adapters do                                                                                |
+| Export                                           | What it is                                                                                                                                                                                 |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| default `cudocStarlight(options?)`               | An Astro integration. `options` is `HostPluginOptions` plus `sourceRoot` (default `src/content/docs`) and `outDir` (default `.cudoc/documents`)                                            |
+| `cudocRemarkPlugins(options?)`                   | The remark plugins the integration installs, from `createHostPlugins` with the host `starlight`                                                                                            |
+| `createStarlightCompiler(options?)`              | An `AsyncDocumentCompiler` for collection. `options` (`CudocStarlightCompilerOptions`) is `HostPluginOptions` plus the `remarkPlugins`, `gfm` and `smartypants` the site gives `unified()` |
+| `promoteAnchorIds`, `HostPluginOptions` and more | Re-exported from `cudoc-remark`, as the other remark adapters do                                                                                                                           |
 
 In `astro:config:setup` the integration requires `markdown.processor` to be `unified()` from `@astrojs/markdown-remark`; any other processor, Astro 7's default `satteri()` among them, is an error naming it. It puts four entries at the front of the processor's `remarkPlugins`, ahead of Starlight's asides whichever order the integrations are listed in:
 
 1. `cudocRemarkPlugins(options)`, the normalization with `headingIds: "generate"`. Astro slugs headings at rehype and does not record an id a page gave. cudoc therefore assigns every id first with GitHub's slugger, numbering a heading past an explicit id its text would slug to, and Astro keeps it.
-2. The embed plugin with `sourceRoot`, `outDir` and `sourceFromFile: true`, because Astro hands the processor the page without its front matter.
+2. The embed plugin with `sourceRoot`, `outDir` and `sourceFromFile: true`, because Astro hands the processor the page without its front matter. Both paths are resolved against Astro's `config.root`, as the link plugin's are, so a site Astro builds from another directory finds its library.
 3. A plugin that points a relative link or definition to a collected `.md` or `.mdx` file at that document's route in `<outDir>/pages.json`, keeping the query and fragment, where Astro leaves it as written. It rereads a changed file and changes nothing while the file is missing, so a syntax-only site needs no collection. Images stay Astro's, which serves a relative image itself.
 4. A plugin that does nothing, whose options carry the SHA-256 of `embeds.json` and `manifest.json`. Astro clears its content store when its configuration differs from the last build's, so a recollection re-renders every page.
 
@@ -196,6 +196,8 @@ The integration also passes both files to `addWatchFile`, so the development ser
 The host `starlight` reads `title="…"` as a code title and Starlight's `<Tabs syncKey>` with `<TabItem label>` as tabs under host syntax. Under host callout syntax it reads `:::note`, `:::tip`, `:::caution`, `:::danger` and registered types as callouts. Its `.mdx` pages may splice components, as on the other MDX hosts.
 
 `createStarlightCompiler` imports `unified` and `parseFrontmatter` from the site's installed `@astrojs/markdown-remark`, a peer dependency. For each page it blanks the front matter to spaces with `parseFrontmatter(source, { frontmatter: "empty-with-spaces" })`, so every offset still counts from the top of the file. It then builds `unified({ remarkPlugins: [remarkDirective, ...cudoc, ...remarkPlugins, restore, capture.remark], rehypePlugins: [capture.rehype] })`, with the directive syntax Starlight's asides are written in.
+
+`remarkPlugins`, `gfm` and `smartypants` go into that `unified()` as the site gives them, because each changes the Markdown tree collection keeps. Without `gfm: false` the collector reads `~~text~~` as a deletion, and without `smartypants: false` it curls quotes and turns `--` into a dash. A site that passes any of them to its own `unified()` passes the same value here. `rehypePlugins` and `remarkRehype` change only the HTML, which collection does not keep.
 
 `restore` turns each text or leaf directive that no plugin handled back into its source text, as Starlight's own restoration does on the site, so `12:00:30` is not collected as a `:30` directive. The standalone compiler does the same for the hosts `starlight` and `docusaurus`, whose sites both give such directives back as text.
 
