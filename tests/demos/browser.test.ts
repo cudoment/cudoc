@@ -332,6 +332,7 @@ suite("host demos in the browser", () => {
           // A control may cycle through the system setting first, as
           // Docusaurus's does: system, light, dark.
           const seen = [await page.getAttribute("html", attribute)]
+          expect(seen[0], "the page opens in the light theme").not.toBe(dark)
           for (let click = 0; click < 3 && seen.at(-1) !== dark; click++) {
             await page.click(host.themeToggle)
             await page.waitForTimeout(100)

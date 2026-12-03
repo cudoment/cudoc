@@ -50,6 +50,10 @@ function panels(nodes: HTMLElement[]) {
     )
   const markdown = at("Markdown")
   const result = at("Result")
+  // Without both labels the result would take in the Markdown panel, whose
+  // text holds everything the result is meant to show.
+  expect(markdown, "a Markdown label").toBeGreaterThanOrEqual(0)
+  expect(result, "a Result label after it").toBeGreaterThan(markdown + 1)
   return {
     source: nodes.slice(markdown + 1, result),
     result: nodes.slice(result + 1),

@@ -37,7 +37,7 @@ const read = (file) =>
  * their links, and `demos` the demos it may hold.
  *
  * @param {string} dir
- * @param {{ version?: string, commit?: string, base?: string, demos?: { name: string, dir: string, moved?: { from: string, to: string }[] }[] }} [options]
+ * @param {{ version?: string, commit?: string, base?: string, demos?: { name: string, dir: string, tour?: string, moved?: string[] }[] }} [options]
  */
 export function verifySite(
   dir,
@@ -98,7 +98,9 @@ export function verifySite(
         if (demo && value.startsWith(site)) {
           links += 1
           const [file, fragment] = value.slice(site.length).split("#")
-          resolve(page, value, file || ".", fragment, undefined)
+          const name = decodeURIComponent((file ?? "").split("?")[0])
+          // GitHub Pages serves the site's page.html for page, as a demo's.
+          resolve(page, value, name || ".", fragment, demo)
           continue
         }
         if (/^[a-z][\w+.-]*:/i.test(value)) continue
@@ -131,7 +133,7 @@ export function verifySite(
   // Every address an earlier site published for a demo moves the reader on
   // to the page that replaced it, by refresh and by a plain link.
   for (const demo of demos)
-    for (const { from, to } of demo.moved ?? []) {
+    for (const from of demo.moved ?? []) {
       const page = `demos/${demo.name}/${from}`
       const file = path.join(dir, page)
       if (!fs.existsSync(path.join(dir, `demos/${demo.name}`))) continue
@@ -139,7 +141,7 @@ export function verifySite(
         problems.push(`${page} is missing, so its old address is a 404`)
         continue
       }
-      const expected = `${base}demos/${demo.name}/${to}`
+      const expected = `${base}demos/${demo.name}/${demo.tour}`
       const html = read(file)
       const refresh = html
         .querySelector('meta[http-equiv="refresh"]')

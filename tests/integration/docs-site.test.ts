@@ -190,7 +190,8 @@ describe("the host demos", () => {
       name: "host",
       dir: "demos/host",
       page: "index.html",
-      moved: [{ from: "portable/index.html", to: "docs/tour/" }],
+      tour: "docs/tour/",
+      moved: ["portable/index.html"],
     },
     { name: "next", dir: "examples/next-mdx", page: "portable/index.html" },
   ]

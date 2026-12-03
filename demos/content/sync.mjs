@@ -43,17 +43,23 @@ export function handbookFiles() {
 /** The tour's file name in the content folder. */
 export const TOUR_FILE = "tour.md"
 
+/** The list of files a run wrote, kept in the content folder for the next. */
+const WRITTEN = ".demo-content.json"
+
 /**
  * Writes the handbook and the tour into `target`, replacing what an earlier
  * run wrote there, and returns the files written.
  */
 export function syncContent(target, { limits } = {}) {
   const files = handbookFiles()
-  // The top-level entries an earlier run wrote: the handbook's files and
-  // folders, and the tour.
-  const top = new Set([...files.map((file) => file.split("/")[0]), TOUR_FILE])
-  for (const entry of top)
-    fs.rmSync(path.join(target, entry), { recursive: true, force: true })
+  // What an earlier run wrote, listed in the folder, goes first, so a file
+  // the handbook no longer has is not left behind to be published.
+  const record = path.join(target, WRITTEN)
+  const earlier = fs.existsSync(record)
+    ? JSON.parse(fs.readFileSync(record, "utf8"))
+    : []
+  for (const file of [...earlier, ...files, TOUR_FILE])
+    fs.rmSync(path.join(target, file), { force: true })
   for (const file of files) {
     const to = path.join(target, file)
     fs.mkdirSync(path.dirname(to), { recursive: true })
@@ -61,7 +67,9 @@ export function syncContent(target, { limits } = {}) {
   }
   fs.mkdirSync(target, { recursive: true })
   fs.writeFileSync(path.join(target, TOUR_FILE), buildTour({ limits }))
-  return [...files, TOUR_FILE]
+  const written = [...files, TOUR_FILE]
+  fs.writeFileSync(record, `${JSON.stringify(written, null, 2)}\n`)
+  return written
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {

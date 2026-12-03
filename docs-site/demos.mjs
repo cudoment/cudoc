@@ -33,7 +33,7 @@ export const ROOT = path.resolve(import.meta.dirname, "..")
  * The demos: the folder each is published in, the directory it builds from,
  * the page a reader starts from, its feature tour, the build that writes it
  * into `out`, and the pages an earlier site published under its folder,
- * each with the address it now leads to.
+ * each of which now leads to the tour.
  */
 export const DEMOS = [
   {
@@ -42,7 +42,7 @@ export const DEMOS = [
     page: "index.html",
     tour: "docs/tour/",
     build: (out) => ["run", "build", "--", "--out-dir", out],
-    moved: [{ from: "docs/portable/index.html", to: "docs/tour/" }],
+    moved: ["docs/portable/index.html"],
   },
   // TODO(demos): each entry below is the host's test example, published as
   // it was before the host demos. Replace it with the host's demo under
@@ -188,14 +188,14 @@ export function buildDemos({ siteUrl, outDir, commit }) {
       fs.rmSync(path.join(out, page), { recursive: true, force: true })
     if (!fs.existsSync(path.join(out, demo.page)))
       throw new Error(`docs-site: the ${demo.name} demo has no ${demo.page}`)
-    for (const { from, to } of demo.moved ?? []) {
+    for (const from of demo.moved ?? []) {
       const file = path.join(out, from)
       if (fs.existsSync(file))
         throw new Error(
           `docs-site: the ${demo.name} demo writes ${from} itself, where the page that moves readers on belongs`,
         )
       fs.mkdirSync(path.dirname(file), { recursive: true })
-      fs.writeFileSync(file, movedPage(`${base}${to}`))
+      fs.writeFileSync(file, movedPage(`${base}${demo.tour}`))
     }
     console.log(`docs-site: built the ${demo.name} demo into ${out}`)
   }

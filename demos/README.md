@@ -62,7 +62,7 @@ A new demo follows the Docusaurus one, step by step:
 7. Ignore the build output, `.cudoc/` and the copied documents in the demo's `.gitignore`, and list the starter's own source files, its build output and the copies in the root `.prettierignore`.
 8. Write the demo's `README.md`: the starter, its release and license, and every file that differs from it.
 9. Wire it in:
-   - In `docs-site/demos.mjs`, replace the host's example entry with one for `demos/<host>`: `page` is the home page, `tour` the tour's address, and `moved` the example's old page with the tour as its target.
+   - In `docs-site/demos.mjs`, replace the host's example entry with one for `demos/<host>`: `page` is the home page, `tour` the tour's address from the demo's root, and `moved` the example's old page, which then leads to the tour.
    - Add the host's row to `HOSTS` in `tests/demos/hosts.ts` and to `DEMO_HOSTS` in `tests/integration/example-locks.test.ts`.
    - Run `npm run lock:examples`.
    - Point the host's demo links in `README.md`, `README.ko.md`, `docs/README.md`, `docs/README.ko.md`, both guides' "See it first" lines and the adapter's package README at `https://cudoment.github.io/cudoc/demos/<host>/`.
