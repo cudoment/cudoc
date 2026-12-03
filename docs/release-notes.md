@@ -11,6 +11,7 @@ Starlight joins the hosts, and the export takes an existing Markdown folder as i
 - `cudoc-starlight`, a new package, sets up cudoc in a Starlight site on Astro 7 through Astro's `unified()` processor: the syntax extensions, embedding, reference checking and export, with Starlight's asides and code frames kept. A recollection re-renders every page, and the development server restarts. → [Starlight](./starlight.md)
 - The host `starlight` reads Starlight's asides, code titles and tabs as cudoc's under host syntax. → [Starlight adapter](./api-reference/adapters.md#starlight)
 
+- The export quickstart starts from an empty directory or from the Markdown folder of MkDocs, Hugo or another tool, and ends with HTML, PDF and Word. Its commands are checked in a new project, PDF and Word included. → [Export quickstart](./export-quickstart.md)
 - A link or an image whose local target is not found keeps its text, or its alternative text, in every format and is reported as `missing-target`, where it used to stop the build. `missingTargets: "error"` (CLI `--missing-targets error`) keeps the old behavior. → [Export links and assets](./api-reference/adapters.md#export-links-and-assets)
 
 ## 1.1.0

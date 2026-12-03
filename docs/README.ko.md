@@ -10,15 +10,15 @@
 
 각 가이드는 설치, 설정, 수집 연결, 빌드 순으로 번호를 매긴 절차입니다. 모든 단계가 그대로 복사해 사용할 수 있는 명령이나 파일이므로, 직접 따라 하거나 코딩 에이전트에게 넘길 수 있습니다. 각 가이드는 그렇게 설정한 다음 무엇을 쓸 수 있는지 정리한 표와, 그 호스트에서 알아 둘 점으로 끝납니다.
 
-| 사용 중인 사이트       | 가이드                             |
-| ---------------------- | ---------------------------------- |
-| **Next.js**            | [Next.js →](./next.ko.md)          |
-| **Docusaurus**         | [Docusaurus →](./docusaurus.ko.md) |
-| **Nextra**             | [Nextra →](./nextra.ko.md)         |
-| **VitePress**          | [VitePress →](./vitepress.ko.md)   |
-| **Eleventy**           | [Eleventy →](./eleventy.ko.md)     |
-| **Starlight**          | [Starlight →](./starlight.ko.md)   |
-| **아직 생성기가 없음** | [HTML 내보내기 →](./export.ko.md)  |
+| 사용 중인 사이트       | 가이드                                           |
+| ---------------------- | ------------------------------------------------ |
+| **Next.js**            | [Next.js →](./next.ko.md)                        |
+| **Docusaurus**         | [Docusaurus →](./docusaurus.ko.md)               |
+| **Nextra**             | [Nextra →](./nextra.ko.md)                       |
+| **VitePress**          | [VitePress →](./vitepress.ko.md)                 |
+| **Eleventy**           | [Eleventy →](./eleventy.ko.md)                   |
+| **Starlight**          | [Starlight →](./starlight.ko.md)                 |
+| **아직 생성기가 없음** | [내보내기 시작하기 →](./export-quickstart.ko.md) |
 
 문법 확장만 쓰는 설정은 호스트 설정에서 끝납니다. 문서 임베드는 사이트를 빌드하기 전에 수집이 먼저 돌아야 하며, 각 가이드가 그 경계를 표시합니다.
 
@@ -33,6 +33,7 @@
 | Nextra 4.6.0      | [Portable documents](https://cudoment.github.io/cudoc/demos/nextra/portable)           | [Nextra](./nextra.ko.md)         | [`examples/nextra`](../examples/nextra/next.config.mjs)                  |
 | VitePress 1.6.4   | [Portable documents](https://cudoment.github.io/cudoc/demos/vitepress/portable.html)   | [VitePress](./vitepress.ko.md)   | [`examples/vitepress`](../examples/vitepress/docs/.vitepress/config.mjs) |
 | Eleventy 3.1.7    | [Portable documents](https://cudoment.github.io/cudoc/demos/eleventy/portable/)        | [Eleventy](./eleventy.ko.md)     | [`examples/eleventy`](../examples/eleventy/eleventy.config.mjs)          |
+| Starlight 0.43.2  | [Portable documents](https://cudoment.github.io/cudoc/demos/starlight/portable/)       | [Starlight](./starlight.ko.md)   | [`examples/starlight`](../examples/starlight/astro.config.mjs)           |
 
 데모는 각 예제를 그 예제의 잠금파일로 빌드한 것이므로 다음 표의 검증한 버전을 보여 주며, 데모의 탐색 영역에는 두 Markdown 파일과 가이드, 예제 코드로 가는 링크가 있습니다. 데모는 릴리스가 끝나면 이 문서 사이트와 함께 배포됩니다. 이 문서 사이트 자체는 호스트 데모가 아닙니다. 사이트 생성기 없이 `cudoc-export`가 README와 `docs/`로 만든 사이트이며, `cudoc-export`가 만드는 다른 결과물은 [내보내기](./export.ko.md#완성-예시)에서 볼 수 있습니다.
 
@@ -45,14 +46,14 @@
 
 cudoc에는 Node.js 22 이상이 필요하며 모든 패키지는 ESM입니다. 아래 표는 호스트마다 cudoc의 모든 변경을 검증하는 버전, 표시한 날짜에 새 프로젝트로 설치해 확인한 조합, cudoc이 지원하는 버전, 어댑터가 npm에 선언한 피어 범위를 보여 줍니다.
 
-| 호스트     | 검증한 버전                                                        | 새로 설치해 확인한 조합(2026-10-19)                                                                                                                                                                                            | 지원 범위                                                              | 선언한 피어 범위                                              |
-| ---------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- | ------------------------------------------------------------- |
-| Next.js    | Next.js 16.4.2, `@next/mdx` 16.4.2                                 | 같은 버전                                                                                                                                                                                                                      | Next.js 16.4 이상의 16.x                                               | 호스트 피어 없음: `cudoc-remark`는 remark 플러그인입니다      |
-| Docusaurus | Docusaurus 3.10.2                                                  | 같은 버전                                                                                                                                                                                                                      | 3.10 이상의 3.x                                                        | `@docusaurus/core` `^3.10.0`                                  |
-| Nextra     | Nextra 4.6.0, Next.js 15.5.28                                      | 실패: zod 4.6.7과 함께 쓴 Next.js 16.4.2의 Nextra 4.6.1(아래의 Nextra 결함). zod를 4.3.6으로 고정하거나, Nextra를 4.6.0으로 고정하거나, Next.js 15.5.28에서 zod를 4.3.6으로 고정하면 빌드됩니다. 16에서는 `--webpack`을 씁니다 | Nextra 4.6.0과 zod 4.4 미만의 4.6.1, webpack을 쓰는 Next.js 15 또는 16 | 호스트 피어 없음: `cudoc-nextra`는 remark 플러그인 모음입니다 |
-| VitePress  | VitePress 1.6.4                                                    | 같은 버전                                                                                                                                                                                                                      | 1.6.4 이상의 1.x                                                       | `vitepress` `^1.6.4`, `markdown-it` `^14.1.0`                 |
-| Eleventy   | Eleventy 3.1.7                                                     | 같은 버전, `markdown-it-attrs` 5.0.1과 `markdown-it-anchor` 10.0.0                                                                                                                                                             | Eleventy 3.1 이상의 3.x                                                | `@11ty/eleventy` `^3.1.0`, `markdown-it` `^14.1.0`            |
-| Starlight  | Astro 7.4.14의 Starlight 0.43.2, `@astrojs/markdown-remark` 7.3.10 | 같은 버전, 2026-12-03 확인                                                                                                                                                                                                     | `unified()` 처리기를 쓰는 Astro 7의 Starlight 0.43                     | `astro` `^7.2.10`, `@astrojs/markdown-remark` `^7.3.0`        |
+| 호스트     | 검증한 버전                                                        | 새로 설치해 확인한 조합(2026-10-19)                                                                                                                                                                                            | 지원 범위                                                              | 선언한 피어 범위                                                                       |
+| ---------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Next.js    | Next.js 16.4.2, `@next/mdx` 16.4.2                                 | 같은 버전                                                                                                                                                                                                                      | Next.js 16.4 이상의 16.x                                               | 호스트 피어 없음: `cudoc-remark`는 remark 플러그인입니다                               |
+| Docusaurus | Docusaurus 3.10.2                                                  | 같은 버전                                                                                                                                                                                                                      | 3.10 이상의 3.x                                                        | `@docusaurus/core` `^3.10.0`                                                           |
+| Nextra     | Nextra 4.6.0, Next.js 15.5.28                                      | 실패: zod 4.6.7과 함께 쓴 Next.js 16.4.2의 Nextra 4.6.1(아래의 Nextra 결함). zod를 4.3.6으로 고정하거나, Nextra를 4.6.0으로 고정하거나, Next.js 15.5.28에서 zod를 4.3.6으로 고정하면 빌드됩니다. 16에서는 `--webpack`을 씁니다 | Nextra 4.6.0과 zod 4.4 미만의 4.6.1, webpack을 쓰는 Next.js 15 또는 16 | 호스트 피어 없음: `cudoc-nextra`는 remark 플러그인 모음입니다                          |
+| VitePress  | VitePress 1.6.4                                                    | 같은 버전                                                                                                                                                                                                                      | 1.6.4 이상의 1.x                                                       | `vitepress` `^1.6.4`, `markdown-it` `^14.1.0`                                          |
+| Eleventy   | Eleventy 3.1.7                                                     | 같은 버전, `markdown-it-attrs` 5.0.1과 `markdown-it-anchor` 10.0.0                                                                                                                                                             | Eleventy 3.1 이상의 3.x                                                | `@11ty/eleventy` `^3.1.0`, `markdown-it` `^14.1.0`                                     |
+| Starlight  | Astro 7.4.14의 Starlight 0.43.2, `@astrojs/markdown-remark` 7.3.10 | 같은 버전, 2026-12-03 확인                                                                                                                                                                                                     | `unified()` 처리기를 쓰는 Astro 7의 Starlight 0.43                     | `@astrojs/starlight` `^0.43.0`, `astro` `^7.2.10`, `@astrojs/markdown-remark` `^7.3.0` |
 
 네 열의 뜻은 다음과 같습니다.
 

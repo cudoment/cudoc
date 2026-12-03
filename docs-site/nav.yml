@@ -8,6 +8,7 @@ items:
       - docs/README.md
       - docs/syntax.md
       - docs/embedding.md
+      - docs/export-quickstart.md
       - docs/export.md
       - docs/check.md
       - docs/dataset.md

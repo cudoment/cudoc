@@ -10,15 +10,15 @@ Guides teach the workflow. The [API reference](./api-reference/README.md) holds 
 
 Each guide is a numbered walkthrough: install, configure, wire up collection, build. Every step is a copy-pasteable command or file, so you can work through one yourself or hand it to a coding agent. Every guide ends with a table of what you can then write, and the host-specific details worth knowing.
 
-| Your site            | Guide                           |
-| -------------------- | ------------------------------- |
-| **Next.js**          | [Next.js →](./next.md)          |
-| **Docusaurus**       | [Docusaurus →](./docusaurus.md) |
-| **Nextra**           | [Nextra →](./nextra.md)         |
-| **VitePress**        | [VitePress →](./vitepress.md)   |
-| **Eleventy**         | [Eleventy →](./eleventy.md)     |
-| **Starlight**        | [Starlight →](./starlight.md)   |
-| **No generator yet** | [HTML export →](./export.md)    |
+| Your site            | Guide                                         |
+| -------------------- | --------------------------------------------- |
+| **Next.js**          | [Next.js →](./next.md)                        |
+| **Docusaurus**       | [Docusaurus →](./docusaurus.md)               |
+| **Nextra**           | [Nextra →](./nextra.md)                       |
+| **VitePress**        | [VitePress →](./vitepress.md)                 |
+| **Eleventy**         | [Eleventy →](./eleventy.md)                   |
+| **Starlight**        | [Starlight →](./starlight.md)                 |
+| **No generator yet** | [Export quickstart →](./export-quickstart.md) |
 
 A syntax-only setup ends at host configuration. Document embedding needs collection to run before the site build, and each guide marks where that line falls.
 
@@ -33,6 +33,7 @@ Each host renders the same two Markdown files with cudoc. Each demo is published
 | Nextra 4.6.0      | [Portable documents](https://cudoment.github.io/cudoc/demos/nextra/portable)           | [Nextra](./nextra.md)         | [`examples/nextra`](../examples/nextra/next.config.mjs)                  |
 | VitePress 1.6.4   | [Portable documents](https://cudoment.github.io/cudoc/demos/vitepress/portable.html)   | [VitePress](./vitepress.md)   | [`examples/vitepress`](../examples/vitepress/docs/.vitepress/config.mjs) |
 | Eleventy 3.1.7    | [Portable documents](https://cudoment.github.io/cudoc/demos/eleventy/portable/)        | [Eleventy](./eleventy.md)     | [`examples/eleventy`](../examples/eleventy/eleventy.config.mjs)          |
+| Starlight 0.43.2  | [Portable documents](https://cudoment.github.io/cudoc/demos/starlight/portable/)       | [Starlight](./starlight.md)   | [`examples/starlight`](../examples/starlight/astro.config.mjs)           |
 
 A demo is its example built from the example's own lockfile, so it shows the tested release the next table names, and its navigation links to the two Markdown files, its guide and its code. The demos deploy with this documentation site when a release completes. The site itself is not a host demo: `cudoc-export` built it from the README and `docs/` with no site generator, and [Export](./export.md#complete-examples) shows the other pages it makes.
 
@@ -45,14 +46,14 @@ Two differences between the demos come from the hosts rather than from cudoc:
 
 cudoc needs Node.js 22 or later, and every package is ESM. For each host the table gives the release every cudoc change is tested against, what a new project installed on the date shown was checked with, the releases cudoc supports, and the peer range the adapter declares to npm.
 
-| Host       | Tested with                                                              | Checked on a fresh install, 2026-10-19                                                                                                                                                                                     | Supported                                                                    | Declared peer range                                     |
-| ---------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------- |
-| Next.js    | Next.js 16.4.2 with `@next/mdx` 16.4.2                                   | the same releases                                                                                                                                                                                                          | Next.js 16.4 and later 16.x                                                  | no host peer: `cudoc-remark` is a remark plugin         |
-| Docusaurus | Docusaurus 3.10.2                                                        | the same release                                                                                                                                                                                                           | 3.10 and later 3.x                                                           | `@docusaurus/core` `^3.10.0`                            |
-| Nextra     | Nextra 4.6.0 on Next.js 15.5.28                                          | fails: Nextra 4.6.1 on Next.js 16.4.2 beside zod 4.6.7, the Nextra defect below. It builds with zod pinned to 4.3.6 or Nextra pinned to 4.6.0, and on Next.js 15.5.28 with zod 4.3.6; on Next.js 16 each needs `--webpack` | Nextra 4.6.0, and 4.6.1 with zod below 4.4, on Next.js 15 or 16 with webpack | no host peer: `cudoc-nextra` is a set of remark plugins |
-| VitePress  | VitePress 1.6.4                                                          | the same release                                                                                                                                                                                                           | 1.6.4 and later 1.x                                                          | `vitepress` `^1.6.4`, `markdown-it` `^14.1.0`           |
-| Eleventy   | Eleventy 3.1.7                                                           | the same release, with `markdown-it-attrs` 5.0.1 and `markdown-it-anchor` 10.0.0                                                                                                                                           | Eleventy 3.1 and later 3.x                                                   | `@11ty/eleventy` `^3.1.0`, `markdown-it` `^14.1.0`      |
-| Starlight  | Starlight 0.43.2 on Astro 7.4.14, with `@astrojs/markdown-remark` 7.3.10 | the same releases, checked 2026-12-03                                                                                                                                                                                      | Starlight 0.43 on Astro 7, with the `unified()` processor                    | `astro` `^7.2.10`, `@astrojs/markdown-remark` `^7.3.0`  |
+| Host       | Tested with                                                              | Checked on a fresh install, 2026-10-19                                                                                                                                                                                     | Supported                                                                    | Declared peer range                                                                    |
+| ---------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Next.js    | Next.js 16.4.2 with `@next/mdx` 16.4.2                                   | the same releases                                                                                                                                                                                                          | Next.js 16.4 and later 16.x                                                  | no host peer: `cudoc-remark` is a remark plugin                                        |
+| Docusaurus | Docusaurus 3.10.2                                                        | the same release                                                                                                                                                                                                           | 3.10 and later 3.x                                                           | `@docusaurus/core` `^3.10.0`                                                           |
+| Nextra     | Nextra 4.6.0 on Next.js 15.5.28                                          | fails: Nextra 4.6.1 on Next.js 16.4.2 beside zod 4.6.7, the Nextra defect below. It builds with zod pinned to 4.3.6 or Nextra pinned to 4.6.0, and on Next.js 15.5.28 with zod 4.3.6; on Next.js 16 each needs `--webpack` | Nextra 4.6.0, and 4.6.1 with zod below 4.4, on Next.js 15 or 16 with webpack | no host peer: `cudoc-nextra` is a set of remark plugins                                |
+| VitePress  | VitePress 1.6.4                                                          | the same release                                                                                                                                                                                                           | 1.6.4 and later 1.x                                                          | `vitepress` `^1.6.4`, `markdown-it` `^14.1.0`                                          |
+| Eleventy   | Eleventy 3.1.7                                                           | the same release, with `markdown-it-attrs` 5.0.1 and `markdown-it-anchor` 10.0.0                                                                                                                                           | Eleventy 3.1 and later 3.x                                                   | `@11ty/eleventy` `^3.1.0`, `markdown-it` `^14.1.0`                                     |
+| Starlight  | Starlight 0.43.2 on Astro 7.4.14, with `@astrojs/markdown-remark` 7.3.10 | the same releases, checked 2026-12-03                                                                                                                                                                                      | Starlight 0.43 on Astro 7, with the `unified()` processor                    | `@astrojs/starlight` `^0.43.0`, `astro` `^7.2.10`, `@astrojs/markdown-remark` `^7.3.0` |
 
 The four columns mean the following:
 

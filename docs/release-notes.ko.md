@@ -11,6 +11,7 @@ Starlight가 호스트에 더해지고, 내보내기는 기존 Markdown 폴더�
 - 새 패키지 `cudoc-starlight`는 Astro의 `unified()` 처리기로 Astro 7 위의 Starlight 사이트에 cudoc을 설정합니다. 문법 확장, 임베딩, 참조 검사, 내보내기를 제공하고 Starlight의 asides와 코드 틀은 그대로 둡니다. 다시 수집하면 모든 페이지를 다시 렌더링하고 개발 서버가 다시 시작됩니다. → [Starlight](./starlight.ko.md)
 - 호스트 `starlight`는 호스트 문법에서 Starlight의 asides, 코드 제목, 탭을 cudoc의 것으로 읽습니다. → [Starlight 어댑터](./api-reference/adapters.ko.md#starlight)
 
+- 내보내기 시작 가이드는 빈 디렉터리나 MkDocs, Hugo 같은 도구의 Markdown 폴더에서 시작해 HTML, PDF, Word로 끝납니다. 가이드의 명령은 PDF와 Word까지 새 프로젝트에서 검사합니다. → [내보내기 시작하기](./export-quickstart.ko.md)
 - 로컬 대상을 찾지 못한 링크나 그림은 빌드를 멈추는 대신 모든 형식에서 글자나 대체 텍스트를 남기고 `missing-target`으로 보고합니다. 이전 동작은 `missingTargets: "error"`(CLI `--missing-targets error`)로 유지합니다. → [내보내기 링크와 자산](./api-reference/adapters.ko.md#내보내기-링크와-자산)
 
 ## 1.1.0

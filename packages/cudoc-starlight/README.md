@@ -36,6 +36,7 @@ Each of `headingAnchor`, `badge`, `tableCellList`, `tableCellSpan`, `tableNote`,
 
 Tested with Starlight 0.43.2 on Astro 7.4.14. → [Supported versions](https://github.com/cudoment/cudoc/tree/main/docs/README.md#supported-versions)
 
+- [Demo](https://cudoment.github.io/cudoc/demos/starlight/portable/): the shared example documents as Starlight 0.43.2 renders them
 - [Usage guide](https://github.com/cudoment/cudoc/tree/main/docs/starlight.md) | [한국어 가이드](https://github.com/cudoment/cudoc/tree/main/docs/starlight.ko.md)
 - [Markdown syntax](https://github.com/cudoment/cudoc/tree/main/docs/syntax.md)
 - [Embedding](https://github.com/cudoment/cudoc/tree/main/docs/embedding.md)

@@ -4,7 +4,7 @@
 
 Starlight 사이트에 cudoc을 설정합니다. Markdown 확장을 먼저 켜고, 문서 임베딩을 더한 뒤, 끝으로 HTML 내보내기를 선택해 씁니다.
 
-**먼저 보기:** [실행 가능한 예제](../examples/starlight/astro.config.mjs)는 Astro 7.4.14 위의 Starlight 0.43.2로 빌드하며, 다른 모든 호스트와 같은 공용 문서를 렌더링합니다. → [호스트별 데모](./README.ko.md#호스트별-데모)
+**먼저 보기:** [Starlight 데모](https://cudoment.github.io/cudoc/demos/starlight/portable/)는 Astro 7.4.14 위의 Starlight 0.43.2로 빌드한 [실행 가능한 예제](../examples/starlight/astro.config.mjs)이며, 빌드에 쓴 Markdown으로 가는 링크가 있습니다. → [호스트별 데모](./README.ko.md#호스트별-데모)
 
 단계를 차례대로 따라 합니다. 1~~4단계는 Markdown 확장을 켜고, 5~~6단계는 한 문서가 다른 문서를 재사용하는 문서 임베딩을 더하며, 7단계는 선택 사항입니다.
 

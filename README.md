@@ -20,7 +20,7 @@ cudoc adds three features to the Markdown documentation and the site generator y
 
 Authors keep writing ordinary Markdown, with no component to import. Your documentation now has two readers: the people who open it, and the machines that read it far more often, such as retrieval pipelines, agents and models. cudoc serves both from one source.
 
-**Set it up:** [Next.js](./docs/next.md) | [Docusaurus](./docs/docusaurus.md) | [Nextra](./docs/nextra.md) | [VitePress](./docs/vitepress.md) | [Eleventy](./docs/eleventy.md) | [Starlight](./docs/starlight.md) | [no generator yet](./docs/export.md) | [what each host asks of you](#pick-your-site-generator)
+**Set it up:** [Next.js](./docs/next.md) | [Docusaurus](./docs/docusaurus.md) | [Nextra](./docs/nextra.md) | [VitePress](./docs/vitepress.md) | [Eleventy](./docs/eleventy.md) | [Starlight](./docs/starlight.md) | [no generator yet](./docs/export-quickstart.md) | [what each host asks of you](#pick-your-site-generator)
 
 **This README is also a [website](https://cudoment.github.io/cudoc/index.html)**, built by `cudoc-export` from this file and `docs/` with no static site generator: cudoc's documentation, exported by cudoc.
 
@@ -106,17 +106,17 @@ When an agent writes the docs, `cudoc check --format json` hands back every brok
 
 Each guide is a numbered walkthrough (install, configure, wire up collection, build). Every step is a copy-pasteable command or file, so you can work through one yourself or hand it to a coding agent and have it set the project up for you.
 
-| Your site            | Guide                                       | Demo                                                                                    | Install                                         |
-| -------------------- | ------------------------------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| **Next.js**          | [Set up Next.js →](./docs/next.md)          | [Built by Next.js](https://cudoment.github.io/cudoc/demos/next/portable/)               | `@cudoment/cudoc cudoc-remark`                  |
-| **Docusaurus**       | [Set up Docusaurus →](./docs/docusaurus.md) | [Built by Docusaurus](https://cudoment.github.io/cudoc/demos/docusaurus/docs/portable/) | `@cudoment/cudoc cudoc-remark cudoc-docusaurus` |
-| **Nextra**           | [Set up Nextra →](./docs/nextra.md)         | [Built by Nextra](https://cudoment.github.io/cudoc/demos/nextra/portable)               | `@cudoment/cudoc cudoc-remark cudoc-nextra`     |
-| **VitePress**        | [Set up VitePress →](./docs/vitepress.md)   | [Built by VitePress](https://cudoment.github.io/cudoc/demos/vitepress/portable.html)    | `@cudoment/cudoc cudoc-vitepress`               |
-| **Eleventy**         | [Set up Eleventy →](./docs/eleventy.md)     | [Built by Eleventy](https://cudoment.github.io/cudoc/demos/eleventy/portable/)          | `@cudoment/cudoc cudoc-eleventy`                |
-| **Starlight**        | [Set up Starlight →](./docs/starlight.md)   | [Runnable example](./examples/starlight/astro.config.mjs)                               | `@cudoment/cudoc cudoc-starlight`               |
-| **No generator yet** | [HTML export →](./docs/export.md)           | [This README as a site](https://cudoment.github.io/cudoc/index.html)                    | `@cudoment/cudoc cudoc-export`                  |
+| Your site            | Guide                                              | Demo                                                                                    | Install                                         |
+| -------------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| **Next.js**          | [Set up Next.js →](./docs/next.md)                 | [Built by Next.js](https://cudoment.github.io/cudoc/demos/next/portable/)               | `@cudoment/cudoc cudoc-remark`                  |
+| **Docusaurus**       | [Set up Docusaurus →](./docs/docusaurus.md)        | [Built by Docusaurus](https://cudoment.github.io/cudoc/demos/docusaurus/docs/portable/) | `@cudoment/cudoc cudoc-remark cudoc-docusaurus` |
+| **Nextra**           | [Set up Nextra →](./docs/nextra.md)                | [Built by Nextra](https://cudoment.github.io/cudoc/demos/nextra/portable)               | `@cudoment/cudoc cudoc-remark cudoc-nextra`     |
+| **VitePress**        | [Set up VitePress →](./docs/vitepress.md)          | [Built by VitePress](https://cudoment.github.io/cudoc/demos/vitepress/portable.html)    | `@cudoment/cudoc cudoc-vitepress`               |
+| **Eleventy**         | [Set up Eleventy →](./docs/eleventy.md)            | [Built by Eleventy](https://cudoment.github.io/cudoc/demos/eleventy/portable/)          | `@cudoment/cudoc cudoc-eleventy`                |
+| **Starlight**        | [Set up Starlight →](./docs/starlight.md)          | [Built by Starlight](https://cudoment.github.io/cudoc/demos/starlight/portable/)        | `@cudoment/cudoc cudoc-starlight`               |
+| **No generator yet** | [Export quickstart →](./docs/export-quickstart.md) | [This README as a site](https://cudoment.github.io/cudoc/index.html)                    | `@cudoment/cudoc cudoc-export`                  |
 
-Each host demo is the same two Markdown files, built by that host from the [runnable example](./examples/README.md); [Host demos](./docs/README.md#host-demos) links the files beside each one. With no generator yet, the last row starts from an empty directory: two commands and two documents give you a complete site. → [Your first site](./docs/export.md#your-first-site-from-an-empty-directory)
+Each host demo is the same two Markdown files, built by that host from the [runnable example](./examples/README.md); [Host demos](./docs/README.md#host-demos) links the files beside each one. With no generator yet, the last row starts from an empty directory: two commands and two documents give you a complete site. → [Export quickstart](./docs/export-quickstart.md)
 
 The install column lists cudoc's own packages, and a guide's first step installs anything else its host needs. Every package is ESM and needs Node.js 22 or later. [Supported versions](./docs/README.md#supported-versions) lists the host releases every change is tested against, and gives the details of what each host asks of your setup:
 

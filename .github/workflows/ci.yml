@@ -73,6 +73,12 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      # The export quickstart installs the browser with its own command and
+      # prints PDF; the root install above skips it, so this caches that one.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       # The examples build what the repository wires up; this builds what a
       # reader of each guide wires up, from the packed packages. The host
       # versions come from the example lockfiles, so nothing else installs.

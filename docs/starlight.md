@@ -4,7 +4,7 @@
 
 Set up cudoc in a Starlight site: the Markdown extensions first, then document embedding, and an optional HTML export at the end.
 
-**See it first:** the [runnable example](../examples/starlight/astro.config.mjs) is built by Starlight 0.43.2 on Astro 7.4.14 and renders the same portable documents as every other host. → [Host demos](./README.md#host-demos)
+**See it first:** the [Starlight demo](https://cudoment.github.io/cudoc/demos/starlight/portable/) is the [runnable example](../examples/starlight/astro.config.mjs) built by Starlight 0.43.2 on Astro 7.4.14, with links to the Markdown it was built from. → [Host demos](./README.md#host-demos)
 
 Follow the steps in order. Steps 1–4 enable the Markdown extensions; steps 5–6 add document embedding, which lets one document reuse another; step 7 is optional.
 

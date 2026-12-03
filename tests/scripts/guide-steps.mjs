@@ -13,23 +13,30 @@ import remarkParse from "remark-parse"
 
 /**
  * What a guide asks for, in the order it asks for it: the whole guide, or
- * the one `##` section a title names.
+ * the `##` sections the titles name, in that order.
+ *
+ * @param {string} file
+ * @param {string | string[]} [section]
  */
 export function readGuide(file, section) {
   const tree = unified().use(remarkParse).parse(fs.readFileSync(file, "utf8"))
   const title = (node) => node.children.map((child) => child.value).join("")
   let nodes = tree.children
+  // One section, or several read in the order given.
   if (section) {
-    const start = nodes.findIndex(
-      (node) =>
-        node.type === "heading" && node.depth === 2 && title(node) === section,
-    )
-    if (start < 0) throw new Error(`${file} has no section "${section}"`)
-    const end = nodes.findIndex(
-      (node, index) =>
-        index > start && node.type === "heading" && node.depth <= 2,
-    )
-    nodes = nodes.slice(start + 1, end < 0 ? undefined : end)
+    const all = nodes
+    nodes = [section].flat().flatMap((name) => {
+      const start = all.findIndex(
+        (node) =>
+          node.type === "heading" && node.depth === 2 && title(node) === name,
+      )
+      if (start < 0) throw new Error(`${file} has no section "${name}"`)
+      const end = all.findIndex(
+        (node, index) =>
+          index > start && node.type === "heading" && node.depth <= 2,
+      )
+      return all.slice(start + 1, end < 0 ? undefined : end)
+    })
   }
   const steps = []
   for (const [index, node] of nodes.entries()) {

@@ -1,4 +1,4 @@
-// Builds the five host examples for the documentation site, which publishes
+// Builds the six host examples for the documentation site, which publishes
 // each one under demos/<name>/: the example as it is, installed from its own
 // lockfile, so a demo shows the host release the support table says is
 // tested. Each build is told the path it is served under through
@@ -61,6 +61,12 @@ export const DEMOS = [
     example: "eleventy",
     page: "portable/index.html",
     build: (out) => ["run", "build", "--", `--output=${out}`],
+  },
+  {
+    name: "starlight",
+    example: "starlight",
+    page: "portable/index.html",
+    build: (out) => ["run", "build", "--", "--outDir", out],
   },
 ]
 

@@ -4,12 +4,14 @@
  */
 import { createStarlightCompiler } from "cudoc-starlight"
 import { portableOptions } from "../fixtures/cudoc-options.mjs"
+import { demoBase } from "../fixtures/demo.mjs"
 
 export const documentOptions = portableOptions
 
 export default {
   sourceRoot: "src/content/docs",
   outDir: ".cudoc/documents",
+  routeBase: demoBase,
   // Starlight serves each page as a directory: /reference/.
   routeSuffix: "/",
   host: "starlight",

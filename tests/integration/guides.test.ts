@@ -58,19 +58,24 @@ describe("the Korean guides give the steps of the English ones", () => {
     expect(pinned).toEqual(manifest.overrides ?? {})
   })
 
-  it("docs/export.ko.md starts the first site with the same commands", () => {
+  it("docs/export-quickstart.ko.md runs the same commands", () => {
     // The two documents are written in each language; the commands are not.
-    const commands = (file: string, section: string) =>
+    const commands = (file: string, section: string[]) =>
       readGuide(path.join(ROOT, file), section).filter(
         (step: Step) => step.kind === "command",
       )
-    const english = commands(
-      "docs/export.md",
-      "Your first site, from an empty directory",
-    )
-    expect(english.length).toBeGreaterThan(1)
+    const english = commands("docs/export-quickstart.md", [
+      "Start from an empty directory",
+      "Add PDF and Word",
+      "Export the folder you already have",
+    ])
+    expect(english.length).toBeGreaterThan(3)
     expect(
-      commands("docs/export.ko.md", "빈 디렉터리에서 첫 사이트 만들기"),
+      commands("docs/export-quickstart.ko.md", [
+        "빈 디렉터리에서 시작하기",
+        "PDF와 Word 더하기",
+        "이미 있는 폴더 내보내기",
+      ]),
     ).toEqual(english)
   })
 })
@@ -134,6 +139,14 @@ const ROWS = [
     tested: ["@11ty/eleventy"],
     adapter: "cudoc-eleventy",
     open: true,
+  },
+  {
+    host: "Starlight",
+    example: "starlight",
+    tested: ["@astrojs/starlight", "astro"],
+    adapter: "cudoc-starlight",
+    // Starlight is 0.x: each minor may change what the adapter relies on.
+    open: false,
   },
 ]
 

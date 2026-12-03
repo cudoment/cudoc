@@ -20,7 +20,7 @@ cudoc은 지금 있는 Markdown 문서와 사용 중인 사이트 생성기에 �
 
 작성자는 컴포넌트를 임포트하지 않고 평소처럼 Markdown을 씁니다. 이제 문서에는 독자가 둘입니다. 하나는 문서를 여는 사람이고, 다른 하나는 그보다 훨씬 자주 문서를 읽는 검색 파이프라인·에이전트·모델 같은 기계입니다. cudoc은 원본 하나로 두 독자 모두에게 같은 문서를 제공합니다.
 
-**설정 가이드:** [Next.js](./docs/next.ko.md) | [Docusaurus](./docs/docusaurus.ko.md) | [Nextra](./docs/nextra.ko.md) | [VitePress](./docs/vitepress.ko.md) | [Eleventy](./docs/eleventy.ko.md) | [Starlight](./docs/starlight.ko.md) | [아직 생성기가 없음](./docs/export.ko.md) | [호스트마다 필요한 조건](#사이트-생성기-고르기)
+**설정 가이드:** [Next.js](./docs/next.ko.md) | [Docusaurus](./docs/docusaurus.ko.md) | [Nextra](./docs/nextra.ko.md) | [VitePress](./docs/vitepress.ko.md) | [Eleventy](./docs/eleventy.ko.md) | [Starlight](./docs/starlight.ko.md) | [아직 생성기가 없음](./docs/export-quickstart.ko.md) | [호스트마다 필요한 조건](#사이트-생성기-고르기)
 
 **이 README는 [웹사이트](https://cudoment.github.io/cudoc/index.ko.html)로도 읽을 수 있습니다.** 정적 사이트 생성기 없이 `cudoc-export`가 이 파일과 `docs/`로 만든 사이트이며, cudoc의 문서를 cudoc이 직접 내보냈습니다.
 
@@ -106,17 +106,17 @@ cudoc이 해석해 놓은 결과는 실제 내용이므로, 어느 도착지든 
 
 각 가이드는 설치, 설정, 수집 연결, 빌드 순으로 번호를 매긴 절차입니다. 모든 단계가 그대로 복사해 사용할 수 있는 명령이나 파일이라, 직접 따라 해도 되고 코딩 에이전트에게 그대로 넘겨 설정을 맡겨도 됩니다.
 
-| 사이트 생성기          | 가이드                                       | 데모                                                                                         | 설치                                            |
-| ---------------------- | -------------------------------------------- | -------------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| **Next.js**            | [Next.js 설정 →](./docs/next.ko.md)          | [Next.js가 빌드한 데모](https://cudoment.github.io/cudoc/demos/next/portable/)               | `@cudoment/cudoc cudoc-remark`                  |
-| **Docusaurus**         | [Docusaurus 설정 →](./docs/docusaurus.ko.md) | [Docusaurus가 빌드한 데모](https://cudoment.github.io/cudoc/demos/docusaurus/docs/portable/) | `@cudoment/cudoc cudoc-remark cudoc-docusaurus` |
-| **Nextra**             | [Nextra 설정 →](./docs/nextra.ko.md)         | [Nextra가 빌드한 데모](https://cudoment.github.io/cudoc/demos/nextra/portable)               | `@cudoment/cudoc cudoc-remark cudoc-nextra`     |
-| **VitePress**          | [VitePress 설정 →](./docs/vitepress.ko.md)   | [VitePress가 빌드한 데모](https://cudoment.github.io/cudoc/demos/vitepress/portable.html)    | `@cudoment/cudoc cudoc-vitepress`               |
-| **Eleventy**           | [Eleventy 설정 →](./docs/eleventy.ko.md)     | [Eleventy가 빌드한 데모](https://cudoment.github.io/cudoc/demos/eleventy/portable/)          | `@cudoment/cudoc cudoc-eleventy`                |
-| **Starlight**          | [Starlight 설정 →](./docs/starlight.ko.md)   | [실행 가능한 예제](./examples/starlight/astro.config.mjs)                                    | `@cudoment/cudoc cudoc-starlight`               |
-| **아직 생성기가 없음** | [HTML 내보내기 →](./docs/export.ko.md)       | [사이트로 본 이 README](https://cudoment.github.io/cudoc/index.ko.html)                      | `@cudoment/cudoc cudoc-export`                  |
+| 사이트 생성기          | 가이드                                                | 데모                                                                                         | 설치                                            |
+| ---------------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| **Next.js**            | [Next.js 설정 →](./docs/next.ko.md)                   | [Next.js가 빌드한 데모](https://cudoment.github.io/cudoc/demos/next/portable/)               | `@cudoment/cudoc cudoc-remark`                  |
+| **Docusaurus**         | [Docusaurus 설정 →](./docs/docusaurus.ko.md)          | [Docusaurus가 빌드한 데모](https://cudoment.github.io/cudoc/demos/docusaurus/docs/portable/) | `@cudoment/cudoc cudoc-remark cudoc-docusaurus` |
+| **Nextra**             | [Nextra 설정 →](./docs/nextra.ko.md)                  | [Nextra가 빌드한 데모](https://cudoment.github.io/cudoc/demos/nextra/portable)               | `@cudoment/cudoc cudoc-remark cudoc-nextra`     |
+| **VitePress**          | [VitePress 설정 →](./docs/vitepress.ko.md)            | [VitePress가 빌드한 데모](https://cudoment.github.io/cudoc/demos/vitepress/portable.html)    | `@cudoment/cudoc cudoc-vitepress`               |
+| **Eleventy**           | [Eleventy 설정 →](./docs/eleventy.ko.md)              | [Eleventy가 빌드한 데모](https://cudoment.github.io/cudoc/demos/eleventy/portable/)          | `@cudoment/cudoc cudoc-eleventy`                |
+| **Starlight**          | [Starlight 설정 →](./docs/starlight.ko.md)            | [Starlight가 빌드한 데모](https://cudoment.github.io/cudoc/demos/starlight/portable/)        | `@cudoment/cudoc cudoc-starlight`               |
+| **아직 생성기가 없음** | [내보내기 시작하기 →](./docs/export-quickstart.ko.md) | [사이트로 본 이 README](https://cudoment.github.io/cudoc/index.ko.html)                      | `@cudoment/cudoc cudoc-export`                  |
 
-호스트별 데모는 모두 같은 Markdown 파일 두 개를 [실행 가능한 예제](./examples/README.md)에서 각 호스트가 빌드한 결과이며, 각 데모와 함께 볼 원문 파일은 [호스트별 데모](./docs/README.ko.md#호스트별-데모)에 있습니다. 아직 생성기가 없다면 마지막 줄이 빈 디렉터리에서 시작하는 길입니다. 명령 두 번과 문서 두 개면 사이트 하나가 나옵니다. → [첫 사이트 만들기](./docs/export.ko.md#빈-디렉터리에서-첫-사이트-만들기)
+호스트별 데모는 모두 같은 Markdown 파일 두 개를 [실행 가능한 예제](./examples/README.md)에서 각 호스트가 빌드한 결과이며, 각 데모와 함께 볼 원문 파일은 [호스트별 데모](./docs/README.ko.md#호스트별-데모)에 있습니다. 아직 생성기가 없다면 마지막 줄이 빈 디렉터리에서 시작하는 길입니다. 명령 두 번과 문서 두 개면 사이트 하나가 나옵니다. → [내보내기 시작하기](./docs/export-quickstart.ko.md)
 
 설치 열에는 cudoc 패키지만 적었고, 호스트에 따로 필요한 패키지는 각 가이드의 1단계에서 함께 설치합니다. 모든 패키지는 ESM이며 Node.js 22 이상이 필요합니다. 모든 변경을 어떤 호스트 버전으로 검증하는지와 호스트마다 필요한 조건의 자세한 내용은 [지원 버전](./docs/README.ko.md#지원-버전)에 있습니다.
 
