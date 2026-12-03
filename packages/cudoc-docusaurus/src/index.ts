@@ -73,9 +73,16 @@ const metadataText = (
     isCudoc(syntax.headingAnchor) ? /\(#[^\s)]+\)/g : undefined,
     isCudoc(syntax.badge) ? /\(@[^)]*\)/g : undefined,
   ].filter((marker) => marker !== undefined)
+  // Inline code keeps its text, as cudoc reads markers in text alone.
   const cut = (text: string) =>
-    markers
-      .reduce((kept, marker) => kept.replace(marker, ""), text)
+    text
+      .split(/(`+[^`]*`+)/)
+      .map((part, index) =>
+        index % 2
+          ? part
+          : markers.reduce((kept, marker) => kept.replace(marker, ""), part),
+      )
+      .join("")
       .replace(/[ \t]{2,}/g, " ")
       .trimEnd()
   const lines = content.split(/(?<=\n)/)

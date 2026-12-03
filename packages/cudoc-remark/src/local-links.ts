@@ -109,8 +109,10 @@ const imageFile = (
   context: LocalLinkContext,
   embedded: boolean,
 ): string | undefined => {
-  if (EXTERNAL.test(url)) return undefined
-  const written = url.match(/^([^?#]*)/)![1]!
+  // A query or fragment, `?v=2` or an SVG's `#sprite`, has no place in an
+  // import, so such an image stays as written.
+  if (EXTERNAL.test(url) || /[?#]/.test(url)) return undefined
+  const written = url
   if (!written || !IMAGE.test(written)) return undefined
   const candidates = written.startsWith("/")
     ? embedded

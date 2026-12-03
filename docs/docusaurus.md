@@ -87,7 +87,7 @@ export default {
 
 It must be `beforeDefaultRemarkPlugins`, not `remarkPlugins`. cudoc assigns heading anchors, and Docusaurus generates its own heading IDs and table of contents afterwards; running cudoc second would leave the two disagreeing.
 
-`parseFrontMatter` gives Docusaurus the text a page shows. Docusaurus reads each page's title and description from the file itself, so without it `# Features (#features)` titles the page "Features (#features)". → [Docusaurus and Nextra](./api-reference/adapters.md#docusaurus-and-nextra)
+`parseFrontMatter` gives Docusaurus the page's text without cudoc's heading markers. Docusaurus reads each page's title and description from the file itself, so without it `# Features (#features)` titles the page "Features (#features)". → [Docusaurus and Nextra](./api-reference/adapters.md#docusaurus-and-nextra)
 
 ## Step 3 — Import the stylesheet
 

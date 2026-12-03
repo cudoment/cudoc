@@ -46,6 +46,7 @@ const START = [
   "",
   '![Flow](../assets/flow.png "Request flow")',
   "![Again](../assets/flow.png)",
+  "![Versioned](../assets/flow.png?v=2)",
   "![Remote](https://example.com/flow.png)",
   "![Gone](./gone.png)",
   "![Logo][logo]",
@@ -156,6 +157,8 @@ describe("localLinks", () => {
     expect(code).toContain("_components.img")
     expect(code).toContain('src: "https://example.com/flow.png"')
     expect(code).toContain('src: "./gone.png"')
+    // An import has no query, so a versioned address stays as written.
+    expect(code).toContain('src: "../assets/flow.png?v=2"')
   })
 
   it("keeps an embedded section's links and finds its image from the embedding page", async () => {

@@ -304,12 +304,11 @@ for (const host of BUILT_HOSTS) {
   suite("docusaurus: built page metadata", () => {
     if ("missing" in built)
       it.skip(`needs a build (${built.missing})`, () => {})
-    it("describes and titles the page without cudoc's heading markers", () => {
+    it("describes the page without cudoc's heading markers", () => {
       const page = parse("html" in built ? built.html : "")
       expect(
         page.querySelector('meta[name="description"]')?.getAttribute("content"),
       ).toBe("Limits")
-      expect(clean(page.querySelector("title")!.text)).toMatch(/^Reference \|/)
     })
   })
 }

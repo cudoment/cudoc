@@ -96,7 +96,7 @@ Docusaurus는 `@site/static/img/logo.png`를 사이트 디렉터리에서 읽어
 | 임베드로 들어온 그림                 | `/assets/flow.png` 같은 라이브러리 경로가 루트 아래에서 가리키는 파일의 import |
 | 그 밖의 주소                         | 그대로 둠. 외부 URL, 루트 기준 URL, 프래그먼트, 없거나 수집되지 않은 파일      |
 
-페이지 자신의 주소는 `file.path`에서 해석하므로, 어느 루트에도 속하지 않는 페이지도 수집된 문서로 링크합니다. 그림은 확장자가 `.avif`, `.bmp`, `.gif`, `.ico`, `.jpg`, `.jpeg`, `.png`, `.svg`, `.webp` 가운데 하나이고 파일이 있을 때만 바뀝니다. 요소의 `src`는 import 자체이거나, Next.js가 정적 그림 import로 주는 객체의 `src` 필드입니다. 요소는 Markdown 그림처럼 페이지의 `img` 컴포넌트로 그립니다. 로더는 `pages.json`을 지켜보지 않으므로, 문서를 수집하기 전에 컴파일한 페이지는 다시 컴파일될 때까지 그 링크를 쓴 그대로 둡니다.
+페이지 자신의 주소는 `file.path`에서 해석하므로, 어느 루트에도 속하지 않는 페이지도 수집된 문서로 링크합니다. 그림은 확장자가 `.avif`, `.bmp`, `.gif`, `.ico`, `.jpg`, `.jpeg`, `.png`, `.svg`, `.webp` 가운데 하나이고 파일이 있을 때만 바뀝니다. 요소의 `src`는 import 자체이거나, Next.js가 정적 그림 import로 주는 객체의 `src` 필드입니다. 요소는 Markdown 그림처럼 페이지의 `img` 컴포넌트로 그립니다. 로더는 `pages.json`의 지문도 계산하므로, 경로를 바꾼 재수집이 이미 컴파일된 페이지에도 닿습니다.
 
 접합 자체는 `@cudoment/cudoc/node/prepare-embeds`의 `expandPreparedEmbeds`가 수행하며, markdown-it 어댑터와 `cudoc-export`도 같은 함수를 씁니다([준비된 임베드](./node.ko.md#준비된-임베드)). 블록 번호를 매기며 로더의 표식을 뗀 `file.value`로 준비 데이터의 최신 상태를 검사하고, 각 코드 블록을 `embeds.json`에서 읽은 준비 블록의 자식 노드로 바꿉니다. 복제한 노드를 코드 블록이 있던 자리에 접합합니다.
 
@@ -114,11 +114,11 @@ Docusaurus는 `@site/static/img/logo.png`를 사이트 디렉터리에서 읽어
 
 `cudoc-remark/loader`는 같은 파일에 MDX 로더보다 앞서 거는 webpack, Turbopack 로더입니다. 컴파일된 페이지가 이제 라이브러리 내용을 담아 `embeds.json`에 의존하는데, 번들러는 remark 플러그인이 읽은 파일을 볼 수 없기 때문입니다. 로더는 세 가지 일을 합니다.
 
-- `addDependency`로 `embeds.json`을 모듈의 의존성으로 선언합니다. 개발 서버와 webpack의 영구 캐시가 이 의존성을 지켜봅니다.
-- 원문 끝에 빈 줄을 두고 `[cudoc-library]: #<embeds.json의 sha256>` 한 줄을 덧붙입니다. Markdown에서도 MDX에서도 아무것도 렌더링하지 않는 링크 참조 정의이며, 그 덕에 라이브러리가 바뀔 때마다 MDX 로더의 입력이 바뀝니다. Turbopack은 작업의 출력을 비교해 캐시하므로 원문을 건드리지 않는 로더로는 그 뒤의 컴파일에 닿을 수 없습니다.
+- `addDependency`로 `embeds.json`과, `localLinks`가 읽는 경로인 `pages.json`을 모듈의 의존성으로 선언합니다. 개발 서버와 webpack의 영구 캐시가 이 의존성을 지켜봅니다.
+- 원문 끝에 빈 줄을 두고 `[cudoc-library]: #<지문>` 한 줄을 덧붙입니다. Markdown에서도 MDX에서도 아무것도 렌더링하지 않는 링크 참조 정의이며, 그 덕에 라이브러리가 바뀔 때마다 MDX 로더의 입력이 바뀝니다. Turbopack은 작업의 출력을 비교해 캐시하므로 원문을 건드리지 않는 로더로는 그 뒤의 컴파일에 닿을 수 없습니다.
 - 번들러 설정을 평가하는 시점에 계산한 라이브러리의 `fingerprint`를 옵션에 담습니다. 이것이 Turbopack의 영구 빌드 캐시가 두 빌드 사이에 이 로더를 다시 실행하게 만드는 조건입니다.
 
-임베드 플러그인은 원문을 라이브러리 스냅숏과 비교하기 전에 `stripLibraryMarker`로 표식을 떼어 내므로 최신 상태 검사는 파일을 쓴 그대로 봅니다. 로더를 두 번 거쳐도 표식이 쌓이지 않습니다. `libraryFingerprint(outDir?)`는 `embeds.json`의 SHA-256이며 파일이 없으면 `""`이고, 파일의 크기와 수정 시각을 키로 캐시합니다.
+임베드 플러그인은 원문을 라이브러리 스냅숏과 비교하기 전에 `stripLibraryMarker`로 표식을 떼어 내므로 최신 상태 검사는 파일을 쓴 그대로 봅니다. 로더를 두 번 거쳐도 표식이 쌓이지 않습니다. `libraryFingerprint(outDir?)`는 `embeds.json`에 `pages.json`(있을 때)을 이어 계산한 SHA-256이며, `embeds.json`이 없으면 `""`입니다. 두 파일의 크기와 수정 시각을 키로 캐시합니다.
 
 `libraryLoader(outDir?)`는 webpack `use` 항목이나 Turbopack `loaders` 항목으로 쓸 수 있는 순수 JSON `{ loader: "cudoc-remark/loader", options: { outDir, fingerprint } }`를 돌려줍니다. 빌드 스크립트에서는 설정 평가가 `cudoc collect` 뒤에 일어나므로 fingerprint는 새 라이브러리에서 계산한 값입니다.
 
@@ -158,7 +158,7 @@ cudocParseFrontMatter(
 ): (params: ParseFrontMatterParams) => Promise<ParsedFrontMatter>
 ```
 
-훅은 Docusaurus의 `defaultParseFrontMatter`를 호출하고 그 머리말을 그대로 둡니다. 코드 펜스 밖 모든 제목에서 `syntax`가 읽는 `(#id)`와 `(@badge)` 표식을 잘라 내고, `variables`의 각 항목을 값으로 바꾼 본문을 돌려줍니다. Docusaurus는 페이지를 파일 자체에서 컴파일하므로 `h1`, `contentTitle`, 목차는 바뀌지 않습니다. `syntax`나 `variables`가 잘못되면 설정을 불러올 때 오류를 던집니다.
+훅은 Docusaurus의 `defaultParseFrontMatter`를 호출하고 그 머리말을 그대로 둡니다. 코드 펜스 밖 모든 제목에서 `syntax`가 읽는 `(#id)`와 `(@badge)` 표식을 잘라 내고, 본문 전체에서 `variables`의 각 항목을 값으로 바꿔 돌려줍니다. Docusaurus는 페이지를 파일 자체에서 컴파일하므로 `h1`, `contentTitle`, 목차는 바뀌지 않습니다. `syntax`나 `variables`가 잘못되면 설정을 불러올 때 오류를 던집니다.
 
 Nextra는 자체 `[#id]`를 포함한 모든 제목 ID를 slugger에 통과시키므로, ID는 이미 slug 형태일 때만 철자가 유지됩니다. `(#v1.2)`는 `id="v12"`로, `(#release-2)`는 그대로 렌더링됩니다. 이 slugger는 ID를 문서 순서대로 받으므로, Docusaurus에서처럼 앞선 제목의 글자가 이미 만든 ID를 뒤에서 명시하면 명시한 쪽이 `-1`을 받습니다. 영문 소문자, 숫자, 하이픈으로 쓴 앵커는, 같은 ID를 만들 글자의 제목보다 앞에 있으면 모든 호스트에서 같게 해석됩니다.
 

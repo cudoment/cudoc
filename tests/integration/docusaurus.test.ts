@@ -170,6 +170,15 @@ suite("docusaurus: cudoc leaves the host's own reading alone", () => {
     expect(parsed.excerpt).toBe("The body paragraph uses SDK 2.8.3.")
   })
 
+  it("keeps a marker written inside inline code in the title", async () => {
+    const parsed = await parseMarkdownFile({
+      filePath: "docs/call.md",
+      fileContent: "# Call `f(#x)` (#call)\n\nBody.\n",
+      parseFrontMatter: cudocParseFrontMatter(OPTIONS),
+    })
+    expect(parsed.contentTitle).toBe("Call f(#x)")
+  })
+
   it("describes a page that opens with an anchored heading by its text", async () => {
     const parsed = await parseMarkdownFile({
       filePath: "docs/reference.md",

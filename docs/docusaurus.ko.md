@@ -87,7 +87,7 @@ export default {
 
 `remarkPlugins`가 아니라 반드시 `beforeDefaultRemarkPlugins`여야 합니다. cudoc이 제목 앵커를 배정하고 나면 Docusaurus가 그 뒤에 자체 제목 id와 목차를 만들므로, cudoc을 나중에 실행하면 둘이 서로 어긋난 채로 남습니다.
 
-`parseFrontMatter`는 페이지가 보여 주는 글을 Docusaurus에 넘깁니다. Docusaurus는 페이지 제목과 설명을 파일에서 직접 읽으므로, 이 훅이 없으면 `# Features (#features)`의 페이지 제목이 "Features (#features)"가 됩니다. → [Docusaurus와 Nextra](./api-reference/adapters.ko.md#docusaurus와-nextra)
+`parseFrontMatter`는 cudoc의 제목 표식을 뺀 페이지 글을 Docusaurus에 넘깁니다. Docusaurus는 페이지 제목과 설명을 파일에서 직접 읽으므로, 이 훅이 없으면 `# Features (#features)`의 페이지 제목이 "Features (#features)"가 됩니다. → [Docusaurus와 Nextra](./api-reference/adapters.ko.md#docusaurus와-nextra)
 
 ## 3단계 — 스타일시트 가져오기
 

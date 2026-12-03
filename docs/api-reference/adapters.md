@@ -96,7 +96,7 @@ The default export of `cudoc-remark/embed` accepts `{ sourceRoot?: string, roots
 | Image spliced in by an embed                  | An import of the file its library path, such as `/assets/flow.png`, names under the roots      |
 | Anything else                                 | Unchanged: external and root-relative URLs, fragments, files that are missing or not collected |
 
-The page's own addresses are resolved from `file.path`, so a page outside every root still links to collected documents. An image counts when it ends in `.avif`, `.bmp`, `.gif`, `.ico`, `.jpg`, `.jpeg`, `.png`, `.svg` or `.webp` and the file exists. The element's `src` is the import itself or its `src` field, which is what Next.js gives a static image import. The element is drawn through the page's `img` component, as a Markdown image is. The loader does not watch `pages.json`, so a page compiled before a document was collected keeps that link as written until the page compiles again.
+The page's own addresses are resolved from `file.path`, so a page outside every root still links to collected documents. An image counts when it ends in `.avif`, `.bmp`, `.gif`, `.ico`, `.jpg`, `.jpeg`, `.png`, `.svg` or `.webp` and the file exists. The element's `src` is the import itself or its `src` field, which is what Next.js gives a static image import. The element is drawn through the page's `img` component, as a Markdown image is. The loader fingerprints `pages.json` too, so a recollection that changes a route reaches pages already compiled.
 
 The splicing itself is `expandPreparedEmbeds` from `@cudoment/cudoc/node/prepare-embeds`, the function the markdown-it adapters and `cudoc-export` use too ([prepared embeds](./node.md#prepared-embeds)). It numbers fences, validates prepared data against `file.value` without the loader's marker, and replaces each fence with the children of the prepared block from `embeds.json`, cloned and spliced into the tree where the fence was.
 
@@ -114,11 +114,11 @@ A `cudoc-embed` fence inside an embedded section was already expanded by the res
 
 `cudoc-remark/loader` is a webpack/Turbopack loader registered on the same files, ahead of the MDX loader, because the compiled page now holds the library's content and depends on `embeds.json`, which a bundler cannot see a remark plugin read. It does three things:
 
-- It declares `embeds.json` as a dependency of the module through `addDependency`, which a dev server and webpack's persistent cache watch.
-- It appends one line to the source, `[cudoc-library]: #<sha256 of embeds.json>` after a blank line, a link reference definition that renders nothing in Markdown and in MDX, so the MDX loader's input changes whenever the library does. Turbopack caches by comparing task outputs, and a loader that leaves the source untouched can never reach the compile downstream of it.
+- It declares `embeds.json` and `pages.json`, the routes `localLinks` reads, as dependencies of the module through `addDependency`, which a dev server and webpack's persistent cache watch.
+- It appends one line to the source, `[cudoc-library]: #<fingerprint>` after a blank line, a link reference definition that renders nothing in Markdown and in MDX, so the MDX loader's input changes whenever the library does. Turbopack caches by comparing task outputs, and a loader that leaves the source untouched can never reach the compile downstream of it.
 - It carries a `fingerprint` of the library in its options, computed when the bundler configuration is evaluated, which is what makes Turbopack's persistent build cache run the loader again between two builds at all.
 
-The embed plugin removes the marker with `stripLibraryMarker` before comparing the source with the library's snapshot, so the freshness check sees the file as written; running the loader twice does not stack markers. `libraryFingerprint(outDir?)` is the SHA-256 of `embeds.json`, `""` before it exists, cached on the file's size and mtime.
+The embed plugin removes the marker with `stripLibraryMarker` before comparing the source with the library's snapshot, so the freshness check sees the file as written; running the loader twice does not stack markers. `libraryFingerprint(outDir?)` is the SHA-256 of `embeds.json` followed by `pages.json` when it exists, `""` before `embeds.json` exists, cached on the files' sizes and mtimes.
 
 `libraryLoader(outDir?)` returns `{ loader: "cudoc-remark/loader", options: { outDir, fingerprint } }` as plain JSON for a webpack `use` entry or a Turbopack `loaders` entry; in a build script the configuration is evaluated after `cudoc collect`, so the fingerprint is the new library's.
 
@@ -158,7 +158,7 @@ cudocParseFrontMatter(
 ): (params: ParseFrontMatterParams) => Promise<ParsedFrontMatter>
 ```
 
-The hook calls Docusaurus's `defaultParseFrontMatter` and keeps its front matter. It returns the content with the `(#id)` and `(@badge)` markers that `syntax` reads cut from each heading outside code fences, and each `variables` entry replaced. Docusaurus compiles the page from the file itself, so the `h1`, `contentTitle` and table of contents stay unchanged. An invalid `syntax` or `variables` throws as the configuration loads.
+The hook calls Docusaurus's `defaultParseFrontMatter` and keeps its front matter. It returns the content with the `(#id)` and `(@badge)` markers that `syntax` reads cut from each heading outside code fences, and each `variables` entry replaced throughout. Docusaurus compiles the page from the file itself, so the `h1`, `contentTitle` and table of contents stay unchanged. An invalid `syntax` or `variables` throws as the configuration loads.
 
 Nextra runs every heading id through its slugger, its own `[#id]` included, so there an id keeps its spelling only when it is slug-shaped already: `(#v1.2)` renders as `id="v12"`, `(#release-2)` unchanged. That slugger takes the ids in document order, so, as on Docusaurus, an explicit id that an earlier heading's text already produced is the one numbered `-1`. An anchor written in lowercase letters, digits and hyphens, on a heading that comes before any heading whose text would make the same id, resolves the same on every host.
 
