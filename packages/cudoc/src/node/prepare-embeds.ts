@@ -2,8 +2,8 @@ import fs from "node:fs"
 import path from "node:path"
 import type { Root } from "mdast"
 import type { DocumentNode } from "../document.js"
-import type { Library } from "./library.js"
-import { hash } from "./storage.js"
+import type { Library, SourceSnapshot } from "./library.js"
+import { hash, safePath } from "./storage.js"
 
 export type PreparedEmbeds = {
   schemaVersion: 2
@@ -265,3 +265,39 @@ export function expandPreparedEmbeds(
   expand(tree as unknown as DocumentNode)
   return tree
 }
+
+/**
+ * A stored document with its prepared embeds spliced in, as a host build
+ * renders it: every `cudoc-embed` fence replaced by its block, each block's
+ * top-level nodes marked with `data.cudoc.embedded`.
+ *
+ * Reads `documents/<id>.json` and `sources/<id>.json` from the library in
+ * `outDir`, and `embeds.json` only when the document embeds something. The
+ * preparation is checked against the collected source snapshot the way
+ * `expandPreparedEmbeds` checks a host's page, so a stale `embeds.json`
+ * fails rather than splicing old content. A private document is read like
+ * any other; leaving it out is the caller's decision. Returns a new tree.
+ */
+export function readExpandedDocument(outDir: string, documentId: string): Root {
+  const manifest = JSON.parse(
+    fs.readFileSync(path.join(outDir, "manifest.json"), "utf8"),
+  ) as { documents?: { id: string }[] }
+  if (!manifest.documents?.some((document) => document.id === documentId))
+    throw new Error(`cudoc: missing document ${documentId} in ${outDir}`)
+  const tree = JSON.parse(
+    fs.readFileSync(safePath(outDir, `documents/${documentId}.json`), "utf8"),
+  ) as Root
+  return expandPreparedEmbeds(tree, () => ({
+    outDir,
+    documentId,
+    source: snapshotText(outDir, documentId),
+  }))
+}
+
+/** The source text collection took a snapshot of, which preparation matched. */
+const snapshotText = (outDir: string, documentId: string): string =>
+  (
+    JSON.parse(
+      fs.readFileSync(safePath(outDir, `sources/${documentId}.json`), "utf8"),
+    ) as SourceSnapshot
+  ).text

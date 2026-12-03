@@ -1,0 +1,205 @@
+/**
+ * A copied section renders as the section it was copied from.
+ *
+ * The `docs` profile draws callouts and tabs with the site's own
+ * components, and pages carry components of their own. A copy is spliced
+ * into another page after both pages were normalized, so it is drawn by the
+ * same presentation step and the same MDX compile as the original. Here the
+ * library is collected with the profile's compiler and both pages are then
+ * compiled by MDX with the remark plugins and rendered by React, so what is
+ * compared is the HTML a reader gets.
+ */
+
+import fs from "node:fs"
+import os from "node:os"
+import path from "node:path"
+import { describe, it, expect, beforeAll, afterAll } from "vitest"
+import { evaluate } from "@mdx-js/mdx"
+import * as runtime from "react/jsx-runtime"
+import { renderToStaticMarkup } from "react-dom/server"
+import remarkGfm from "remark-gfm"
+import cudocPrepare from "cudoc-remark"
+import cudocEmbed from "cudoc-remark/embed"
+import { collectDocuments } from "@cudoment/cudoc/node/watch"
+import { checkReferences } from "@cudoment/cudoc/node/check"
+import type { Library } from "@cudoment/cudoc/node/library"
+import { HOST_CASES, SYNTAX } from "./hosts.js"
+
+const SOURCE = [
+  "# Source (#source)",
+  "",
+  "## Notice (#notice)",
+  "",
+  '<Infobox type="warning" title="Before you start">',
+  "",
+  "Keep the key **secret**.",
+  "",
+  "</Infobox>",
+  "",
+  "## Install (#install)",
+  "",
+  "> [!TAB] Shell",
+  ">",
+  "> ### Shell steps (#shell-steps)",
+  ">",
+  "> Run `cudoc collect`, then repeat [this step](#shell-steps).",
+  "",
+  "> [!TAB] Node",
+  ">",
+  "> ### Node steps (#node-steps)",
+  ">",
+  "> Call `collectDocuments`.",
+  "",
+  "## Chart (#chart)",
+  "",
+  '<Chart points="3" />',
+  "",
+  "{/* A note for authors, shown to nobody. */}",
+  "",
+  "Read the chart left to right.",
+  "",
+].join("\n")
+
+const COPY = [
+  "# Copy (#copy)",
+  "",
+  "```cudoc-embed",
+  "sources: [source.mdx#notice, source.mdx#chart]",
+  "```",
+  "",
+  "```cudoc-embed",
+  "sources: [source.mdx#shell-steps]",
+  "```",
+  "",
+].join("\n")
+
+/** The site's components, each drawn so its props show in the HTML. */
+const components = {
+  Infobox: (props: { type: string; title?: string; children?: unknown }) =>
+    runtime.jsxs("aside", {
+      className: `infobox infobox-${props.type}`,
+      children: [
+        props.title ? runtime.jsx("strong", { children: props.title }) : null,
+        runtime.jsx("div", { children: props.children as never }),
+      ],
+    }),
+  Tabs: (props: { children?: unknown }) =>
+    runtime.jsx("div", {
+      className: "tabs",
+      children: props.children as never,
+    }),
+  TabsContent: (props: { id: string; label: string; children?: unknown }) =>
+    runtime.jsx("section", {
+      "data-tab": props.id,
+      children: props.children as never,
+    }),
+  Chart: (props: { points: string }) =>
+    runtime.jsx("figure", { "data-points": props.points }),
+}
+
+const OPTIONS = { host: "docs" as const, syntax: { ...SYNTAX } }
+
+describe("docs profile: a copied section renders as its original", () => {
+  let workspace: string
+  let docs: string
+  let outDir: string
+  let library: Library
+
+  const render = async (name: string) => {
+    const file = path.join(docs, name)
+    const module = await evaluate(
+      { value: fs.readFileSync(file, "utf8"), path: file },
+      {
+        ...runtime,
+        remarkPlugins: [
+          remarkGfm,
+          [cudocPrepare, OPTIONS],
+          [cudocEmbed, { outDir, sourceRoot: docs }],
+        ],
+      },
+    )
+    return renderToStaticMarkup(runtime.jsx(module.default, { components }))
+  }
+
+  beforeAll(async () => {
+    workspace = fs.mkdtempSync(path.join(os.tmpdir(), "cudoc-embed-render-"))
+    docs = path.join(workspace, "docs")
+    outDir = path.join(workspace, "library")
+    fs.mkdirSync(docs)
+    fs.writeFileSync(path.join(docs, "source.mdx"), SOURCE)
+    fs.writeFileSync(path.join(docs, "copy.mdx"), COPY)
+    const compile = await HOST_CASES.find((host) => host.name === "docs")!
+      .compiler!()
+    ;({ library } = await collectDocuments({
+      ...OPTIONS,
+      sourceRoot: docs,
+      outDir,
+      compilerId: "docs-rendering",
+      async compiler(text, context) {
+        return compile(text, context)
+      },
+    }))
+  })
+
+  afterAll(() => fs.rmSync(workspace, { recursive: true, force: true }))
+
+  it("draws the callout, the tab's content and the component the same way", async () => {
+    const original = await render("source.mdx")
+    const copy = await render("copy.mdx")
+    const between = (html: string, from: string, to?: string) => {
+      const start = html.indexOf(from)
+      expect(start, from).toBeGreaterThanOrEqual(0)
+      const end = to === undefined ? html.length : html.indexOf(to, start)
+      expect(end, to).toBeGreaterThan(start)
+      return html.slice(start, end)
+    }
+    // Markup only: the line breaks MDX leaves between blocks differ with
+    // where a block stood.
+    const tight = (html: string) => html.replace(/>\s+</g, "><").trim()
+    const expected = tight(
+      between(original, '<h2 id="notice"', '<h2 id="install"') +
+        between(original, '<h2 id="chart"') +
+        between(original, '<h3 id="shell-steps"', "</section>"),
+    )
+    // The page's own heading ends where the copies begin. Each copy's ids
+    // carry its block's prefix, and so do the links to them.
+    const copied = tight(
+      copy
+        .slice(copy.indexOf("</h1>") + "</h1>".length)
+        .replace(/(id="|href="#)embed-\d+-\d+-/g, "$1"),
+    )
+
+    expect(copied).toBe(expected)
+    // What is compared is the site's drawing, not cudoc's fallback: the
+    // callout through Infobox with its written title, the tab's text from
+    // its TabsContent, the component, and no trace of the comment.
+    expect(expected).toContain(
+      '<aside class="infobox infobox-warning"><strong>Before you start</strong><div><p>Keep the key <strong>secret</strong>.</p></div></aside>',
+    )
+    expect(expected).not.toContain("cudoc-callout")
+    expect(original).toContain('<section data-tab="shell">')
+    expect(expected).toContain('<figure data-points="3"></figure>')
+    expect(expected).toContain('<a href="#shell-steps">this step</a>')
+    expect(copy).toMatch(/href="#embed-\d+-\d+-shell-steps"/)
+    expect(expected).not.toContain("A note for authors")
+  })
+
+  it("allows the copy when its components are on the list, and refuses it when not", () => {
+    const allowed = checkReferences(library, {
+      embedComponents: ["Infobox", "Chart"],
+      embedTabs: "single",
+    })
+    expect(
+      allowed.issues.filter((issue) => issue.severity === "error"),
+    ).toEqual([])
+    // A comment is no component, so only the chart is named.
+    for (const issue of allowed.issues)
+      expect(issue.message).not.toContain("mdxFlowExpression")
+    const refused = checkReferences(library, { embedComponents: [] })
+    expect(
+      refused.issues
+        .filter((issue) => issue.code === "disallowed-embed-component")
+        .map((issue) => [issue.documentId, issue.reference]),
+    ).toEqual([["copy", "source.mdx#chart"]])
+  })
+})

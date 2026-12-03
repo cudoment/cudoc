@@ -152,7 +152,8 @@ export type DocumentData = {
   hName?: string
   hProperties?: Record<string, unknown>
   cudoc?: {
-    kind: string
+    /** What the node means; absent on a node that carries only `embedded`. */
+    kind?: string
     type?: string
     title?: string
     badge?: string
@@ -169,6 +170,11 @@ export type DocumentData = {
     group?: string
     /** Markup a renderer added for the screen, never stored or exported. */
     presentation?: boolean
+    /**
+     * On each top-level node an embed spliced in: how the block made it,
+     * from the fence's `render`. Absent on everything the page wrote itself.
+     */
+    embedded?: { render: "section" | "table" | "tree" }
   }
   /** The Markdown image a host plugin made this component out of. */
   cudocImage?: CapturedImage
@@ -194,6 +200,19 @@ export function capturedImage(node: DocumentNode): CapturedImage | undefined {
   return image && typeof image === "object" && typeof image.url === "string"
     ? image
     : undefined
+}
+/**
+ * Whether a node is an MDX expression that holds JavaScript comments and
+ * nothing else, the way MDX writes a comment. MDX renders it as nothing, so
+ * it is no component, and every other renderer draws nothing for it too.
+ */
+export function isCommentExpression(node: DocumentNode): boolean {
+  if (node.type !== "mdxFlowExpression" && node.type !== "mdxTextExpression")
+    return false
+  return !String(node.value ?? "")
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/\/\/[^\n]*/g, "")
+    .trim()
 }
 export type DocumentNode = {
   type: string

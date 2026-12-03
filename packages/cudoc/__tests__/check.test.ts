@@ -1040,9 +1040,9 @@ describe("embed sources read the way the resolver reads them", () => {
     expect(result.issues[0]!.message).toBe("reference: no sections matched")
   })
 
-  it("reports a select that excludes the section the source names", () => {
-    // `#limits` exists, but `depth: 3` filters the depth-2 section out and the
-    // build fails on the section it then cannot find; a checker that dropped
+  it("reports a select that finds nothing inside the section the source names", () => {
+    // `#limits` scopes the selection, and it holds no depth-3 heading, so
+    // the build fails on the empty selection; a checker that dropped
     // `select` beside a source anchor would pass this embed.
     const result = check({
       "reference.md": REFERENCE,
@@ -1051,7 +1051,21 @@ describe("embed sources read the way the resolver reads them", () => {
     })
 
     expect(codes(result)).toEqual(["missing-embed-anchor"])
-    expect(result.issues[0]!.message).toBe("reference: missing section: limits")
+    expect(result.issues[0]!.message).toBe("reference: no sections matched")
+  })
+
+  it("selects nothing outside the section the source names", () => {
+    // `depth: 3` under `#limits` takes the `###` sections there and none
+    // outside it.
+    const result = check({
+      "reference.md":
+        "# Reference\n\n## Limits (#limits)\n\n### Rate (#rate)\n\nBody.\n\n## Other (#other)\n\n### Elsewhere (#elsewhere)\n\nBody.\n",
+      "guide.md":
+        "# Guide\n\n```cudoc-embed\nsources: [reference.md#limits]\nselect:\n  depth: 3\n  titles: [Elsewhere]\n```\n",
+    })
+
+    expect(codes(result)).toEqual(["missing-embed-anchor"])
+    expect(result.issues[0]!.message).toBe("reference: no sections matched")
   })
 })
 

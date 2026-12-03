@@ -179,6 +179,48 @@ const CASES: Case[] = [
     },
   },
   {
+    code: "private-embed-source",
+    severity: "warning",
+    markdown:
+      "# A (#a)\n\n```cudoc-embed\nsources: [reference.md#limits]\n```\n",
+    private: ["reference.md"],
+  },
+  {
+    code: "excluded-embed-source",
+    markdown:
+      "# A (#a)\n\n```cudoc-embed\nsources: [reference.md#limits]\n```\n",
+    options: {
+      embedSources: [{ sources: ["reference.md"], from: ["other/**"] }],
+    },
+    also: (result) => {
+      expect(result.issues[0]!.reference).toBe("reference.md#limits")
+    },
+  },
+  {
+    code: "embed-crosses-tabs",
+    // The copied section holds a whole group of tabs.
+    markdown: "# A (#a)\n\n```cudoc-embed\nsources: [tabs.md#setup]\n```\n",
+    files: {
+      "tabs.md":
+        "# Tabs (#tabs)\n\n## Setup (#setup)\n\n> [!TAB] One\n> First.\n\n> [!TAB] Two\n> Second.\n",
+    },
+    options: { embedTabs: "single" },
+  },
+  {
+    code: "disallowed-embed-component",
+    // A host that cannot read MDX refuses the source, which also stops it.
+    markdown: "# A (#a)\n\n```cudoc-embed\nsources: [widget.mdx#live]\n```\n",
+    files: {
+      "widget.mdx":
+        "# W (#w)\n\n## Live (#live)\n\n{/* For authors only. */}\n\n<Chart data={points} />\n",
+    },
+    options: { embedComponents: ["Table"] },
+    also: (result) => {
+      expect(result.issues[0]!.message).toContain("<Chart>")
+      expect(result.issues[0]!.message).not.toContain("Expression")
+    },
+  },
+  {
     code: "cyclic-embed",
     // The document embeds itself whole, so the copy holds the block again.
     markdown: "# A (#a)\n\n```cudoc-embed\nsources: [subject.md]\n```\n",
@@ -726,6 +768,10 @@ describe("diagnostic coverage", () => {
       "empty-embed-cell": true,
       "unportable-embed-component": true,
       "imported-embed-component": true,
+      "private-embed-source": true,
+      "excluded-embed-source": true,
+      "embed-crosses-tabs": true,
+      "disallowed-embed-component": true,
       "cyclic-embed": true,
       "unmatched-tree-order": true,
       "table-column-count": true,

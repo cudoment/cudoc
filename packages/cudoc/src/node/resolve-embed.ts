@@ -35,6 +35,7 @@ import {
 export { compareNames, documentName, nfc } from "./tree.js"
 import { parseSrcSet } from "./local-target.js"
 import { transformedSection } from "./replace.js"
+import { embedSections } from "./embed-sections.js"
 import {
   EXTERNAL_URL,
   decodeComponent,
@@ -110,6 +111,8 @@ export type EmbedSpec = {
   replace?: Replacement[]
 }
 export type EmbedContext = { documentId: string; prefix?: string }
+/** How a spliced node was made: copied text, a table of rows, or a tree. */
+export type EmbeddedRender = "section" | "table" | "tree"
 
 /** One line of a tree: a document, or a heading inside one. */
 export type TreeNode = {
@@ -1549,10 +1552,9 @@ export function resolveEmbed(
       try {
         const selected =
           anchor || spec.select
-            ? collectSections(document.tree, {
-                ...spec.select,
-                ...(anchor ? { anchors: [anchor] } : {}),
-              }).map((section) => ({ ...section, title: section.title }))
+            ? embedSections(document.tree, anchor, spec.select).map(
+                (section) => ({ ...section, title: section.title }),
+              )
             : [
                 {
                   anchorId: undefined,
@@ -1617,6 +1619,16 @@ export function resolveEmbed(
     return { type: "root", children }
   }
   const result = expand(spec, context.documentId)
+  // Each node the block splices in says it came from an embed and how, so a
+  // consumer of the expanded tree can tell copied text from a derived table
+  // or tree. Nodes nested deeper belong to the node above them.
+  const render: EmbeddedRender =
+    typeof spec.render === "object" ? spec.render.type : "section"
+  for (const node of result.children as unknown as DocumentNode[])
+    node.data = {
+      ...node.data,
+      cudoc: { ...node.data?.cudoc, embedded: { render } },
+    }
   result.data = {
     ...result.data,
     cudocEmbedPrefix: `cudoc-${idToken(context.documentId)}-${context.prefix ?? "embed"}-`,

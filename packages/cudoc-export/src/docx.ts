@@ -70,6 +70,7 @@ import type { Root as HastRoot, RootContent as HastContent } from "hast"
 import type { Root } from "mdast"
 import {
   capturedImage,
+  isCommentExpression,
   referencedCharacter,
   type DocumentNode,
 } from "@cudoment/cudoc/document"
@@ -469,6 +470,8 @@ function inline(node: DocumentNode, context: Context): ParagraphChild[] {
           { type: "image", url: image.url, alt: image.alt ?? "" },
           context,
         )
+      // A comment written as an MDX expression shows nothing.
+      if (isCommentExpression(node)) return []
       if (isComponent(node)) return componentRuns(node, context)
       return inlineChildren(node, context)
     }
@@ -1495,6 +1498,8 @@ function block(
       // footnote bodies are written into the footnotes part.
       return []
     default:
+      // A comment written as an MDX expression shows nothing.
+      if (isCommentExpression(node)) return []
       if (isComponent(node)) return componentBlocks(node, context, style)
       return blocksOf(node.children ?? [], context, style)
   }
