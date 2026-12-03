@@ -223,6 +223,18 @@ const eleventy =
     )
   }
 
+const starlight =
+  (): ((settings?: CompilerSettings) => Promise<AsyncDocumentCompiler>) =>
+  async (settings = {}) => {
+    // The example's installed adapter, so the compiler is the example's
+    // own @astrojs/markdown-remark, which the adapter takes as a peer.
+    const { createStarlightCompiler } = await importFromExample(
+      "starlight",
+      "node_modules/cudoc-starlight/dist/index.js",
+    )
+    return createStarlightCompiler(settings.options ?? OPTIONS)
+  }
+
 /** Every host, in the order the guides introduce them. */
 export const HOST_CASES: HostCase[] = [
   {
@@ -262,6 +274,14 @@ export const HOST_CASES: HostCase[] = [
     ...(installed("eleventy")
       ? { compiler: eleventy(), native: true }
       : { unavailable: "run npm ci in examples/eleventy" }),
+  },
+  {
+    name: "starlight",
+    host: "starlight",
+    format: "mdx",
+    ...(installed("starlight")
+      ? { compiler: starlight() }
+      : { unavailable: "run npm ci in examples/starlight" }),
   },
   { name: "export", host: "html", format: "md", compiler: standalone("html") },
   // The profile of a Next.js site whose own MDX components (`Tabs`,

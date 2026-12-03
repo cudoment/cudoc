@@ -87,6 +87,7 @@ export type Host =
   | "nextra"
   | "vitepress"
   | "eleventy"
+  | "starlight"
   | "html"
   | "docs"
 export type DocumentDiagnostic = {
@@ -498,7 +499,9 @@ export function parseCodeMeta(
   }
   const keys = [
     ...(isCudoc(mode) ? ["title"] : []),
-    ...(isHost(mode) && host === "docusaurus" ? ["title"] : []),
+    ...(isHost(mode) && (host === "docusaurus" || host === "starlight")
+      ? ["title"]
+      : []),
     ...(isHost(mode) && (host === "nextra" || host === "docs")
       ? ["filename"]
       : []),
@@ -1987,6 +1990,10 @@ const HOST_TABS: Partial<
     },
     "Tabs.Tab": { kind: "tab" },
   },
+  starlight: {
+    Tabs: { kind: "tabs", groupAttribute: "syncKey" },
+    TabItem: { kind: "tab" },
+  },
 }
 
 const nativeTags = new Set(
@@ -2104,6 +2111,7 @@ function normalizeContent(
       "nextra",
       "vitepress",
       "eleventy",
+      "starlight",
       "html",
       "docs",
     ].includes(host)
@@ -2597,9 +2605,14 @@ function normalizeContent(
     if (
       node.type === "containerDirective" &&
       isHost(syntax.callout) &&
-      host === "docusaurus" &&
       node.name &&
-      ["note", "tip", "info", "warning", "danger", ...types].includes(node.name)
+      ((host === "docusaurus" &&
+        ["note", "tip", "info", "warning", "danger", ...types].includes(
+          node.name,
+        )) ||
+        // Starlight's asides: `:::note[Title]` and its three siblings.
+        (host === "starlight" &&
+          ["note", "tip", "caution", "danger", ...types].includes(node.name)))
     ) {
       const label = node.children?.[0]?.data?.directiveLabel
         ? node.children[0]

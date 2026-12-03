@@ -20,6 +20,10 @@ examples/*/docs/portable.md
 examples/*/docs/reference.md
 examples/nextra/content/portable.md
 examples/nextra/content/reference.md
+examples/starlight/src/content/docs/portable.md
+examples/starlight/src/content/docs/reference.md
+examples/starlight/.astro/
+examples/starlight/dist/
 examples/export/site/
 # Committed export samples, compared byte for byte by tests/scripts/export-showcase.mjs
 examples/export/showcase-output/

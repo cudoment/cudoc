@@ -18,6 +18,7 @@ items:
       - docs/nextra.md
       - docs/vitepress.md
       - docs/eleventy.md
+      - docs/starlight.md
   - folder: docs/api-reference
     title: { en: API reference, ko: API 레퍼런스 }
     page: README.md

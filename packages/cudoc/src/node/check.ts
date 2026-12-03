@@ -1211,7 +1211,7 @@ export function checkReferences(
 
   // Where a copied component can render at all: an MDX host compiles the
   // spliced nodes with its own component mapping, a Markdown host cannot.
-  const mdxHost = ["next", "docusaurus", "nextra"].includes(
+  const mdxHost = ["next", "docusaurus", "nextra", "starlight"].includes(
     library.options.host ?? "",
   )
 

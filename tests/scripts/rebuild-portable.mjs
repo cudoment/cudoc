@@ -15,6 +15,7 @@ const hosts = [
   ["docusaurus", "docs", "build/docs/portable/index.html"],
   ["vitepress", "docs", "docs/.vitepress/dist/portable.html"],
   ["eleventy", "docs", "_site/portable/index.html"],
+  ["starlight", "src/content/docs", "dist/portable/index.html"],
   ["export", "docs", "site/portable.html"],
 ]
 const build = (host) =>

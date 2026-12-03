@@ -27,6 +27,8 @@ const CODE: Record<string, { title: string; highlighted?: string }> = {
   },
   vitepress: { title: ".cudoc-code-title", highlighted: ".line.highlighted" },
   eleventy: { title: ".cudoc-code-title" },
+  // Starlight's Expressive Code reads `title=` and `{2}` itself.
+  starlight: { title: "figure.has-title .title", highlighted: ".ec-line.mark" },
   export: { title: ".cudoc-code-title", highlighted: ".line.highlighted" },
 }
 
@@ -34,7 +36,7 @@ const CODE: Record<string, { title: string; highlighted?: string }> = {
  * Where each host points the shared label `[limits]`, defined as
  * `reference.md#limits`: wherever it points a link the author wrote to that
  * file. Docusaurus and VitePress rewrite it to the page, Nextra drops the
- * extension, and Next.js and Eleventy leave it as written.
+ * extension, and Next.js, Eleventy and Starlight leave it as written.
  */
 const SHARED_LINK: Record<string, string> = {
   "next-mdx": "reference.md#limits",
@@ -42,6 +44,7 @@ const SHARED_LINK: Record<string, string> = {
   docusaurus: "/docs/reference#limits",
   vitepress: "./reference.html#limits",
   eleventy: "reference.md#limits",
+  starlight: "reference.md#limits",
   export: "reference.html#limits",
 }
 

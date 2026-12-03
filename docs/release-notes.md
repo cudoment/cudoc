@@ -2,11 +2,14 @@
 
 **English** | [한국어](./release-notes.ko.md) | [All guides](./README.md)
 
-This page lists each version's changes, newest first. All eight packages share one version; [Supported versions](./README.md#supported-versions) says what each kind of release may change.
+This page lists each version's changes, newest first. All nine packages share one version; [Supported versions](./README.md#supported-versions) says what each kind of release may change.
 
 ## 1.2.0
 
-The export takes an existing Markdown folder as it is: a link or an image whose target is missing no longer stops the build.
+Starlight joins the hosts, and the export takes an existing Markdown folder as it is: a link or an image whose target is missing no longer stops the build.
+
+- `cudoc-starlight`, a new package, sets up cudoc in a Starlight site on Astro 7 through Astro's `unified()` processor: the syntax extensions, embedding, reference checking and export, with Starlight's asides and code frames kept. A recollection re-renders every page, and the development server restarts. → [Starlight](./starlight.md)
+- The host `starlight` reads Starlight's asides, code titles and tabs as cudoc's under host syntax. → [Starlight adapter](./api-reference/adapters.md#starlight)
 
 - A link or an image whose local target is not found keeps its text, or its alternative text, in every format and is reported as `missing-target`, where it used to stop the build. `missingTargets: "error"` (CLI `--missing-targets error`) keeps the old behavior. → [Export links and assets](./api-reference/adapters.md#export-links-and-assets)
 

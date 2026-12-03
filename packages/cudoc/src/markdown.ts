@@ -7,6 +7,10 @@ import remarkFrontmatter from "remark-frontmatter"
 import { compileSync } from "@mdx-js/mdx"
 import { normalizeDocument, type DocumentOptions } from "./document.js"
 import { frontmatterOf } from "./metadata.js"
+
+/** Hosts whose own pipeline reads `:::name` directives, which a page may use for its callouts. */
+const directiveHost = (host: DocumentOptions["host"]) =>
+  host === "docusaurus" || host === "starlight"
 import {
   importedNames,
   importedNamesFromSource,
@@ -41,7 +45,7 @@ export function compileDocument(
       remarkPlugins: [
         remarkGfm,
         remarkFrontmatter,
-        ...(options.host === "docusaurus" ? [remarkDirective] : []),
+        ...(directiveHost(options.host) ? [remarkDirective] : []),
         capture,
       ],
     })
@@ -51,7 +55,7 @@ export function compileDocument(
       .use(remarkParse)
       .use(remarkGfm)
       .use(remarkFrontmatter)
-    if (options.host === "docusaurus") processor.use(remarkDirective)
+    if (directiveHost(options.host)) processor.use(remarkDirective)
     tree = processor.runSync(processor.parse(source)) as Root
   }
   const frontmatter = frontmatterOf(tree)

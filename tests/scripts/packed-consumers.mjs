@@ -231,6 +231,8 @@ console.log("standalone Markdown collection, rendering, prepared embeds and refe
       // installs through its host; the Eleventy adapter imports it at runtime.
       "markdown-it@^14",
       "@types/markdown-it@^14",
+      // The Starlight adapter's peer: the site's own Astro Markdown processor.
+      "@astrojs/markdown-remark@^7.3.0",
     ],
     workspace,
   )
@@ -288,6 +290,11 @@ import { cudocRemarkPlugins as docusaurus } from "cudoc-docusaurus"
 import { cudocRemarkPlugins as nextra } from "cudoc-nextra"
 import type { CudocDocusaurusOptions } from "cudoc-docusaurus"
 import type { CudocNextraOptions } from "cudoc-nextra"
+import cudocStarlight, {
+  createStarlightCompiler,
+  cudocRemarkPlugins as starlight,
+  type CudocStarlightOptions,
+} from "cudoc-starlight"
 import type { HostPluginOptions, CudocRemarkOptions } from "cudoc-remark"
 import { buildSite, type SiteOptions, type SiteLinkMode } from "cudoc-export"
 import type MarkdownIt from "markdown-it"
@@ -322,6 +329,10 @@ nextra({ toc: false })
 docusaurus({ toc: { exportName: "customToc" } })
 // @ts-expect-error An alternate export name must not enable the removed feature.
 nextra({ toc: { exportName: "customToc" } })
+const starlightOptions: CudocStarlightOptions = { variables: { v: "1" } }
+starlight(starlightOptions)
+cudocStarlight({ ...starlightOptions, sourceRoot: "src/content/docs" }).hooks["astro:config:setup"]
+createStarlightCompiler(starlightOptions)
 const nextOptions: CudocRemarkOptions = { toc: { exportName: "toc" } }
 const markdownItHost: MarkdownItHost = { adapter: "cudoc-my-host", host: "markdown", documentId: () => "guide" }
 const markdownItOptions: MarkdownItOptions = { syntax: { callout: "both" }, outDir: ".cudoc/documents" }

@@ -44,6 +44,11 @@ export type EmbedPluginOptions = {
   sourceRoot?: string
   /** The roots collection used, so a file maps to the same id here. */
   roots?: SourceRoot[]
+  /**
+   * Compare the page with its collected snapshot as the file on disk reads,
+   * for a host that hands the compiler the page without its front matter.
+   */
+  sourceFromFile?: boolean
 }
 
 const parser = Parser.extend(jsx())
@@ -159,7 +164,10 @@ const embed: Plugin<[EmbedPluginOptions?], Root> =
           documentId,
           // The loader may have appended its marker line; the snapshot was
           // taken from the file itself.
-          source: stripLibraryMarker(String(file.value)),
+          source:
+            options.sourceFromFile && file.path
+              ? fs.readFileSync(file.path, "utf8")
+              : stripLibraryMarker(String(file.value)),
         }
       },
       (block, documentId) => {

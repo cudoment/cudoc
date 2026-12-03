@@ -28,7 +28,7 @@ export type BuiltHost = {
   outputDir: string
 }
 
-/** The six integrations that render the portable Markdown fixture. */
+/** The seven integrations that render the portable Markdown fixture. */
 export const BUILT_HOSTS: BuiltHost[] = [
   {
     name: "next-mdx",
@@ -69,6 +69,14 @@ export const BUILT_HOSTS: BuiltHost[] = [
     reference: "/reference/",
     sourceDir: "docs",
     outputDir: "_site",
+  },
+  {
+    name: "starlight",
+    page: "dist/portable/index.html",
+    content: ".sl-markdown-content",
+    reference: "/reference/",
+    sourceDir: "src/content/docs",
+    outputDir: "dist",
   },
   {
     name: "export",

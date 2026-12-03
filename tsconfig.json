@@ -17,6 +17,9 @@
       "path": "./packages/cudoc-nextra"
     },
     {
+      "path": "./packages/cudoc-starlight"
+    },
+    {
       "path": "./packages/cudoc-vitepress"
     },
     {

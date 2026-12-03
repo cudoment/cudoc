@@ -437,7 +437,7 @@ An embed is a fenced block rather than `<Embed sources={...} />` because three t
 
 **`.md` has no components.** MDX disables JSX for `.md`, so `<Embed />` there is not an element but raw HTML inside a paragraph. A component form would turn every document that uses it into `.mdx`, against the one rule this project keeps everywhere: authors write Markdown and register nothing.
 
-**Two of the six hosts have no MDX at all.** VitePress and Eleventy sit on markdown-it, which cannot parse JSX; collection refuses an `.mdx` file outright. A component syntax would either exclude them or need a different spelling per host, the fragmentation that makes shared partials hard to move. A fenced block is one `code` node everywhere, and the whole pipeline finds it with a single predicate:
+**Two of the seven hosts have no MDX at all.** VitePress and Eleventy sit on markdown-it, which cannot parse JSX; collection refuses an `.mdx` file outright. A component syntax would either exclude them or need a different spelling per host, the fragmentation that makes shared partials hard to move. A fenced block is one `code` node everywhere, and the whole pipeline finds it with a single predicate:
 
 ```js
 node.type === "code" && node.lang === "cudoc-embed"

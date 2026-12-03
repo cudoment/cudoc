@@ -261,6 +261,35 @@ export function useMDXComponents(components) {
     build: ["eleventy"],
     page: "_site/index.html",
   },
+  starlight: {
+    guide: "docs/starlight.md",
+    example: "starlight",
+    content: "src/content/docs",
+    dependencies: ["astro", "@astrojs/starlight"],
+    // What `npm create astro -- --template starlight` writes, less its pages.
+    files: {
+      "astro.config.mjs": `import { defineConfig } from "astro/config"
+import starlight from "@astrojs/starlight"
+
+export default defineConfig({
+  integrations: [starlight({ title: "My Docs" })],
+})
+`,
+      "src/content.config.ts": `import { defineCollection } from "astro:content"
+import { docsLoader } from "@astrojs/starlight/loaders"
+import { docsSchema } from "@astrojs/starlight/schema"
+
+export const collections = {
+  docs: defineCollection({ loader: docsLoader(), schema: docsSchema() }),
+}
+`,
+    },
+    // Starlight requires a title in every page's front matter.
+    frontmatterTitle: true,
+    logo: "public/img/logo.png",
+    build: ["astro", "build"],
+    page: "dist/index.html",
+  },
   // No site at all: the guide writes its own two documents, and the
   // summary table it embeds links each row into the reference.
   export: {
@@ -419,7 +448,12 @@ function followGuide(name, host, tarballs, workspace, latest, pins = {}) {
   const writeDocuments = (documents) => {
     if (host.content)
       for (const [file, content] of Object.entries(documents))
-        write(path.join(host.content, file), content)
+        write(
+          path.join(host.content, file),
+          host.frontmatterTitle
+            ? `---\ntitle: ${JSON.stringify(/^# (.+)$/m.exec(content)?.[1] ?? file)}\n---\n\n${content}`
+            : content,
+        )
   }
   const documents = host.aliasImage
     ? {

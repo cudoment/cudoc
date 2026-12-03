@@ -66,7 +66,7 @@ createCompilerCapture(options?: CompilerCaptureOptions): {
 
 컴파일마다 캡처 객체를 하나 생성합니다. remark 플러그인은 현재 트리 참조와 그 시점의 `yaml` 노드를 보관합니다. Nextra가 이 노드를 `metadata` export로 바꾸듯 뒤에 오는 호스트 플러그인이 노드를 바꾸기 전에 잡아 두기 위해서입니다. rehype 플러그인은 호스트 remark 처리 후 트리를 복제해 정적 HTML JSX를 변환하고, [표현](./document.ko.md#표현)이 더한 것을 걷어 내고, YAML/ESM을 제거합니다. 캡처 단계까지 컴파일하지 않으면 `read()`가 오류를 발생시킵니다.
 
-기록하는 frontmatter는 호스트가 직접 파싱한 값입니다. Docusaurus처럼 `file.data.frontMatter` 또는 `file.data.frontmatter`에 키가 하나라도 있으면 그 값을 쓰고, 없을 때만 보관한 노드를 [`frontmatterOf`](./document.ko.md#페이지-메타데이터)로 읽으며, 파싱도 그때만 합니다. 그래서 Docusaurus에 `frontMatter: {}`를 넘기는 수집기도 페이지 자신의 frontmatter를 저장하고, 호스트가 이미 파싱한 frontmatter를 다시 파싱하지 않습니다.
+기록하는 frontmatter는 호스트가 직접 파싱한 값입니다. Docusaurus와 Astro처럼 `file.data.frontMatter`, `file.data.frontmatter`, Astro의 `file.data.astro.frontmatter`에 키가 하나라도 있으면 그 값을 쓰고, 없을 때만 보관한 노드를 [`frontmatterOf`](./document.ko.md#페이지-메타데이터)로 읽으며, 파싱도 그때만 합니다. 그래서 Docusaurus에 `frontMatter: {}`를 넘기는 수집기도 페이지 자신의 frontmatter를 저장하고, 호스트가 이미 파싱한 frontmatter를 다시 파싱하지 않습니다.
 
 remark 플러그인은 각 `image` 노드의 `url`, `alt`, `title`도 기록합니다. rehype 플러그인이 실행되기 전에 호스트 플러그인이 그런 노드를 제자리에서 고쳐 쓰면(Docusaurus는 로컬 이미지를 `src`가 `require()` 호출인 `img` JSX 요소로 바꿉니다), 캡처는 그 노드에 세 값을 담은 `data.cudocImage`를 표시합니다([캡처한 이미지](./document.ko.md#의미-ast)). 그래서 저장된 트리에도 작성자가 쓴 이미지가 무엇이었는지 남습니다. 노드를 새 노드로 갈아 끼우는 플러그인이면 표시할 노드가 남지 않습니다.
 
@@ -82,7 +82,9 @@ Docusaurus는 `@site/static/img/logo.png`를 사이트 디렉터리에서 읽어
 
 `cudoc-remark/embed` 플러그인은 준비된 임베드 블록을 컴파일하는 페이지에 접합하고, `cudoc-remark/loader`는 번들러가 그 블록이 나온 라이브러리를 알아차리게 합니다. 소스: [embed.ts](../../packages/cudoc-remark/src/embed.ts), [loader.ts](../../packages/cudoc-remark/src/loader.ts).
 
-`cudoc-remark/embed`의 기본 export는 `{ sourceRoot?: string, roots?: SourceRoot[], outDir?: string }`를 받으며 기본값은 `sourceRoot: "docs"`, `.cudoc/documents`입니다. 수집에 쓴 것과 같은 `roots`를 주면 같은 ID를 얻습니다. `file.path`를 담는 가장 안쪽 루트의 기준 경로 뒤에 그 아래 경로를 잇고 확장자를 뗀 값입니다. 루트는 코드 블록을 만났을 때에만 해석하므로, 어느 루트에도 속하지 않는 파일도 임베드가 없으면 그대로 컴파일되고 임베드가 있으면 파일 이름을 알리며 실패합니다.
+`cudoc-remark/embed`의 기본 export는 `{ sourceRoot?: string, roots?: SourceRoot[], outDir?: string, sourceFromFile?: boolean }`를 받으며 기본값은 `sourceRoot: "docs"`, `.cudoc/documents`입니다. 수집에 쓴 것과 같은 `roots`를 주면 같은 ID를 얻습니다. `file.path`를 담는 가장 안쪽 루트의 기준 경로 뒤에 그 아래 경로를 잇고 확장자를 뗀 값입니다. 루트는 코드 블록을 만났을 때에만 해석하므로, 어느 루트에도 속하지 않는 파일도 임베드가 없으면 그대로 컴파일되고 임베드가 있으면 파일 이름을 알리며 실패합니다.
+
+`sourceFromFile: true`는 Astro처럼 머리말을 뺀 페이지를 컴파일러에 넘기는 호스트를 위해, 디스크의 파일을 읽어 스냅숏과 비교합니다.
 
 접합 자체는 `@cudoment/cudoc/node/prepare-embeds`의 `expandPreparedEmbeds`가 수행하며, markdown-it 어댑터와 `cudoc-export`도 같은 함수를 씁니다([준비된 임베드](./node.ko.md#준비된-임베드)). 블록 번호를 매기며 로더의 표식을 뗀 `file.value`로 준비 데이터의 최신 상태를 검사하고, 각 코드 블록을 `embeds.json`에서 읽은 준비 블록의 자식 노드로 바꿉니다. 복제한 노드를 코드 블록이 있던 자리에 접합합니다.
 
@@ -146,6 +148,31 @@ Nextra는 자체 `[#id]`를 포함한 모든 제목 ID를 slugger에 통과시�
 Docusaurus는 `{ name, getThemePath }`를 반환하는 기본 플러그인과 `./package.json`도 제공합니다. 이 플러그인은 이름 있는 컴포넌트의 테마 매핑용이며 가이드의 명시적 `syntax` 설정에는 필요하지 않습니다. Nextra는 `./components`, `./package.json`을 추가 제공하며 마찬가지로 해당 설정에 컴포넌트 매핑은 필요하지 않습니다.
 
 Docusaurus 예제는 버전별 내부 MDX 프로세서 진입점을 사용합니다. 의존성 업그레이드 때 다시 확인합니다. 호스트 이름만 지정한다고 독립 파싱과 실제 호스트 파이프라인이 같아지지는 않습니다.
+
+## Starlight
+
+`cudoc-starlight`는 Astro의 `unified()` Markdown 처리기로 Starlight 사이트에 cudoc을 설치하고, 수집할 페이지를 그 처리기와 같은 방식으로 컴파일합니다. 소스: [index.ts](../../packages/cudoc-starlight/src/index.ts).
+
+| 내보내기                                   | 설명                                                                                                                                                |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 기본 `cudocStarlight(options?)`            | Astro 통합입니다. `options`는 `HostPluginOptions`에 `sourceRoot`(기본값 `src/content/docs`)와 `outDir`(기본값 `.cudoc/documents`)를 더한 것입니다   |
+| `cudocRemarkPlugins(options?)`             | 통합이 설치하는 remark 플러그인으로, 호스트 `starlight`로 `createHostPlugins`가 만듭니다                                                            |
+| `createStarlightCompiler(options?)`        | 수집용 `AsyncDocumentCompiler`입니다. `options`는 `HostPluginOptions`에 사이트가 `unified()`에 준 remark 플러그인인 `remarkPlugins`를 더한 것입니다 |
+| `promoteAnchorIds`, `HostPluginOptions` 등 | 다른 remark 어댑터처럼 `cudoc-remark`에서 다시 내보냅니다                                                                                           |
+
+통합은 `astro:config:setup`에서 `markdown.processor`가 `@astrojs/markdown-remark`의 `unified()`이기를 요구합니다. Astro 7의 기본값인 `satteri()`를 포함해 다른 처리기는 그 이름을 알리는 오류입니다. 통합은 처리기의 `remarkPlugins` 맨 앞에 세 항목을 넣으므로, 통합을 어떤 순서로 나열해도 Starlight의 asides보다 먼저 실행됩니다:
+
+1. `headingIds: "generate"`로 정규화하는 `cudocRemarkPlugins(options)`입니다. Astro는 rehype 단계에서 제목에 id를 붙이고 페이지가 지정한 id를 기록하지 않습니다. 그래서 cudoc이 GitHub의 slugger로 모든 id를 먼저 정하고 명시적 id와 같은 이름이 될 제목에는 번호를 붙이며, Astro는 그 id를 유지합니다.
+2. `sourceRoot`, `outDir`, `sourceFromFile: true`를 받은 임베드 플러그인입니다. Astro가 머리말을 뺀 페이지를 처리기에 넘기기 때문입니다.
+3. 아무 일도 하지 않는 플러그인으로, 옵션에 `embeds.json`과 `manifest.json`의 SHA-256을 담습니다. Astro는 설정이 지난 빌드와 다르면 콘텐츠 저장소를 비우므로, 다시 수집하면 모든 페이지를 다시 렌더링합니다.
+
+통합은 두 파일을 `addWatchFile`에도 넘기므로, 다시 수집하면 개발 서버가 다시 시작됩니다.
+
+호스트 `starlight`는 호스트 문법에서 `title="…"`을 코드 제목으로, Starlight의 `<Tabs syncKey>`와 `<TabItem label>`을 탭으로 읽습니다. 호스트 콜아웃 문법에서는 `:::note`, `:::tip`, `:::caution`, `:::danger`와 등록한 종류를 콜아웃으로 읽습니다. `.mdx` 페이지는 다른 MDX 호스트처럼 컴포넌트를 이어 붙일 수 있습니다.
+
+`createStarlightCompiler`는 피어 의존성인 사이트의 `@astrojs/markdown-remark`에서 `unified`와 `parseFrontmatter`를 가져옵니다. 페이지마다 `parseFrontmatter(source, { frontmatter: "empty-with-spaces" })`로 머리말을 공백으로 지우므로, 모든 오프셋이 그대로 파일 맨 위부터 셉니다. 이어서 Starlight asides의 지시문 문법을 더해 `unified({ remarkPlugins: [remarkDirective, ...cudoc, ...remarkPlugins, capture.remark], rehypePlugins: [capture.rehype] })`를 만듭니다.
+
+`.mdx`는 그 처리기의 `createMdxRenderer`로, `.md`는 `createRenderer`로 구문 강조 없이 렌더링하고, [캡처](#컴파일러-캡처)를 돌려줍니다.
 
 ## markdown-it
 

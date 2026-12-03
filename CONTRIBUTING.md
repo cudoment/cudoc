@@ -14,7 +14,7 @@ A question or an idea is welcome as an issue too. A security problem is reported
 
 ## Setting up
 
-cudoc is a workspace of eight packages under `packages/`, with a runnable example per host under `examples/`. Node.js 22.12 or later, which the test tools need (the packages themselves run on any Node.js 22):
+cudoc is a workspace of nine packages under `packages/`, with a runnable example per host under `examples/`. Node.js 22.12 or later, which the test tools need (the packages themselves run on any Node.js 22):
 
 ```sh
 npm ci

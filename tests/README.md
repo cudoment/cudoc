@@ -85,7 +85,7 @@ Six suites in the integration tier need nothing installed:
 Every integration suite is a table crossed with `HOST_CASES`. Adding a row runs
 that case on every installed host; adding a host to
 [`integration/hosts.ts`](./integration/hosts.ts) runs every existing case on it.
-Nothing else has to change. Besides the six examples, `HOST_CASES` holds the
+Nothing else has to change. Besides the seven examples, `HOST_CASES` holds the
 `docs` profile, the Next.js site that writes its own `Tabs`, `TabsContent` and
 `Footnote`, compiled by cudoc's standalone MDX compiler.
 

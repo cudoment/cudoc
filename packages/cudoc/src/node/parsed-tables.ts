@@ -520,7 +520,12 @@ const read = (source: string, options: TableReadingOptions): TableReading => {
     parser === "markdown-it" ? markdownIt(options.from ?? [], host) : null
   const parseWith =
     parser === "micromark"
-      ? (text: string) => parseMicromark(text, mdx, host === "docusaurus")
+      ? (text: string) =>
+          parseMicromark(
+            text,
+            mdx,
+            host === "docusaurus" || host === "starlight",
+          )
       : md && ((text: string) => parseMarkdownIt(md, text))
   let parse: Parse | undefined
   try {

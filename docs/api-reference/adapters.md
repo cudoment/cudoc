@@ -66,7 +66,7 @@ createCompilerCapture(options?: CompilerCaptureOptions): {
 
 Create one capture object per compilation. Its remark plugin keeps the current tree reference and its `yaml` node then, before a later host plugin can turn the node into something else, as Nextra turns it into a `metadata` export. Its rehype plugin clones that tree after native remark plugins, lowers static native JSX, takes off what [presentation](./document.md#presentation) added and removes YAML/ESM nodes. `read()` throws if compilation has not reached the capture stage.
 
-The front matter it records is what the host parsed itself, `file.data.frontMatter` or `file.data.frontmatter` when that holds any key, as Docusaurus's does, or else the kept node read with [`frontmatterOf`](./document.md#page-metadata), which is parsed only then. A collector that hands Docusaurus `frontMatter: {}` therefore still stores the page's own, and a host's own parse is never repeated.
+The front matter it records is what the host parsed itself, `file.data.frontMatter`, `file.data.frontmatter` or Astro's `file.data.astro.frontmatter` when that holds any key, as Docusaurus's and Astro's do, or else the kept node read with [`frontmatterOf`](./document.md#page-metadata), which is parsed only then. A collector that hands Docusaurus `frontMatter: {}` therefore still stores the page's own, and a host's own parse is never repeated.
 
 The remark plugin also records each `image` node's `url`, `alt` and `title`. A host plugin can rewrite such a node in place before the rehype plugin runs, as Docusaurus turns a local image into an `img` JSX element whose `src` is a `require()` call. The capture marks the node such a plugin leaves with `data.cudocImage` holding those three values ([captured images](./document.md#semantic-ast)), so the stored tree still says which image the author wrote. A plugin that puts a new node in its place leaves nothing to mark.
 
@@ -82,7 +82,9 @@ During collection, install cudoc syntax and capture, but omit the prepared-embed
 
 The `cudoc-remark/embed` plugin splices prepared embed blocks into a compiled page, and `cudoc-remark/loader` keeps the bundler aware of the library they come from. Source: [embed.ts](../../packages/cudoc-remark/src/embed.ts), [loader.ts](../../packages/cudoc-remark/src/loader.ts).
 
-The default export of `cudoc-remark/embed` accepts `{ sourceRoot?: string, roots?: SourceRoot[], outDir?: string }`, defaulting to `sourceRoot: "docs"` and `.cudoc/documents`. Given the same `roots` collection used, it derives the same ID: the base of the innermost root containing `file.path`, then the path under it, without the extension. The roots are resolved only when a fence is met, so a file outside every root compiles as long as it embeds nothing, and fails naming the file when it does.
+The default export of `cudoc-remark/embed` accepts `{ sourceRoot?: string, roots?: SourceRoot[], outDir?: string, sourceFromFile?: boolean }`, defaulting to `sourceRoot: "docs"` and `.cudoc/documents`. Given the same `roots` collection used, it derives the same ID: the base of the innermost root containing `file.path`, then the path under it, without the extension. The roots are resolved only when a fence is met, so a file outside every root compiles as long as it embeds nothing, and fails naming the file when it does.
+
+`sourceFromFile: true` compares the page with its snapshot as the file on disk reads, for a host that hands the compiler the page without its front matter, as Astro does.
 
 The splicing itself is `expandPreparedEmbeds` from `@cudoment/cudoc/node/prepare-embeds`, the function the markdown-it adapters and `cudoc-export` use too ([prepared embeds](./node.md#prepared-embeds)). It numbers fences, validates prepared data against `file.value` without the loader's marker, and replaces each fence with the children of the prepared block from `embeds.json`, cloned and spliced into the tree where the fence was.
 
@@ -146,6 +148,31 @@ Nextra runs every heading id through its slugger, its own `[#id]` included, so t
 Docusaurus additionally exports a default plugin returning `{ name, getThemePath }` and `./package.json`. That plugin supplies named-component theme mappings; it is unnecessary for the guide's explicit `syntax` setup. Nextra additionally exports `./components` and `./package.json`; component mappings are likewise not required for that setup.
 
 The Docusaurus example uses an internal version-specific MDX processor entry point. Recheck it with dependency upgrades. Host setting alone does not make standalone parsing equivalent to either native pipeline.
+
+## Starlight
+
+`cudoc-starlight` installs cudoc in a Starlight site through Astro's `unified()` Markdown processor and compiles pages for collection the way that processor does. Source: [index.ts](../../packages/cudoc-starlight/src/index.ts).
+
+| Export                                           | What it is                                                                                                                                      |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| default `cudocStarlight(options?)`               | An Astro integration. `options` is `HostPluginOptions` plus `sourceRoot` (default `src/content/docs`) and `outDir` (default `.cudoc/documents`) |
+| `cudocRemarkPlugins(options?)`                   | The remark plugins the integration installs, from `createHostPlugins` with the host `starlight`                                                 |
+| `createStarlightCompiler(options?)`              | An `AsyncDocumentCompiler` for collection. `options` is `HostPluginOptions` plus `remarkPlugins`, the site's own remark plugins in `unified()`  |
+| `promoteAnchorIds`, `HostPluginOptions` and more | Re-exported from `cudoc-remark`, as the other remark adapters do                                                                                |
+
+In `astro:config:setup` the integration requires `markdown.processor` to be `unified()` from `@astrojs/markdown-remark`; any other processor, Astro 7's default `satteri()` among them, is an error naming it. It puts three entries at the front of the processor's `remarkPlugins`, ahead of Starlight's asides whichever order the integrations are listed in:
+
+1. `cudocRemarkPlugins(options)`, the normalization with `headingIds: "generate"`. Astro slugs headings at rehype and does not record an id a page gave. cudoc therefore assigns every id first with GitHub's slugger, numbering a heading past an explicit id its text would slug to, and Astro keeps it.
+2. The embed plugin with `sourceRoot`, `outDir` and `sourceFromFile: true`, because Astro hands the processor the page without its front matter.
+3. A plugin that does nothing, whose options carry the SHA-256 of `embeds.json` and `manifest.json`. Astro clears its content store when its configuration differs from the last build's, so a recollection re-renders every page.
+
+The integration also passes both files to `addWatchFile`, so the development server restarts after a recollection.
+
+The host `starlight` reads `title="…"` as a code title and Starlight's `<Tabs syncKey>` with `<TabItem label>` as tabs under host syntax. Under host callout syntax it reads `:::note`, `:::tip`, `:::caution`, `:::danger` and registered types as callouts. Its `.mdx` pages may splice components, as on the other MDX hosts.
+
+`createStarlightCompiler` imports `unified` and `parseFrontmatter` from the site's installed `@astrojs/markdown-remark`, a peer dependency. For each page it blanks the front matter to spaces with `parseFrontmatter(source, { frontmatter: "empty-with-spaces" })`, so every offset still counts from the top of the file. It then builds `unified({ remarkPlugins: [remarkDirective, ...cudoc, ...remarkPlugins, capture.remark], rehypePlugins: [capture.rehype] })`, with the directive syntax Starlight's asides are written in.
+
+It renders `.mdx` with that processor's `createMdxRenderer` and `.md` with its `createRenderer`, both without syntax highlighting, and returns the [capture](#compiler-capture).
 
 ## markdown-it
 

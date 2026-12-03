@@ -93,6 +93,7 @@ export function resolveTabElements(
 /** The meta key a host reads a code block's title from, where it has one. */
 const NATIVE_TITLE: Partial<Record<Host, string>> = {
   docusaurus: "title",
+  starlight: "title",
   nextra: "filename",
   docs: "filename",
 }

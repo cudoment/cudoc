@@ -98,7 +98,7 @@ const docusaurusHeadingIds: Plugin<[], Root> = () => (tree) => {
 export const createHostPlugins = (
   options: HostPluginOptions = {},
   adapter: string,
-  host: "docusaurus" | "nextra",
+  host: "docusaurus" | "nextra" | "starlight",
 ): PluggableList => {
   if (typeof options !== "object" || options === null) {
     throw new TypeError(`${adapter}: options must be an object`)
@@ -109,13 +109,19 @@ export const createHostPlugins = (
     }
   }
 
-  if (host !== "docusaurus" && host !== "nextra")
-    throw new TypeError(`${adapter}: host must be "docusaurus" or "nextra"`)
+  if (host !== "docusaurus" && host !== "nextra" && host !== "starlight")
+    throw new TypeError(
+      `${adapter}: host must be "docusaurus", "nextra" or "starlight"`,
+    )
   const { promoteHeadingIds = true, ...remarkOptions } = options
   const resolvedOptions = {
     ...remarkOptions,
     host,
-    headingIds: "host" as const,
+    // Astro slugs a heading only at rehype and does not record an id a page
+    // gave, so a later heading could take the same one; cudoc settles every
+    // id first, and Astro keeps an id a heading already has.
+    headingIds:
+      host === "starlight" ? ("generate" as const) : ("host" as const),
     toc: false,
   } as const
 
