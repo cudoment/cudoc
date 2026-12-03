@@ -1507,6 +1507,97 @@ describe("a component address that is only a query", () => {
   })
 })
 
+describe("a block's record against the check's own reading", () => {
+  const fence = (body: string) => "```cudoc-embed\n" + body + "\n```\n"
+  const found = (files: Record<string, string>, options: CheckOptions) =>
+    checkReferences(build(files), options).issues.map((issue) => [
+      issue.documentId,
+      issue.code,
+      issue.severity,
+      issue.reference,
+    ])
+
+  describe("a component a nested copy brings", () => {
+    const leaf = (imports: boolean) =>
+      (imports ? 'import Chart from "./chart.jsx"\n\n' : "") +
+      "# Leaf (#leaf)\n\n## Part (#part)\n\n<Chart />\n"
+    const mid =
+      'import Chart from "./chart.jsx"\n\n# Mid (#mid)\n\n' +
+      fence("sources: [leaf.mdx#part]")
+    const page = (imports: boolean) =>
+      (imports ? 'import Chart from "./chart.jsx"\n\n' : "") +
+      "# Page (#page)\n\n" +
+      fence("sources: [mid.mdx]")
+
+    it("is reported at the page's fence when only a document before it imports it", () => {
+      for (const imported of [true, false]) {
+        const issues = checkReferences(
+          build({
+            "leaf.mdx": leaf(imported),
+            "mid.mdx": mid,
+            "page.mdx": page(false),
+          }),
+        ).issues.filter((issue) => issue.code === "imported-embed-component")
+        expect(
+          issues.map((issue) => [
+            issue.documentId,
+            issue.reference,
+            issue.position?.start.line,
+          ]),
+        ).toEqual([["page", "leaf.mdx#part", 3]])
+        expect(issues[0]!.message).toContain("page has no such import")
+        expect(issues[0]!.message).toContain("nested in what embed block 1")
+      }
+    })
+
+    it("is quiet when the page imports it too", () => {
+      expect(
+        checkReferences(
+          build({
+            "leaf.mdx": leaf(true),
+            "mid.mdx": mid,
+            "page.mdx": page(true),
+          }),
+        ).issues.filter((issue) => issue.code === "imported-embed-component"),
+      ).toEqual([])
+    })
+  })
+
+  it("matches a rewritten nested fence's rules per source entry", () => {
+    const files = {
+      "leaf.md":
+        "# Leaf (#leaf)\n\n## A (#a)\n\nfoo here.\n\n## B (#b)\n\nNothing.\n",
+      "mid.md":
+        "# Mid (#mid)\n\n" +
+        fence(
+          'sources: [leaf.md#a]\nreplace:\n  - find: "foo"\n    replace: "bar"',
+        ),
+      "page.md":
+        "# Page (#page)\n\n" +
+        fence(
+          'sources: [mid.md]\nreplace:\n  - find: "[leaf.md#a]"\n    replace: "[leaf.md#a, leaf.md#b]"',
+        ),
+    }
+    expect(found(files, {})).toEqual([
+      ["page", "unmatched-embed-replacement", "warning", "foo"],
+    ])
+    // One entry's sections are matched together, as on the page's own fence.
+    expect(
+      found(
+        {
+          ...files,
+          "page.md":
+            "# Page (#page)\n\n" +
+            fence(
+              'sources: [mid.md]\nreplace:\n  - find: "sources: [leaf.md#a]"\n    replace: "sources: [leaf.md]\\nselect: { depth: 2 }"',
+            ),
+        },
+        {},
+      ),
+    ).toEqual([])
+  })
+})
+
 describe("a copy's heading ids", () => {
   const fence = (body: string) => "```cudoc-embed\n" + body + "\n```\n"
   const ids = (library: Library) =>

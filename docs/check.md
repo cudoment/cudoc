@@ -265,7 +265,7 @@ guide.md
         this embed copies <Chart> out of widget, which imports it in its own file. guide has no such import, so the spliced copy cannot render it. Provide the component through the host's shared components, import it in guide as well, or move it out of the embedded section.
 ```
 
-Provide the component through the host's shared components (`mdx-components.tsx`, an `MDXProvider`, a theme), import it in the embedding document as well, or move it out of the embedded section. The error is not reported when the embedding document imports the same name.
+Provide the component through the host's shared components (`mdx-components.tsx`, an `MDXProvider`, a theme), import it in the embedding document as well, or move it out of the embedded section. The error is not reported when the embedding document imports the same name. A component an embed nested in the copy brings along counts too, imported by its source or by a document it passed through, and the error stands at the page's fence.
 
 ## The unportable-component warning
 

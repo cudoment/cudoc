@@ -1733,7 +1733,7 @@ export function checkReferences(
     // fence by the source it names, a nested one by the source it spells.
     const groups = new Map<
       string,
-      { take: EmbedProvenanceTake; names: Set<string> }
+      { take: EmbedProvenanceTake; names: Set<string>; importers: Set<string> }
     >()
     for (const take of record.takes) {
       if (!take.copy?.components.length) continue
@@ -1742,11 +1742,25 @@ export function checkReferences(
         take.document,
         take.reference,
       ])
-      const group = groups.get(key) ?? { take, names: new Set<string>() }
+      const group = groups.get(key) ?? {
+        take,
+        names: new Set<string>(),
+        importers: new Set<string>(),
+      }
       take.copy.components.forEach((name) => group.names.add(name))
+      // The documents whose imports can bind what the copy holds: the one it
+      // came from, and for a nested copy each document whose fence carried
+      // it on toward the page, which binds the name for the copy it splices.
+      group.importers.add(take.document)
+      for (
+        let fence = record.fences[take.fence];
+        fence && fence.parent !== undefined;
+        fence = record.fences[fence.parent]
+      )
+        group.importers.add(fence.document)
       groups.set(key, group)
     }
-    for (const { take, names: found } of groups.values()) {
+    for (const { take, names: found, importers } of groups.values()) {
       const target = byId.get(take.document)
       if (!target) continue
       const names = [...found]
@@ -1776,23 +1790,41 @@ export function checkReferences(
             ...where,
           })
       }
-      // A component the source file imports for itself does not travel
-      // with the copy: the export drops the import, and the embedding
-      // document has no binding for the name unless it imports it too.
-      if (nested) continue
-      const orphaned = names
-        .map((name) => name.replace(/^<|>$/g, "").split(".")[0]!)
-        .filter(
-          (name) =>
-            target.imports?.includes(name) && !doc.imports?.includes(name),
-        )
-      if (orphaned.length)
+      // A component a source file imports for itself does not travel with
+      // the copy: the export drops the import, and the page the copy lands
+      // on has no binding for the name unless it imports it too. A nested
+      // copy reaches the page through each document whose fence carried it.
+      const importing = [...importers].flatMap((id) => {
+        const document = byId.get(id)
+        return document ? [document] : []
+      })
+      const orphaned = [
+        ...new Set(
+          names.map((name) => name.replace(/^<|>$/g, "").split(".")[0]!),
+        ),
+      ].filter(
+        (name) =>
+          importing.some((document) => document.imports?.includes(name)) &&
+          !doc.imports?.includes(name),
+      )
+      if (orphaned.length) {
+        const it = orphaned.length === 1 ? "it" : "them"
+        const by = importing
+          .filter((document) =>
+            orphaned.some((name) => document.imports?.includes(name)),
+          )
+          .map((document) => document.id)
+        const imported =
+          by.length === 1 && by[0] === target.id
+            ? `, which imports ${it} in its own file`
+            : `, and ${by.join(" and ")} ${by.length === 1 ? `imports ${it} in its own file` : `import ${it} in their own files`}`
         report(doc, {
           code: "imported-embed-component",
           severity: "error",
-          message: `this embed copies ${orphaned.map((name) => `<${name}>`).join(", ")} out of ${target.id}, which imports ${orphaned.length === 1 ? "it" : "them"} in its own file. ${doc.id} has no such import, so the spliced copy cannot render ${orphaned.length === 1 ? "it" : "them"}. Provide the component through the host's shared components, import it in ${doc.id} as well, or move it out of the embedded section.`,
+          message: `this embed copies ${orphaned.map((name) => `<${name}>`).join(", ")} out of ${target.id}${imported}. ${doc.id} has no such import, so the spliced copy cannot render ${it}. ${nested ? `${arrives} ` : ""}Provide the component through the host's shared components, import it in ${doc.id} as well, or move it out of the embedded section.`,
           ...where,
         })
+      }
     }
 
     // One tab's content per fence: the tabs its copied headings stand in,
@@ -1871,18 +1903,23 @@ export function checkReferences(
     // A nested fence the copy holding it rewrote runs rules its own
     // document never shows, so a rule that finds nothing is this page's to
     // hear about; one as written is reported on its own document.
+    // Matches are added up per `sources` entry, over the sections its
+    // `select` chose, as on the page's own fence.
     record.fences.forEach((fence, index) => {
       if (index === 0 || !fence.rewritten || !fence.rules?.length) return
-      const matched = new Map<string, boolean[]>()
+      const matched = new Map<string, { source: string; hits: boolean[] }>()
       for (const take of record.takes) {
         if (take.fence !== index || !take.matched) continue
-        const hits = matched.get(take.document) ?? fence.rules!.map(() => false)
+        const entry = matched.get(take.reference) ?? {
+          source: take.document,
+          hits: fence.rules!.map(() => false),
+        }
         take.matched.forEach((hit, rule) => {
-          if (hit) hits[rule] = true
+          if (hit) entry.hits[rule] = true
         })
-        matched.set(take.document, hits)
+        matched.set(take.reference, entry)
       }
-      for (const [source, hits] of matched)
+      for (const { source, hits } of matched.values())
         fence.rules!.forEach((rule, at) => {
           if (hits[at]) return
           report(doc, {

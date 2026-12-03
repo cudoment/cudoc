@@ -712,7 +712,7 @@ A host that reads a block differently from Markdown, such as a VitePress compone
 
 `unmatched-embed-replacement` reads the same text the rules rewrite, `sectionText` in [replace.ts](../../packages/cudoc/src/node/replace.ts): `source.sections[anchor]` bounded by `end` or `ownEnd`, a list item's marks and indentation taken off, or the whole `source.text` for a whole-document embed. It applies the rules in order to each, recording which found something. A rule is reported only when it matched no slice, because a rule list runs against every selected section and one aimed at a single section misses the rest by design. An unusable pattern counts as matched; that is the resolver's error to raise.
 
-A nested fence marked `rewritten` in a block's record runs rules its own document never shows. Each of its rules that matched in no section it took from a source document is reported on the page, at the fence of the block, naming that document. A nested fence as its document writes it is reported on that document instead.
+A nested fence marked `rewritten` in a block's record runs rules its own document never shows. Its matches are added up per `sources` entry, over the sections that entry's `select` chose, as on the page's own fence. Each rule that matched nothing an entry took is reported on the page, at the fence of the block, naming the entry's document. A nested fence as its document writes it is reported on that document instead.
 
 `unreplaceable-embed-section` reports each selected section that `unreplaceableSection` from the same file refuses, with its message, so the check stops where the build would, whichever compiler each has.
 
@@ -730,7 +730,7 @@ A section whose copy cannot be built is left out of those two inspections rather
 
 `unportable-embed-component`'s wording depends on the library's host: for `next`, `docusaurus` and `nextra` it says the host renders the copy where it is spliced in and only standalone export needs a renderer. For every other host it says neither can render it.
 
-`imported-embed-component` compares the copied components' names (the part before any `.`) against `target.imports` and `doc.imports`. A name the source document imports in its own file and the embedding document does not is reported as an error. That is an error because the export drops `mdxjsEsm` and the spliced copy lands in a module with no binding for it. It is reported only for the page's own `render: section` fence, after `unportable-embed-component`.
+`imported-embed-component` compares the copied components' names (the part before any `.`) against the `imports` of the documents the copy passed through and of the page. For the page's own fence that is the source document. For a copy an embed nested in it makes, it is the source document and each document whose fence carried the copy on toward the page. A name one of them imports in its own file and the page does not is an error, since the export drops `mdxjsEsm` and the copy lands in a module with no binding for it. It is reported at the block's fence, after `unportable-embed-component`.
 
 `private-embed-source` is a warning on a document without `private` whose copy or table names a private document as a source, and whose tree names one directly as a document or section source. A folder source is left out, since a tree on a public page lists no private document. A private document an embed nested in the copy takes is reported too, as below. Preparation copies a private source all the same, so the check is the contract a project holds its published pages to.
 
