@@ -342,11 +342,13 @@ export function transformedSection(
   rules: Replacement[],
   library: Library,
   includeChildren = true,
+  standalone = false,
 ): Root {
   if (!rules.length) return structuredClone(tree)
   return compileReplacedSection(
     library,
     document,
     replacedSectionSource(document, anchor, rules, includeChildren),
+    { standalone },
   )
 }

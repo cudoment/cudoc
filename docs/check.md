@@ -88,7 +88,7 @@ A link to your own site written as an absolute URL is not external: list the sit
 
 A path on your own domain that another application serves, such as `/sdk/js/start` beside a documentation site, is out of scope once you list its prefix in `externalPaths`. Without that it is reported as a missing document, because the checker has no other way to know the page exists.
 
-A component's address written as a string, such as `<Button href="../setup.md">`, is checked like a link. `href`, `src`, `poster`, `data` and `xlink:href` count when the value looks like an address, so `<Chart data="sales" />` is left alone; the attributes [`componentUrlAttributes`](./api-reference/document.md#document-options) names always count. An address written as an expression is not read.
+A component's address written as a string, such as `<Button href="../setup.md">`, is checked like a link. `href`, `src`, `poster` and `xlink:href` count when the value looks like an address, such as `guide/help` or `setup.md`. `data` counts only as a path or a URL, so `<Chart data="sales" />` and `<Chart data="metrics.cpu" />` are left alone; the attributes [`componentUrlAttributes`](./api-reference/document.md#document-options) names always count. An address written as an expression is not read.
 
 An anchor is a heading's id or an `id` written on an element in raw HTML, such as `<a id="legacy"></a>`. A fragment written percent-encoded, as hosts write a fragment that is not ASCII, matches the same anchor as the decoded one.
 
@@ -316,11 +316,11 @@ A page that holds one section twice gets `duplicate-embed-section` at the copy t
 
 ## Embed policies
 
-Four checks state what an embed may take, and a project turns on the ones it wants. They read the same sections the resolver copies, so an anchored source with `select` is judged by the headings it really takes. → [Choosing sections](./embedding.md#choose-sections-inside-a-section)
+Four checks state what an embed may take, and a project turns on the ones it wants. They read the page the resolver builds: the sections it copies after `replace`, and what embeds nested in a copy bring along. So an anchored source with `select` is judged by the headings it really takes. → [Choosing sections](./embedding.md#choose-sections-inside-a-section)
 
 ### Private sources
 
-A published page that copies a section from a private document, takes table rows from one or names one in a tree's `sources` gets `private-embed-source`. Preparation still copies it: a private document stays embeddable, and the check is where a project decides. A site whose published pages must pass it raises the code to an error with `severity`.
+A published page that copies a section from a private document, takes table rows from one or names one in a tree's `sources` gets `private-embed-source`. Content an embed nested in a copy brings along counts too. Preparation still copies it: a private document stays embeddable, and the check is where a project decides. A site whose published pages must pass it raises the code to an error with `severity`.
 
 ```js
 export default {
@@ -332,7 +332,7 @@ export default {
 
 ### Source rules
 
-`embedSources` says which documents may take content from which, in the glob dialect of `private`, matched against each document's library path, such as `drafts/a.md`. A document a rule's `sources` match may land only on a page its `from` matches, and on no page when `from` is absent or empty. Where several rules match one source, any of them allows it.
+`embedSources` says which documents may take content from which, in the glob dialect of `private`, matched against each document's library path, such as `drafts/a.md`. A document a rule's `sources` match may land only on a page its `from` matches, and on no page when `from` is absent or empty. Where several rules match one source, one without `from` forbids it whatever the others allow; otherwise any of them allows it.
 
 ```js
 check: {
@@ -347,11 +347,11 @@ Here a draft may be embedded only into another draft, and an archived page into 
 
 ### One tab per copy
 
-`embedTabs: "single"` keeps one copy to the content of one tab. A copy whose section holds a whole group of tabs is reported, and so is one whose selected headings stand in different tabs, or some in a tab and some outside every tab. Several anchors or several `sources` in one block count together, so split such a copy into one embed per tab. The default, `any`, reports nothing.
+`embedTabs: "single"` keeps one copy to the content of one tab. A copy whose section holds a whole group of tabs is reported, and so is one whose selected headings stand in different tabs, or some in a tab and some outside every tab. Several anchors or several `sources` in one block count together, so split such a copy into one embed per tab. A group a `replace` rule makes, or one a nested embed brings along, counts as well. The default, `any`, reports nothing.
 
 ### Allowed components
 
-`embedComponents` lists the components a copied section may carry, by name, such as `["Infobox", "Chart"]`. When it is given, a copy carrying any other component is a `disallowed-embed-component` error naming each one. The names are those `unportable-embed-component` reports, which that warning still reports beside it. A table embed copies no component and is not checked.
+`embedComponents` lists the components a copied section may carry, by name, such as `["Infobox", "Chart"]`. When it is given, a copy carrying any other component is a `disallowed-embed-component` error naming each one. The names are those `unportable-embed-component` reports, which that warning still reports beside it. Components an embed nested in the copy brings along count too. A table embed copies no component and is not checked.
 
 ## Options
 

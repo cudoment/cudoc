@@ -37,6 +37,7 @@ export { compareNames, documentName, nfc } from "./tree.js"
 import { parseSrcSet } from "./local-target.js"
 import { transformedSection } from "./replace.js"
 import { embedSections } from "./embed-sections.js"
+import { embedTraces, type EmbedTake } from "./embed-trace.js"
 import {
   EXTERNAL_URL,
   decodeComponent,
@@ -1525,6 +1526,34 @@ const marked = (root: Root, spec: EmbedSpec): Root => {
   return root
 }
 
+/**
+ * What a traced resolution records for one selected section: the section
+ * and, when it stands on the page as copied text, the copy before its nested
+ * fences are expanded and every section it puts there.
+ */
+const tracedTake = (
+  document: StoredDocument,
+  selected: { anchorId?: string; tree: Root },
+  whole: boolean,
+  copy: Root,
+  take: Pick<EmbedTake, "render" | "reference" | "nested">,
+  copying: boolean,
+): EmbedTake => {
+  const sections: string[] = whole ? [document.id] : []
+  if (copying)
+    visitNodes(selected.tree as unknown as DocumentNode, (node) => {
+      if (node.type !== "heading") return
+      const id = getHeadingAnchorId(node as never)
+      if (id) sections.push(`${document.id}#${id}`)
+    })
+  return {
+    document,
+    ...(selected.anchorId ? { anchorId: selected.anchorId } : {}),
+    ...take,
+    ...(copying ? { copy: structuredClone(copy), sections } : {}),
+  }
+}
+
 /** Resolve a configured embed from immutable persisted documents. */
 export function resolveEmbed(
   library: Library,
@@ -1549,21 +1578,50 @@ export function resolveEmbed(
   if (destination)
     for (const id of declaredIds(destination.tree)) reserved.add(id)
   const active: string[] = []
+  // What the checker asked to see of this resolution, if anything.
+  const trace = embedTraces.get(context)
   // Every document a block read, so a later preparation can tell whether the
   // block is still current; `*` when an extractor ran, which may read anything.
   const dependencies = new Set<string>()
-  const expand = (spec: EmbedSpec, from: string): Root => {
+  /**
+   * `nested` is the depth below the page's own fence; `onPage` says whether
+   * a copy made here stands on the page as text, which it does only through
+   * copies all the way up, not inside a table's rows.
+   */
+  const expand = (
+    spec: EmbedSpec,
+    from: string,
+    nested = 0,
+    onPage = true,
+  ): Root => {
     // A tree copies no section, so nothing in it expands or cycles; what it
     // depends on is every document a line was read from.
     if (typeof spec.render === "object" && spec.render.type === "tree") {
       const tree = buildTree(library, spec.sources, spec.render, from, context)
       tree.documents.forEach((id) => dependencies.add(id))
+      if (trace)
+        for (const reference of spec.sources)
+          for (const id of buildTree(
+            library,
+            [reference],
+            spec.render,
+            from,
+            context,
+            false,
+          ).documents)
+            trace.takes.push({
+              document: documentIndex(library).byId.get(id)!,
+              render: "tree",
+              reference,
+              nested: nested > 0,
+            })
       if (usesExtractor(spec.render.columns ?? DEFAULT_TREE_COLUMNS))
         dependencies.add("*")
       return place(buildEmbedTree(tree.nodes, spec.render))
     }
     const children: Root["children"] = []
     const rows: EmbedRow[] = []
+    const copying = onPage && (spec.render ?? "section") === "section"
     for (const source of spec.sources) {
       const { document, anchor } = resolveDocumentReference(
         library,
@@ -1598,14 +1656,35 @@ export function resolveEmbed(
             spec.replace ?? [],
             library,
             spec.select?.includeChildren,
+            trace?.standalone,
           )
+          if (trace)
+            trace.takes.push(
+              tracedTake(
+                document,
+                selectedSection,
+                !anchor && !spec.select,
+                section,
+                {
+                  render:
+                    typeof spec.render === "object"
+                      ? spec.render.type
+                      : "section",
+                  reference: source,
+                  nested: nested > 0,
+                },
+                copying,
+              ),
+            )
           const expandNodes = (node: DocumentNode) => {
             if (!node.children) return
             node.children = node.children.flatMap((child) => {
               if (child.type === "code" && child.lang === "cudoc-embed") {
-                const nested = parseEmbedBlock(child.value!, document.id)
-                return marked(expand(nested, document.id), nested)
-                  .children as unknown as DocumentNode[]
+                const inner = parseEmbedBlock(child.value!, document.id)
+                return marked(
+                  expand(inner, document.id, nested + 1, copying),
+                  inner,
+                ).children as unknown as DocumentNode[]
               }
               expandNodes(child)
               return [child]

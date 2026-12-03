@@ -703,7 +703,7 @@ markdown-it은 이스케이프 여부와 관계없이 머리 행에 `|`가 있�
 
 `unportable-embed-component`는 임베드가 실제로 복사하게 될 내용을 검사합니다. 선택은 해석기가 쓰는 것과 같은 [embed-sections.ts](../../packages/cudoc/src/node/embed-sections.ts)의 `embedSections`로 적용하므로, `includeChildren: false`와 `select`가 복사 범위를 좁히는 만큼 검사 범위도 함께 좁혀지고, 원본에 적은 절(`reference.md#limits`)은 `select`가 고르는 범위가 됩니다. `render: { type: table }` 임베드는 제목 글자만 이동하므로 건너뜁니다.
 
-보고 대상은 타입이 `mdx`로 시작하거나 `Directive`로 끝나는 노드이며, [`documentToHast`](../../packages/cudoc/src/render.ts)가 거부하지 않고 버리는 `mdxjsEsm`, `yaml`, `isCommentExpression`이 받아들이는 표현식은 제외합니다. `select.anchors`가 존재하지 않는 절을 가리키면 `embedSections`가 예외를 던지는데, 빌드도 같은 오류를 내기 때문에 삼키지 않고 `missing-embed-anchor`로 보고합니다.
+보고 대상은 타입이 `mdx`로 시작하거나 `Directive`로 끝나는 노드이며, [`documentToHast`](../../packages/cudoc/src/render.ts)가 거부하지 않고 버리는 `mdxjsEsm`, `yaml`, `isCommentExpression`이 받아들이는 표현식은 제외합니다. `select.anchors`가 존재하지 않는 절이나 앵커가 있는 원본의 절 밖을 가리키면 `embedSections`가 예외를 던지는데, 빌드도 같은 오류를 내기 때문에 삼키지 않고 `missing-embed-anchor`로 보고합니다.
 
 `replace` 규칙이 있으면 사본은 수집된 그대로의 절이 아니라 다시 쓴 Markdown을 다시 컴파일한 결과이며, `cyclic-embed`, `empty-embed-cell`, `unportable-embed-component`, `imported-embed-component`가 모두 그 사본을 읽습니다. 그래서 컴포넌트를 글로 바꾸는 규칙이 있으면 보고할 것이 남지 않습니다. 다시 쓰는 과정은 해석기의 것과 같으며, 둘 다 [replace.ts](../../packages/cudoc/src/node/replace.ts)에서 가져옵니다. 사본은 몇 가지 검사와 연쇄가 읽든 검사 한 번에 한 번만 컴파일합니다.
 
@@ -715,17 +715,17 @@ markdown-it은 이스케이프 여부와 관계없이 머리 행에 `|`가 있�
 
 `imported-embed-component`는 복사되는 컴포넌트 이름(`.` 앞부분)을 `target.imports`와 `doc.imports`에 대조합니다. 원본 문서가 자기 파일에서 import하고 임베드하는 문서는 import하지 않는 이름을 오류로 보고하는데, 내보내기가 `mdxjsEsm`을 버리므로 접합된 복사본이 그 이름의 바인딩이 없는 모듈에 놓이기 때문입니다. `render: section` 임베드에서만, `unportable-embed-component` 뒤에 보고합니다.
 
-`private-embed-source`는 `private`가 아닌 문서의 복사나 표가 비공개 문서를 원본으로 쓰거나, 트리가 비공개 문서를 문서나 절 원본으로 직접 쓸 때의 경고입니다. 공개 페이지의 트리는 비공개 문서를 나열하지 않으므로 폴더 원본은 제외합니다. 준비 단계는 비공개 원본도 그대로 복사하므로, 이 검사가 공개 페이지에 적용하는 계약입니다.
+`private-embed-source`는 `private`가 아닌 문서의 복사나 표가 비공개 문서를 원본으로 쓰거나, 트리가 비공개 문서를 문서나 절 원본으로 직접 쓸 때의 경고입니다. 공개 페이지의 트리는 비공개 문서를 나열하지 않으므로 폴더 원본은 제외합니다. 복사본 안에 중첩된 임베드가 가져오는 비공개 문서도 아래와 같이 보고합니다. 준비 단계는 비공개 원본도 그대로 복사하므로, 이 검사가 공개 페이지에 적용하는 계약입니다.
 
-`excluded-embed-source`는 모든 원본 문서를 내용이 들어가는 페이지 기준으로 판정합니다. 규칙의 `sources`가 원본의 라이브러리 경로에 맞으면 그 규칙이 적용되고, 적용되는 규칙 가운데 하나의 `from`이 페이지의 라이브러리 경로에 맞으면 들어갈 수 있습니다. 적용되는 규칙이 없으면 어디에나 들어갈 수 있습니다.
+`excluded-embed-source`는 모든 원본 문서를 내용이 들어가는 페이지 기준으로 판정합니다. 규칙의 `sources`가 원본의 라이브러리 경로에 맞으면 그 규칙이 적용됩니다. `from`이 없거나 빈 규칙이 적용되면 다른 규칙의 허용과 상관없이 어느 페이지에도 들어갈 수 없습니다. 그 밖에는 적용되는 규칙 가운데 하나의 `from`이 페이지의 라이브러리 경로에 맞으면 들어갈 수 있고, 적용되는 규칙이 없으면 어디에나 들어갈 수 있습니다.
 
-복사와 표는 원본으로, 트리는 `resolveTree`로 읽은 나열 문서 전체로 판정하고 그 문서를 나열한 원본에 보고합니다. 복사 안에 중첩된 임베드의 원본은 `replace` 규칙이 남긴 사본에서 깊이와 상관없이 같은 페이지 기준으로 판정해 펜스 위치에 보고합니다. 메시지는 원본, 페이지, 적용된 규칙을 밝힙니다.
+복사와 표는 원본으로, 트리는 `resolveTree`로 읽은 나열 문서 전체로 판정하고 그 문서를 나열한 원본에 보고합니다. 복사 안에 중첩된 임베드가 가져오는 내용은 원본마다 `resolveEmbed`로 해석해 읽고, 바꾼 Markdown은 위와 같이 컴파일합니다. 그래서 중첩된 펜스는 `replace`가 남긴 모습으로 세고, 중첩된 트리는 렌더링할 때처럼 들어가는 페이지의 공개 여부로 나열합니다. 중첩된 문서는 그 페이지 기준으로 한 번씩 판정해 펜스 위치에 보고하고, 메시지는 원본, 페이지, 적용된 규칙을 밝힙니다.
 
-`embed-crosses-tabs`는 `embedTabs: "single"`일 때 `render: section` 블록 하나가 모든 원본에서 고르는 절을 함께 읽습니다. 고른 절이 `tabs` 종류 노드를 담거나, 고른 제목들이 모두 같은 `tab` 노드 안에 있지 않으면 블록마다 한 번 펜스 위치에 보고합니다. 탭 밖의 제목과 문서 전체 원본은 그 자체로 한 자리로 셉니다. 정규화가 모은 탭만 보므로, cudoc이 쓴 그대로 두는 호스트 자체의 탭 컴포넌트는 보지 않습니다.
+`embed-crosses-tabs`는 `embedTabs: "single"`일 때 `render: section` 블록 하나가 모든 원본에서 고르는 절을 함께 읽습니다. `replace`를 적용하고 중첩된 임베드까지 펼친 복사본이 `tabs` 종류 노드를 담거나, 블록이 고른 제목들이 원본에서 모두 같은 `tab` 노드 안에 있지 않으면 블록마다 한 번 펜스 위치에 보고합니다. 탭 밖의 제목과 문서 전체 원본은 그 자체로 한 자리로 셉니다. 정규화가 모은 탭만 보므로, cudoc이 쓴 그대로 두는 호스트 자체의 탭 컴포넌트는 보지 않습니다.
 
-`disallowed-embed-component`는 `embedComponents`를 줄 때 `unportable-embed-component`가 모은 이름을 꺾쇠 없이 목록과 비교하고, 나머지를 원본마다 오류 하나로 보고합니다. 이름 없는 표현식은 `mdxTextExpression`처럼 노드 타입으로 보고하며, 목록에 그 타입을 쓸 수도 있습니다.
+`disallowed-embed-component`는 `embedComponents`를 줄 때 `unportable-embed-component`가 모은 이름을 꺾쇠 없이 목록과 비교하고, 나머지를 복사본 안에 중첩된 임베드의 원본까지 원본마다 오류 하나로 보고합니다. 이름 없는 표현식은 `mdxTextExpression`처럼 노드 타입으로 보고하며, 목록에 그 타입을 쓸 수도 있습니다.
 
-`duplicate-embed-section`은 페이지의 절을 문서 순서대로 셉니다. 페이지 자체의 모든 제목을 먼저 세고, 이어서 `render: section` 블록마다 복사하는 제목을 복사본 안에 중첩된 임베드까지 셉니다. 문서 전체를 복사하면 그 문서도 하나로 셉니다. 제목은 원래 문서의 노드로 세므로 두 블록이 가져온 같은 절은 하나입니다. 이미 센 절을 더하는 블록은 그 절들을 밝혀 펜스 위치에 한 번 보고하고, 순환하는 블록은 `cyclic-embed`에 맡깁니다.
+`duplicate-embed-section`은 페이지의 절을 문서 순서대로 셉니다. 페이지 자체의 모든 제목을 먼저 세고, 이어서 `render: section` 블록마다 복사하는 제목을 복사본 안에 중첩된 임베드까지 셉니다. 문서 전체를 복사하면 그 문서도 하나로 셉니다. 제목은 문서와 id로 세므로 두 블록이 가져온 같은 절은 하나이며, 중첩된 임베드의 절은 `replace`를 적용해 해석한 복사본에서 읽습니다. 이미 센 절을 더하는 블록은 그 절들을 밝혀 펜스 위치에 한 번 보고하고, 순환하는 블록은 `cyclic-embed`에 맡깁니다.
 
 `collectAnchors(tree: Root)`는 모든 제목 앵커와, `<a id="legacy"></a>`처럼 raw HTML의 요소가 선언하는 모든 id마다 `{ id, explicit }`를 반환합니다. HTML id는 작성자가 쓴 것이므로 명시적인 앵커로 셉니다. 제목의 `explicit`는 `data.cudoc.explicitId`를 반영하며, 작성자가 쓴 앵커와 슬러거가 만든 앵커를 가르는 값이자 `unstable-anchor-link`가 판단 기준으로 삼는 값입니다. `duplicate-anchor`는 제목 id만 비교합니다.
 
@@ -759,7 +759,7 @@ markdown-it은 이스케이프 여부와 관계없이 머리 행에 `|`가 있�
 
 라이브러리를 주지도 찾지도 못하거나 그 라이브러리에 `embeds.json`이 없으면 오류를 던집니다. 끼운 노드에는 `data.cudoc.embedded`가 있으므로 필터링이나 소비자가 복사와 표, 트리를 구분할 수 있습니다. 비공개 문서는 데이터셋에서 빠지지만, 그 문서를 복사한 공개 페이지는 복사본을 담습니다.
 
-출력은 `documents/<id>.json`과 `manifest.json`입니다. manifest에는 스키마 `"1.0.0"`, 필터링 ID, 옵션, 문서 수, scope, `{ id, hash, outputHash }`가 있습니다. `hash`는 UTF-8로 읽은 입력 파일, `outputHash`는 직렬화한 출력 AST를 대상으로 합니다. 입력과 출력을 검증하며 파일별 오류는 원인을 보존하고 출력을 중단합니다. 필터링 의미는 [projectAst](./document.ko.md#필터링)에 있습니다.
+출력은 `documents/<id>.json`과 `manifest.json`입니다. manifest에는 스키마 `"1.0.0"`, 필터링 ID, 옵션, `embeds` 방식, 문서 수, scope, `{ id, hash, outputHash }`가 있습니다. `hash`는 `embeds: "expand"`에서도 UTF-8로 읽은 저장 문서 파일만 대상으로 하므로, 임베드한 출처만 바뀌면 직렬화한 출력 AST를 대상으로 하는 `outputHash`에만 드러납니다. 입력과 출력을 검증하며 파일별 오류는 원인을 보존하고 출력을 중단합니다. 필터링 의미는 [projectAst](./document.ko.md#필터링)에 있습니다.
 
 ## 저장
 

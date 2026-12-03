@@ -25,8 +25,9 @@ const FILTERS = ["anchors", "titles", "depth"] as const
  * `depth: 5` takes every `#####` section under `#geo`, and a selection that
  * names the anchored heading itself still takes that one section.
  *
- * Throws when the anchor names no section, and when `select` names a
- * section the document does not have; returns an empty list when nothing in
+ * Throws when the anchor names no section, when `select` names a section
+ * the document does not have, and when an entry of `select.anchors` is not
+ * inside the anchored section; returns an empty list when nothing in
  * the scope matches, which the caller reports.
  */
 export function embedSections(
@@ -55,7 +56,16 @@ export function embedSections(
         inside.add(nested)
       })
   })
-  return collectSections(tree, select).filter((section) =>
+  const sections = collectSections(tree, select).filter((section) =>
     inside.has(section.heading),
   )
+  // An anchor `select` names outside the scope would be dropped silently.
+  for (const name of select?.anchors ?? [])
+    if (
+      !sections.some((section) => section.anchorId === name.replace(/^#/, ""))
+    )
+      throw new Error(
+        `cudoc: missing section: #${name.replace(/^#/, "")} is not inside #${id}`,
+      )
+  return sections
 }

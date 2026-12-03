@@ -151,8 +151,9 @@ export type DocumentOptions = {
    * More attributes of a site's components that hold an address, by
    * component name, `*` for every component; their every string value is
    * an address. `href`, `src`, `poster`, `data` and `xlink:href` hold one
-   * when the value looks like one: a path, a fragment, a URL or a file name
-   * with an extension. An embed rebases such an attribute written as a
+   * when the value looks like one: a path, a fragment or a URL, and for
+   * `href`, `src`, `poster` and `xlink:href` a file name with an extension
+   * too. An embed rebases such an attribute written as a
    * string in what it copies, as it rebases a Markdown link, and
    * `cudoc check` checks it.
    */
@@ -182,10 +183,10 @@ export function componentUrlAttributes(
     !Array.isArray(node.attributes)
   )
     return []
-  const named = new Set([
-    ...(options["*"] ?? []),
-    ...((node.name && options[node.name]) || []),
-  ])
+  // Own keys only: a component named `constructor` names no option.
+  const listed = (key: string | undefined) =>
+    key !== undefined && Object.hasOwn(options, key) ? options[key]! : []
+  const named = new Set([...listed("*"), ...listed(node.name ?? undefined)])
   return (
     node.attributes as { type?: string; name?: string; value?: unknown }[]
   ).flatMap((attribute) =>
@@ -195,7 +196,7 @@ export function componentUrlAttributes(
     attribute.value &&
     (named.has(attribute.name) ||
       (COMPONENT_URL_ATTRIBUTES.includes(attribute.name) &&
-        ADDRESS.test(attribute.value)))
+        (attribute.name === "data" ? PATH : ADDRESS).test(attribute.value)))
       ? [{ name: attribute.name, value: attribute.value, attribute }]
       : [],
   )
@@ -203,11 +204,21 @@ export function componentUrlAttributes(
 
 /**
  * What a default attribute's value has to look like to be read as an
- * address: a path starting with `./`, `../` or `/`, a fragment, a URL with a
- * scheme, or a file name with an extension. `<Chart data="sales" />` and
- * `<Video src="dQw4w9WgXcQ" />` hold names, not addresses.
+ * address: a path starting with `./`, `../` or `/`, a relative path with a
+ * separator such as `guide/help`, a fragment, or a URL with a scheme. `data`
+ * takes nothing else, since it often holds a dotted name such as
+ * `metrics.cpu` or a version such as `1.2.0`.
  */
-const ADDRESS = /^(?:\.{0,2}\/|#|[a-z][\w+.-]*:)|^[^\s?#]+\.[a-z\d]+(?:[?#]|$)/i
+const PATH = /^(?:\.{0,2}\/|#|[a-z][\w+.-]*:|[^\s?#/]+\/)/i
+/**
+ * The other default attributes also read a file name with an extension,
+ * such as `setup.md` or `pic.png`. `<Video src="dQw4w9WgXcQ" />` holds a
+ * name, not an address.
+ */
+const ADDRESS = new RegExp(
+  `${PATH.source}|^[^\\s?#]+\\.[a-z\\d]+(?:[?#]|$)`,
+  "i",
+)
 
 /** Validates `componentUrlAttributes`, throwing for anything but names. */
 export function resolveComponentUrlAttributes(
@@ -286,14 +297,30 @@ export function capturedImage(node: DocumentNode): CapturedImage | undefined {
  * Whether a node is an MDX expression that holds JavaScript comments and
  * nothing else, the way MDX writes a comment. MDX renders it as nothing, so
  * it is no component, and every other renderer draws nothing for it too.
+ *
+ * The value is read from the start the way JavaScript reads it: white space,
+ * a line comment to the end of its line or a block comment to its `*\/`, in
+ * any order, until the first token that is none of them. So `// /*` is a
+ * line comment, and the lines after it are code.
  */
 export function isCommentExpression(node: DocumentNode): boolean {
   if (node.type !== "mdxFlowExpression" && node.type !== "mdxTextExpression")
     return false
-  return !String(node.value ?? "")
-    .replace(/\/\*[\s\S]*?\*\//g, "")
-    .replace(/\/\/[^\n]*/g, "")
-    .trim()
+  const value = String(node.value ?? "")
+  let at = 0
+  while (at < value.length) {
+    if (/\s/.test(value[at]!)) at++
+    else if (value.startsWith("//", at)) {
+      const end = value.indexOf("\n", at)
+      at = end < 0 ? value.length : end + 1
+    } else if (value.startsWith("/*", at)) {
+      const end = value.indexOf("*/", at + 2)
+      // An unclosed comment is no comment: MDX fails on it.
+      if (end < 0) return false
+      at = end + 2
+    } else return false
+  }
+  return true
 }
 export type DocumentNode = {
   type: string

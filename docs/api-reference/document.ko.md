@@ -90,7 +90,7 @@ type Host =
 
 markdown-it 어댑터가 호스트의 링크 규칙보다 먼저 주소를 치환한 링크나 이미지에는 작성자가 쓴 주소가 `data.cudocWrittenAddress`에 들어 있습니다([markdown-it 호스트](./adapters.ko.md#markdown-it)). 이런 노드는 그 주소에서 표지를 보고하고, `url`과 `data.hProperties`의 `href`, `src`는 다시 치환하지 않습니다. 그다음 이 속성을 지우므로 저장 트리에는 남지 않습니다.
 
-`componentUrlAttributes`는 컴포넌트 이름, 또는 모든 컴포넌트를 뜻하는 `*`를 문자열 값이 모두 주소인 속성 이름에 대응시킵니다. `COMPONENT_URL_ATTRIBUTES`가 나열하는 `href`, `src`, `poster`, `data`, `xlink:href`는 값이 주소처럼 보일 때만 주소입니다. `./`, `../`, `/`로 시작하는 경로, 조각, 스킴이 있는 URL, 확장자가 있는 파일 이름이 그렇습니다.
+`componentUrlAttributes`는 컴포넌트 이름, 또는 모든 컴포넌트를 뜻하는 `*`를 문자열 값이 모두 주소인 속성 이름에 대응시킵니다. `COMPONENT_URL_ATTRIBUTES`가 나열하는 `href`, `src`, `poster`, `data`, `xlink:href`는 값이 주소처럼 보일 때만 주소입니다. `./`, `../`, `/`로 시작하는 경로, `guide/help`처럼 구분자가 있는 상대 경로, 조각, 스킴이 있는 URL이 그렇습니다. `setup.md`처럼 확장자가 있는 파일 이름도 주소이지만, `metrics.cpu` 같은 점이 든 이름을 자주 담는 `data`에서는 주소가 아닙니다.
 
 임베드는 문자열로 쓴 이런 속성을 다시 계산하고, `cudoc check`는 검사합니다. `componentUrlAttributes(node, option?)`는 MDX JSX 요소의 그런 속성을 돌려주고, `resolveComponentUrlAttributes(value)`는 옵션을 검증합니다. 이 옵션은 라이브러리 설정에 들어가므로, 바꾸면 모든 임베드를 다시 준비합니다.
 

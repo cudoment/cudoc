@@ -40,6 +40,7 @@ import {
   namesTreeNode,
   parseEmbedSpec,
   resolveDocumentReference,
+  resolveEmbed,
   resolveTree,
   resolveTreeSource,
 } from "./resolve-embed.js"
@@ -51,6 +52,8 @@ import {
   unreplaceableSection,
 } from "./replace.js"
 import { embedSections } from "./embed-sections.js"
+import { embedTraces, type EmbedTake } from "./embed-trace.js"
+import { getHeadingAnchorId } from "../internal/core/query/sections.js"
 import { documentTitle } from "../metadata.js"
 import {
   isExternalPath,
@@ -206,11 +209,12 @@ export type CheckOptions = Omit<LocalTargetRoots, "roots"> & {
    * Which documents may take content from which, as glob patterns over
    * library paths in the dialect of `exclude`. A document a rule's
    * `sources` match may be embedded only into a document its `from`
-   * matches, and nowhere without `from`; where several rules match a
-   * source, any one of them allows it. It holds for a copied section, a
-   * table's rows, a tree's lines and an embed nested in what is copied,
-   * judged against every page the content lands on. Each breach is an
-   * `excluded-embed-source`.
+   * matches, and nowhere without `from`. Where several rules match a
+   * source, one without `from` forbids it whatever the others say, and
+   * otherwise any one of them allows it. It holds for a copied section, a
+   * table's rows, a tree's lines and an embed nested in what is copied, as
+   * the resolver builds the page after `replace`, judged against every page
+   * the content lands on. Each breach is an `excluded-embed-source`.
    */
   embedSources?: EmbedSourceRule[]
   /**
@@ -974,8 +978,10 @@ export function checkReferences(
   const severities = resolveSeverities(options.severity)
   const sourceRules = resolveEmbedSources(options.embedSources)
   /**
-   * The rules that keep `source` out of `into`: those matching it, when
-   * none of them allows `into`; none when it may land there.
+   * The rules that keep `source` out of `into`, none when it may land there.
+   * A matching rule without `from` forbids the source everywhere, whatever
+   * another rule allows; otherwise the matching rules refuse it together
+   * unless one of them allows `into`.
    */
   const refusedBy = (
     source: StoredDocument,
@@ -984,6 +990,8 @@ export function checkReferences(
     const matching = sourceRules.filter((rule) =>
       rule.sources(source.sourcePath),
     )
+    const forbidding = matching.filter((rule) => !rule.patterns.from.length)
+    if (forbidding.length) return forbidding
     return matching.some((rule) => rule.from(into.sourcePath)) ? [] : matching
   }
   const refusedMessage = (
@@ -1634,95 +1642,45 @@ export function checkReferences(
   }
 
   /**
-   * The sources of the embeds nested in what `spec` copies, at any depth,
-   * each with the reference that names it: the content that travels with
-   * the copy without the embedding page naming it. It reads the copy the
-   * way `embedCycle` does and stops where a cycle would.
+   * What one source of `spec` puts on `page` at any depth, as the resolver
+   * builds it: the sections it copies or reads as rows and the documents
+   * its trees list, through every nested fence as `replace` left it, with
+   * a nested tree listed by `page`'s own privacy. The checker reads the
+   * nested part, which the fences as written do not show. A resolution that
+   * fails partway, which is reported on its own, gives what it took before
+   * failing; replaced Markdown is compiled standalone, as `copiedTree` does.
    */
-  const nestedSources = (
+  const traced = new Map<string, EmbedTake[]>()
+  const takesOf = (
     spec: EmbedSpec,
-    from: string,
-    active: string[] = [],
-    out: { document: StoredDocument; reference: string }[] = [],
-  ): { document: StoredDocument; reference: string }[] => {
-    if (typeof spec.render === "object" && spec.render.type === "tree")
-      return out
-    for (const source of spec.sources ?? []) {
-      let resolved: ReturnType<typeof resolveDocumentReference>
-      try {
-        resolved = resolveDocumentReference(library, String(source), from)
-      } catch {
-        continue
-      }
-      const { document, anchor } = resolved
-      const key = `${document.id}#${anchor ?? "*"}`
-      if (active.includes(key) || active.length >= 64) continue
-      let sections: { anchorId?: string; tree: Root }[]
-      try {
-        sections =
-          anchor || spec.select
-            ? embedSections(document.tree, anchor, spec.select)
-            : [{ tree: document.tree }]
-      } catch {
-        continue
-      }
-      for (const section of sections) {
-        const copy = copiedTree(document, section, spec)
-        if (!copy) continue
-        walkNodes(copy as unknown as DocumentNode, (node) => {
-          if (node.type !== "code" || node.lang !== "cudoc-embed") return
-          let nested: EmbedSpec
-          try {
-            nested = parseEmbedSpec(node.value ?? "")
-          } catch {
-            return
-          }
-          if (
-            typeof nested.render === "object" &&
-            nested.render.type === "tree"
-          ) {
-            for (const listed of treeDocuments(
-              nested.sources,
-              nested.render,
-              document.id,
-            ))
-              out.push({ document: listed, reference: listed.sourcePath })
-            return
-          }
-          for (const reference of nested.sources ?? [])
-            try {
-              out.push({
-                document: resolveDocumentReference(
-                  library,
-                  String(reference),
-                  document.id,
-                ).document,
-                reference: String(reference),
-              })
-            } catch {
-              // reported where it is written
-            }
-          nestedSources(nested, document.id, [...active, key], out)
-        })
-      }
+    reference: string,
+    page: StoredDocument,
+  ): EmbedTake[] => {
+    const key = JSON.stringify([page.id, reference, spec])
+    const known = traced.get(key)
+    if (known) return known
+    const context = { documentId: page.id }
+    const trace = { takes: [] as EmbedTake[], standalone: true }
+    embedTraces.set(context, trace)
+    try {
+      resolveEmbed(library, { ...spec, sources: [reference] }, context)
+    } catch {
+      // reported where the build would fail
     }
-    return out
+    traced.set(key, trace.takes)
+    return trace.takes
   }
 
   /**
-   * Each section a copy puts on the page, at any depth: every heading it
-   * copies, by its node in its own document, and a whole document by the
-   * document. The copy is read as collected, `replace` rules aside, since
-   * a rule rewrites text and leaves the section what it is. A table or a
-   * tree copies no section and adds nothing.
+   * Each section a copy names on the page itself, as `id#anchor` for every
+   * heading it copies and the document id for a whole document. The copy
+   * is read as collected, `replace` rules aside, since a rule rewrites text
+   * and leaves the section what it is; what nested fences add comes from
+   * `takesOf`. A table or a tree copies no section and adds nothing.
    */
-  const copiedSections = (
-    spec: EmbedSpec,
-    from: string,
-    active: string[] = [],
-    out: { key: object; label: string }[] = [],
-  ): { key: object; label: string }[] => {
-    if (spec.render !== undefined && spec.render !== "section") return out
+  const copiedSections = (spec: EmbedSpec, from: string): string[] => {
+    if (spec.render !== undefined && spec.render !== "section") return []
+    const out: string[] = []
     for (const source of spec.sources ?? []) {
       let resolved: ReturnType<typeof resolveDocumentReference>
       try {
@@ -1731,8 +1689,6 @@ export function checkReferences(
         continue
       }
       const { document, anchor } = resolved
-      const key = `${document.id}#${anchor ?? "*"}`
-      if (active.includes(key) || active.length >= 64) continue
       let ranges: DocumentNode[][]
       try {
         ranges =
@@ -1748,24 +1704,14 @@ export function checkReferences(
       } catch {
         continue
       }
-      if (!anchor && !spec.select)
-        out.push({ key: document, label: document.id })
+      if (!anchor && !spec.select) out.push(document.id)
       for (const nodes of ranges)
         for (const node of nodes)
           walkNodes(node, (inner) => {
-            if (inner.type === "heading")
-              out.push({
-                key: inner,
-                label: `${document.id}#${String(inner.data?.hProperties?.id ?? "")}`,
-              })
-            if (inner.type !== "code" || inner.lang !== "cudoc-embed") return
-            let nested: EmbedSpec
-            try {
-              nested = parseEmbedSpec(inner.value ?? "")
-            } catch {
-              return
-            }
-            copiedSections(nested, document.id, [...active, key], out)
+            const id =
+              inner.type === "heading" &&
+              getHeadingAnchorId(inner as unknown as Heading)
+            if (id) out.push(`${document.id}#${id}`)
           })
     }
     return out
@@ -2303,9 +2249,12 @@ export function checkReferences(
     const sourceLines = sourceText.split(/\r?\n/)
     let blockNumber = 0
     // The sections on the page: its own headings, then each copy's.
-    const onPage = new Set<object>()
+    const onPage = new Set<string>()
     walkNodes(doc.tree as unknown as DocumentNode, (node) => {
-      if (node.type === "heading") onPage.add(node)
+      const id =
+        node.type === "heading" &&
+        getHeadingAnchorId(node as unknown as Heading)
+      if (id) onPage.add(`${doc.id}#${id}`)
     })
     walkNodes(doc.tree as unknown as DocumentNode, (node) => {
       if (node.type !== "code" || node.lang !== "cudoc-embed") return
@@ -2353,12 +2302,22 @@ export function checkReferences(
         start: { line: fence.line, column: fence.column },
         end: { line: fence.line, column: fence.column },
       }
+      // What the fences nested in this block's sources put on the page,
+      // as the resolver builds it after `replace`.
+      const nestedTakes = cycle
+        ? []
+        : (spec.sources ?? []).flatMap((reference) =>
+            takesOf(spec, String(reference), doc).filter((take) => take.nested),
+          )
       // What this copy puts on the page that the page already holds, its
       // own sections and the copies before it alike.
       if (!cycle) {
         const repeated = new Set<string>()
-        for (const { key, label } of copiedSections(spec, doc.id)) {
-          if (onPage.has(key)) repeated.add(label)
+        for (const key of [
+          ...copiedSections(spec, doc.id),
+          ...nestedTakes.flatMap((take) => take.sections ?? []),
+        ]) {
+          if (onPage.has(key)) repeated.add(key)
           onPage.add(key)
         }
         if (repeated.size)
@@ -2461,7 +2420,9 @@ export function checkReferences(
 
         if (singleTab && copying)
           for (const section of copied) {
-            if (holdsTabs(section.tree)) groupTaken = true
+            // The copy as built: `replace` can turn blocks into tabs.
+            const copy = copiedTree(target, section, spec)
+            if (copy && holdsTabs(copy)) groupTaken = true
             tabsTaken.add(
               section.heading
                 ? tabOf(target, section.heading as unknown as DocumentNode)
@@ -2626,22 +2587,86 @@ export function checkReferences(
         })
 
       // What an embed nested in the copy brings along is content from its
-      // sources too, though this page never names them.
-      if (sourceRules.length) {
-        const reported = new Set<string>()
-        for (const { document, reference } of nestedSources(spec, doc.id)) {
-          if (reported.has(document.id)) continue
-          const refused = refusedBy(document, doc)
-          if (!refused.length) continue
-          reported.add(document.id)
+      // sources too, though this page never names them: each document once,
+      // where the page did not name it already.
+      const arrives = `It arrives through an embed nested in what embed block ${blockNumber} takes.`
+      const named = new Set(
+        (spec.sources ?? []).flatMap((reference) => {
+          try {
+            return [
+              resolveDocumentReference(library, String(reference), doc.id)
+                .document.id,
+            ]
+          } catch {
+            return []
+          }
+        }),
+      )
+      const privateReported = new Set(named)
+      const refusedReported = new Set(named)
+      const verbOf = (take: EmbedTake) =>
+        take.render === "tree"
+          ? "lists"
+          : take.render === "table"
+            ? "takes rows from"
+            : "copies"
+      for (const take of nestedTakes) {
+        const { document } = take
+        if (
+          !doc.private &&
+          document.private &&
+          !privateReported.has(document.id)
+        ) {
+          privateReported.add(document.id)
           report(doc, {
-            code: "excluded-embed-source",
-            severity: "error",
-            message: `${refusedMessage(document, doc, "copies", refused)}. It arrives through an embed nested in what embed block ${blockNumber} copies.`,
-            reference,
+            code: "private-embed-source",
+            severity: "warning",
+            message: `${privateSource(doc, document, verbOf(take))} ${arrives}`,
+            reference: take.reference,
             position: fencePosition,
           })
         }
+        const refused = refusedBy(document, doc)
+        if (refused.length && !refusedReported.has(document.id)) {
+          refusedReported.add(document.id)
+          report(doc, {
+            code: "excluded-embed-source",
+            severity: "error",
+            message: `${refusedMessage(document, doc, verbOf(take), refused)}. ${arrives}`,
+            reference: take.reference,
+            position: fencePosition,
+          })
+        }
+      }
+      for (const take of nestedTakes) {
+        if (!take.copy) continue
+        if (
+          singleTab &&
+          !groupTaken &&
+          tabsTaken.size <= 1 &&
+          holdsTabs(take.copy)
+        ) {
+          groupTaken = true
+          report(doc, {
+            code: "embed-crosses-tabs",
+            severity: "error",
+            message: `embed block ${blockNumber} copies a whole group of tabs from ${take.document.id}, and embedTabs allows one tab's content per copy. ${arrives}`,
+            reference: take.reference,
+            position: fencePosition,
+          })
+        }
+        if (!allowedComponents) continue
+        const disallowed = unportableComponents(take.copy).filter(
+          (name) => !allowedComponents.has(name.replace(/^<|>$/g, "")),
+        )
+        if (disallowed.length)
+          report(doc, {
+            code: "disallowed-embed-component",
+            severity: "error",
+            message: `this embed copies ${disallowed.join(", ")} out of ${take.document.id}, and embedComponents allows only ${[...allowedComponents].join(", ") || "none"} in a copy. ${arrives}`,
+            reference: take.reference,
+            position: fencePosition,
+          })
       }
     })
   }

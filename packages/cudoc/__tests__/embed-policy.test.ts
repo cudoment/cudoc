@@ -10,10 +10,17 @@ import os from "node:os"
 import path from "node:path"
 import type { Root } from "mdast"
 import type { DocumentNode } from "../src/document.js"
-import { nodeText } from "../src/document.js"
+import {
+  componentUrlAttributes,
+  isCommentExpression,
+  nodeText,
+} from "../src/document.js"
 import { buildDocuments, type Library } from "../src/node/library.js"
 import { collectDocuments } from "../src/node/watch.js"
-import { resolveEmbed } from "../src/node/resolve-embed.js"
+import {
+  resolveDocumentEmbeds,
+  resolveEmbed,
+} from "../src/node/resolve-embed.js"
 import { readExpandedDocument } from "../src/node/prepare-embeds.js"
 import { generateDataset } from "../src/node/dataset.js"
 import {
@@ -275,6 +282,11 @@ describe("spliced blocks", () => {
     expect(fs.existsSync(path.join(expanded, "documents/secret.json"))).toBe(
       false,
     )
+    // The manifest says how each dataset read its embeds.
+    const manifest = (dir: string) =>
+      JSON.parse(fs.readFileSync(path.join(dir, "manifest.json"), "utf8"))
+    expect(manifest(kept).embeds).toBe("keep")
+    expect(manifest(expanded).embeds).toBe("expand")
   })
 
   it("cannot be expanded into a dataset without a library and its preparation", () => {
@@ -715,5 +727,313 @@ describe("one section twice on a page", () => {
           embed("reference.md#geo-basics", "\nrender: { type: table }"),
       ),
     ).toEqual([])
+  })
+})
+
+describe("policies read what lands on the page", () => {
+  const fence = (body: string) => "```cudoc-embed\n" + body + "\n```\n"
+  const html = (library: Library, id: string) =>
+    renderDocument(resolveDocumentEmbeds(library, id))
+  const found = (
+    files: Record<string, string>,
+    options: CheckOptions,
+    setup: { private?: string[] } = {},
+  ) =>
+    checkReferences(build(files, setup), options).issues.map((issue) => [
+      issue.documentId,
+      issue.code,
+      issue.reference,
+    ])
+
+  it("follows a nested embed a replacement points at a private document", () => {
+    const files = {
+      "open.md": "# Open (#open)\n\nOPEN\n",
+      "closed.md": "# Closed (#closed)\n\nSECRET\n",
+      "part.md": "# Part (#part)\n\n" + fence("sources: [open.md]"),
+      "page.md":
+        "# Page (#page)\n\n" +
+        fence(
+          'sources: [part.md]\nreplace:\n  - find: "open.md"\n    replace: "closed.md"',
+        ),
+    }
+    const setup = { private: ["closed.md"] }
+    expect(html(build(files, setup), "page")).toContain("SECRET")
+    expect(
+      found(files, { severity: { "private-embed-source": "error" } }, setup),
+    ).toEqual([["page", "private-embed-source", "closed.md"]])
+  })
+
+  it("lists a nested tree by the privacy of the page it lands on, as the renderer does", () => {
+    const files = {
+      "catalog/open.md": "# Open\n\nShown.\n",
+      "catalog/closed.md": "# Secret\n\nHidden.\n",
+      "middle.md":
+        "# Middle (#middle)\n\n" +
+        fence("sources: [catalog/]\nrender: { type: tree }"),
+      "page.md": "# Page (#page)\n\n" + fence("sources: [middle.md]"),
+    }
+    const rules = { embedSources: [{ sources: ["catalog/closed.md"] }] }
+    const hidden = { private: ["catalog/closed.md", "page.md"] }
+    expect(html(build(files, hidden), "page")).toContain("/catalog/closed")
+    expect(found(files, rules, hidden)).toEqual([
+      ["page", "excluded-embed-source", "catalog/"],
+    ])
+    const shown = { private: ["catalog/closed.md"] }
+    expect(html(build(files, shown), "page")).not.toContain("/catalog/closed")
+    expect(found(files, rules, shown)).toEqual([])
+  })
+
+  it("lets a rule without from forbid a source whatever another rule allows", () => {
+    const files = {
+      "x.md": "# X (#x)\n\nWords.\n",
+      "p.md": "# P (#p)\n\n" + fence("sources: [x.md]"),
+    }
+    for (const from of [undefined, []]) {
+      const result = found(files, {
+        embedSources: [
+          { sources: ["x.md"], ...(from ? { from } : {}) },
+          { sources: ["*.md"], from: ["p.md"] },
+        ],
+      })
+      expect(result).toEqual([["p", "excluded-embed-source", "x.md"]])
+    }
+    expect(
+      found(files, { embedSources: [{ sources: ["*.md"], from: ["p.md"] }] }),
+    ).toEqual([])
+  })
+
+  it("checks the components a replaced nested embed copies", () => {
+    const files = {
+      "a.md": "# A (#a)\n\nPlain.\n",
+      "b.mdx": "# B (#b)\n\n<Chart />\n",
+      "mid.md": "# Mid (#mid)\n\n" + fence("sources: [a.md]"),
+      "page.md":
+        "# Page (#page)\n\n" +
+        fence(
+          'sources: [mid.md]\nreplace:\n  - find: "a.md"\n    replace: "b.mdx"',
+        ),
+    }
+    expect(() => html(build(files), "page")).toThrow(
+      "no portable renderer for Chart",
+    )
+    expect(found(files, { embedComponents: [] })).toContainEqual([
+      "page",
+      "disallowed-embed-component",
+      "b.mdx",
+    ])
+  })
+
+  it("finds a group of tabs a replacement makes, at the top and nested", () => {
+    const panels = [
+      "# Src (#src)",
+      "",
+      "## Setup (#setup)",
+      "",
+      "> [!PANEL] One",
+      ">",
+      "> First.",
+      "",
+      "> [!PANEL] Two",
+      ">",
+      "> Second.",
+      "",
+      "## Tabbed (#tabbed)",
+      "",
+      "> [!TAB] One",
+      ">",
+      "> First.",
+      "",
+      "> [!TAB] Two",
+      ">",
+      "> Second.",
+      "",
+      "## Plain (#plain)",
+      "",
+      "Plain.",
+      "",
+    ].join("\n")
+    const tabs = (tree: Root) =>
+      walk(tree as unknown as DocumentNode).filter(
+        (node) => node.data?.cudoc?.kind === "tabs",
+      ).length
+    const top = {
+      "src.md": panels,
+      "page.md":
+        "# Page (#page)\n\n" +
+        fence(
+          'sources: [src.md#setup]\nreplace:\n  - find: "PANEL"\n    replace: "TAB"',
+        ),
+    }
+    expect(tabs(resolveDocumentEmbeds(build(top), "page"))).toBe(1)
+    expect(codes(top, { embedTabs: "single" })).toEqual([
+      ["embed-crosses-tabs", "error"],
+    ])
+    const nested = {
+      "src.md": panels,
+      "mid.md": "# Mid (#mid)\n\n" + fence("sources: [src.md#plain]"),
+      "page.md":
+        "# Page (#page)\n\n" +
+        fence(
+          'sources: [mid.md]\nreplace:\n  - find: "#plain"\n    replace: "#tabbed"',
+        ),
+    }
+    expect(tabs(resolveDocumentEmbeds(build(nested), "page"))).toBe(1)
+    expect(codes(nested, { embedTabs: "single" })).toEqual([
+      ["embed-crosses-tabs", "error"],
+    ])
+  })
+
+  it("counts the sections a replaced nested embed copies", () => {
+    const files = {
+      "a.md": "# A (#a)\n\nA.\n",
+      "b.md": "# B (#b)\n\nB.\n",
+      "mid.md": "# Mid (#mid)\n\n" + fence("sources: [a.md]"),
+      "page.md":
+        "# Page (#page)\n\n" +
+        fence("sources: [b.md]") +
+        "\n" +
+        fence(
+          'sources: [mid.md]\nreplace:\n  - find: "a.md"\n    replace: "b.md"',
+        ),
+    }
+    expect(codes(files)).toEqual([["duplicate-embed-section", "warning"]])
+  })
+})
+
+describe("a component address relative without ./", () => {
+  const source = (target: string) =>
+    `# Src (#src)\n\n## Part (#part)\n\n<Link href="${target}">Open</Link>\n\n[Open](${target})\n`
+  const files = {
+    "sub/src.mdx": source("guide/help"),
+    "sub/guide/help.md": "# Help (#help)\n",
+    "page.md":
+      "# Page (#page)\n\n```cudoc-embed\nsources: [sub/src.mdx#part]\n```\n",
+  }
+
+  it("moves with the copy exactly as the Markdown link beside it", () => {
+    const copy = walk(
+      resolveEmbed(
+        build(files),
+        { sources: ["sub/src.mdx#part"] },
+        { documentId: "page" },
+      ) as unknown as DocumentNode,
+    )
+    const link = copy.find((node) => node.type === "link")!
+    const element = copy.find((node) => node.name === "Link")!
+    const href = (element.attributes as { name: string; value: unknown }[])[0]!
+    expect(link.url).toBe("/sub/guide/help")
+    expect(href.value).toBe(link.url)
+  })
+
+  it("is checked in the original as the Markdown link is", () => {
+    const checked = (files: Record<string, string>) =>
+      checkReferences(build(files), {
+        ignore: ["unportable-embed-component"],
+      }).issues.map((issue) => [issue.documentId, issue.code, issue.reference])
+    expect(checked(files)).toEqual([])
+    expect(checked({ ...files, "sub/src.mdx": source("guide/gone") })).toEqual([
+      ["sub/src", "missing-document", "guide/gone"],
+      ["sub/src", "missing-document", "guide/gone"],
+    ])
+  })
+})
+
+describe("a dotted name in a component's data", () => {
+  const files = {
+    "guides/setup/source.mdx":
+      '# Source (#source)\n\n## Part (#part)\n\n<Chart data="metrics.cpu" />\n\n<Gauge data="1.2.0" />\n\n<Badge data="v1.2" />\n\n<Shot src="pic.png" />\n',
+    "guides/setup/pic.png": "png",
+    "page.md":
+      "# Page (#page)\n\n```cudoc-embed\nsources: [guides/setup/source.mdx#part]\n```\n",
+  }
+
+  it("is a name, left as written in a copy and never checked", () => {
+    const library = build(files)
+    const values = walk(
+      resolveEmbed(
+        library,
+        { sources: ["guides/setup/source.mdx#part"] },
+        { documentId: "page" },
+      ) as unknown as DocumentNode,
+    )
+      .filter((node) => node.type.startsWith("mdxJsx"))
+      .map((node) => (node.attributes as { value: unknown }[])[0]!.value)
+    expect(values).toEqual([
+      "metrics.cpu",
+      "1.2.0",
+      "v1.2",
+      "/guides/setup/pic.png",
+    ])
+    expect(
+      checkReferences(library, { ignore: ["unportable-embed-component"] })
+        .issues,
+    ).toEqual([])
+  })
+
+  it("does not read an option inherited from Object for a component named after it", () => {
+    const node = {
+      type: "mdxJsxFlowElement",
+      name: "constructor",
+      attributes: [{ type: "mdxJsxAttribute", name: "href", value: "./a.md" }],
+    } as unknown as DocumentNode
+    expect(componentUrlAttributes(node).map((entry) => entry.value)).toEqual([
+      "./a.md",
+    ])
+    expect(componentUrlAttributes(node, { "*": ["to"] })).toHaveLength(1)
+  })
+})
+
+describe("a comment expression", () => {
+  const expression = (value: string) =>
+    ({ type: "mdxFlowExpression", value }) as DocumentNode
+
+  it("is read from the start, so a comment opener inside a line comment hides nothing", () => {
+    expect(isCommentExpression(expression("// /*\n42\n/* done */\n"))).toBe(
+      false,
+    )
+    expect(isCommentExpression(expression(" /* a */ // b\n// c\n"))).toBe(true)
+    expect(isCommentExpression(expression("/* a // b */\n"))).toBe(true)
+    expect(isCommentExpression(expression("/* open"))).toBe(false)
+    expect(isCommentExpression(expression("1 /* a */"))).toBe(false)
+  })
+
+  it("with a value fails to render without a renderer", () => {
+    const { tree } = compileDocument("{// /*\n42\n/* done */\n}\n", {
+      format: "mdx",
+    })
+    expect(() => renderDocument(tree)).toThrow("no portable renderer")
+  })
+})
+
+describe("anchors select names inside an anchored source", () => {
+  const files = {
+    "source.md":
+      "# Source (#source)\n\n## Outer (#outer)\n\n### Yes (#yes)\n\nYes.\n\n## No (#no)\n\nNo.\n",
+    "page.md":
+      "# Page (#page)\n\n```cudoc-embed\nsources: [source.md#outer]\nselect: { anchors: [yes, no] }\n```\n",
+  }
+
+  it("must each be inside the anchored section", () => {
+    expect(() =>
+      resolveEmbed(
+        build(files),
+        { sources: ["source.md#outer"], select: { anchors: ["yes", "no"] } },
+        { documentId: "page" },
+      ),
+    ).toThrow("#no")
+    expect(codes(files)).toEqual([["missing-embed-anchor", "error"]])
+  })
+})
+
+describe("calloutElement's object form", () => {
+  it("takes the props at the top level, as tabElements does", () => {
+    const element = { name: "Notice", type: "kind", title: "heading" }
+    expect(resolveCalloutElement(element)).toBe(element)
+    expect(() =>
+      resolveCalloutElement({
+        name: "Notice",
+        props: { type: "kind", title: "heading" },
+      }),
+    ).toThrow("{ name, type?, title? }")
   })
 })

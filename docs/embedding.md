@@ -84,7 +84,7 @@ select:
 ```
 ````
 
-Without `anchors`, `titles` or `depth`, the anchored section itself is copied, and `includeChildren` shapes it. A selection that names the anchored heading takes that one section. A table embed builds its rows from the same headings, and `cudoc check` reads them the same way.
+Without `anchors`, `titles` or `depth`, the anchored section itself is copied, and `includeChildren` shapes it. A selection that names the anchored heading takes that one section, and an `anchors` entry outside the anchored section fails. A table embed builds its rows from the same headings, and `cudoc check` reads them the same way.
 
 ## Create a heading summary table
 
