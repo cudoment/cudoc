@@ -1979,7 +1979,7 @@ html.cudoc-ann-push body {
     document.addEventListener("DOMContentLoaded", mount);
   else mount();
 })();
-</script></head><body><header><span>Northlight Weather API</span></header><div class="layout single"><main id="main-content" data-cudoc-document="getting-started" data-cudoc-ast-hash="7b24b62ca18071b0f2d9e8ae9765156f303590b69c19ade7ec5dfa478f22ca47" data-cudoc-source-hash="b248e5d5861ce8ac2fb7989a873406b94ca31a7037ae6bb85f3cbe0887ddcbd2" data-cudoc-site="northlight-getting-started" data-cudoc-generator="cudoc-export 1.1.0"><h1 id="getting-started" data-cudoc-block="getting-started:831d0f72">Getting started</h1>
+</script></head><body><header><span>Northlight Weather API</span></header><div class="layout single"><main id="main-content" data-cudoc-document="getting-started" data-cudoc-ast-hash="b8ab2d485bea2deda19334b8d8de514359f4e563db690b3e9f564cca4f622203" data-cudoc-source-hash="95600f07866959a2262bac2d947577b37bc29fc7aa169b9d93c0b9d406cdec50" data-cudoc-site="northlight-getting-started" data-cudoc-generator="cudoc-export 1.2.0"><h1 id="getting-started" data-cudoc-block="getting-started:831d0f72">Getting started</h1>
 <p data-cudoc-block="getting-started:1e389f8f">Four steps take you from nothing to a first forecast in production: a key, a
 request, a look at the response, and a polling schedule that respects the
 cache. The whole flow is plain HTTPS with a key in a header; there is no SDK to
@@ -2169,7 +2169,7 @@ will use most:</p>
 </tbody>
 </table>
 <p data-cudoc-block="response:e5ff75ec">A missing station returns <code>404</code> with a machine-readable <code>code</code>, listed under
-<a href="https://cudoment.github.io/cudoc/showcase/reference/errors#errors">Error codes</a>. Branch on the code; the <code>message</code> is
+<a href="https://cudoment.github.io/cudoc/showcase/reference/errors">Error codes</a>. Branch on the code; the <code>message</code> is
 for humans and may change between releases.</p>
 <p data-cudoc-block="response:0fc40956">Two response headers matter from the first request on. <code>X-Limit-Minute</code> and
 <code>X-Limit-Hour</code> report how many requests remain in the current windows, and
@@ -2236,7 +2236,7 @@ without stopping everything else.</p>
 <ul>
 <li data-cudoc-block="production:c961768b">reads <code>units</code> instead of assuming metric;</li>
 <li data-cudoc-block="production:ca9505cb">treats <code>stale: true</code> as a reason to show the reading's age, not to drop it;</li>
-<li data-cudoc-block="production:01fe6c69">handles every code in <a href="https://cudoment.github.io/cudoc/showcase/reference/errors#errors">Error codes</a>, including
+<li data-cudoc-block="production:01fe6c69">handles every code in <a href="https://cudoment.github.io/cudoc/showcase/reference/errors">Error codes</a>, including
 <code>station_retired</code>, which arrives one day for any long-running client;</li>
 <li data-cudoc-block="production:6f0b91bb">logs <code>X-Request-Id</code> from every response, so support can find the request;</li>
 <li data-cudoc-block="production:489f34dc">ignores fields it does not know, since additive changes ship without notice

@@ -188,7 +188,7 @@ will use most:</p>
 </tbody>
 </table>
 <p>A missing station returns <code>404</code> with a machine-readable <code>code</code>, listed under
-<a href="reference/errors.html#errors">Error codes</a>. Branch on the code; the <code>message</code> is
+<a href="reference/errors.html">Error codes</a>. Branch on the code; the <code>message</code> is
 for humans and may change between releases.</p>
 <p>Two response headers matter from the first request on. <code>X-Limit-Minute</code> and
 <code>X-Limit-Hour</code> report how many requests remain in the current windows, and
@@ -255,7 +255,7 @@ without stopping everything else.</p>
 <ul>
 <li>reads <code>units</code> instead of assuming metric;</li>
 <li>treats <code>stale: true</code> as a reason to show the reading's age, not to drop it;</li>
-<li>handles every code in <a href="reference/errors.html#errors">Error codes</a>, including
+<li>handles every code in <a href="reference/errors.html">Error codes</a>, including
 <code>station_retired</code>, which arrives one day for any long-running client;</li>
 <li>logs <code>X-Request-Id</code> from every response, so support can find the request;</li>
 <li>ignores fields it does not know, since additive changes ship without notice

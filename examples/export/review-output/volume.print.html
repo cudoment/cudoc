@@ -272,13 +272,13 @@ text around it talks about. Every JSON sample is a real response for the
 station <code>OSL-01</code>.</p>
 <h2 id="cudoc-index-start">Where to start</h2>
 <ol>
-<li>Read <a href="#cudoc-getting-started-getting-started">Getting started</a> for a key, a
+<li>Read <a href="#cudoc-getting-started">Getting started</a> for a key, a
 first request and a polling schedule.</li>
 <li>Keep <a href="#cudoc-reference_2f_limits-windows">Rate limits</a> open while you design that
 schedule; the request costs table tells you what each call weighs.</li>
-<li>Handle every code in <a href="#cudoc-reference_2f_errors-errors">Error codes</a> before you
+<li>Handle every code in <a href="#cudoc-reference_2f_errors">Error codes</a> before you
 switch to a live key.</li>
-<li>Check the <a href="#cudoc-release-notes-release-notes">release notes</a> before upgrading
+<li>Check the <a href="#cudoc-release-notes">release notes</a> before upgrading
 a client.</li>
 </ol>
 <aside class="cudoc-callout cudoc-callout-tip" data-callout="tip">
@@ -476,7 +476,7 @@ will use most:</p>
 </tbody>
 </table>
 <p>A missing station returns <code>404</code> with a machine-readable <code>code</code>, listed under
-<a href="#cudoc-reference_2f_errors-errors">Error codes</a>. Branch on the code; the <code>message</code> is
+<a href="#cudoc-reference_2f_errors">Error codes</a>. Branch on the code; the <code>message</code> is
 for humans and may change between releases.</p>
 <p>Two response headers matter from the first request on. <code>X-Limit-Minute</code> and
 <code>X-Limit-Hour</code> report how many requests remain in the current windows, and
@@ -543,7 +543,7 @@ without stopping everything else.</p>
 <ul>
 <li>reads <code>units</code> instead of assuming metric;</li>
 <li>treats <code>stale: true</code> as a reason to show the reading's age, not to drop it;</li>
-<li>handles every code in <a href="#cudoc-reference_2f_errors-errors">Error codes</a>, including
+<li>handles every code in <a href="#cudoc-reference_2f_errors">Error codes</a>, including
 <code>station_retired</code>, which arrives one day for any long-running client;</li>
 <li>logs <code>X-Request-Id</code> from every response, so support can find the request;</li>
 <li>ignores fields it does not know, since additive changes ship without notice
@@ -567,7 +567,7 @@ system, not in the data layer; the station's IANA time zone is in its
 <p>Each second-level section describes one endpoint. The first table of a section
 is its basic information, which the overview page reads into a summary table;
 the tables that follow describe parameters and the response. Error responses
-share one shape and are listed separately under <a href="#cudoc-reference_2f_errors-errors">Error codes</a>.</p>
+share one shape and are listed separately under <a href="#cudoc-reference_2f_errors">Error codes</a>.</p>
 <p>All endpoints are served from <code>https://api.northlight.example</code> and answer <code>GET</code>
 only. Requests carry these headers:</p>
 <table>
@@ -1637,7 +1637,7 @@ that no client pays more than before.
 <li>The weather alerts endpoint opens in beta for the Business and Enterprise
 plans. → <a href="#cudoc-reference_2f_endpoints-alerts">Weather alerts</a></li>
 <li>The synthetic station <code>TEST-01</code> accepts <code>simulate</code> to reproduce any error
-code. → <a href="#cudoc-reference_2f_errors-errors">Error codes</a></li>
+code. → <a href="#cudoc-reference_2f_errors">Error codes</a></li>
 </ul>
 <h2 id="cudoc-release-notes-r-2026-07-02">2026-07-02</h2>
 <ul>

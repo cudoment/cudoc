@@ -1,10 +1,10 @@
 # Review notes
 
-Files: getting-started.annotations.json · Library: .cudoc/annotate-library · 2 notes, 1 reply
+Files: getting-started.annotations.json · Library: .cudoc/annotate-library · 2 notes, 1 reply · 1 document has changed since the notes were written
 
 ## getting-started (getting-started.md)
 
-Document version: same as when the notes were written.
+Document version: changed since some of these notes were written.
 
 ### Line 38 · Requirements (#requirements) · open · text · match: exact
 
