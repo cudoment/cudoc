@@ -359,9 +359,9 @@ type RenderOptions = {
 
 소스: [styles.css](../../packages/cudoc/styles.css). `@cudoment/cudoc/styles.css`로 import합니다. 렌더러가 생성하는 `cudoc-callout`, `cudoc-callout-warning`, `cudoc-callout-caution`, `cudoc-callout-title`, `cudoc-badge`, `cudoc-page-break`, `cudoc-tree`, `cudoc-tree-leaf`, `cudoc-code`, `cudoc-code-title`, `cudoc-table-note`, `cudoc-tabs`, `cudoc-tab`, `cudoc-tab-input`, `cudoc-tab-label`, `cudoc-tab-default` 클래스만 처리하며 그 밖의 요소에는 관여하지 않습니다.
 
-[라디오 탭](#표현)은 레이블을 줄바꿈되는 한 줄에 두고 탭을 그 아래에 둡니다. `@supports selector(:has(*))` 아래에서는 선택된 라디오 뒤의 탭만 보이고, 선택된 라디오가 없으면 기본 탭이 보이며, `:has()`를 지원하지 않는 브라우저는 모든 탭을 보여 줍니다. 인쇄할 때는 모든 탭을 레이블과 함께 보여 줍니다.
+[라디오 탭](#표현)은 레이블을 줄바꿈되는 한 줄에 두고 탭을 그 아래에 둡니다. `@supports selector(:has(*))` 아래에서는 선택된 라디오 뒤의 탭만 보이고, 선택된 라디오가 없으면 기본 탭이 보이며, `:has()`를 지원하지 않는 브라우저는 모든 탭을 보여 줍니다. 인쇄할 때는 모든 탭을 레이블과 함께 보여 줍니다. 탭 바로 안의 코드 블록은 VitePress처럼 휴대폰 폭에서 코드 블록을 본문 열 밖으로 넓히는 호스트에서도 탭의 안쪽 여백 안에 머뭅니다.
 
-코드 블록의 [제목 프레임](#표현)은 옅은 바탕의 막대에 제목을 넣어 호스트 코드 블록의 위쪽에 붙이고, 표 주석은 주변 글보다 작고 흐리게 표시합니다.
+코드 블록의 [제목 프레임](#표현)은 옅은 바탕의 막대에 제목을 넣어 호스트 코드 블록의 위쪽에 붙이고, 표 주석은 주변 글보다 작고 흐리게 표시합니다. 제목 아래 블록의 위쪽과 좌우 여백은 VitePress처럼 호스트가 코드 블록에 거는 규칙보다 우선하는 선택자로 없앱니다.
 
 [트리](../embedding.ko.md#문서-트리-그리기)는 개요 모양으로 그립니다. 아래에 다른 줄이 있는 항목은 잎 항목의 글머리표 자리에 펼침 삼각형을 보입니다. 이 항목의 `details`는 Docusaurus의 정보 알림이나 Nextra의 테두리 상자처럼 호스트가 직접 쓴 details에 입히는 상자 모양을 벗습니다. 이 `details`는 페이지의 글자 색과, Docusaurus 알림 안에서는 그 링크 색을 따릅니다.
 

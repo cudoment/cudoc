@@ -359,9 +359,9 @@ Use `getNodeText` below when block boundaries matter. It also respects normalize
 
 Source: [styles.css](../../packages/cudoc/styles.css), imported as `@cudoment/cudoc/styles.css`. It styles the `cudoc-callout`, `cudoc-callout-warning`, `cudoc-callout-caution`, `cudoc-callout-title`, `cudoc-badge`, `cudoc-page-break`, `cudoc-tree`, `cudoc-tree-leaf`, `cudoc-code`, `cudoc-code-title`, `cudoc-table-note`, `cudoc-tabs`, `cudoc-tab`, `cudoc-tab-input`, `cudoc-tab-label` and `cudoc-tab-default` class names the renderer emits, and nothing else.
 
-[Radio tabs](#presentation) lay their labels in one wrapping row with the tabs below; under `@supports selector(:has(*))` only the tab after a checked radio shows, or the default one while none is checked, and a browser without `:has()` shows every tab. Printing shows every tab under its label.
+[Radio tabs](#presentation) lay their labels in one wrapping row with the tabs below; under `@supports selector(:has(*))` only the tab after a checked radio shows, or the default one while none is checked, and a browser without `:has()` shows every tab. Printing shows every tab under its label. A code block placed directly in a tab keeps within the tab's padding, even on a host that pulls its blocks past the column's edges on a phone, as VitePress does.
 
-A code block's [title frame](#presentation) puts the title on a washed bar joined to the top of the host's own code block, and a table note is set smaller and fainter than the text around it.
+A code block's [title frame](#presentation) puts the title on a washed bar joined to the top of the host's own code block, and a table note is set smaller and fainter than the text around it. The block under a title loses its top and side margins, by a selector that outranks a host's own code block rules such as VitePress's.
 
 A [tree](../embedding.md#draw-a-tree-of-documents) is drawn as an outline: an item with lines below it shows its disclosure triangle where a leaf shows its bullet. Such an item's `details` loses the box a host gives an authored one, Docusaurus's info alert and Nextra's bordered panel among them. It inherits the page's text colour and, inside Docusaurus's alert, its link colour.
 
