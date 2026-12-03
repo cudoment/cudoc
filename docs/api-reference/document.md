@@ -48,6 +48,7 @@ type Host =
 | `ignoreDiagnostics`        | `[]`                           | Diagnostic codes not reported; the nodes are handled the same |
 | `variables`                | None: nothing is replaced      | Values `(=name)` markers are replaced with                    |
 | `linkReferences`           | None                           | Link reference definitions every document shares, by label    |
+| `componentUrlAttributes`   | None                           | More component attributes holding an address, by component    |
 
 `DEFAULT_SYNTAX` is `{ headingAnchor: "cudoc", badge: "cudoc", tableCellList: "cudoc", callout: "cudoc", link: "host", tableCellSpan: "cudoc", tableNote: "host", codeMeta: "cudoc", tabs: "cudoc" }`. `resolveSyntax(syntax?)` returns every mode with defaults filled in. Modes control normalization, not host-parser admission. Ordinary Markdown links remain valid in every mode.
 
@@ -88,6 +89,8 @@ Component attributes are replaced first, so a callout's type, its class and its 
 A `cudoc-embed` or `cudoc-pagebreak` code block is skipped, and so are MDX expressions, imports and exports, whose code the host runs. A marker naming nothing is left as written and reported once per node as `UNDEFINED_VARIABLE`.
 
 `data.cudocWrittenAddress` on a link or image holds the address a markdown-it adapter replaced before the host's link rules read it ([markdown-it hosts](./adapters.md#markdown-it)). A node that has it is reported from that address, and nothing in its `url` or in the `href` or `src` of its `data.hProperties` is replaced again. The property is then removed, so no stored tree holds it.
+
+`componentUrlAttributes` maps a component name, or `*` for every component, to attribute names that hold an address, beside `href`, `src`, `poster`, `data` and `xlink:href`, which `COMPONENT_URL_ATTRIBUTES` lists. An embed rebases such an attribute written as a string, and `cudoc check` checks it. `componentUrlAttributes(node, option?)` returns those attributes of an MDX JSX element, and `resolveComponentUrlAttributes(value)` validates the option. It enters the library configuration, so changing it prepares every embed again.
 
 `linkReferences` maps labels to an address or `{ url, title? }`. `resolveLinkReferences(value)` validates it and indexes it by `normalizeLabel(label)`, throwing for:
 

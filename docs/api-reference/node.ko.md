@@ -348,6 +348,8 @@ ID·각주·정의를 구분하고 링크·이미지·지원하는 raw HTML 속�
 
 조정하는 raw HTML 속성은 내보내기가 복사하는 자산과 같은 `href`, `src`, `poster`, `data`, `xlink:href`와 `srcset`의 각 후보이며, `srcset` 후보의 너비나 밀도 표기는 그대로 둡니다. 낮춘 요소의 같은 `hProperties`(`srcSet` 포함)도 같은 방식으로 조정합니다.
 
+JSX 요소의 문자열 속성도 `@cudoment/cudoc/document`의 `componentUrlAttributes`가 돌려주면 같은 규칙으로 조정합니다. 대상은 위 다섯 이름과 라이브러리의 `componentUrlAttributes` 옵션이 그 요소에 더한 이름입니다. 표현식으로 쓴 속성은 아래 `require()` 규칙이 맡고, `id`는 쓴 그대로 둡니다.
+
 주소는 쓴 형태에 따라 조정합니다.
 
 - 조각 링크는 복사본에 그 id가 있으면 복사본 안을 계속 가리키고, 없으면 원본 문서 경로에 조각을 붙인 주소가 됩니다.
@@ -538,6 +540,7 @@ watchDocuments(config: CollectConfig, options?: {
 | `excluded-embed-source`       | 오류   |
 | `embed-crosses-tabs`          | 오류   |
 | `disallowed-embed-component`  | 오류   |
+| `duplicate-embed-section`     | 경고   |
 | `cyclic-embed`                | 오류   |
 | `unmatched-tree-order`        | 경고   |
 | `table-column-count`          | 오류   |
@@ -600,7 +603,7 @@ watchDocuments(config: CollectConfig, options?: {
 
 `unusedAssets`는 작업 디렉터리 기준으로 읽는 [수집 방언](#수집)의 글롭 패턴 목록입니다. 각 패턴에서 `*`나 `?`가 없는 앞쪽 세그먼트가 훑을 폴더를 정하고(점으로 시작하는 항목과 `node_modules`는 건너뜀), 패턴에 맞는 파일 가운데 검사 중에 어떤 링크, 이미지, 정의(`![alt][label]`이 인용하는 `[label]: ./chart.svg`)도 해석되어 닿지 않은 파일은 `unused-asset`입니다. 경로는 `fs.realpathSync.native`가 쓰는 표기로 비교합니다.
 
-raw HTML, `<img src={img}>`처럼 속성이 표현식이라 JSX 요소로 남은 MDX 요소, frontmatter는 읽지 않으므로 그곳에서만 참조하는 파일도 보고됩니다.
+`componentUrlAttributes`가 돌려주는 JSX 요소의 문자열 속성도 검사합니다. `src`, `poster`, `data`는 파일로, 나머지는 문서와 앵커를 가리킬 수 있는 링크로 봅니다. raw HTML, `<img src={img}>`처럼 표현식으로 쓴 속성, frontmatter는 읽지 않으므로 그곳에서만 참조하는 파일도 보고됩니다.
 
 `path-case-mismatch`는 어느 디스크에서나 같은 방식으로 판정합니다. 경로가 어떤 문서도 가리키지 않지만 대소문자를 무시하고 id를 비교하면 문서를 가리키는 링크는, 그 문서의 라이브러리 경로를 링크를 쓴 방식대로 써서 보고합니다.
 
@@ -721,6 +724,8 @@ markdown-it은 이스케이프 여부와 관계없이 머리 행에 `|`가 있�
 `embed-crosses-tabs`는 `embedTabs: "single"`일 때 `render: section` 블록 하나가 모든 원본에서 고르는 절을 함께 읽습니다. 고른 절이 `tabs` 종류 노드를 담거나, 고른 제목들이 모두 같은 `tab` 노드 안에 있지 않으면 블록마다 한 번 펜스 위치에 보고합니다. 탭 밖의 제목과 문서 전체 원본은 그 자체로 한 자리로 셉니다. 정규화가 모은 탭만 보므로, cudoc이 쓴 그대로 두는 호스트 자체의 탭 컴포넌트는 보지 않습니다.
 
 `disallowed-embed-component`는 `embedComponents`를 줄 때 `unportable-embed-component`가 모은 이름을 꺾쇠 없이 목록과 비교하고, 나머지를 원본마다 오류 하나로 보고합니다. 이름 없는 표현식은 `mdxTextExpression`처럼 노드 타입으로 보고하며, 목록에 그 타입을 쓸 수도 있습니다.
+
+`duplicate-embed-section`은 페이지의 절을 문서 순서대로 셉니다. 페이지 자체의 모든 제목을 먼저 세고, 이어서 `render: section` 블록마다 복사하는 제목을 복사본 안에 중첩된 임베드까지 셉니다. 문서 전체를 복사하면 그 문서도 하나로 셉니다. 제목은 원래 문서의 노드로 세므로 두 블록이 가져온 같은 절은 하나입니다. 이미 센 절을 더하는 블록은 그 절들을 밝혀 펜스 위치에 한 번 보고하고, 순환하는 블록은 `cyclic-embed`에 맡깁니다.
 
 `collectAnchors(tree: Root)`는 모든 제목 앵커와, `<a id="legacy"></a>`처럼 raw HTML의 요소가 선언하는 모든 id마다 `{ id, explicit }`를 반환합니다. HTML id는 작성자가 쓴 것이므로 명시적인 앵커로 셉니다. 제목의 `explicit`는 `data.cudoc.explicitId`를 반영하며, 작성자가 쓴 앵커와 슬러거가 만든 앵커를 가르는 값이자 `unstable-anchor-link`가 판단 기준으로 삼는 값입니다. `duplicate-anchor`는 제목 id만 비교합니다.
 

@@ -35,19 +35,20 @@ type Host =
   | "docs"
 ```
 
-| `DocumentOptions` 속성 | 기본값               | 계약                                              |
-| ---------------------- | -------------------- | ------------------------------------------------- |
-| `syntax`               | `DEFAULT_SYNTAX`     | 기능별 정규화; 알 수 없는 키, 모드는 오류         |
-| `host`                 | `markdown`           | 고유 문법 프로필; 호스트 컴파일러를 설치하지 않음 |
-| `format`               | 독립 컴파일에서 `md` | `md` 또는 `mdx`; 수집은 파일 확장자로 결정        |
-| `headingIds`           | `host`가 아니면 생성 | `host`는 자동 ID 생성을 위임; 명시적 ID는 적용    |
-| `calloutTypes`         | `[]`                 | note/tip/important/warning/caution에 추가할 타입  |
-| `components`           | 호스트 매핑만 적용   | 정적 컴포넌트 이름과 의미 종류의 매핑             |
-| `tableColumnLayout`    | `[]`                 | 순서대로 적용할 열 배치 규칙                      |
-| `tableColumnWidths`    | `[]`                 | 헤더 글자별 최소 열 폭; 배치 규칙보다 먼저 적용   |
-| `ignoreDiagnostics`    | `[]`                 | 보고하지 않을 진단 코드; 노드 처리는 같음         |
-| `variables`            | 없음: 치환하지 않음  | `(=이름)` 표지를 바꿀 값                          |
-| `linkReferences`       | 없음                 | 모든 문서가 공유하는 레이블별 링크 참조 정의      |
+| `DocumentOptions` 속성   | 기본값               | 계약                                              |
+| ------------------------ | -------------------- | ------------------------------------------------- |
+| `syntax`                 | `DEFAULT_SYNTAX`     | 기능별 정규화; 알 수 없는 키, 모드는 오류         |
+| `host`                   | `markdown`           | 고유 문법 프로필; 호스트 컴파일러를 설치하지 않음 |
+| `format`                 | 독립 컴파일에서 `md` | `md` 또는 `mdx`; 수집은 파일 확장자로 결정        |
+| `headingIds`             | `host`가 아니면 생성 | `host`는 자동 ID 생성을 위임; 명시적 ID는 적용    |
+| `calloutTypes`           | `[]`                 | note/tip/important/warning/caution에 추가할 타입  |
+| `components`             | 호스트 매핑만 적용   | 정적 컴포넌트 이름과 의미 종류의 매핑             |
+| `tableColumnLayout`      | `[]`                 | 순서대로 적용할 열 배치 규칙                      |
+| `tableColumnWidths`      | `[]`                 | 헤더 글자별 최소 열 폭; 배치 규칙보다 먼저 적용   |
+| `ignoreDiagnostics`      | `[]`                 | 보고하지 않을 진단 코드; 노드 처리는 같음         |
+| `variables`              | 없음: 치환하지 않음  | `(=이름)` 표지를 바꿀 값                          |
+| `linkReferences`         | 없음                 | 모든 문서가 공유하는 레이블별 링크 참조 정의      |
+| `componentUrlAttributes` | 없음                 | 주소를 담는 컴포넌트 속성을 컴포넌트별로 더함     |
 
 `DEFAULT_SYNTAX`는 `{ headingAnchor: "cudoc", badge: "cudoc", tableCellList: "cudoc", callout: "cudoc", link: "host", tableCellSpan: "cudoc", tableNote: "host", codeMeta: "cudoc", tabs: "cudoc" }`입니다. `resolveSyntax(syntax?)`는 기본값을 채운 모든 모드를 반환합니다. 모드는 호스트 파서의 허용 여부가 아닌 정규화를 제어합니다. 일반 Markdown 링크는 모든 모드에서 유효합니다.
 
@@ -88,6 +89,8 @@ type Host =
 `cudoc-embed`와 `cudoc-pagebreak` 코드 블록은 건너뛰며, 호스트가 실행하는 코드인 MDX 표현식, `import`, `export`도 건너뜁니다. 아무것도 가리키지 않는 표지는 쓴 그대로 두고 노드마다 한 번 `UNDEFINED_VARIABLE`로 보고합니다.
 
 markdown-it 어댑터가 호스트의 링크 규칙보다 먼저 주소를 치환한 링크나 이미지에는 작성자가 쓴 주소가 `data.cudocWrittenAddress`에 들어 있습니다([markdown-it 호스트](./adapters.ko.md#markdown-it)). 이런 노드는 그 주소에서 표지를 보고하고, `url`과 `data.hProperties`의 `href`, `src`는 다시 치환하지 않습니다. 그다음 이 속성을 지우므로 저장 트리에는 남지 않습니다.
+
+`componentUrlAttributes`는 컴포넌트 이름, 또는 모든 컴포넌트를 뜻하는 `*`를 주소를 담는 속성 이름에 대응시킵니다. 이 이름은 `COMPONENT_URL_ATTRIBUTES`가 나열하는 `href`, `src`, `poster`, `data`, `xlink:href`에 더해집니다. 임베드는 문자열로 쓴 이런 속성을 다시 계산하고, `cudoc check`는 검사합니다. `componentUrlAttributes(node, option?)`는 MDX JSX 요소의 그런 속성을 돌려주고, `resolveComponentUrlAttributes(value)`는 옵션을 검증합니다. 이 옵션은 라이브러리 설정에 들어가므로, 바꾸면 모든 임베드를 다시 준비합니다.
 
 `linkReferences`는 레이블을 주소나 `{ url, title? }`에 대응시킵니다. `resolveLinkReferences(value)`가 이를 검증하고 `normalizeLabel(label)`로 색인하며, 다음에는 예외를 던집니다.
 

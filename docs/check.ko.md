@@ -63,6 +63,7 @@ export default {
 | `private-embed-source`        | 경고   | 공개 페이지가 비공개 문서를 복사하거나 표 행으로 가져오거나 트리에 나열함                                                      |
 | `excluded-embed-source`       | 오류   | `embedSources`를 쓸 때, 규칙이 그 페이지에 두지 못하게 한 문서에서 임베드가 내용을 가져옴                                      |
 | `embed-crosses-tabs`          | 오류   | `embedTabs: "single"`일 때, 복사 하나가 탭 묶음이나 여러 탭의 제목을 담음                                                      |
+| `duplicate-embed-section`     | 경고   | 한 페이지에 같은 절이 두 번 있음. 페이지 자체의 절과 복사본, 또는 두 복사본                                                    |
 | `disallowed-embed-component`  | 오류   | `embedComponents`를 쓸 때, 목록에 없는 컴포넌트를 복사가 담음                                                                  |
 | `unstable-anchor-link`        | 경고   | 문서 순서에 따라 움직이는 자동 생성 앵커를 링크가 가리킴                                                                       |
 | `unportable-embed-component`  | 경고   | HTML 내보내기가 렌더링할 수 없는 컴포넌트를 임베드가 복사함                                                                    |
@@ -86,6 +87,8 @@ export default {
 자기 사이트를 절대 URL로 쓴 링크는 외부 링크가 아닙니다. 사이트의 출처를 `siteOrigins`에 적어 두면 `https://docs.example.com/guide#setup`을 `/guide#setup`으로 보고 문서, 앵커, 파일을 똑같이 검사합니다.
 
 문서 사이트 옆에서 다른 애플리케이션이 담당하는 같은 도메인의 경로(`/sdk/js/start` 같은 경로)는 그 접두어를 `externalPaths`에 적어 두면 범위 밖이 됩니다. 적어 두지 않으면 문서 누락으로 보고하는데, 검사기가 그 페이지의 존재를 달리 알 방법이 없기 때문입니다.
+
+`<Button href="../setup.md">`처럼 문자열로 쓴 컴포넌트의 주소도 링크처럼 검사합니다. 대상은 `href`, `src`, `poster`, `data`, `xlink:href`와 [`componentUrlAttributes`](./api-reference/document.ko.md#문서-옵션)가 지정한 속성입니다. 표현식으로 쓴 주소는 읽지 않습니다.
 
 앵커는 제목의 id이거나, `<a id="legacy"></a>`처럼 raw HTML 요소에 쓴 `id`입니다. 호스트가 ASCII가 아닌 조각을 퍼센트 인코딩해서 쓰더라도, 인코딩한 조각과 풀어 쓴 조각은 같은 앵커에 맞습니다.
 
@@ -306,6 +309,10 @@ export default {
   check: { ignore: ["unportable-embed-component"] },
 }
 ```
+
+## duplicate-section 경고
+
+같은 절을 두 번 담은 페이지는 그 절을 되풀이하는 복사 위치에서 `duplicate-embed-section`을 받습니다. 그 절은 페이지 자체의 절일 수도, 앞선 복사본의 절일 수도, 복사본 안에 중첩된 임베드가 가져온 절일 수도 있습니다. 복사본은 제목 id를 바꾸지만 컴포넌트가 가진 `id`는 바꾸지 않으므로, 페이지에 그 id가 되풀이됩니다. 그 절은 한 번만 임베드하거나 더 좁은 절을 임베드해야 합니다. 표 임베드는 절을 복사하지 않으므로 세지 않습니다.
 
 ## 임베드 정책
 

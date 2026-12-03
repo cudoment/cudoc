@@ -348,6 +348,8 @@ A node an inner copy already rebased, or a table or a tree wrote, holds addresse
 
 The raw HTML attributes are `href`, `src`, `poster`, `data`, `xlink:href` and each candidate of `srcset`, which keeps its width or density, the same resources the exporter copies. The matching `hProperties` of a lowered element (`srcSet` among them) are rebased alike.
 
+A JSX element's attributes written as strings are rebased by the same rules when `componentUrlAttributes` from `@cudoment/cudoc/document` returns them: those five names and what the library's `componentUrlAttributes` option adds for the element. An attribute written as an expression is left to the `require()` rule below, and an `id` stays as written.
+
 An address is rebased by what it spells:
 
 - A fragment link keeps pointing into the copy when the copy carries that id and otherwise names the source document's route with the fragment.
@@ -538,6 +540,7 @@ This table lists each code and its severity; the paragraphs below give the rules
 | `excluded-embed-source`       | error    |
 | `embed-crosses-tabs`          | error    |
 | `disallowed-embed-component`  | error    |
+| `duplicate-embed-section`     | warning  |
 | `cyclic-embed`                | error    |
 | `unmatched-tree-order`        | warning  |
 | `table-column-count`          | error    |
@@ -600,7 +603,7 @@ It tries the files a URL may name in order: under the roots by the library path 
 
 `unusedAssets` is a list of glob patterns in the [collection dialect](#collection), read from the working directory. Each pattern's leading segments without `*` or `?` name the folder walked, dot entries and `node_modules` skipped. Every file a pattern matches that no link, image or definition (`[label]: ./chart.svg`, which `![alt][label]` cites) resolved to during the check is `unused-asset`. The paths are compared as `fs.realpathSync.native` spells them.
 
-Raw HTML, an MDX element left a JSX element because an attribute is an expression, such as `<img src={img}>`, and front matter are not read, so a file referenced only there is reported.
+A JSX element's string attributes that `componentUrlAttributes` returns are checked as well, `src`, `poster` and `data` as files and every other one as a link that may name a document and anchor. Raw HTML, an attribute written as an expression, such as `<img src={img}>`, and front matter are not read, so a file referenced only there is reported.
 
 `path-case-mismatch` is decided the same way on every disk. A document link whose path names no document but does name one when ids are compared without letter case is reported with that document's library path written the way the link was.
 
@@ -721,6 +724,8 @@ A copy and a table are judged by their sources. A tree is judged by every docume
 `embed-crosses-tabs`, with `embedTabs: "single"`, reads every section one `render: section` block selects across all its sources. It reports the block once, at its fence, when a selected section holds a node of kind `tabs`. It does the same when the selected headings do not all stand in the same `tab` node, where a heading outside every tab and a whole-document source count as one place of their own. Only tabs normalization gathered are seen, so a host's own tab components that cudoc leaves as written are not.
 
 `disallowed-embed-component`, with `embedComponents`, compares the names `unportable-embed-component` collects, without angle brackets, against the list, and reports the rest as one error per source. An expression without a name is reported by its node type, such as `mdxTextExpression`, which the list may also name.
+
+`duplicate-embed-section` counts the sections on a page in document order: every heading the page holds, then every heading each `render: section` block copies, including the embeds nested in what it copies, and a whole document copied as one more. Headings are counted by their node in their own document, so the same section from two blocks is one. A block that adds one already counted is reported once, at its fence, naming those sections. A block in a cycle is left to `cyclic-embed`.
 
 `collectAnchors(tree: Root)` returns `{ id, explicit }` for every heading anchor and for every id an element in raw HTML declares, such as `<a id="legacy"></a>`, which counts as explicit because an author wrote it. For a heading, `explicit` reflects `data.cudoc.explicitId`, which is what separates an author's anchor from a slugger's, and therefore what `unstable-anchor-link` keys on. `duplicate-anchor` compares heading ids only.
 

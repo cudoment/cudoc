@@ -8,7 +8,9 @@
 
 `cudoc-remark`와 `cudoc-remark/prepare`의 기본 export인 `cudocPrepare`는 `CudocRemarkOptions`를 받는 unified 플러그인입니다. 소스: [prepare.ts](../../packages/cudoc-remark/src/prepare.ts), [options.ts](../../packages/cudoc-remark/src/options.ts).
 
-권장 옵션은 `DocumentOptions`의 `syntax`, `host`, `format`, `calloutTypes`, `components`, `headingIds`, `tableColumnWidths`, `ignoreDiagnostics`, `variables`, `linkReferences`에 `tableColumnLayout`, `toc`, `transforms`, `tabElements`, `calloutElement`를 더한 구성입니다. `tabElements`는 MDX 호스트에서 탭을 그릴 사이트 컴포넌트를 지정하며 `resolveTabElements`로 검증합니다. `calloutElement`는 콜아웃을 그릴 컴포넌트를 지정하며, `docs` 호스트의 기본값은 `Infobox`이고 `resolveCalloutElement`로 검증합니다. → [표현](./document.ko.md#표현) 옵션을 생략하거나 `syntax: {}`를 전달하면 컴포넌트 없는 기본 설정을 사용합니다.
+권장 옵션은 `DocumentOptions`의 `syntax`, `host`, `format`, `calloutTypes`, `components`, `headingIds`, `tableColumnWidths`, `ignoreDiagnostics`, `variables`, `linkReferences`에 `tableColumnLayout`, `toc`, `transforms`, `tabElements`, `calloutElement`를 더한 구성입니다. `tabElements`는 MDX 호스트에서 탭을 그릴 사이트 컴포넌트를 지정하며 `resolveTabElements`로 검증합니다. `calloutElement`는 콜아웃을 그릴 컴포넌트를 지정하며, `docs` 호스트의 기본값은 `Infobox`이고 `resolveCalloutElement`로 검증합니다. 옵션을 생략하거나 `syntax: {}`를 전달하면 컴포넌트 없는 기본 설정을 사용합니다. → [표현](./document.ko.md#표현)
+
+플러그인은 `componentUrlAttributes`도 받으므로, 사이트는 플러그인과 수집기에 옵션 한 벌을 넘길 수 있습니다. 이 옵션은 임베드와 `cudoc check`만 읽습니다. → [문서 옵션](./document.ko.md#문서-옵션)
 
 `tableColumnWidths`는 `tableColumnLayout`과 같은 검증을 거쳐 그보다 먼저 실행됩니다. `ignoreDiagnostics`, `variables`, `linkReferences`는 `normalizeDocument`에 그대로 전달하며, 먼저 `resolveVariables`와 `resolveLinkReferences`로 검증합니다([문서 옵션](./document.ko.md#문서-옵션)).
 

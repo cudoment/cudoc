@@ -63,6 +63,7 @@ Every issue carries one of these codes and a severity:
 | `private-embed-source`        | warning  | A published page copies, tabulates or lists a private document                                                                  |
 | `excluded-embed-source`       | error    | With `embedSources`, an embed takes content from a document its rules keep off that page                                        |
 | `embed-crosses-tabs`          | error    | With `embedTabs: "single"`, one copy holds a group of tabs or headings from more than one tab                                   |
+| `duplicate-embed-section`     | warning  | A page holds one section twice, its own and a copy or two copies                                                                |
 | `disallowed-embed-component`  | error    | With `embedComponents`, a copy carries a component the list does not name                                                       |
 | `unstable-anchor-link`        | warning  | A link depends on a generated anchor that document order can move                                                               |
 | `unportable-embed-component`  | warning  | An embed copies a component that HTML export cannot render                                                                      |
@@ -86,6 +87,8 @@ External URLs are out of scope. Whether `https://example.com` is reachable is a 
 A link to your own site written as an absolute URL is not external: list the site's origin in `siteOrigins`, and `https://docs.example.com/guide#setup` is checked as `/guide#setup`, document, anchor and file alike.
 
 A path on your own domain that another application serves, such as `/sdk/js/start` beside a documentation site, is out of scope once you list its prefix in `externalPaths`. Without that it is reported as a missing document, because the checker has no other way to know the page exists.
+
+A component's address written as a string, such as `<Button href="../setup.md">`, is checked like a link: `href`, `src`, `poster`, `data`, `xlink:href`, and the attributes [`componentUrlAttributes`](./api-reference/document.md#document-options) names. An address written as an expression is not read.
 
 An anchor is a heading's id or an `id` written on an element in raw HTML, such as `<a id="legacy"></a>`. A fragment written percent-encoded, as hosts write a fragment that is not ASCII, matches the same anchor as the decoded one.
 
@@ -306,6 +309,10 @@ export default {
   check: { ignore: ["unportable-embed-component"] },
 }
 ```
+
+## The duplicate-section warning
+
+A page that holds one section twice gets `duplicate-embed-section` at the copy that repeats it. The section may be the page's own, an earlier copy's, or one an embed nested in a copy brings along. A copy renames its heading ids, but not the `id` a component carries, so the page would repeat that id. Embed the section once, or embed a narrower one. A table embed copies no section and never counts.
 
 ## Embed policies
 
