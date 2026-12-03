@@ -106,7 +106,9 @@ Nextra는 자체 `[#id]`를 포함한 모든 제목 ID를 슬러거에 통과시
 
 위 인용문은 import한 `Infobox` 컴포넌트를 대신합니다. 문서에 아직 컴포넌트가 남아 있는 동안에는 사이트의 렌더링 파이프라인과 수집 파이프라인 양쪽에 `host: "docs"`와 `syntax: { callout: "both", headingAnchor: "both", link: "both" }`를 같은 설정으로 적용하며, 그러면 정적 `Infobox`, `Link`, `IconLink`와 Markdown을 함께 인식합니다. 이 프로필은 정규화 프리셋이지 연동이 아니므로, 사이트 자체의 컴파일러 연결과 스타일시트는 별도로 필요합니다. 기존 타입과 제목, 동적 속성, 사용자 컴포넌트 매핑을 대표 페이지에서 확인한 뒤 해당 import를 제거합니다.
 
-`docs` 호스트의 페이지는 어떤 형식으로 썼든, 임베드가 복사해 넣었든 모든 콜아웃을 사이트의 `Infobox`로 그립니다. 컴포넌트는 소문자 `type`, 작성한 제목이 있을 때만 `title`, 자식으로 본문을 받습니다. remark 어댑터의 `calloutElement` 옵션은 `{ name: "Notice", type: "tone", title: "heading" }`처럼 다른 컴포넌트와 prop 이름을 지정하고, `false`는 cudoc의 `aside`를 유지합니다. Nextra의 `.md` 페이지는 탭과 마찬가지로 항상 `aside`로 그립니다.
+`docs` 호스트의 페이지는 어떤 형식으로 썼든, 임베드가 복사해 넣었든 모든 콜아웃을 사이트의 `Infobox`로 그립니다. 컴포넌트는 cudoc의 소문자 유형 이름인 `type`, 작성한 제목이 있을 때만 일반 텍스트인 `title`, 자식으로 본문을 받습니다. 호스트 유형은 먼저 바꾸므로 `type="danger"`는 `caution`으로 도착합니다. 페이지가 더 이상 `Infobox`를 import하지 않으므로, 사이트가 MDX 컴포넌트로 제공해야 합니다.
+
+remark 어댑터의 `calloutElement` 옵션은 `{ name: "Notice", type: "tone", title: "heading" }`처럼 다른 컴포넌트와 prop 이름을 지정하고, `false`는 cudoc의 `aside`를 유지합니다. Nextra의 `.md` 페이지는 탭과 마찬가지로 항상 `aside`로 그립니다.
 
 ## 표 셀 내부 목록
 

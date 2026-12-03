@@ -438,7 +438,7 @@ type PreparedTarget = { outDir: string; documentId: string; source: string }
 
 `expandPreparedEmbeds`는 모든 호스트 통합이 수행하는 접합입니다. `tree`의 `cudoc-embed` 펜스를 문서 순서대로 각 펜스의 준비된 블록 복사본의 자식으로 바꾸고, 제자리에서 수정한 같은 트리를 반환합니다. remark 임베드 플러그인, markdown-it 어댑터, `cudoc-export`의 `library` 모드가 모두 이 함수로 접합합니다.
 
-각 블록은 최상위 노드에 `data.cudoc.embedded = { render }`를 표시합니다. `render`는 블록 펜스에 따라 `"section"`, `"table"`, `"tree"` 가운데 하나이며, 노드의 기존 `data.cudoc` 옆에 합칩니다. 블록 안 더 깊은 노드와 페이지 자체의 노드에는 표시가 없습니다. 이 표시를 그리는 렌더러는 없습니다. → [의미 AST](./document.ko.md#의미-ast)
+각 블록은 최상위 노드에 `data.cudoc.embedded = { render }`를 표시합니다. `render`는 블록 펜스에 따라 `"section"`, `"table"`, `"tree"` 가운데 하나이며, 노드의 기존 `data.cudoc` 옆에 합칩니다. 복사본 안에 중첩된 블록이 끼운 노드는 그 블록의 표시를 유지하므로, 복사한 절 안의 표는 표로 읽힙니다. 그 밖에 블록 안 더 깊은 노드와 페이지 자체의 노드에는 표시가 없습니다. 이 표시를 그리는 렌더러는 없습니다. → [의미 AST](./document.ko.md#의미-ast)
 
 `readExpandedDocument`는 `outDir` 라이브러리의 `documents/<id>.json`을 읽고, `sources/<id>.json`의 원문을 대상의 `source`로 삼아 `expandPreparedEmbeds`로 준비된 블록을 끼웁니다. 그래서 오래된 `embeds.json`은 호스트 빌드에서처럼 오류를 던집니다. 비공개 문서도 다른 문서처럼 읽고, manifest에 없는 id는 `cudoc: missing document <id> in <outDir>` 오류입니다. 새 트리를 반환합니다.
 

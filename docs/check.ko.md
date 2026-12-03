@@ -88,7 +88,7 @@ export default {
 
 문서 사이트 옆에서 다른 애플리케이션이 담당하는 같은 도메인의 경로(`/sdk/js/start` 같은 경로)는 그 접두어를 `externalPaths`에 적어 두면 범위 밖이 됩니다. 적어 두지 않으면 문서 누락으로 보고하는데, 검사기가 그 페이지의 존재를 달리 알 방법이 없기 때문입니다.
 
-`<Button href="../setup.md">`처럼 문자열로 쓴 컴포넌트의 주소도 링크처럼 검사합니다. 대상은 `href`, `src`, `poster`, `data`, `xlink:href`와 [`componentUrlAttributes`](./api-reference/document.ko.md#문서-옵션)가 지정한 속성입니다. 표현식으로 쓴 주소는 읽지 않습니다.
+`<Button href="../setup.md">`처럼 문자열로 쓴 컴포넌트의 주소도 링크처럼 검사합니다. `href`, `src`, `poster`, `data`, `xlink:href`는 값이 주소처럼 보일 때만 세므로 `<Chart data="sales" />`는 그대로 둡니다. [`componentUrlAttributes`](./api-reference/document.ko.md#문서-옵션)가 지정한 속성은 항상 셉니다. 표현식으로 쓴 주소는 읽지 않습니다.
 
 앵커는 제목의 id이거나, `<a id="legacy"></a>`처럼 raw HTML 요소에 쓴 `id`입니다. 호스트가 ASCII가 아닌 조각을 퍼센트 인코딩해서 쓰더라도, 인코딩한 조각과 풀어 쓴 조각은 같은 앵커에 맞습니다.
 
@@ -332,7 +332,7 @@ export default {
 
 ### 출처 규칙
 
-`embedSources`는 어떤 문서가 어떤 문서의 내용을 가져올 수 있는지를 `exclude`와 같은 글롭 문법으로 라이브러리 경로에 맞춰 정합니다. 규칙의 `sources`에 맞는 문서는 그 규칙의 `from`에 맞는 페이지에만 들어갈 수 있고, `from`이 없거나 비면 어느 페이지에도 들어갈 수 없습니다. 출처 하나에 규칙 여럿이 맞으면 그 가운데 하나만 허용해도 됩니다.
+`embedSources`는 어떤 문서가 어떤 문서의 내용을 가져올 수 있는지를 `private`와 같은 글롭 문법으로 `drafts/a.md` 같은 각 문서의 라이브러리 경로에 맞춰 정합니다. 규칙의 `sources`에 맞는 문서는 그 규칙의 `from`에 맞는 페이지에만 들어갈 수 있고, `from`이 없거나 비면 어느 페이지에도 들어갈 수 없습니다. 출처 하나에 규칙 여럿이 맞으면 그 가운데 하나만 허용해도 됩니다.
 
 ```js
 check: {

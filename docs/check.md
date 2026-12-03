@@ -88,7 +88,7 @@ A link to your own site written as an absolute URL is not external: list the sit
 
 A path on your own domain that another application serves, such as `/sdk/js/start` beside a documentation site, is out of scope once you list its prefix in `externalPaths`. Without that it is reported as a missing document, because the checker has no other way to know the page exists.
 
-A component's address written as a string, such as `<Button href="../setup.md">`, is checked like a link: `href`, `src`, `poster`, `data`, `xlink:href`, and the attributes [`componentUrlAttributes`](./api-reference/document.md#document-options) names. An address written as an expression is not read.
+A component's address written as a string, such as `<Button href="../setup.md">`, is checked like a link. `href`, `src`, `poster`, `data` and `xlink:href` count when the value looks like an address, so `<Chart data="sales" />` is left alone; the attributes [`componentUrlAttributes`](./api-reference/document.md#document-options) names always count. An address written as an expression is not read.
 
 An anchor is a heading's id or an `id` written on an element in raw HTML, such as `<a id="legacy"></a>`. A fragment written percent-encoded, as hosts write a fragment that is not ASCII, matches the same anchor as the decoded one.
 
@@ -332,7 +332,7 @@ export default {
 
 ### Source rules
 
-`embedSources` says which documents may take content from which, in the glob dialect of `exclude`, matched against library paths. A document a rule's `sources` match may land only on a page its `from` matches, and on no page when `from` is absent or empty. Where several rules match one source, any of them allows it.
+`embedSources` says which documents may take content from which, in the glob dialect of `private`, matched against each document's library path, such as `drafts/a.md`. A document a rule's `sources` match may land only on a page its `from` matches, and on no page when `from` is absent or empty. Where several rules match one source, any of them allows it.
 
 ```js
 check: {

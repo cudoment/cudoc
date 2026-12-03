@@ -1507,6 +1507,24 @@ export function buildEmbedTree(nodes: TreeNode[], render: TreeRender): Root {
   return { type: "root", children: [list(nodes, true)] } as unknown as Root
 }
 
+/**
+ * Each node a block splices in says it came from an embed and how, so a
+ * consumer of the expanded tree can tell copied text from a derived table
+ * or tree. A node a nested block spliced keeps that block's mark, so a
+ * table nested in a copied section still reads as a table.
+ */
+const marked = (root: Root, spec: EmbedSpec): Root => {
+  const render: EmbeddedRender =
+    typeof spec.render === "object" ? spec.render.type : "section"
+  for (const node of root.children as unknown as DocumentNode[])
+    if (!node.data?.cudoc?.embedded)
+      node.data = {
+        ...node.data,
+        cudoc: { ...node.data?.cudoc, embedded: { render } },
+      }
+  return root
+}
+
 /** Resolve a configured embed from immutable persisted documents. */
 export function resolveEmbed(
   library: Library,
@@ -1584,11 +1602,11 @@ export function resolveEmbed(
           const expandNodes = (node: DocumentNode) => {
             if (!node.children) return
             node.children = node.children.flatMap((child) => {
-              if (child.type === "code" && child.lang === "cudoc-embed")
-                return expand(
-                  parseEmbedBlock(child.value!, document.id),
-                  document.id,
-                ).children as unknown as DocumentNode[]
+              if (child.type === "code" && child.lang === "cudoc-embed") {
+                const nested = parseEmbedBlock(child.value!, document.id)
+                return marked(expand(nested, document.id), nested)
+                  .children as unknown as DocumentNode[]
+              }
               expandNodes(child)
               return [child]
             })
@@ -1626,17 +1644,7 @@ export function resolveEmbed(
     }
     return { type: "root", children }
   }
-  const result = expand(spec, context.documentId)
-  // Each node the block splices in says it came from an embed and how, so a
-  // consumer of the expanded tree can tell copied text from a derived table
-  // or tree. Nodes nested deeper belong to the node above them.
-  const render: EmbeddedRender =
-    typeof spec.render === "object" ? spec.render.type : "section"
-  for (const node of result.children as unknown as DocumentNode[])
-    node.data = {
-      ...node.data,
-      cudoc: { ...node.data?.cudoc, embedded: { render } },
-    }
+  const result = marked(expand(spec, context.documentId), spec)
   result.data = {
     ...result.data,
     cudocEmbedPrefix: `cudoc-${idToken(context.documentId)}-${context.prefix ?? "embed"}-`,

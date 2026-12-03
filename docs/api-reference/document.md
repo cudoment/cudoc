@@ -90,7 +90,9 @@ A `cudoc-embed` or `cudoc-pagebreak` code block is skipped, and so are MDX expre
 
 `data.cudocWrittenAddress` on a link or image holds the address a markdown-it adapter replaced before the host's link rules read it ([markdown-it hosts](./adapters.md#markdown-it)). A node that has it is reported from that address, and nothing in its `url` or in the `href` or `src` of its `data.hProperties` is replaced again. The property is then removed, so no stored tree holds it.
 
-`componentUrlAttributes` maps a component name, or `*` for every component, to attribute names that hold an address, beside `href`, `src`, `poster`, `data` and `xlink:href`, which `COMPONENT_URL_ATTRIBUTES` lists. An embed rebases such an attribute written as a string, and `cudoc check` checks it. `componentUrlAttributes(node, option?)` returns those attributes of an MDX JSX element, and `resolveComponentUrlAttributes(value)` validates the option. It enters the library configuration, so changing it prepares every embed again.
+`componentUrlAttributes` maps a component name, or `*` for every component, to attribute names whose every string value is an address. `href`, `src`, `poster`, `data` and `xlink:href`, which `COMPONENT_URL_ATTRIBUTES` lists, hold one only when the value looks like one: a path starting with `./`, `../` or `/`, a fragment, a URL with a scheme, or a file name with an extension.
+
+An embed rebases such an attribute written as a string, and `cudoc check` checks it. `componentUrlAttributes(node, option?)` returns those attributes of an MDX JSX element, and `resolveComponentUrlAttributes(value)` validates the option. It enters the library configuration, so changing it prepares every embed again.
 
 `linkReferences` maps labels to an address or `{ url, title? }`. `resolveLinkReferences(value)` validates it and indexes it by `normalizeLabel(label)`, throwing for:
 
@@ -268,7 +270,7 @@ A consumer that reads stored trees, a search indexer, a dataset generator or a r
 - Callouts, badges, permalinks, page breaks, table notes (`tableNote`), tabs (`tabs` and `tab`), code blocks with a title or lines (`code`), links made from shared references (`reference`) and lowered native tags (`element`) are the `data.cudoc` kinds above.
 - A lowered native tag other than `br`, `a` and `img` is a `strong` (inline) or `blockquote` (block) whose `hName` is the tag and whose `hProperties` are its attributes, marked `kind: "element"`, so read its `hName` before its type. The kinds [presentation](#presentation) adds for the screen (`codeFrame`, `codeTitle`, `tabInput`, `tabLabel`) are never stored, since collection takes them off, in the compiler capture and in the AST export.
 - `private` and `imports` live on the manifest entry, not in the tree.
-- A stored tree holds no `data.cudoc.embedded`. That mark exists only on the top-level nodes a prepared embed splices in, as `{ render: "section" | "table" | "tree" }` beside the node's own `data.cudoc`, whose `kind` is then absent on a node that had none. → [Prepared embeds](./node.md#prepared-embeds)
+- A stored tree holds no `data.cudoc.embedded`. That mark, `{ render: "section" | "table" | "tree" }`, exists only on the nodes at the top of each prepared block and of each block nested in it. It sits beside the node's own `data.cudoc`, whose `kind` is then absent on a node that had none. → [Prepared embeds](./node.md#prepared-embeds)
 
 ## Presentation
 

@@ -149,10 +149,12 @@ export type DocumentOptions = {
   linkReferences?: Record<string, string | { url: string; title?: string }>
   /**
    * More attributes of a site's components that hold an address, by
-   * component name, `*` for every component. `href`, `src`, `poster`,
-   * `data` and `xlink:href` always do. An embed rebases such an attribute
-   * written as a string in what it copies, as it rebases a Markdown link,
-   * and `cudoc check` checks it.
+   * component name, `*` for every component; their every string value is
+   * an address. `href`, `src`, `poster`, `data` and `xlink:href` hold one
+   * when the value looks like one: a path, a fragment, a URL or a file name
+   * with an extension. An embed rebases such an attribute written as a
+   * string in what it copies, as it rebases a Markdown link, and
+   * `cudoc check` checks it.
    */
   componentUrlAttributes?: Record<string, string[]>
 }
@@ -180,8 +182,7 @@ export function componentUrlAttributes(
     !Array.isArray(node.attributes)
   )
     return []
-  const names = new Set([
-    ...COMPONENT_URL_ATTRIBUTES,
+  const named = new Set([
     ...(options["*"] ?? []),
     ...((node.name && options[node.name]) || []),
   ])
@@ -190,13 +191,23 @@ export function componentUrlAttributes(
   ).flatMap((attribute) =>
     attribute.type === "mdxJsxAttribute" &&
     typeof attribute.name === "string" &&
-    names.has(attribute.name) &&
     typeof attribute.value === "string" &&
-    attribute.value
+    attribute.value &&
+    (named.has(attribute.name) ||
+      (COMPONENT_URL_ATTRIBUTES.includes(attribute.name) &&
+        ADDRESS.test(attribute.value)))
       ? [{ name: attribute.name, value: attribute.value, attribute }]
       : [],
   )
 }
+
+/**
+ * What a default attribute's value has to look like to be read as an
+ * address: a path starting with `./`, `../` or `/`, a fragment, a URL with a
+ * scheme, or a file name with an extension. `<Chart data="sales" />` and
+ * `<Video src="dQw4w9WgXcQ" />` hold names, not addresses.
+ */
+const ADDRESS = /^(?:\.{0,2}\/|#|[a-z][\w+.-]*:)|^[^\s?#]+\.[a-z\d]+(?:[?#]|$)/i
 
 /** Validates `componentUrlAttributes`, throwing for anything but names. */
 export function resolveComponentUrlAttributes(

@@ -438,7 +438,7 @@ A single block that fails is thrown as `cudoc: <sourcePath>, embed <number>: <me
 
 `expandPreparedEmbeds` is the splice every host integration performs: it replaces each `cudoc-embed` fence in `tree`, in document order, with the children of a copy of its prepared block, and returns the same tree, modified in place. The remark embed plugin, the markdown-it adapter and `cudoc-export`'s `library` mode all splice through it.
 
-Each block marks its top-level nodes with `data.cudoc.embedded = { render }`, where `render` is `"section"`, `"table"` or `"tree"` as the block's fence says, merged beside the node's own `data.cudoc`. Nodes deeper in a block and the page's own nodes carry no mark. Nothing renders it. → [Semantic AST](./document.md#semantic-ast)
+Each block marks its top-level nodes with `data.cudoc.embedded = { render }`, where `render` is `"section"`, `"table"` or `"tree"` as the block's fence says, merged beside the node's own `data.cudoc`. A node a block nested in the copy spliced keeps that block's mark, so a table nested in a copied section reads as a table. Other nodes deeper in a block and the page's own nodes carry no mark. Nothing renders it. → [Semantic AST](./document.md#semantic-ast)
 
 `readExpandedDocument` reads `documents/<id>.json` from the library in `outDir` and splices its prepared blocks through `expandPreparedEmbeds`, with the source text of `sources/<id>.json` as the target's `source`. A stale `embeds.json` therefore throws as it does for a host build. A private document is read like any other, and an id the manifest lacks throws `cudoc: missing document <id> in <outDir>`. It returns a new tree.
 

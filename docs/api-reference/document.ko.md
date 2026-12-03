@@ -90,7 +90,9 @@ type Host =
 
 markdown-it 어댑터가 호스트의 링크 규칙보다 먼저 주소를 치환한 링크나 이미지에는 작성자가 쓴 주소가 `data.cudocWrittenAddress`에 들어 있습니다([markdown-it 호스트](./adapters.ko.md#markdown-it)). 이런 노드는 그 주소에서 표지를 보고하고, `url`과 `data.hProperties`의 `href`, `src`는 다시 치환하지 않습니다. 그다음 이 속성을 지우므로 저장 트리에는 남지 않습니다.
 
-`componentUrlAttributes`는 컴포넌트 이름, 또는 모든 컴포넌트를 뜻하는 `*`를 주소를 담는 속성 이름에 대응시킵니다. 이 이름은 `COMPONENT_URL_ATTRIBUTES`가 나열하는 `href`, `src`, `poster`, `data`, `xlink:href`에 더해집니다. 임베드는 문자열로 쓴 이런 속성을 다시 계산하고, `cudoc check`는 검사합니다. `componentUrlAttributes(node, option?)`는 MDX JSX 요소의 그런 속성을 돌려주고, `resolveComponentUrlAttributes(value)`는 옵션을 검증합니다. 이 옵션은 라이브러리 설정에 들어가므로, 바꾸면 모든 임베드를 다시 준비합니다.
+`componentUrlAttributes`는 컴포넌트 이름, 또는 모든 컴포넌트를 뜻하는 `*`를 문자열 값이 모두 주소인 속성 이름에 대응시킵니다. `COMPONENT_URL_ATTRIBUTES`가 나열하는 `href`, `src`, `poster`, `data`, `xlink:href`는 값이 주소처럼 보일 때만 주소입니다. `./`, `../`, `/`로 시작하는 경로, 조각, 스킴이 있는 URL, 확장자가 있는 파일 이름이 그렇습니다.
+
+임베드는 문자열로 쓴 이런 속성을 다시 계산하고, `cudoc check`는 검사합니다. `componentUrlAttributes(node, option?)`는 MDX JSX 요소의 그런 속성을 돌려주고, `resolveComponentUrlAttributes(value)`는 옵션을 검증합니다. 이 옵션은 라이브러리 설정에 들어가므로, 바꾸면 모든 임베드를 다시 준비합니다.
 
 `linkReferences`는 레이블을 주소나 `{ url, title? }`에 대응시킵니다. `resolveLinkReferences(value)`가 이를 검증하고 `normalizeLabel(label)`로 색인하며, 다음에는 예외를 던집니다.
 
@@ -268,7 +270,7 @@ Docusaurus가 `src`를 `require()` 호출로 적어 만드는 `img` JSX 요소�
 - 콜아웃, 배지, permalink, 쪽 나누기, 표 주석(`tableNote`), 탭(`tabs`와 `tab`), 제목이나 강조 줄이 있는 코드 블록(`code`), 공유 참조로 만든 링크(`reference`), 변환한 HTML 태그(`element`)는 위의 `data.cudoc` 종류입니다. [표현](#표현) 단계가 화면용으로 더하는 종류(`codeFrame`, `codeTitle`, `tabInput`, `tabLabel`)는 수집 과정, 즉 컴파일러 캡처와 AST 내보내기에서 지우므로 저장되지 않습니다.
 - `br`, `a`, `img`가 아닌 변환한 HTML 태그는 인라인이면 `strong`, 블록이면 `blockquote`이고, `hName`이 태그, `hProperties`가 그 속성이며 `kind: "element"`로 표시합니다. 따라서 그 노드는 타입보다 `hName`을 먼저 읽어야 합니다.
 - `private`와 `imports`는 트리가 아닌 manifest 항목에 있습니다.
-- 저장된 트리에는 `data.cudoc.embedded`가 없습니다. 이 표시는 준비된 임베드가 끼운 최상위 노드에만 노드 자체의 `data.cudoc` 옆에 `{ render: "section" | "table" | "tree" }`로 붙고, 원래 `data.cudoc`이 없던 노드에서는 `kind`가 없습니다. → [준비된 임베드](./node.ko.md#준비된-임베드)
+- 저장된 트리에는 `data.cudoc.embedded`가 없습니다. 이 표시 `{ render: "section" | "table" | "tree" }`는 준비된 블록과 그 안에 중첩된 블록의 최상위 노드에만 있습니다. 표시는 노드 자체의 `data.cudoc` 옆에 붙고, 원래 `data.cudoc`이 없던 노드에서는 `kind`가 없습니다. → [준비된 임베드](./node.ko.md#준비된-임베드)
 
 ## 표현
 

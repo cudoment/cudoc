@@ -202,6 +202,30 @@ describe("spliced blocks", () => {
     expect(renderDocument(tree)).not.toContain("embedded")
   })
 
+  it("keep a nested block's own mark", () => {
+    const library = build({
+      "reference.md": GEO,
+      "middle.md":
+        "# Middle (#middle)\n\n## Relay (#relay)\n\nBefore.\n\n```cudoc-embed\nsources: [reference.md#geo]\nselect: { depth: 5 }\nrender: { type: table, columns: [title] }\n```\n",
+      "page.md": "# Page\n",
+    })
+    const result = resolveEmbed(
+      library,
+      { sources: ["middle.md#relay"] },
+      { documentId: "page" },
+    )
+    expect(
+      (result.children as unknown as DocumentNode[]).map((node) => [
+        node.type,
+        node.data?.cudoc?.embedded?.render,
+      ]),
+    ).toEqual([
+      ["heading", "section"],
+      ["paragraph", "section"],
+      ["table", "table"],
+    ])
+  })
+
   it("read a private document and refuse a stale preparation", async () => {
     const { docs, outDir } = workspace(files)
     await collectDocuments({ sourceRoot: docs, outDir, private: ["secret.md"] })
@@ -297,6 +321,13 @@ describe("severity", () => {
     expect(
       codes(files, { severity: { "unmatched-embed-replacement": "error" } }),
     ).toEqual([["unmatched-embed-replacement", "error"]])
+    const missing = {
+      "page.md": "# Page (#page)\n\n[gone](nowhere.md)\n",
+    }
+    expect(codes(missing)).toEqual([["missing-document", "error"]])
+    expect(
+      codes(missing, { severity: { "missing-document": "warning" } }),
+    ).toEqual([["missing-document", "warning"]])
   })
 
   it("refuses a code the checker does not know", () => {
@@ -593,6 +624,28 @@ describe("addresses a copied component holds", () => {
         ),
       ).Card,
     ).toEqual({ to: "../next.md#later", id: "card" })
+  })
+
+  it("leave a default attribute alone when its value is a name, not an address", () => {
+    const named = {
+      "guides/setup/source.mdx":
+        '# Source (#source)\n\n## Part (#part)\n\n<Chart data="sales" />\n\n<Video src="dQw4w9WgXcQ" />\n',
+      "page.md": files["page.md"],
+    }
+    const library = build(named)
+    expect(
+      attributes(
+        resolveEmbed(
+          library,
+          { sources: ["guides/setup/source.mdx#part"] },
+          { documentId: "page" },
+        ),
+      ),
+    ).toEqual({ Chart: { data: "sales" }, Video: { src: "dQw4w9WgXcQ" } })
+    expect(
+      checkReferences(library, { ignore: ["unportable-embed-component"] })
+        .issues,
+    ).toEqual([])
   })
 
   it("are prepared rebased, and checked", async () => {
