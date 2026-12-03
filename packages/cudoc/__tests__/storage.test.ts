@@ -54,6 +54,25 @@ describe("synchronous publishing", () => {
     expect(residue(output)).toEqual([])
   })
 
+  it("dates every published file at the swap, for a watching dev server", () => {
+    // A dev server that follows `embeds.json` recompiles the pages that embed
+    // only when the file it finds after the swap is newer than it last saw.
+    // Without the touch, a file written early in a long collection would keep
+    // its staging time, which a backdated file stands for here.
+    const { input, output } = workspace()
+    seedOwnedOutput(output, "before")
+    const hourAgo = new Date(Date.now() - 3_600_000)
+    const started = Date.now()
+    publishDirectory(input, output, (staging) => {
+      fs.writeFileSync(path.join(staging, "embeds.json"), "{}")
+      fs.utimesSync(path.join(staging, "embeds.json"), hourAgo, hourAgo)
+    })
+    for (const name of ["embeds.json", ".cudoc-output"])
+      expect(
+        fs.statSync(path.join(output, name)).mtimeMs,
+      ).toBeGreaterThanOrEqual(started - 1000)
+  })
+
   it("leaves the previous output intact when the build throws", () => {
     const { input, output } = workspace()
     seedOwnedOutput(output, "before")
