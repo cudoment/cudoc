@@ -44,6 +44,8 @@ npm install
 
 Remove an entry once a Docusaurus release depends on the fixed version itself; `npm audit` shows whether one is still needed.
 
+`npm audit` still reports advisories in `websocket-driver`, which the development server reaches through `sockjs`, and no `sockjs` release accepts the fixed version. Only `docusaurus start` runs that code, not the build or the built site. → [Advisories the examples keep](../examples/README.md)
+
 ## Step 2 — Register the remark plugins
 
 Keep the options that change what a page says in `cudoc.config.mjs`, which the site, the collector, `cudoc check` and the editor all read:

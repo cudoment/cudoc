@@ -37,7 +37,7 @@ npm install
 
 Next.js나 Nextra 릴리스가 수정판에 직접 의존하게 되면 해당 항목을 지웁니다. 항목이 아직 필요한지는 `npm audit`으로 확인할 수 있습니다.
 
-`npm audit`은 Nextra 4.6이 받아들이는 릴리스로는 고칠 수 없는 권고 두 건을 계속 보고합니다. 수식을 끄더라도 Nextra의 수식 지원이 설치하는 KaTeX와, `ts-morph` 아래의 `minimatch`입니다. 둘 다 빌드한 사이트의 독자가 보내는 입력을 다루지 않습니다. → [예제가 남겨 둔 권고](../examples/README.md)
+`npm audit`은 Nextra 4.6이 받아들이는 릴리스로는 고칠 수 없는 두 패키지의 권고를 계속 보고합니다. 수식을 끄더라도 Nextra의 수식 지원이 설치하는 KaTeX와, `ts-morph` 아래의 `minimatch`입니다. 둘 다 빌드한 사이트의 독자가 보내는 입력을 다루지 않습니다. → [예제가 남겨 둔 권고](../examples/README.md)
 
 ## 2단계 — remark 플러그인 등록
 

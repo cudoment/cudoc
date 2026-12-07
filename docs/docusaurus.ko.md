@@ -44,6 +44,8 @@ npm install
 
 Docusaurus 릴리스가 수정판에 직접 의존하게 되면 해당 항목을 지웁니다. 항목이 아직 필요한지는 `npm audit`으로 확인할 수 있습니다.
 
+`npm audit`은 개발 서버가 `sockjs`를 거쳐 쓰는 `websocket-driver`의 권고를 계속 보고하며, 수정판을 받아들이는 `sockjs` 릴리스는 없습니다. 이 코드는 `docusaurus start`만 실행하고, 빌드와 빌드한 사이트는 실행하지 않습니다. → [예제가 남겨 둔 권고](../examples/README.md)
+
 ## 2단계 — remark 플러그인 등록
 
 페이지 내용을 바꾸는 옵션은 `cudoc.config.mjs`에 둡니다. 사이트, 수집기, `cudoc check`, 편집기가 모두 이 파일을 읽습니다.

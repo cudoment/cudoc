@@ -37,7 +37,7 @@ npm install
 
 Remove an entry once a Next.js or Nextra release depends on the fixed version itself; `npm audit` shows whether one is still needed.
 
-`npm audit` still reports two advisories that no release Nextra 4.6 accepts fixes: KaTeX, which Nextra's math support installs even with math off, and `minimatch` under `ts-morph`. Neither handles input from a reader of the built site. → [Advisories the examples keep](../examples/README.md)
+`npm audit` still reports advisories in two packages that no release Nextra 4.6 accepts fixes: KaTeX, which Nextra's math support installs even with math off, and `minimatch` under `ts-morph`. Neither handles input from a reader of the built site. → [Advisories the examples keep](../examples/README.md)
 
 ## Step 2 — Register the remark plugins
 
