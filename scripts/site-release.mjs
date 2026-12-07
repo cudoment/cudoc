@@ -7,6 +7,11 @@
  * publish that stopped halfway, a version published from another commit or a
  * tag that failed leaves the site as it was.
  *
+ * npm records no commit for a version published from a checkout it cannot
+ * read Git in, such as a Git worktree, where `.git` is a file. The release
+ * job then asks the owner to tag that version by hand at the commit it was
+ * published from, and that tag stands for the missing record here.
+ *
  * Three commands, each writing `key=value` lines for `$GITHUB_OUTPUT`:
  *
  * - `state`: after the publish workflow's release job. `GITHUB_SHA` is the
@@ -124,12 +129,13 @@ export function releaseState(
       missing.push(`${tag} is not on npm`)
       continue
     }
-    const from = fromHere ? commit : commitOf(name, version)
+    const at = tagged(tag)
+    // With no commit on npm, the tag the owner placed is the record.
+    const from = fromHere ? commit : commitOf(name, version) || at
     if (from !== commit)
       missing.push(
         `${tag} was published from ${from || "an unrecorded commit"}`,
       )
-    const at = tagged(tag)
     if (at !== commit)
       missing.push(`${tag} is tagged ${at ? `at ${at}` : "nowhere"}`)
   }

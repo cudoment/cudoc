@@ -277,6 +277,14 @@ describe("when the documentation site deploys", () => {
     expect(state.missing).toEqual([`${second} is not on npm`])
   })
 
+  it("takes the owner's tag for a version npm records no commit for", () => {
+    const state = releaseState(manifests, {
+      ...complete,
+      commitOf: (name: string) => (name === nameOf(first) ? "" : COMMIT),
+    })
+    expect(state).toEqual({ complete: true, version, missing: [] })
+  })
+
   it("leaves it alone for a version published from another commit, or a tag elsewhere or missing", () => {
     const foreign = releaseState(manifests, {
       ...complete,
@@ -286,9 +294,20 @@ describe("when the documentation site deploys", () => {
     const unrecorded = releaseState(manifests, {
       ...complete,
       commitOf: (name: string) => (name === nameOf(first) ? "" : COMMIT),
+      tagged: (tag: string) => (tag === first ? "" : COMMIT),
     })
     expect(unrecorded.missing).toEqual([
       `${first} was published from an unrecorded commit`,
+      `${first} is tagged nowhere`,
+    ])
+    const taggedElsewhere = releaseState(manifests, {
+      ...complete,
+      commitOf: (name: string) => (name === nameOf(first) ? "" : COMMIT),
+      tagged: (tag: string) => (tag === first ? OTHER : COMMIT),
+    })
+    expect(taggedElsewhere.missing).toEqual([
+      `${first} was published from ${OTHER}`,
+      `${first} is tagged at ${OTHER}`,
     ])
     const tagged = releaseState(manifests, {
       ...complete,
