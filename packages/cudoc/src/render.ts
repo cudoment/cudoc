@@ -3,7 +3,11 @@ import type { Root as HastRoot, ElementContent } from "hast"
 import { toHast } from "mdast-util-to-hast"
 import { toHtml } from "hast-util-to-html"
 import { fromHtml } from "hast-util-from-html"
-import { capturedImage, type DocumentNode } from "./document.js"
+import {
+  capturedImage,
+  isCommentExpression,
+  type DocumentNode,
+} from "./document.js"
 
 export type RenderOptions = {
   /**
@@ -49,7 +53,12 @@ export function documentToHast(
       : {}),
     unknownHandler(state, value) {
       const node = value as unknown as DocumentNode
-      if (node.type === "mdxjsEsm" || node.type === "yaml")
+      // A comment written as an MDX expression, `{/* … */}`, shows nothing.
+      if (
+        node.type === "mdxjsEsm" ||
+        node.type === "yaml" ||
+        isCommentExpression(node)
+      )
         return { type: "text", value: "" }
       // A host's own component for a Markdown image renders as that image.
       const image = capturedImage(node)

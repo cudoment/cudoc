@@ -87,6 +87,7 @@ export type Host =
   | "nextra"
   | "vitepress"
   | "eleventy"
+  | "starlight"
   | "html"
   | "docs"
 export type DocumentDiagnostic = {
@@ -146,12 +147,106 @@ export type DocumentOptions = {
    * document that uses it, as one it wrote itself would be.
    */
   linkReferences?: Record<string, string | { url: string; title?: string }>
+  /**
+   * More attributes of a site's components that hold an address, by
+   * component name, `*` for every component; their every string value is
+   * an address. `href`, `src`, `poster`, `data` and `xlink:href` hold one
+   * when the value looks like one: a path, a fragment or a URL, and for
+   * `href`, `src`, `poster` and `xlink:href` a file name with an extension
+   * too. An embed rebases such an attribute written as a
+   * string in what it copies, as it rebases a Markdown link, and
+   * `cudoc check` checks it.
+   */
+  componentUrlAttributes?: Record<string, string[]>
+}
+
+/** The component attributes that hold an address whatever the options say. */
+export const COMPONENT_URL_ATTRIBUTES: readonly string[] = [
+  "href",
+  "src",
+  "poster",
+  "data",
+  "xlink:href",
+]
+
+/**
+ * The string-valued attributes of a component that hold an address, with
+ * the attribute objects themselves, so a caller may read or rewrite them.
+ * Empty for anything but an MDX JSX element.
+ */
+export function componentUrlAttributes(
+  node: DocumentNode,
+  options: DocumentOptions["componentUrlAttributes"] = {},
+): { name: string; value: string; attribute: { value?: unknown } }[] {
+  if (
+    (node.type !== "mdxJsxFlowElement" && node.type !== "mdxJsxTextElement") ||
+    !Array.isArray(node.attributes)
+  )
+    return []
+  // Own keys only: a component named `constructor` names no option.
+  const listed = (key: string | undefined) =>
+    key !== undefined && Object.hasOwn(options, key) ? options[key]! : []
+  const named = new Set([...listed("*"), ...listed(node.name ?? undefined)])
+  return (
+    node.attributes as { type?: string; name?: string; value?: unknown }[]
+  ).flatMap((attribute) =>
+    attribute.type === "mdxJsxAttribute" &&
+    typeof attribute.name === "string" &&
+    typeof attribute.value === "string" &&
+    attribute.value &&
+    (named.has(attribute.name) ||
+      (COMPONENT_URL_ATTRIBUTES.includes(attribute.name) &&
+        (attribute.name === "data" ? PATH : ADDRESS).test(attribute.value)))
+      ? [{ name: attribute.name, value: attribute.value, attribute }]
+      : [],
+  )
+}
+
+/**
+ * What a default attribute's value has to look like to be read as an
+ * address: a path starting with `./`, `../` or `/`, a relative path with a
+ * separator such as `guide/help`, a fragment, a query such as `?tab=2`, or a
+ * URL with a scheme. `data`
+ * takes nothing else, since it often holds a dotted name such as
+ * `metrics.cpu` or a version such as `1.2.0`.
+ */
+const PATH = /^(?:\.{0,2}\/|[#?]|[a-z][\w+.-]*:|[^\s?#/]+\/)/i
+/**
+ * The other default attributes also read a file name with an extension,
+ * such as `setup.md` or `pic.png`. `<Video src="dQw4w9WgXcQ" />` holds a
+ * name, not an address.
+ */
+const ADDRESS = new RegExp(
+  `${PATH.source}|^[^\\s?#]+\\.[a-z\\d]+(?:[?#]|$)`,
+  "i",
+)
+
+/** Validates `componentUrlAttributes`, throwing for anything but names. */
+export function resolveComponentUrlAttributes(
+  value: unknown,
+): DocumentOptions["componentUrlAttributes"] {
+  if (value === undefined) return undefined
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    Object.values(value).some(
+      (names) =>
+        !Array.isArray(names) ||
+        names.some((name) => typeof name !== "string" || !name),
+    )
+  )
+    throw new TypeError(
+      "cudoc: componentUrlAttributes must map component names, or *, to arrays of attribute names",
+    )
+  return value as DocumentOptions["componentUrlAttributes"]
 }
 export type DocumentData = {
   hName?: string
   hProperties?: Record<string, unknown>
   cudoc?: {
-    kind: string
+    /** What the node means; absent on a node that carries only `embedded`. */
+    kind?: string
     type?: string
     title?: string
     badge?: string
@@ -168,6 +263,11 @@ export type DocumentData = {
     group?: string
     /** Markup a renderer added for the screen, never stored or exported. */
     presentation?: boolean
+    /**
+     * On each top-level node an embed spliced in: how the block made it,
+     * from the fence's `render`. Absent on everything the page wrote itself.
+     */
+    embedded?: { render: "section" | "table" | "tree" }
   }
   /** The Markdown image a host plugin made this component out of. */
   cudocImage?: CapturedImage
@@ -193,6 +293,37 @@ export function capturedImage(node: DocumentNode): CapturedImage | undefined {
   return image && typeof image === "object" && typeof image.url === "string"
     ? image
     : undefined
+}
+/**
+ * Whether a node is an MDX expression that holds JavaScript comments and
+ * nothing else, the way MDX writes a comment. MDX renders it as nothing, so
+ * it is no component, and every other renderer draws nothing for it too.
+ *
+ * The value is read from the start the way JavaScript reads it: white space,
+ * a line comment to the end of its line, at LF, CR, U+2028 or U+2029, or a
+ * block comment to its `*\/`, in
+ * any order, until the first token that is none of them. So `// /*` is a
+ * line comment, and the lines after it are code.
+ */
+export function isCommentExpression(node: DocumentNode): boolean {
+  if (node.type !== "mdxFlowExpression" && node.type !== "mdxTextExpression")
+    return false
+  const value = String(node.value ?? "")
+  let at = 0
+  while (at < value.length) {
+    if (/\s/.test(value[at]!)) at++
+    else if (value.startsWith("//", at)) {
+      // A line comment ends at any of JavaScript's line terminators.
+      const end = value.slice(at).search(/[\n\r\u2028\u2029]/)
+      at = end < 0 ? value.length : at + end + 1
+    } else if (value.startsWith("/*", at)) {
+      const end = value.indexOf("*/", at + 2)
+      // An unclosed comment is no comment: MDX fails on it.
+      if (end < 0) return false
+      at = end + 2
+    } else return false
+  }
+  return true
 }
 export type DocumentNode = {
   type: string
@@ -498,7 +629,9 @@ export function parseCodeMeta(
   }
   const keys = [
     ...(isCudoc(mode) ? ["title"] : []),
-    ...(isHost(mode) && host === "docusaurus" ? ["title"] : []),
+    ...(isHost(mode) && (host === "docusaurus" || host === "starlight")
+      ? ["title"]
+      : []),
     ...(isHost(mode) && (host === "nextra" || host === "docs")
       ? ["filename"]
       : []),
@@ -1987,6 +2120,10 @@ const HOST_TABS: Partial<
     },
     "Tabs.Tab": { kind: "tab" },
   },
+  starlight: {
+    Tabs: { kind: "tabs", groupAttribute: "syncKey" },
+    TabItem: { kind: "tab" },
+  },
 }
 
 const nativeTags = new Set(
@@ -2104,6 +2241,7 @@ function normalizeContent(
       "nextra",
       "vitepress",
       "eleventy",
+      "starlight",
       "html",
       "docs",
     ].includes(host)
@@ -2117,6 +2255,7 @@ function normalizeContent(
       ))
   )
     throw new TypeError("cudoc: calloutTypes must contain type names")
+  resolveComponentUrlAttributes(options.componentUrlAttributes)
   const diagnostics: DocumentDiagnostic[] = []
   const types = new Set([
     "note",
@@ -2597,9 +2736,14 @@ function normalizeContent(
     if (
       node.type === "containerDirective" &&
       isHost(syntax.callout) &&
-      host === "docusaurus" &&
       node.name &&
-      ["note", "tip", "info", "warning", "danger", ...types].includes(node.name)
+      ((host === "docusaurus" &&
+        ["note", "tip", "info", "warning", "danger", ...types].includes(
+          node.name,
+        )) ||
+        // Starlight's asides: `:::note[Title]` and its three siblings.
+        (host === "starlight" &&
+          ["note", "tip", "caution", "danger", ...types].includes(node.name)))
     ) {
       const label = node.children?.[0]?.data?.directiveLabel
         ? node.children[0]

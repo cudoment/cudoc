@@ -3,10 +3,15 @@ import path from "node:path"
 import type { Root } from "mdast"
 import type { DocumentNode } from "../document.js"
 import type { Library } from "./library.js"
-import { hash } from "./storage.js"
+import { hash, safePath } from "./storage.js"
+import { snapshotText } from "./snapshot-text.js"
+import { embedTraces, type EmbedProvenance } from "./embed-trace.js"
+
+/** The `embeds.json` layout this version writes and reads. */
+export const PREPARED_EMBEDS_SCHEMA_VERSION = 3
 
 export type PreparedEmbeds = {
-  schemaVersion: 2
+  schemaVersion: typeof PREPARED_EMBEDS_SCHEMA_VERSION
   configuration: string
   sourceHashes: Record<string, string>
   blocks: Record<string, Root>
@@ -16,6 +21,14 @@ export type PreparedEmbeds = {
    * an extractor, which may read anything.
    */
   dependencies: Record<string, string[]>
+  /**
+   * What each block took, by block key, resolved with the library's own
+   * compiler: every fence that ran, nested ones as the copy held them after
+   * `replace`, and every document, section, rule match, tab and component
+   * that lands on the page. `checkReferences` judges the embed policies by
+   * it.
+   */
+  provenance: Record<string, EmbedProvenance>
 }
 export const embedKey = (documentId: string, value: string, index: number) =>
   `${documentId}:${index}:${hash(value)}`
@@ -40,9 +53,10 @@ const reusableBlocks = (
 ): PreparedEmbeds | undefined => {
   if (
     !previous ||
-    previous.schemaVersion !== 2 ||
+    previous.schemaVersion !== PREPARED_EMBEDS_SCHEMA_VERSION ||
     previous.configuration !== library.configuration ||
-    typeof previous.dependencies !== "object"
+    typeof previous.dependencies !== "object" ||
+    typeof previous.provenance !== "object"
   )
     return undefined
   const ids = library.documents.map((document) => document.id).sort()
@@ -70,11 +84,12 @@ export async function prepareEmbeds(
   const { resolveEmbedAsync, parseEmbedBlock } =
     await import("./resolve-embed.js")
   const prepared: PreparedEmbeds = {
-    schemaVersion: 2,
+    schemaVersion: PREPARED_EMBEDS_SCHEMA_VERSION,
     configuration: library.configuration,
     sourceHashes: {},
     blocks: {},
     dependencies: {},
+    provenance: {},
   }
   const previous = reusableBlocks(library, options.previous)
   const hashes = new Map(
@@ -92,23 +107,29 @@ export async function prepareEmbeds(
         const key = embedKey(document.id, node.value!, number)
         const stored = previous?.blocks[key]
         const dependencies = previous?.dependencies[key]
+        const provenance = previous?.provenance[key]
         if (
           stored &&
           dependencies &&
+          provenance &&
           unchanged(document.id) &&
           !dependencies.includes("*") &&
           dependencies.every(unchanged)
         ) {
           prepared.blocks[key] = stored
           prepared.dependencies[key] = dependencies
+          prepared.provenance[key] = provenance
           return
         }
         let result: Root
+        const context = { documentId: document.id, prefix: `embed-${number}` }
+        const trace: EmbedProvenance = { fences: [], takes: [] }
+        embedTraces.set(context, trace)
         try {
           result = await resolveEmbedAsync(
             library,
             parseEmbedBlock(node.value!, document.id, number),
-            { documentId: document.id, prefix: `embed-${number}` },
+            context,
           )
         } catch (error) {
           failures.push({
@@ -118,6 +139,7 @@ export async function prepareEmbeds(
           return
         }
         prepared.blocks[key] = result
+        prepared.provenance[key] = trace
         prepared.dependencies[key] = Array.isArray(
           result.data?.cudocDependencies,
         )
@@ -202,7 +224,7 @@ export function readPreparedEmbeds(
   }
   const { prepared: result, manifest } = files
   if (
-    result.schemaVersion !== 2 ||
+    result.schemaVersion !== PREPARED_EMBEDS_SCHEMA_VERSION ||
     result.configuration !== manifest.configuration ||
     result.sourceHashes[documentId] !== hash(source) ||
     manifest.documents.some((doc) => result.sourceHashes[doc.id] !== doc.hash)
@@ -264,4 +286,32 @@ export function expandPreparedEmbeds(
   }
   expand(tree as unknown as DocumentNode)
   return tree
+}
+
+/**
+ * A stored document with its prepared embeds spliced in, as a host build
+ * renders it: every `cudoc-embed` fence replaced by its block, each block's
+ * top-level nodes marked with `data.cudoc.embedded`.
+ *
+ * Reads `documents/<id>.json` and `sources/<id>.json` from the library in
+ * `outDir`, and `embeds.json` only when the document embeds something. The
+ * preparation is checked against the collected source snapshot the way
+ * `expandPreparedEmbeds` checks a host's page, so a stale `embeds.json`
+ * fails rather than splicing old content. A private document is read like
+ * any other; leaving it out is the caller's decision. Returns a new tree.
+ */
+export function readExpandedDocument(outDir: string, documentId: string): Root {
+  const manifest = JSON.parse(
+    fs.readFileSync(path.join(outDir, "manifest.json"), "utf8"),
+  ) as { documents?: { id: string }[] }
+  if (!manifest.documents?.some((document) => document.id === documentId))
+    throw new Error(`cudoc: missing document ${documentId} in ${outDir}`)
+  const tree = JSON.parse(
+    fs.readFileSync(safePath(outDir, `documents/${documentId}.json`), "utf8"),
+  ) as Root
+  return expandPreparedEmbeds(tree, () => ({
+    outDir,
+    documentId,
+    source: snapshotText(outDir, documentId),
+  }))
 }

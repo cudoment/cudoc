@@ -1,10 +1,10 @@
 # Docusaurus
 
-**English** | [한국어](./docusaurus.ko.md) · [All guides](./README.md)
+**English** | [한국어](./docusaurus.ko.md) | [All guides](./README.md)
 
 Set up cudoc in a Docusaurus site: the Markdown extensions first, then document embedding, and an optional HTML export at the end.
 
-**See it first:** the [Docusaurus demo](https://cudoment.github.io/cudoc/demos/docusaurus/docs/portable/) is the [runnable example](../examples/docusaurus/docusaurus.config.mjs) built by Docusaurus 3.10.2, with links to the Markdown it was built from. → [Host demos](./README.md#host-demos)
+**See it first:** the [Docusaurus demo](https://cudoment.github.io/cudoc/demos/docusaurus/) is the official classic starter with this guide's setup, built by Docusaurus 3.10.2, with [its source](../demos/docusaurus/docusaurus.config.js) beside it. → [Host demos](./README.md#host-demos)
 
 Follow the steps in order. Steps 1–3 enable the Markdown extensions; steps 4–6 add document embedding, which lets one document reuse another; step 7 is optional.
 
@@ -44,20 +44,33 @@ npm install
 
 Remove an entry once a Docusaurus release depends on the fixed version itself; `npm audit` shows whether one is still needed.
 
+`npm audit` still reports advisories in `websocket-driver`, which the development server reaches through `sockjs`, and no `sockjs` release accepts the fixed version. Only `docusaurus start` runs that code, not the build or the built site. → [Advisories the examples keep](../examples/README.md)
+
 ## Step 2 — Register the remark plugins
+
+Keep the options that change what a page says in `cudoc.config.mjs`, which the site, the collector, `cudoc check` and the editor all read:
+
+```js
+// cudoc.config.mjs
+export const documentOptions = { syntax: {} }
+```
 
 Merge this into `docusaurus.config.mjs`, keeping your site's other settings:
 
 ```js
 // docusaurus.config.mjs
-import { cudocRemarkPlugins } from "cudoc-docusaurus"
+import { cudocParseFrontMatter, cudocRemarkPlugins } from "cudoc-docusaurus"
+import { documentOptions } from "./cudoc.config.mjs"
 
 export default {
   // Your site's own settings stay as they are.
   title: "My docs",
   url: "https://docs.example.com",
   baseUrl: "/",
-  markdown: { format: "detect" },
+  markdown: {
+    format: "detect",
+    parseFrontMatter: cudocParseFrontMatter(documentOptions),
+  },
   presets: [
     [
       "classic",
@@ -65,7 +78,7 @@ export default {
         docs: {
           path: "docs",
           routeBasePath: "docs",
-          beforeDefaultRemarkPlugins: cudocRemarkPlugins({ syntax: {} }),
+          beforeDefaultRemarkPlugins: cudocRemarkPlugins(documentOptions),
         },
         theme: { customCss: "./src/css/custom.css" },
       },
@@ -75,6 +88,8 @@ export default {
 ```
 
 It must be `beforeDefaultRemarkPlugins`, not `remarkPlugins`. cudoc assigns heading anchors, and Docusaurus generates its own heading IDs and table of contents afterwards; running cudoc second would leave the two disagreeing.
+
+`parseFrontMatter` gives Docusaurus the page's text without cudoc's heading markers. Docusaurus reads each page's title and description from the file itself, so without it `# Features (#features)` titles the page "Features (#features)". → [Docusaurus and Nextra](./api-reference/adapters.md#docusaurus-and-nextra)
 
 ## Step 3 — Import the stylesheet
 
@@ -96,16 +111,20 @@ The embed plugin goes in the same `docs` options, in `remarkPlugins`, so it runs
 ```js
 // docusaurus.config.mjs
 import path from "node:path"
-import { cudocRemarkPlugins } from "cudoc-docusaurus"
+import { cudocParseFrontMatter, cudocRemarkPlugins } from "cudoc-docusaurus"
 import embed from "cudoc-remark/embed"
 import { libraryLoader } from "cudoc-remark/loader"
+import { documentOptions } from "./cudoc.config.mjs"
 
 export default {
   // Your site's own settings stay as they are.
   title: "My docs",
   url: "https://docs.example.com",
   baseUrl: "/",
-  markdown: { format: "detect" },
+  markdown: {
+    format: "detect",
+    parseFrontMatter: cudocParseFrontMatter(documentOptions),
+  },
   presets: [
     [
       "classic",
@@ -113,7 +132,7 @@ export default {
         docs: {
           path: "docs",
           routeBasePath: "docs",
-          beforeDefaultRemarkPlugins: cudocRemarkPlugins({ syntax: {} }),
+          beforeDefaultRemarkPlugins: cudocRemarkPlugins(documentOptions),
           remarkPlugins: [
             [embed, { sourceRoot: "docs", outDir: ".cudoc/documents" }],
           ],
@@ -147,29 +166,26 @@ The rule has to name your content directory in `include`: Docusaurus builds its 
 
 ## Step 5 — Add the collector
 
-Create `collect.mjs` in your site root. It runs the actual Docusaurus MDX processor, captures what Docusaurus does to each document, and hands the result to [`collectDocuments`](./api-reference/node.md#watching), which writes the library and the prepared embeds together: a failed run leaves the previous pair in place.
+Give `cudoc.config.mjs` the collector's whole configuration as its default export. Its compiler runs the actual Docusaurus MDX processor and captures what Docusaurus does to each document:
 
 ```js
-// collect.mjs
+// cudoc.config.mjs
 import path from "node:path"
 import { createRequire } from "node:module"
 import { cudocRemarkPlugins } from "cudoc-docusaurus"
 import { createCompilerCapture } from "cudoc-remark"
-import { collectDocuments } from "@cudoment/cudoc/node/watch"
 
-// The options docusaurus.config.mjs passes to cudocRemarkPlugins.
-const documentOptions = { syntax: {} }
+/** The options docusaurus.config.mjs passes to cudocRemarkPlugins. */
+export const documentOptions = { syntax: {} }
 
 // Docusaurus's own MDX processor, the one @docusaurus/core depends on. It
-// is not a public entry point.
-const core = createRequire(import.meta.url).resolve(
-  "@docusaurus/core/package.json",
-)
-const { createProcessorUncached } = createRequire(core)(
-  "@docusaurus/mdx-loader/lib/processor.js",
-)
+// is not a public entry point, and is loaded only when collection runs.
+const processor = () =>
+  createRequire(
+    createRequire(import.meta.url).resolve("@docusaurus/core/package.json"),
+  )("@docusaurus/mdx-loader/lib/processor.js")
 
-await collectDocuments({
+export default {
   sourceRoot: "docs",
   outDir: ".cudoc/documents",
   routeBase: "/docs",
@@ -181,7 +197,7 @@ await collectDocuments({
     // An image named through Docusaurus's `@site` alias is recorded at the
     // address the site serves it from, which the check and the export find.
     const capture = createCompilerCapture({ aliases: { "@site/static/": "/" } })
-    const processor = await createProcessorUncached({
+    const compile = await processor().createProcessorUncached({
       format: options.format,
       options: {
         siteDir: process.cwd(),
@@ -208,7 +224,7 @@ await collectDocuments({
         rehypePlugins: [capture.rehype],
       },
     })
-    await processor.process({
+    await compile.process({
       content: source,
       filePath,
       frontMatter: {},
@@ -216,21 +232,30 @@ await collectDocuments({
     })
     return capture.read()
   },
-})
+  check: { assetDirs: ["static"] },
+}
 ```
 
-Set `sourceRoot`, `outDir` and `routeBase` to match your site.
+Set `sourceRoot`, `outDir` and `routeBase` to match your site. Create `collect.mjs` in your site root; [`collectDocuments`](./api-reference/node.md#watching) writes the library and the prepared embeds together, and a failed run leaves the previous pair in place:
 
-**Collection and rendering must agree**: the same syntax options, the same native Markdown settings. The collector holds its document options in one `documentOptions` object, which it spreads into the `collectDocuments` configuration and passes to the `cudocRemarkPlugins` call inside its compiler. Give that object the options your site configuration passes to `cudocRemarkPlugins`, and when you change one, change the other. → [Compiler capture](./api-reference/adapters.md#compiler-capture)
+```js
+// collect.mjs
+import { collectDocuments } from "@cudoment/cudoc/node/watch"
+import config from "./cudoc.config.mjs"
+
+await collectDocuments(config)
+```
+
+**Collection and rendering must agree**: the same syntax options, the same native Markdown settings. The site and the compiler both take `documentOptions` from this one module, so the syntax options agree by construction; keep the compiler's `markdownConfig` in step with the site's `markdown` settings. → [Compiler capture](./api-reference/adapters.md#compiler-capture)
 
 Your static directories are named in four places, so that an image written as `@site/static/img/logo.png` is checked and exported as `/img/logo.png`:
 
-- `staticDirs` in the collector lists each of them.
+- `staticDirs` in the compiler lists each of them.
 - `aliases` maps `@site/` followed by each one to `/`, the address Docusaurus serves its files at.
-- `check.assetDirs` in `cudoc.config.mjs` names each of them.
+- `check.assetDirs` names each of them.
 - `--asset-dir` names each of them on every export.
 
-> The collector reads Docusaurus's internal processor module, `@docusaurus/mdx-loader/lib/processor.js`, which is not a public API. Check it when you upgrade Docusaurus; [supported versions](./README.md#supported-versions) lists the version it is tested with.
+> The compiler reads Docusaurus's internal processor module, `@docusaurus/mdx-loader/lib/processor.js`, which is not a public API. Check it when you upgrade Docusaurus; [supported versions](./README.md#supported-versions) lists the version it is tested with.
 
 ## Step 6 — Collect before every build
 
@@ -247,16 +272,7 @@ Add the scripts to `package.json`:
 }
 ```
 
-`cudoc check` reads the library the collector published and collects nothing, so it runs after `collect`, and its configuration only has to say where that library is and where the site serves root-relative images from:
-
-```js
-// cudoc.config.mjs
-export default {
-  sourceRoot: "docs",
-  outDir: ".cudoc/documents",
-  check: { assetDirs: ["static"] },
-}
-```
+`cudoc check` reads the library the collector published and collects nothing, so it runs after `collect`, with the same configuration. `cudoc lsp` and the VS Code extension read it too, and collect as you save. → [Reference checking](./check.md)
 
 Collection has to run before the site does. To collect again as you write, call [`watchDocuments`](./api-reference/node.md#watching) from `@cudoment/cudoc/node/watch` with the same options instead of `collectDocuments`. The embed plugin inserts the prepared content automatically.
 
@@ -310,7 +326,7 @@ Supported native forms are listed in the [syntax guide](./syntax.md).
 
 The reverse order differs between hosts. An ID that an earlier heading's text already produced, `## Setup` followed by `## Intro (#setup)`, comes out as `setup-1` here and on Nextra, where VitePress, Eleventy and the standalone export keep `setup` on the explicit one and number the earlier heading. Write the heading with the explicit ID first, or give the other heading its own ID.
 
-The page's `#` heading always keeps its ID on the heading, because Docusaurus reads the page title from its text before taking a `{#id}` out. Give that heading a slug-shaped ID, since one such as `(#v1.0)` comes out as `v10` there.
+The page's `#` heading always keeps its ID on the heading, because Docusaurus reads the page title from its text before taking a `{#id}` out. Give that heading a slug-shaped ID, since one such as `(#v1.0)` comes out as `v10` there. Docusaurus's theme draws the `#` heading without an ID, so link to the page itself rather than to that ID.
 
 Headings that arrive through an embed are anchors on the page but not entries in the table of contents, which Docusaurus builds before the embed plugin runs.
 

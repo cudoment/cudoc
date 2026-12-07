@@ -1,0 +1,110 @@
+{
+  "name": "cudoc",
+  "displayName": "cudoc",
+  "description": "Broken links, anchors, images, embeds and variables in your documentation, as you save, with the likely correction as a quick fix.",
+  "version": "1.2.0",
+  "publisher": "cudoment",
+  "license": "MIT",
+  "author": "cudoment",
+  "homepage": "https://github.com/cudoment/cudoc/blob/main/docs/check.md#in-your-editor",
+  "bugs": {
+    "url": "https://github.com/cudoment/cudoc/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/cudoment/cudoc",
+    "directory": "editors/vscode"
+  },
+  "private": true,
+  "engines": {
+    "vscode": "^1.91.0"
+  },
+  "categories": [
+    "Linters",
+    "Programming Languages"
+  ],
+  "keywords": [
+    "cudoc",
+    "markdown",
+    "mdx",
+    "documentation",
+    "links"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "workspaceContains:**/cudoc.config.mjs",
+    "onLanguage:markdown",
+    "onLanguage:mdx"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "cudoc runs the workspace's own configuration module and its host compiler."
+    },
+    "virtualWorkspaces": false
+  },
+  "contributes": {
+    "configuration": {
+      "title": "cudoc",
+      "properties": {
+        "cudoc.configPath": {
+          "type": "string",
+          "default": "cudoc.config.mjs",
+          "scope": "resource",
+          "markdownDescription": "The configuration module `cudoc lsp` reads, relative to the workspace folder. The language server runs in its folder, with the `@cudoment/cudoc` installed there."
+        },
+        "cudoc.nodePath": {
+          "type": "string",
+          "default": "node",
+          "scope": "machine-overridable",
+          "markdownDescription": "The Node.js executable that runs the language server, `node` from the `PATH` by default."
+        }
+      }
+    },
+    "commands": [
+      {
+        "command": "cudoc.restartServer",
+        "title": "Restart Language Server",
+        "category": "cudoc"
+      },
+      {
+        "command": "cudoc.openCounterpart",
+        "title": "Open Translation",
+        "category": "cudoc"
+      },
+      {
+        "command": "cudoc.showOutput",
+        "title": "Show Output",
+        "category": "cudoc"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "cudoc.openCounterpart",
+          "when": "editorLangId == markdown || editorLangId == mdx"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "build": "node esbuild.mjs",
+    "typecheck": "tsc -p .",
+    "test": "npm run test:unit",
+    "test:unit": "tsc -p . && node --test \"out/test/unit/*.test.js\"",
+    "test:electron": "npm run package && tsc -p . && node out/test/electron/run.js",
+    "test:package": "npm run package && tsc -p . && node --test \"out/test/package/*.test.js\"",
+    "package": "npm run build && vsce package --no-dependencies --out cudoc.vsix"
+  },
+  "dependencies": {
+    "vscode-languageclient": "^12.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/vscode": "~1.91.0",
+    "@vscode/test-electron": "^3.1.0",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.7.0"
+  }
+}

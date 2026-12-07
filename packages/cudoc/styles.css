@@ -47,8 +47,17 @@
 .cudoc-code {
   margin: 1rem 0;
 }
-.cudoc-code > :not(.cudoc-code-title) {
+/*
+ * The block under a title touches it and keeps the title's width. A host's
+ * own rule for its code blocks names an element and two classes, such as
+ * VitePress's `.vp-doc .custom-block div[class*='language-']`, whose margins
+ * would part the block from the title or, on a phone, pull it past the
+ * title's edges; the repeated class outranks those rules.
+ */
+.cudoc-code.cudoc-code.cudoc-code > :not(.cudoc-code-title) {
   margin-top: 0;
+  margin-right: 0;
+  margin-left: 0;
 }
 .cudoc-code-title {
   padding: 0.35rem 0.85rem;
@@ -96,6 +105,13 @@
 }
 .cudoc-tab > :last-child {
   margin-bottom: 1rem;
+}
+/* A host may pull its code blocks past the column's edges on a phone, as
+   VitePress does with negative side margins; inside a tab that would run
+   past the tab's border, so a block there keeps to the tab's padding. */
+.cudoc-tabs > .cudoc-tab.cudoc-tab > :is(div, pre) {
+  margin-right: 0;
+  margin-left: 0;
 }
 .cudoc-tab-input:focus-visible + .cudoc-tab-label {
   outline: 2px solid var(--cudoc-accent);

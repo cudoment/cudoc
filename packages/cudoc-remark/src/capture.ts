@@ -29,7 +29,11 @@ export type CompilerCaptureOptions = {
  * host none, or a host that parses none, leaves the tree's own to be read.
  */
 const hostFrontmatter = (data: Record<string, unknown>) => {
-  const given = data.frontMatter ?? data.frontmatter
+  // Docusaurus names it `frontMatter`; Astro keeps it under `astro`.
+  const given =
+    data.frontMatter ??
+    data.frontmatter ??
+    (data.astro as { frontmatter?: unknown } | undefined)?.frontmatter
   return given &&
     typeof given === "object" &&
     !Array.isArray(given) &&

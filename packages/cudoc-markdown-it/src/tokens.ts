@@ -168,6 +168,7 @@ export function tokensToAst(
     ...(options.calloutTypes ?? []).map((type) => type.toLowerCase()),
   ])
   const tabsFromHost = isHost(resolveSyntax(options.syntax).tabs)
+  const calloutsFromHost = isHost(resolveSyntax(options.syntax).callout)
   /**
    * Text whose character references are decoded, for a host whose text keeps
    * them as written. A brace written as a reference stays one, as an `html`
@@ -284,7 +285,18 @@ export function tokensToAst(
   /** Converts one token, or returns false for a token nothing here maps. */
   const consume = (token: Token): boolean => {
     if (token.nesting === -1) {
-      stack.pop()
+      const closed = stack.pop()!
+      // VitePress cuts the `[!TYPE] Title` line out of the alert's first
+      // paragraph and keeps the paragraph, which is empty when the title line
+      // stood alone. The title is the alert's first child, so that paragraph
+      // would be an empty `<p>` after it.
+      const lead = closed.children?.[1]
+      if (
+        token.type === "github_alert_close" &&
+        lead?.type === "paragraph" &&
+        !lead.children?.length
+      )
+        closed.children!.splice(1, 1)
       return true
     }
     if (token.type === "inline") {
@@ -414,6 +426,9 @@ export function tokensToAst(
         children: [],
       }
     } else if (
+      // Unless callouts take host syntax, these containers are left to the
+      // walk, which opens and closes them as the host renders them alone.
+      calloutsFromHost &&
       token.type.startsWith("container_") &&
       token.nesting === 1 &&
       (token.type === "container_details_open" ||
@@ -424,8 +439,12 @@ export function tokensToAst(
       node =
         type === "details"
           ? {
+              // The two classes VitePress draws its details box by.
               type: "blockquote",
-              data: { hName: "details" },
+              data: {
+                hName: "details",
+                hProperties: { className: ["details", "custom-block"] },
+              },
               position: position(token),
               children: [
                 {
@@ -438,18 +457,6 @@ export function tokensToAst(
               ],
             }
           : makeCallout(type, containerTitle(title), [], position(token))
-      if (
-        type !== "details" &&
-        !isHost(resolveSyntax(options.syntax).callout)
-      ) {
-        node.data = {
-          hName: "div",
-          hProperties: { className: ["custom-block", type] },
-        }
-        node.children![0].data = {
-          hProperties: { className: ["custom-block-title"] },
-        }
-      }
     } else {
       if (["thead_open", "tbody_open"].includes(token.type)) {
         stack.push(parent())

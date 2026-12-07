@@ -1,0 +1,18 @@
+# Dependencies
+/node_modules
+
+# Next.js and the static export
+/.next
+/out
+next-env.d.ts
+
+# cudoc: the collected library, and the shared documents ../content/sync.mjs
+# copies in before every build; the meta files and the host syntax page are
+# the demo's own.
+/.cudoc
+/src/content/*
+!/src/content/_meta.js
+!/src/content/advanced/
+!/src/content/reference/
+/src/content/reference/*
+!/src/content/reference/_meta.js

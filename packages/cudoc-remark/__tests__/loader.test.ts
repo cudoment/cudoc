@@ -49,7 +49,10 @@ it("appends a marker that follows the library and declares the dependency", asyn
   expect(before.output).toBe(
     `# Title\n\nBody.\n\n\n[cudoc-library]: #${first}\n`,
   )
-  expect(before.dependencies).toEqual([path.join(outDir, "embeds.json")])
+  expect(before.dependencies).toEqual([
+    path.join(outDir, "embeds.json"),
+    path.join(outDir, "pages.json"),
+  ])
   expect(stripLibraryMarker(before.output)).toBe("# Title\n\nBody.\n")
 
   // A changed library changes the output, which is what a bundler that
@@ -65,6 +68,14 @@ it("appends a marker that follows the library and declares the dependency", asyn
   expect(after.output.match(/\[cudoc-library\]/g)).toHaveLength(1)
   expect(stripLibraryMarker(after.output)).toBe("# Title\n\nBody.\n")
 
+  // New routes alone change it too: the embed plugin's `localLinks` writes
+  // them into the page.
+  fs.writeFileSync(
+    path.join(outDir, "pages.json"),
+    '{"schemaVersion":1,"pages":[]}',
+  )
+  expect(run(before.output, outDir).output).not.toBe(after.output)
+
   // The rule is plain JSON, with the fingerprint taken when it is built.
   const rule = libraryLoader(outDir)
   expect(rule).toEqual({
@@ -75,7 +86,10 @@ it("appends a marker that follows the library and declares the dependency", asyn
 
   // A relative outDir resolves from the bundler's root, and a Buffer is text.
   const relative = run(Buffer.from("x\n"), ".cudoc/documents", root)
-  expect(relative.dependencies).toEqual([path.join(outDir, "embeds.json")])
+  expect(relative.dependencies).toEqual([
+    path.join(outDir, "embeds.json"),
+    path.join(outDir, "pages.json"),
+  ])
 })
 
 it("renders nothing in Markdown and in MDX", async () => {

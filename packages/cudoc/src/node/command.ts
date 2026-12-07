@@ -98,8 +98,9 @@ export async function runCommand(
     }
     if (command === "check") {
       // Checking reads the library the last collection published, which is
-      // the one the host build renders from, and writes nothing. It needs no
-      // compiler: a host's collector script keeps that, not this config.
+      // the one the host build renders from, with its prepared embeds, and
+      // writes nothing. It needs no compiler: a host's collector script
+      // keeps that, not this config.
       const outDir = config.outDir ?? ".cudoc/documents"
       if (!fs.existsSync(path.join(outDir, "manifest.json")))
         throw new Error(
@@ -113,7 +114,16 @@ export async function runCommand(
       // A stored library keeps no functions: a table column that names an
       // extractor is checked with the one the same configuration registers.
       if (config.extractors) library.extractors = config.extractors
-      const result = checkReferences(library, config.check ?? {})
+      // The embed policies are judged by what that collection's preparation
+      // took; a library published without one is resolved here instead.
+      const embeds = path.join(outDir, "embeds.json")
+      const result = checkReferences(
+        library,
+        config.check ?? {},
+        fs.existsSync(embeds)
+          ? JSON.parse(fs.readFileSync(embeds, "utf8"))
+          : undefined,
+      )
       io.out(
         format === "json"
           ? JSON.stringify(result, null, 2)

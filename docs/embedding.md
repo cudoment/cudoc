@@ -1,6 +1,6 @@
 # Document embedding
 
-**English** | [한국어](./embedding.ko.md) · [All guides](./README.md)
+**English** | [한국어](./embedding.ko.md) | [All guides](./README.md)
 
 An embed reuses a collected document or section in another page. This page covers collection, selection, summary tables, trees, replacement and refresh.
 
@@ -71,6 +71,20 @@ render: section
 ````
 
 `select` takes `anchors`, exact `titles` and `depth`, a number or an array from 1 to 6, and a section must pass every filter written. Prefer an anchor where a title may change, and do not select a parent and its child together unless the child's content is meant to repeat.
+
+### Choose sections inside a section
+
+A source with an anchor scopes `select` to that section. `anchors`, `titles` and `depth` then choose among the headings inside it, the anchored heading included, and nothing outside it is taken. This block copies every `#####` section under Limits:
+
+````md
+```cudoc-embed
+sources: [reference.md#limits]
+select:
+  depth: 5
+```
+````
+
+Without `anchors`, `titles` or `depth`, the anchored section itself is copied, and `includeChildren` shapes it. A selection that names the anchored heading takes that one section, and an `anchors` entry outside the anchored section fails. A table embed builds its rows from the same headings, and `cudoc check` reads them the same way.
 
 ## Create a heading summary table
 
@@ -437,7 +451,7 @@ An embed is a fenced block rather than `<Embed sources={...} />` because three t
 
 **`.md` has no components.** MDX disables JSX for `.md`, so `<Embed />` there is not an element but raw HTML inside a paragraph. A component form would turn every document that uses it into `.mdx`, against the one rule this project keeps everywhere: authors write Markdown and register nothing.
 
-**Two of the six hosts have no MDX at all.** VitePress and Eleventy sit on markdown-it, which cannot parse JSX; collection refuses an `.mdx` file outright. A component syntax would either exclude them or need a different spelling per host, the fragmentation that makes shared partials hard to move. A fenced block is one `code` node everywhere, and the whole pipeline finds it with a single predicate:
+**Two of the seven hosts have no MDX at all.** VitePress and Eleventy sit on markdown-it, which cannot parse JSX; collection refuses an `.mdx` file outright. A component syntax would either exclude them or need a different spelling per host, the fragmentation that makes shared partials hard to move. A fenced block is one `code` node everywhere, and the whole pipeline finds it with a single predicate:
 
 ```js
 node.type === "code" && node.lang === "cudoc-embed"
@@ -486,4 +500,6 @@ The table pairs each symptom with the action that resolves it:
 | `unmatched-tree-order`                 | Write the entry as the file name or the title the line shows, letter case included; in a list written in brackets, quote a name holding a comma, which splits it in two |
 | `render.order must be a list of names` | Quote a name holding `: `                                                                                                                                               |
 
-Embedding adjusts IDs and references to avoid collisions and rebases document links and images. A link inside the copied section that names only a fragment or a query, such as `#setup` or `?tab=2`, keeps meaning the document it was written in. It points into the copy when the copy carries that anchor, and at the source document otherwise. The [Node API reference](./api-reference/node.md) covers programmatic collection, async compilers, storage and manual rendering.
+Embedding adjusts IDs and references to avoid collisions and rebases document links, images and the addresses a component holds as a string, such as `<Button href="../setup.md">`. A link inside the copied section that names only a fragment or a query, such as `#setup` or `?tab=2`, keeps meaning the document it was written in. It points into the copy when the copy carries that anchor, and at the source document otherwise. The [Node API reference](./api-reference/node.md) covers programmatic collection, async compilers, storage and manual rendering.
+
+A component's own `id`, such as `<Panel id="demo" />`, stays as written in the copy, so a fragment naming it keeps pointing at it there. That is also why a page should hold such a section once.

@@ -1,10 +1,10 @@
 # Nextra
 
-**English** | [한국어](./nextra.ko.md) · [All guides](./README.md)
+**English** | [한국어](./nextra.ko.md) | [All guides](./README.md)
 
 Set up cudoc in a Nextra site: the Markdown extensions first, then document embedding, and an optional HTML export at the end.
 
-**See it first:** the [Nextra demo](https://cudoment.github.io/cudoc/demos/nextra/portable) is the [runnable example](../examples/nextra/next.config.mjs) built by Nextra 4.6.0, with links to the Markdown it was built from. → [Host demos](./README.md#host-demos)
+**See it first:** the [Nextra demo](https://cudoment.github.io/cudoc/demos/nextra/) is the official docs starter with this guide's setup, built by Nextra 4.6.0, with [its source](../demos/nextra/next.config.mjs) beside it. → [Host demos](./README.md#host-demos)
 
 Follow the steps in order. Steps 1–3 enable the Markdown extensions; steps 4–6 add document embedding, which lets one document reuse another; step 7 is optional.
 
@@ -37,7 +37,16 @@ npm install
 
 Remove an entry once a Next.js or Nextra release depends on the fixed version itself; `npm audit` shows whether one is still needed.
 
+`npm audit` still reports advisories in two packages that no release Nextra 4.6 accepts fixes: KaTeX, which Nextra's math support installs even with math off, and `minimatch` under `ts-morph`. Neither handles input from a reader of the built site. → [Advisories the examples keep](../examples/README.md)
+
 ## Step 2 — Register the remark plugins
+
+Keep the options that change what a page says in `cudoc.config.mjs`, which the site, the collector, `cudoc check` and the editor all read:
+
+```js
+// cudoc.config.mjs
+export const documentOptions = { syntax: {} }
+```
 
 Merge this into `next.config.mjs`, keeping your site's other settings:
 
@@ -45,11 +54,12 @@ Merge this into `next.config.mjs`, keeping your site's other settings:
 // next.config.mjs
 import nextra from "nextra"
 import { cudocRemarkPlugins } from "cudoc-nextra"
+import { documentOptions } from "./cudoc.config.mjs"
 
 const withNextra = nextra({
   mdxOptions: {
     format: "detect",
-    remarkPlugins: cudocRemarkPlugins({ syntax: {} }),
+    remarkPlugins: cudocRemarkPlugins(documentOptions),
   },
 })
 
@@ -85,12 +95,13 @@ import nextra from "nextra"
 import { cudocRemarkPlugins } from "cudoc-nextra"
 import embed from "cudoc-remark/embed"
 import { libraryLoader } from "cudoc-remark/loader"
+import { documentOptions } from "./cudoc.config.mjs"
 
 const withNextra = nextra({
   mdxOptions: {
     format: "detect",
     remarkPlugins: [
-      ...cudocRemarkPlugins({ syntax: {} }),
+      ...cudocRemarkPlugins(documentOptions),
       [embed, { sourceRoot: "content", outDir: ".cudoc/documents" }],
     ],
   },
@@ -114,19 +125,17 @@ This is the webpack form only. Passing plugin functions to Nextra, as above, giv
 
 ## Step 5 — Add the collector
 
-Create `collect.mjs` in your site root. It calls `nextra/compile` with the native plugin pipeline, captures the resulting document, and hands the result to [`collectDocuments`](./api-reference/node.md#watching), which writes the library and the prepared embeds together: a failed run leaves the previous pair in place.
+Give `cudoc.config.mjs` the collector's whole configuration as its default export. Its compiler calls `nextra/compile` with the native plugin pipeline and captures the resulting document:
 
 ```js
-// collect.mjs
-import { compileMdx } from "nextra/compile"
+// cudoc.config.mjs
 import { cudocRemarkPlugins } from "cudoc-nextra"
 import { createCompilerCapture } from "cudoc-remark"
-import { collectDocuments } from "@cudoment/cudoc/node/watch"
 
-// The options next.config.mjs passes to cudocRemarkPlugins.
-const documentOptions = { syntax: {} }
+/** The options next.config.mjs passes to cudocRemarkPlugins. */
+export const documentOptions = { syntax: {} }
 
-await collectDocuments({
+export default {
   sourceRoot: "content",
   outDir: ".cudoc/documents",
   host: "nextra",
@@ -134,6 +143,8 @@ await collectDocuments({
   compilerId: "nextra-v1",
   ...documentOptions,
   async compiler(source, { filePath, options }) {
+    // Loaded only when collection runs, not when next.config.mjs reads this.
+    const { compileMdx } = await import("nextra/compile")
     const capture = createCompilerCapture()
     await compileMdx(source, {
       filePath,
@@ -146,12 +157,21 @@ await collectDocuments({
     })
     return capture.read()
   },
-})
+  check: { assetDirs: ["public"] },
+}
 ```
 
-**Collection and rendering must agree.** Match `sourceRoot`, syntax settings, native compiler options and routes to your content configuration, and change `compilerId` when the relevant settings or dependency versions change.
+Create `collect.mjs` in your site root. [`collectDocuments`](./api-reference/node.md#watching) writes the library and the prepared embeds together, and a failed run leaves the previous pair in place:
 
-The collector holds its document options in one `documentOptions` object, which it spreads into the `collectDocuments` configuration and passes to the `cudocRemarkPlugins` call inside its compiler. Give that object the options your `next.config.mjs` passes to `cudocRemarkPlugins`, and change one whenever you change the other.
+```js
+// collect.mjs
+import { collectDocuments } from "@cudoment/cudoc/node/watch"
+import config from "./cudoc.config.mjs"
+
+await collectDocuments(config)
+```
+
+**Collection and rendering must agree.** Match `sourceRoot`, syntax settings, native compiler options and routes to your content configuration, and change `compilerId` when the relevant settings or dependency versions change. The site and the compiler both take `documentOptions` from this one module, so the syntax options agree by construction.
 
 ## Step 6 — Collect before every build
 
@@ -170,16 +190,7 @@ Add the scripts to `package.json`:
 
 These are the Next.js 15 commands. On Next.js 16 write `next dev --webpack` and `next build --webpack`, as step 2 says.
 
-`cudoc check` runs after `collect`: it reads the library the collector published and collects nothing, so its configuration only has to say where that library is and where the site serves root-relative images from:
-
-```js
-// cudoc.config.mjs
-export default {
-  sourceRoot: "content",
-  outDir: ".cudoc/documents",
-  check: { assetDirs: ["public"] },
-}
-```
+`cudoc check` runs after `collect` with the same configuration: it reads the library the collector published and collects nothing. `cudoc lsp` and the VS Code extension read it too, and collect as you save.
 
 Collection has to run before Nextra does. To collect again as you write, call [`watchDocuments`](./api-reference/node.md#watching) from `@cudoment/cudoc/node/watch` with the same options instead of `collectDocuments`; the loader rule brings each pass into pages the dev server has already compiled.
 
@@ -238,6 +249,19 @@ The slugger takes the IDs in document order. So an ID that an earlier heading's 
 **Static components become document nodes; dynamic ones stay components.** A static `<Callout>` normalizes into a portable callout, which every host and the HTML export can render. A component left in an embedded section renders through Nextra's own component mapping where the copy is spliced in; HTML export still needs a renderer for it, and `cudoc check` names it.
 
 **`.md` versus `.mdx`.** Authored React components belong in `.mdx`. `.md` stays Markdown, where `{value}` is literal text. → [Choosing `.md` or `.mdx`](./README.md#choosing-md-or-mdx)
+
+**Links from a folder's index page.** Nextra keeps a `.md` link relative, and a browser reads it from the page's address. A folder's index page, such as `index.md` served at `/docs`, has no trailing slash there, so its `[Errors](reference/errors.md)` opens `/reference/errors`. Link such pages by route, or give the page an `a` component that spells each relative link from the page's file, as the [Nextra demo](../demos/nextra/README.md)'s docs route does.
+
+**Starting from the official docs starter.** Nextra's `examples/docs` starter keeps its pages in `src/content` and serves them under `/docs`, so a site made from it changes six things in the steps above. The [Nextra demo](../demos/nextra/next.config.mjs) is that starter set up this way.
+
+| Where                                         | Change                                                                                                                                                                                                              |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cudoc.config.mjs` and the embed plugin       | `sourceRoot: "src/content"`, and `routeBase: "/docs"` in the collector, so an embed's links reach the pages `contentDirBasePath` serves                                                                             |
+| `src/app/layout.jsx`                          | Holds the stylesheet import from step 3                                                                                                                                                                             |
+| `package.json`                                | The starter's `dev` script runs `next --turbopack`, which fails on the plugins; write `next dev`, as step 6 does                                                                                                    |
+| `.gitignore`                                  | Add `.cudoc/`, the collected library                                                                                                                                                                                |
+| The starter's pages                           | A `> [!NOTE]` alert renders as a cudoc callout rather than Nextra's own, since cudoc reads the marker by default; `syntax: { callout: "host" }` leaves it to Nextra                                                 |
+| `features/image.mdx`, `themes/docs/bleed.mdx` | Both show `src/app/opengraph-image.png` by a relative path out of `src/content`, which `cudoc check` reports as `missing-asset`, stopping the build; copy the image into `public/` and write `/opengraph-image.png` |
 
 ## Next
 

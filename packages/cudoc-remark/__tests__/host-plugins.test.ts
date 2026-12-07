@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { createHostPlugins } from "cudoc-remark"
+import { createHostPlugins, resolveOptions } from "cudoc-remark"
 import type { HostPluginOptions } from "cudoc-remark"
 import { compile } from "@mdx-js/mdx"
 
@@ -77,6 +77,20 @@ describe("createHostPlugins", () => {
     )
     expect(output.match(/export const toc\b/g)).toHaveLength(1)
     expect(output).toContain('id: "native-heading"')
+  })
+
+  it("accepts componentUrlAttributes on every host, so one options object serves the collector too", () => {
+    for (const host of ["docusaurus", "nextra", "starlight"] as const)
+      expect(() =>
+        createHostPlugins(
+          { componentUrlAttributes: { Button: ["to"] } },
+          HOST,
+          host,
+        ),
+      ).not.toThrow()
+    expect(() =>
+      resolveOptions({ componentUrlAttributes: { Button: ["to"] } }),
+    ).not.toThrow()
   })
 
   it("rejects the options only the adapter sets", () => {

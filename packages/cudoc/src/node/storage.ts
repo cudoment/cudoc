@@ -306,6 +306,12 @@ export function publishDirectory(
       throw error
     }
     removeOwned(backup)
+    // A development server watching a file inside, such as `embeds.json`,
+    // follows the file it opened, which went away with the old directory;
+    // touching each file at its stable path tells the watcher it changed.
+    const now = new Date()
+    for (const entry of fs.readdirSync(output, { withFileTypes: true }))
+      if (entry.isFile()) fs.utimesSync(path.join(output, entry.name), now, now)
   }
   const cleanup = () => {
     removeOwned(staging)

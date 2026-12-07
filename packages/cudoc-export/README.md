@@ -4,7 +4,7 @@
 
 The export reuses the host's collected content and prepared embeds and leaves the primary site and the document sources unchanged. All three formats read one set of design tokens. The generated directory can be deployed or shared as local files.
 
-ESM · Node.js 22+
+ESM, Node.js 22+
 
 ```sh
 npm install @cudoment/cudoc cudoc-export
@@ -90,7 +90,7 @@ The [documentation site](https://cudoment.github.io/cudoc/index.html), itself ex
 
 The PDFs open in GitHub's viewer and the Word files download; the HTML files show as source there and open as pages on the documentation site. [What the samples demonstrate](https://github.com/cudoment/cudoc/blob/main/docs/export.md#complete-examples) is described in the usage guide.
 
-- [Usage guide](https://github.com/cudoment/cudoc/tree/main/docs/export.md) · [한국어 가이드](https://github.com/cudoment/cudoc/tree/main/docs/export.ko.md)
+- [Usage guide](https://github.com/cudoment/cudoc/tree/main/docs/export.md) | [한국어 가이드](https://github.com/cudoment/cudoc/tree/main/docs/export.ko.md)
 - [Markdown syntax](https://github.com/cudoment/cudoc/tree/main/docs/syntax.md)
 - [Embedding](https://github.com/cudoment/cudoc/tree/main/docs/embedding.md)
 - [API reference](https://github.com/cudoment/cudoc/tree/main/docs/api-reference/README.md)

@@ -1,6 +1,6 @@
 /**
- * Brings every example's lockfile up to date with the workspace packages it
- * links.
+ * Brings every example's and every host demo's lockfile up to date with the
+ * workspace packages it links.
  *
  * An example installs from its own lockfile, and that lockfile records each
  * linked package — `../../packages/cudoc` and its siblings — with the version
@@ -18,12 +18,18 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
-const EXAMPLES = path.join(ROOT, "examples")
 
-const examples = fs
-  .readdirSync(EXAMPLES, { withFileTypes: true })
-  .filter((entry) => entry.isDirectory())
-  .map((entry) => path.join(EXAMPLES, entry.name))
+// The examples under examples/ and the host demos under demos/ link the
+// packages the same way, from two levels down.
+const examples = ["examples", "demos"]
+  .map((parent) => path.join(ROOT, parent))
+  .filter((parent) => fs.existsSync(parent))
+  .flatMap((parent) =>
+    fs
+      .readdirSync(parent, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => path.join(parent, entry.name)),
+  )
   .filter(
     (dir) =>
       fs.existsSync(path.join(dir, "package.json")) &&

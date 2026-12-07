@@ -1,0 +1,18 @@
+{
+  "name": "cudoc-demo-vitepress",
+  "private": true,
+  "scripts": {
+    "sync": "node ../content/sync.mjs docs/handbook",
+    "collect": "node collect.mjs",
+    "check": "cudoc check --config cudoc.config.mjs",
+    "dev": "npm run sync && npm run collect && vitepress dev docs",
+    "build": "npm run sync && npm run collect && npm run check && vitepress build docs"
+  },
+  "dependencies": {
+    "@cudoment/cudoc": "file:../../packages/cudoc",
+    "cudoc-vitepress": "file:../../packages/cudoc-vitepress"
+  },
+  "devDependencies": {
+    "vitepress": "1.6.4"
+  }
+}

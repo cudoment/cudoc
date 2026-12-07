@@ -8,13 +8,13 @@ cudoc은 한 사람이 관리하므로, 분명한 보고나 작고 초점이 분
 
 ## 문제 보고
 
-[버그 신고 양식](https://github.com/cudoment/cudoc/issues/new?template=bug_report.yml)으로 이슈를 엽니다. 양식은 호스트 이름·버전, cudoc 버전, 문제를 보여 주는 가장 작은 문서를 비롯한 정보를 묻습니다. 대개 이 세 가지로 재현 여부가 정해집니다. 먼저 [지원 버전](./docs/README.ko.md#지원-버전)을 확인합니다. 지원 범위 밖의 호스트 버전도 보고할 가치가 있지만, 그 사실을 함께 적어야 합니다.
+[버그 신고 양식](https://github.com/cudoment/cudoc/issues/new?template=bug_report.yml)으로 이슈를 엽니다. 양식은 호스트 이름, 버전, cudoc 버전, 문제를 보여 주는 가장 작은 문서를 비롯한 정보를 묻습니다. 대개 이 세 가지로 재현 여부가 정해집니다. 먼저 [지원 버전](./docs/README.ko.md#지원-버전)을 확인합니다. 지원 범위 밖의 호스트 버전도 보고할 가치가 있지만, 그 사실을 함께 적어야 합니다.
 
 질문이나 제안도 이슈로 남길 수 있습니다. 보안 문제는 이슈 대신 [SECURITY.ko.md](./SECURITY.ko.md)에 적힌 대로 비공개로 신고합니다.
 
 ## 개발 환경
 
-cudoc은 `packages/` 아래 여덟 패키지로 이루어진 workspace이며, `examples/` 아래에 호스트마다 실행할 수 있는 예제가 있습니다. 테스트 도구 때문에 Node.js 22.12 이상이 필요합니다. 패키지 자체는 Node.js 22의 모든 버전에서 동작합니다.
+cudoc은 `packages/` 아래 아홉 패키지로 이루어진 workspace이며, `examples/` 아래에 호스트마다 실행할 수 있는 예제가 있습니다. 테스트 도구 때문에 Node.js 22.12 이상이 필요합니다. 패키지 자체는 Node.js 22의 모든 버전에서 동작합니다.
 
 ```sh
 npm ci
@@ -22,7 +22,7 @@ npm run build
 npm test
 ```
 
-`npm test`는 세 계층을 돌립니다. 패키지 단위 테스트, 각 예제의 실제 호스트 컴파일러로 공유 픽스처를 컴파일하는 검사, 빌드된 예제 사이트를 읽는 검사입니다. 전제를 갖추지 못한 계층은 건너뛰며, 예제 안의 `npm ci`처럼 그 전제를 만드는 명령을 알려 줍니다. `CUDOC_STRICT=1 npm test`는 건너뛴 사례가 하나라도 있으면 실패합니다. 계층 설명은 [`tests/README.md`](./tests/README.md)에 있고, 예제를 다시 빌드하고 패키지를 묶어 설치하는 검사는 `npm run test:scripts`로 돌립니다.
+`npm test`는 네 계층을 돌립니다. 패키지 단위 테스트, 각 예제의 실제 호스트 컴파일러로 공유 픽스처를 컴파일하는 검사, 빌드된 예제 사이트를 읽는 검사, 호스트 데모를 읽고 브라우저로 여는 검사입니다. 전제를 갖추지 못한 계층은 건너뛰며, 예제 안의 `npm ci`처럼 그 전제를 만드는 명령을 알려 줍니다. `CUDOC_STRICT=1 npm test`는 건너뛴 사례가 하나라도 있으면 실패합니다. 계층 설명은 [`tests/README.md`](./tests/README.md)에 있고, 예제를 다시 빌드하고 패키지를 묶어 설치하는 검사는 `npm run test:scripts`로 돌립니다.
 
 지속적 통합은 테스트 외에 `npm run typecheck`와 `npm run format:check`도 실행합니다.
 

@@ -1,16 +1,17 @@
 # Tests
 
-Every check in this repository is a test: `npm test` runs three tiers, and a
+Every check in this repository is a test: `npm test` runs four tiers, and a
 tier whose prerequisite is missing skips, naming the command that satisfies it.
 
 A fresh clone therefore finishes with a meaningful result rather than a wall of
 failures.
 
-| Directory                        | Needs              | Command                 | What it asserts                                                              |
-| -------------------------------- | ------------------ | ----------------------- | ---------------------------------------------------------------------------- |
-| `packages/*/__tests__/`          | nothing            | `npm run test:run`      | Each package's own contract, against its source                              |
-| [`integration/`](./integration/) | examples installed | `npm run test:examples` | The shared fixtures compiled by each example's own installed compiler        |
-| [`built/`](./built/)             | examples built     | `npm run test:built`    | The generated pages themselves, read back out of each example's build output |
+| Directory                        | Needs              | Command                 | What it asserts                                                                |
+| -------------------------------- | ------------------ | ----------------------- | ------------------------------------------------------------------------------ |
+| `packages/*/__tests__/`          | nothing            | `npm run test:run`      | Each package's own contract, against its source                                |
+| [`integration/`](./integration/) | examples installed | `npm run test:examples` | The shared fixtures compiled by each example's own installed compiler          |
+| [`built/`](./built/)             | examples built     | `npm run test:built`    | The generated pages themselves, read back out of each example's build output   |
+| [`demos/`](./demos/)             | host demos built   | `npm run test:demos`    | Each host demo's home page and feature tour, read back and opened in a browser |
 
 The packages' unit tests stay beside their source, because they test that source
 directly and move with it. A test that imports a sibling package by its
@@ -76,16 +77,32 @@ Six suites in the integration tier need nothing installed:
 - `docs-site.test.ts` builds the documentation site as the release workflow
   does and checks that it holds every guide and nothing else. It checks that
   every link and anchor inside it resolves and that a link to a source file
-  opens it on GitHub at the built commit. It also checks how the site takes in the host
-  demos, which CI builds after the examples, and that every address the guides
-  give for a demo names the page its build writes.
+  opens it on GitHub at the built commit. It also checks how the site takes in the host demos, which the CI demos job builds, how the deploy check reads their links and old addresses, and that the guides link each demo at a page its build writes.
+
+## The host demos
+
+The `demos` tier reads the demos under [`demos/`](../demos/README.md) that
+`docs-site/demos.mjs` publishes, each from its own `npm run build`.
+[`demos/built.test.ts`](./demos/built.test.ts) checks that the starter's home
+page keeps its own mark beside the three feature cards. It checks that the
+feature tour shows every fragment of `demos/content/tour/` as its Markdown and
+as the result its front matter names, and that no page links a Markdown file.
+
+[`demos/browser.test.ts`](./demos/browser.test.ts) opens the tour in the
+browser the PDF printer installs, at 1280px and 390px, light and dark. It
+measures merged-cell borders, the code title against its block, sideways
+overflow, and a 4.5:1 contrast for text, links and code titles. It also drives
+the tabs from the keyboard, the theme control and the phone menu.
+[`demos/hosts.ts`](./demos/hosts.ts) names, per demo, where its starter puts
+each of these. A demo not built, or the browser missing, skips with the command
+that provides it.
 
 ## Adding a feature
 
 Every integration suite is a table crossed with `HOST_CASES`. Adding a row runs
 that case on every installed host; adding a host to
 [`integration/hosts.ts`](./integration/hosts.ts) runs every existing case on it.
-Nothing else has to change. Besides the six examples, `HOST_CASES` holds the
+Nothing else has to change. Besides the seven examples, `HOST_CASES` holds the
 `docs` profile, the Next.js site that writes its own `Tabs`, `TabsContent` and
 `Footnote`, compiled by cudoc's standalone MDX compiler.
 

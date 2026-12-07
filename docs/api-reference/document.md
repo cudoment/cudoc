@@ -48,6 +48,7 @@ type Host =
 | `ignoreDiagnostics`        | `[]`                           | Diagnostic codes not reported; the nodes are handled the same |
 | `variables`                | None: nothing is replaced      | Values `(=name)` markers are replaced with                    |
 | `linkReferences`           | None                           | Link reference definitions every document shares, by label    |
+| `componentUrlAttributes`   | None                           | More component attributes holding an address, by component    |
 
 `DEFAULT_SYNTAX` is `{ headingAnchor: "cudoc", badge: "cudoc", tableCellList: "cudoc", callout: "cudoc", link: "host", tableCellSpan: "cudoc", tableNote: "host", codeMeta: "cudoc", tabs: "cudoc" }`. `resolveSyntax(syntax?)` returns every mode with defaults filled in. Modes control normalization, not host-parser admission. Ordinary Markdown links remain valid in every mode.
 
@@ -88,6 +89,10 @@ Component attributes are replaced first, so a callout's type, its class and its 
 A `cudoc-embed` or `cudoc-pagebreak` code block is skipped, and so are MDX expressions, imports and exports, whose code the host runs. A marker naming nothing is left as written and reported once per node as `UNDEFINED_VARIABLE`.
 
 `data.cudocWrittenAddress` on a link or image holds the address a markdown-it adapter replaced before the host's link rules read it ([markdown-it hosts](./adapters.md#markdown-it)). A node that has it is reported from that address, and nothing in its `url` or in the `href` or `src` of its `data.hProperties` is replaced again. The property is then removed, so no stored tree holds it.
+
+`componentUrlAttributes` maps a component name, or `*` for every component, to attribute names whose every string value is an address. `href`, `src`, `poster`, `data` and `xlink:href`, which `COMPONENT_URL_ATTRIBUTES` lists, hold one only when the value looks like one. That is a path starting with `./`, `../` or `/`, a relative path with a separator such as `guide/help`, a fragment, a query such as `?tab=2` or a URL with a scheme. A file name with an extension, such as `setup.md`, is an address too, except in `data`, which often holds a dotted name such as `metrics.cpu`.
+
+An embed rebases such an attribute written as a string, and `cudoc check` checks it. `componentUrlAttributes(node, option?)` returns those attributes of an MDX JSX element, and `resolveComponentUrlAttributes(value)` validates the option. It enters the library configuration, so changing it prepares every embed again.
 
 `linkReferences` maps labels to an address or `{ url, title? }`. `resolveLinkReferences(value)` validates it and indexes it by `normalizeLabel(label)`, throwing for:
 
@@ -265,6 +270,7 @@ A consumer that reads stored trees, a search indexer, a dataset generator or a r
 - Callouts, badges, permalinks, page breaks, table notes (`tableNote`), tabs (`tabs` and `tab`), code blocks with a title or lines (`code`), links made from shared references (`reference`) and lowered native tags (`element`) are the `data.cudoc` kinds above.
 - A lowered native tag other than `br`, `a` and `img` is a `strong` (inline) or `blockquote` (block) whose `hName` is the tag and whose `hProperties` are its attributes, marked `kind: "element"`, so read its `hName` before its type. The kinds [presentation](#presentation) adds for the screen (`codeFrame`, `codeTitle`, `tabInput`, `tabLabel`) are never stored, since collection takes them off, in the compiler capture and in the AST export.
 - `private` and `imports` live on the manifest entry, not in the tree.
+- A stored tree holds no `data.cudoc.embedded`. That mark, `{ render: "section" | "table" | "tree" }`, exists only on the nodes at the top of each prepared block and of each block nested in it. It sits beside the node's own `data.cudoc`, whose `kind` is then absent on a node that had none. → [Prepared embeds](./node.md#prepared-embeds)
 
 ## Presentation
 
@@ -275,14 +281,17 @@ type TabElements = {
   tabs: string | { name: string; group?: string }
   tab: string | { name: string; value?: string; label?: string; default?: string }
 }
+type CalloutElement = string | { name: string; type?: string; title?: string }
 type PresentationTarget = {
   host: Host
   format?: "md" | "mdx"
   tabElements?: TabElements | false
+  calloutElement?: CalloutElement | false
 }
 presentDocument(tree: Root, target: PresentationTarget): void
 withoutPresentation<Tree extends Root>(tree: Tree): Tree
 resolveTabElements(value: unknown): TabElements | false | undefined
+resolveCalloutElement(value: unknown): CalloutElement | false | undefined
 ```
 
 Normalization leaves what a document means; `presentDocument` mutates a normalized tree into what `target` draws on screen.
@@ -305,7 +314,13 @@ Otherwise, before each tab it inserts a radio and its label, both marked `presen
 
 `resolveTabElements(value)` validates the option, throwing for anything but `undefined`, `false` or both entries naming a component (`/^[A-Za-z_$][\w$]*(\.[A-Za-z_$][\w$]*)*$/`) with only the props listed above. On the `docs` host a table note not drawn yet is drawn with the profile's own notes: it is marked `presentation: true` and each of its paragraphs takes `hName: "Footnote"`.
 
-`withoutPresentation` mutates and returns the tree with each node marked `presentation: true` taken off. A frame gives way to its code block, a tab's radio and label go altogether, and a group drawn with tab elements gets its group and tab data back. A table note drawn with the host's notes gets its own data back, and every code block gets the meta it was written with back from `data.cudocMeta`.
+A callout not drawn yet is drawn with the site's callout element when there is one: `target.calloutElement`, or `Infobox` on the `docs` host unless that is `false`. Its `hName` becomes the component's name and its `hProperties` become `{ [type]: cudoc.type }`, plus `{ [title]: cudoc.title }` when the callout has a written title. The prop names default to `type` and `title`.
+
+The title paragraph leaves the children, so the component receives the body alone; it is kept with the previous `hName` and `hProperties` in `data.cudocCallout`, and `presentation: true` goes on `data.cudoc`. A callout element is not used on `nextra` with `format: "md"`, for the reason tab elements are not.
+
+`resolveCalloutElement(value)` validates that option the way `resolveTabElements` does: a component name, or `{ name, type?, title? }` whose props are attribute names.
+
+`withoutPresentation` mutates and returns the tree with each node marked `presentation: true` taken off. A frame gives way to its code block, a tab's radio and label go altogether, and a group drawn with tab elements gets its group and tab data back. A callout drawn with a callout element gets its `aside` markup and title paragraph back, a table note drawn with the host's notes its own data, and every code block gets the meta it was written with back from `data.cudocMeta`.
 
 `cudoc-remark`'s prepare plugin presents a page after normalizing it, with the configured host and the file's format. The [compiler capture](./adapters.md#compiler-capture) takes the presentation off before storing, and the remark embed plugin presents spliced content with the target the prepare plugin left on the file, or else the host the library's manifest records. The markdown-it plugin presents the page's tree before composing its HTML, after collection has stored it. `cudoc-export` presents a copy of each document as `html`. A stored library, a dataset and the Word file therefore hold the semantics alone.
 
@@ -341,6 +356,8 @@ type RenderOptions = {
 
 These `components` are **HTML renderer callbacks**, distinct from semantic mappings and from React components. `highlight` returns a complete HTML fragment; an empty string falls back to plain code markup. Its `node` is the `code` node being rendered, so a highlighter can read the lines `data.cudoc.lines` marks. Unsupported MDX/directive/custom nodes throw.
 
+An MDX expression holding JavaScript comments and nothing else renders as nothing, as MDX renders it; `isCommentExpression(node)` from `@cudoment/cudoc/document` tells one apart, and the Word writer drops it too. A line comment ends at any of JavaScript's line terminators, LF, CR, U+2028 and U+2029, so a value on the next line is code.
+
 Module exports are not executed; raw HTML and callback output are passed through without sanitization. Treat this as a renderer for trusted documentation or add a separate sanitization policy in your consumer.
 
 The renderer maps standard mdast and HTML metadata to HAST. For embedded roots it uses `data.cudocEmbedPrefix` to namespace the footnote accessibility label.
@@ -359,9 +376,9 @@ Use `getNodeText` below when block boundaries matter. It also respects normalize
 
 Source: [styles.css](../../packages/cudoc/styles.css), imported as `@cudoment/cudoc/styles.css`. It styles the `cudoc-callout`, `cudoc-callout-warning`, `cudoc-callout-caution`, `cudoc-callout-title`, `cudoc-badge`, `cudoc-page-break`, `cudoc-tree`, `cudoc-tree-leaf`, `cudoc-code`, `cudoc-code-title`, `cudoc-table-note`, `cudoc-tabs`, `cudoc-tab`, `cudoc-tab-input`, `cudoc-tab-label` and `cudoc-tab-default` class names the renderer emits, and nothing else.
 
-[Radio tabs](#presentation) lay their labels in one wrapping row with the tabs below; under `@supports selector(:has(*))` only the tab after a checked radio shows, or the default one while none is checked, and a browser without `:has()` shows every tab. Printing shows every tab under its label.
+[Radio tabs](#presentation) lay their labels in one wrapping row with the tabs below; under `@supports selector(:has(*))` only the tab after a checked radio shows, or the default one while none is checked, and a browser without `:has()` shows every tab. Printing shows every tab under its label. A code block placed directly in a tab keeps within the tab's padding, even on a host that pulls its blocks past the column's edges on a phone, as VitePress does.
 
-A code block's [title frame](#presentation) puts the title on a washed bar joined to the top of the host's own code block, and a table note is set smaller and fainter than the text around it.
+A code block's [title frame](#presentation) puts the title on a washed bar joined to the top of the host's own code block, and a table note is set smaller and fainter than the text around it. The block under a title loses its top and side margins, by a selector that outranks a host's own code block rules such as VitePress's.
 
 A [tree](../embedding.md#draw-a-tree-of-documents) is drawn as an outline: an item with lines below it shows its disclosure triangle where a leaf shows its bullet. Such an item's `details` loses the box a host gives an authored one, Docusaurus's info alert and Nextra's bordered panel among them. It inherits the page's text colour and, inside Docusaurus's alert, its link colour.
 

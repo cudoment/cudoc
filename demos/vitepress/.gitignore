@@ -1,0 +1,8 @@
+node_modules
+docs/.vitepress/cache
+docs/.vitepress/dist
+
+# cudoc: the collected library, and the shared documents ../content/sync.mjs
+# copies in before every build.
+/.cudoc
+/docs/handbook

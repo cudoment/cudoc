@@ -6,7 +6,7 @@
 
 It is a pipeline adapter, not a second implementation of cudoc's rules: shared document semantics live in `@cudoment/cudoc`. It is the markdown-it counterpart of `cudoc-remark`: the VitePress and Eleventy adapters depend on it, so the two hosts share one token conversion, one embed expansion and one collection path.
 
-ESM · Node.js 22+
+ESM, Node.js 22+
 
 ```sh
 npm install @cudoment/cudoc cudoc-markdown-it
@@ -35,7 +35,7 @@ Each of `headingAnchor`, `badge`, `tableCellList`, `tableCellSpan`, `tableNote`,
 
 Tested with markdown-it 14, which VitePress 1 and Eleventy 3 install; markdown-it 15 is not supported yet. → [Supported versions](https://github.com/cudoment/cudoc/tree/main/docs/README.md#supported-versions)
 
-- [VitePress guide](https://github.com/cudoment/cudoc/tree/main/docs/vitepress.md) · [Eleventy guide](https://github.com/cudoment/cudoc/tree/main/docs/eleventy.md)
+- [VitePress guide](https://github.com/cudoment/cudoc/tree/main/docs/vitepress.md) | [Eleventy guide](https://github.com/cudoment/cudoc/tree/main/docs/eleventy.md)
 - [Markdown syntax](https://github.com/cudoment/cudoc/tree/main/docs/syntax.md)
 - [Embedding](https://github.com/cudoment/cudoc/tree/main/docs/embedding.md)
 - [Standalone HTML alongside a host](https://github.com/cudoment/cudoc/tree/main/docs/export.md#export-alongside-an-existing-site)

@@ -1,6 +1,6 @@
 # 참조 검사
 
-[English](./check.md) | **한국어** · [전체 가이드](./README.ko.md)
+[English](./check.md) | **한국어** | [전체 가이드](./README.ko.md)
 
 `cudoc check`는 해석되지 않는 참조(링크, 앵커, 이미지, 임베드)와 쓴 그대로 그려지지 않는 표를 한 번에 모두 보고합니다.
 
@@ -10,7 +10,7 @@
 cudoc check --config cudoc.config.mjs
 ```
 
-빌드와 같은 코드로 해석하므로, 이 검사가 통과시킨 참조는 빌드도 해석할 수 있는 참조입니다. 다만 Next.js와 Eleventy에서 `.md` 파일로 거는 링크는 예외입니다. 검사는 그 링크를 해당 문서로 받아들이지만, 이 두 호스트는 링크를 쓴 그대로 둡니다([Next.js](./next.ko.md#nextjs에서-알아-둘-점), [Eleventy](./eleventy.ko.md#eleventy에서-알아-둘-점)).
+빌드와 같은 코드로 해석하므로, 이 검사가 통과시킨 참조는 빌드도 해석할 수 있는 참조입니다. 다만 Next.js와 Eleventy에서 `.md` 파일로 거는 링크는 예외입니다. 검사는 그 링크를 해당 문서로 받아들이지만, 이 두 호스트는 링크를 쓴 그대로 둡니다. Next.js는 임베드 플러그인의 `localLinks`를 켜면 링크를 페이지 주소로 바꿉니다([Next.js](./next.ko.md#nextjs에서-알아-둘-점), [Eleventy](./eleventy.ko.md#eleventy에서-알아-둘-점)).
 
 ## 빌드에 넣기
 
@@ -60,12 +60,17 @@ export default {
 | `unreplaceable-embed-section` | 오류   | 다른 블록 안의 절 가운데 원문만 따로 읽으면 그 절이 아닌 절에 `replace` 규칙을 씀                                              |
 | `empty-embed-cell`            | 경고   | 정의한 표 열이 어느 행에서 아무것도 찾지 못함                                                                                  |
 | `imported-embed-component`    | 오류   | 원본 파일이 스스로 import한 컴포넌트를 임베드가 복사함                                                                         |
+| `private-embed-source`        | 경고   | 공개 페이지가 비공개 문서를 복사하거나 표 행으로 가져오거나 트리에 나열함                                                      |
+| `excluded-embed-source`       | 오류   | `embedSources`를 쓸 때, 규칙이 그 페이지에 두지 못하게 한 문서에서 임베드가 내용을 가져옴                                      |
+| `embed-crosses-tabs`          | 오류   | `embedTabs: "single"`일 때, 복사 하나가 탭 묶음이나 여러 탭의 제목을 담음                                                      |
+| `duplicate-embed-section`     | 경고   | 한 페이지에 같은 절이 두 번 있음. 페이지 자체의 절과 복사본, 또는 두 복사본                                                    |
+| `disallowed-embed-component`  | 오류   | `embedComponents`를 쓸 때, 목록에 없는 컴포넌트를 복사가 담음                                                                  |
 | `unstable-anchor-link`        | 경고   | 문서 순서에 따라 움직이는 자동 생성 앵커를 링크가 가리킴                                                                       |
 | `unportable-embed-component`  | 경고   | HTML 내보내기가 렌더링할 수 없는 컴포넌트를 임베드가 복사함                                                                    |
 | `unmatched-tree-order`        | 경고   | 트리의 `order`가 첫 층의 어느 줄도 가리키지 않음                                                                               |
 | `table-column-count`          | 오류   | 표의 행이 구분 행보다 셀이 많거나 적음. 머리 행이 다르면 아예 표가 되지 않음                                                   |
 | `table-unclosed-code`         | 오류   | 표 셀의 코드 스팬이 닫히지 않음. 대개 그 안의 `\|`가 셀을 나눈 경우                                                            |
-| `path-case-mismatch`          | 오류   | 링크나 이미지가 문서·파일을 다른 대소문자로 가리켜 대소문자를 무시하는 디스크에서만 찾아짐                                     |
+| `path-case-mismatch`          | 오류   | 링크나 이미지가 문서나 파일을 다른 대소문자로 가리켜 대소문자를 무시하는 디스크에서만 찾아짐                                   |
 | `missing-translation`         | 경고   | `translations`를 쓸 때, 다른 언어로 된 대응 문서가 없음                                                                        |
 | `translation-anchor-mismatch` | 경고   | `translations`를 쓸 때, 번역 문서에 있는 명시 앵커가 이 문서에 없음                                                            |
 | `translation-visibility`      | 경고   | `translations`를 쓸 때, 공개 문서의 번역 문서가 비공개임                                                                       |
@@ -74,7 +79,7 @@ export default {
 | `empty-alt`                   | 경고   | `requireAlt`를 쓸 때, 이미지에 대체 텍스트가 없음                                                                              |
 | `unused-asset`                | 경고   | `unusedAssets`를 쓸 때, 어느 문서도 링크하거나 보여 주지 않는 파일                                                             |
 | `undefined-variable`          | 오류   | `variables`를 쓸 때, `(=이름)` 표지가 수집에 정의된 어떤 변수도 가리키지 않아 쓴 그대로 보임                                   |
-| `undefined-link-reference`    | 경고   | `linkReferences`를 쓸 때, 전체·축약 참조가 아무도 정의하지 않은 레이블을 가리켜 글자로 보임                                    |
+| `undefined-link-reference`    | 경고   | `linkReferences`를 쓸 때, 전체 참조나 축약 참조가 아무도 정의하지 않은 레이블을 가리켜 글자로 보임                             |
 | `unmatched-table-note`        | 경고   | 표 주석을 읽을 때, `X*` 같은 셀 표지에 맞는 주석이 표 아래에 없거나, 표지를 쓰는 표 아래에 어느 셀도 가리키지 않는 주석이 있음 |
 
 외부 URL은 범위 밖입니다. `https://example.com`에 도달할 수 있는지 확인하는 것은 실패 양상이 다른 네트워크 작업이고, 별도 도구가 담당할 일입니다.
@@ -82,6 +87,10 @@ export default {
 자기 사이트를 절대 URL로 쓴 링크는 외부 링크가 아닙니다. 사이트의 출처를 `siteOrigins`에 적어 두면 `https://docs.example.com/guide#setup`을 `/guide#setup`으로 보고 문서, 앵커, 파일을 똑같이 검사합니다.
 
 문서 사이트 옆에서 다른 애플리케이션이 담당하는 같은 도메인의 경로(`/sdk/js/start` 같은 경로)는 그 접두어를 `externalPaths`에 적어 두면 범위 밖이 됩니다. 적어 두지 않으면 문서 누락으로 보고하는데, 검사기가 그 페이지의 존재를 달리 알 방법이 없기 때문입니다.
+
+`<Button href="../setup.md">`처럼 문자열로 쓴 컴포넌트의 주소도 링크처럼 검사합니다. `href`, `src`, `poster`, `xlink:href`는 `guide/help`, `setup.md`, `?tab=2`처럼 값이 주소처럼 보일 때만 셉니다. `data`는 경로나 URL일 때만 세므로 `<Chart data="sales" />`와 `<Chart data="metrics.cpu" />`는 그대로 둡니다. [`componentUrlAttributes`](./api-reference/document.ko.md#문서-옵션)가 지정한 속성은 항상 셉니다. 표현식으로 쓴 주소는 읽지 않습니다.
+
+`<Panel id="demo" />`처럼 컴포넌트가 가진 문자열 `id`는 제목의 id처럼 링크가 도착할 수 있는 앵커입니다.
 
 앵커는 제목의 id이거나, `<a id="legacy"></a>`처럼 raw HTML 요소에 쓴 `id`입니다. 호스트가 ASCII가 아닌 조각을 퍼센트 인코딩해서 쓰더라도, 인코딩한 조각과 풀어 쓴 조각은 같은 앵커에 맞습니다.
 
@@ -187,7 +196,7 @@ guide.md
         replacement 1 found no "was reworded away" in what this embed copies from reference, so nothing was changed. The source may have been reworded; literal rules are case-sensitive.
 ```
 
-**선택된 절 어디에서도** 맞지 않은 규칙만 보고합니다. 규칙 목록은 선택된 절 전부에 적용되므로, `depth: 2`로 여러 절을 고른 상태에서 한 절만 겨냥한 규칙은 나머지 절에서 아무것도 찾지 못하는 것이 정상입니다. 규칙은 해석기가 적용하는 방식 그대로, 순서대로 앞 규칙의 결과에 대고 확인합니다. → [찾기·바꾸기](./embedding.ko.md#찾기바꾸기)
+**선택된 절 어디에서도** 맞지 않은 규칙만 보고합니다. 규칙 목록은 선택된 절 전부에 적용되므로, `depth: 2`로 여러 절을 고른 상태에서 한 절만 겨냥한 규칙은 나머지 절에서 아무것도 찾지 못하는 것이 정상입니다. 규칙은 해석기가 적용하는 방식 그대로, 순서대로 앞 규칙의 결과에 대고 확인합니다. `replace`가 복사본 안에 중첩된 임베드를 다시 쓰면, 그 임베드의 규칙은 복사하는 페이지에 보고합니다. → [찾기와 바꾸기](./embedding.ko.md#찾기와-바꾸기)
 
 ## 빈 셀 경고
 
@@ -256,7 +265,7 @@ guide.md
         this embed copies <Chart> out of widget, which imports it in its own file. guide has no such import, so the spliced copy cannot render it. Provide the component through the host's shared components, import it in guide as well, or move it out of the embedded section.
 ```
 
-호스트의 공용 컴포넌트(`mdx-components.tsx`, `MDXProvider`, 테마)로 제공하거나, 임베드하는 문서에서도 import하거나, 임베드되는 절 밖으로 옮깁니다. 임베드하는 문서가 같은 이름을 import하면 보고하지 않습니다.
+호스트의 공용 컴포넌트(`mdx-components.tsx`, `MDXProvider`, 테마)로 제공하거나, 임베드하는 문서에서도 import하거나, 임베드되는 절 밖으로 옮깁니다. 임베드하는 문서가 같은 이름을 import하면 보고하지 않습니다. 복사본 안에 중첩된 임베드가 가져오는 컴포넌트도 원본이나 거쳐 온 문서가 import했으면 포함하며, 오류는 페이지의 펜스 위치에 보고합니다.
 
 ## unportable-component 경고
 
@@ -284,7 +293,9 @@ guide.md
         this embed copies <Chart> out of widget. Neither this host nor standalone HTML export can render them. Keep embedded sections to Markdown, or pass a renderer for each name.
 ```
 
-검사 대상은 소스 문서 전체가 아니라 임베드가 실제로 복사하게 될 범위입니다. `select`나 `includeChildren: false`로 그 컴포넌트가 빠지거나 `replace` 규칙이 그 컴포넌트를 글로 바꾸면 경고도 울리지 않고, `render: { type: table }` 임베드는 제목 글자만 이동하므로 아예 건너뜁니다. 검사기는 다시 쓴 사본을 독립 컴파일러로 컴파일하며, `{#id}` 제목이 있는 Docusaurus MDX처럼 컴파일할 수 없는 사본은 추측하지 않고 검사에서 뺍니다.
+검사 대상은 소스 문서 전체가 아니라 임베드가 실제로 복사하게 될 범위입니다. `select`나 `includeChildren: false`로 그 컴포넌트가 빠지거나 `replace` 규칙이 그 컴포넌트를 글로 바꾸면 경고도 울리지 않고, `render: { type: table }` 임베드는 제목 글자만 이동하므로 아예 건너뜁니다. 검사는 수집이 사이트 자체의 컴파일러로 만든 사본을 읽으므로, `{#id}` 제목이나 HTML 주석이 든 Docusaurus MDX도 사이트가 렌더링하는 대로 판정합니다.
+
+MDX 주석 `{/* … */}`은 컴포넌트가 아니며, 어느 렌더러도 그 자리에 아무것도 그리지 않습니다.
 
 해결 방법은 두 가지입니다. 하나는 임베드하는 절을 Markdown으로만 쓰는 방법이며, 애초에 사실을 재사용할 수 있게 하는 것이 바로 이 방식입니다. 다른 하나는 HTML 내보내기와 컴포넌트가 모두 필요할 때 내보내기에 이름마다 렌더러를 넘기는 방법입니다.
 
@@ -301,23 +312,74 @@ export default {
 }
 ```
 
+## duplicate-section 경고
+
+같은 절을 두 번 담은 페이지는 그 절을 되풀이하는 복사 위치에서 `duplicate-embed-section`을 받습니다. 그 절은 페이지 자체의 절일 수도, 앞선 복사본의 절일 수도, 복사본 안에 중첩된 임베드가 가져온 절일 수도 있습니다. 복사본은 제목 id를 바꾸지만 컴포넌트가 가진 `id`는 바꾸지 않으므로, 페이지에 그 id가 되풀이됩니다. 그 절은 한 번만 임베드하거나 더 좁은 절을 임베드해야 합니다. `replace` 규칙이 사본에서 지운 절은 페이지에 없으므로 세지 않으며, 표 임베드는 절을 복사하지 않습니다.
+
+## 임베드 정책
+
+임베드가 무엇을 가져올 수 있는지 정하는 검사는 네 가지이며, 프로젝트가 필요한 것만 켭니다. 수집이 사이트 자체의 컴파일러로 블록을 만들면서 `embeds.json`에 기록한 내용, 즉 `replace`를 적용해 복사한 절과 복사본 안에 중첩된 임베드가 가져오는 내용을 읽습니다. 그래서 앵커가 있는 출처와 `select`는 실제로 가져오는 제목으로 판정합니다. → [절 고르기](./embedding.ko.md#섹션-안에서-섹션-고르기)
+
+이전 버전의 `embeds.json`이 있으면 다시 수집할 때까지 `cudoc check`가 멈춥니다. 기록이 없는 블록은 판정할 수 없으며, 정책을 정했으면 펜스 위치에 그 정책의 코드로 오류가 됩니다. `checkReferences`가 비동기 컴파일러로 수집한 라이브러리를 준비 결과 없이 받을 때 그렇습니다. 블록이 해석하다 멈췄는데 `missing-embed-source`처럼 그 이유를 밝히는 오류가 오류로 남아 있지 않을 때도 그렇습니다. → [프로그래밍 방식](#프로그래밍-방식)
+
+### 비공개 출처
+
+공개 페이지가 비공개 문서의 절을 복사하거나, 표 행으로 가져오거나, 트리의 `sources`에 쓰면 `private-embed-source`입니다. 복사본 안에 중첩된 임베드가 가져오는 내용도 셉니다. 준비 단계는 그래도 복사합니다. 비공개 문서는 계속 임베드할 수 있고, 허용 여부는 검사에서 프로젝트가 정합니다. 공개 페이지가 이 검사를 통과해야 하는 사이트는 `severity`로 이 코드를 오류로 올립니다.
+
+```js
+export default {
+  sourceRoot: "docs",
+  private: ["internal/**"],
+  check: { severity: { "private-embed-source": "error" } },
+}
+```
+
+### 출처 규칙
+
+`embedSources`는 어떤 문서가 어떤 문서의 내용을 가져올 수 있는지를 `private`와 같은 글롭 문법으로 `drafts/a.md` 같은 각 문서의 라이브러리 경로에 맞춰 정합니다. 규칙의 `sources`에 맞는 문서는 그 규칙의 `from`에 맞는 페이지에만 들어갈 수 있고, `from`이 없거나 비면 어느 페이지에도 들어갈 수 없습니다. 출처 하나에 규칙 여럿이 맞으면 `from`이 없는 규칙이 다른 규칙의 허용과 상관없이 막고, 그런 규칙이 없으면 하나만 허용해도 됩니다.
+
+```js
+check: {
+  embedSources: [
+    { sources: ["drafts/**"], from: ["drafts/**"] },
+    { sources: ["archive/**"] },
+  ],
+}
+```
+
+이 설정에서 초안은 다른 초안에만 임베드할 수 있고, 보관한 페이지는 어디에도 임베드할 수 없습니다. 규칙은 복사, 표 행, 트리 줄에 똑같이 적용됩니다. 내용이 들어가는 모든 페이지에서 판정합니다. 페이지가 임베드한 절이 다시 초안을 임베드하면 그 초안도 그 페이지에 들어가므로 그 페이지 기준으로 판정합니다. 위반마다 출처, 페이지, 규칙을 밝힌 `excluded-embed-source` 오류가 납니다.
+
+### 복사 하나에 탭 하나
+
+`embedTabs: "single"`은 복사 하나가 탭 하나의 내용만 담게 합니다. 복사한 절이 탭 묶음 전체를 담으면 보고하고, 고른 제목들이 서로 다른 탭에 있거나 일부는 탭 안, 일부는 탭 밖에 있어도 보고합니다. 블록 하나의 여러 앵커나 여러 `sources`는 함께 세므로, 그런 복사는 탭마다 임베드 하나로 나눠야 합니다. `replace` 규칙이 만든 탭 묶음과 중첩된 임베드가 가져온 탭 묶음도 셉니다. 기본값 `any`는 아무것도 보고하지 않습니다.
+
+### 허용 컴포넌트
+
+`embedComponents`는 복사한 절이 담을 수 있는 컴포넌트를 `["Infobox", "Chart"]`처럼 이름으로 나열합니다. 이 옵션을 주면 다른 컴포넌트를 담은 복사는 그 이름을 밝힌 `disallowed-embed-component` 오류입니다. 이름은 `unportable-embed-component`가 보고하는 이름이며, 그 경고도 함께 보고됩니다. 복사본 안에 중첩된 임베드가 가져오는 컴포넌트도 셉니다. 표 임베드는 컴포넌트를 복사하지 않으므로 검사하지 않습니다.
+
 ## 옵션
 
 수집 설정 안의 `check`는 다음 옵션을 받습니다.
 
-| 옵션            | 효과                                                                                         |
-| --------------- | -------------------------------------------------------------------------------------------- |
-| `ignore`        | 결과에서 아예 제외할 코드 목록                                                               |
-| `assetDirs`     | 이미지 탐색 경로 추가. 호스트의 `public`이나 `static`에 맞춤                                 |
-| `externalPaths` | 같은 도메인에서 다른 앱이 담당하는 루트 상대 접두어(`/sdk` 등). 그 아래 링크는 검사하지 않음 |
-| `siteOrigins`   | 사이트를 제공하는 출처(`https://docs.example.com` 등). 그 출처의 절대 URL도 검사함           |
-| `translations`  | `{ code, prefix?, suffix? }` 형태의 언어 목록. [위](#번역)처럼 번역 문서를 비교함            |
-| `anchorPattern` | 모든 명시 앵커가 전체로 맞아야 하는 정규식(`[a-z0-9]+(?:-[a-z0-9]+)*` 등)                    |
-| `requireTitle`  | 글자가 있는 `#` 제목도 frontmatter `title`도 없는 문서를 보고함                              |
-| `requireAlt`    | 대체 텍스트가 없는 이미지를 보고함                                                           |
-| `unusedAssets`  | 작업 디렉터리 기준 글롭 패턴(`public/img/**` 등). 아무것도 참조하지 않는 파일을 보고함       |
-| `withoutBase`   | 루트 상대 경로에서 배포 기준 경로를 떼는 함수. 함수이므로 `.mjs` 설정에서만 줄 수 있음       |
-| `sourceRoot`    | 라이브러리 자체의 루트를 덮어씀. 디렉터리가 여럿이면 `roots`가 같은 역할                     |
+| 옵션              | 효과                                                                                                          |
+| ----------------- | ------------------------------------------------------------------------------------------------------------- |
+| `ignore`          | 결과에서 아예 제외할 코드 목록                                                                                |
+| `severity`        | 코드마다 원래 심각도 대신 쓸 심각도(`{ "unmatched-embed-replacement": "error" }` 등). 모르는 코드는 검사 실패 |
+| `embedSources`    | 어떤 문서를 어디에 임베드할 수 있는지 정하는 `{ sources, from? }` 규칙. [위](#출처-규칙) 참고                 |
+| `embedTabs`       | `"single"`이면 복사 하나가 탭 하나의 내용만 담음. [위](#복사-하나에-탭-하나) 참고. 기본값 `"any"`             |
+| `embedComponents` | 복사한 절이 담을 수 있는 컴포넌트. [위](#허용-컴포넌트) 참고                                                  |
+| `assetDirs`       | 이미지 탐색 경로 추가. 호스트의 `public`이나 `static`에 맞춤                                                  |
+| `externalPaths`   | 같은 도메인에서 다른 앱이 담당하는 루트 상대 접두어(`/sdk` 등). 그 아래 링크는 검사하지 않음                  |
+| `siteOrigins`     | 사이트를 제공하는 출처(`https://docs.example.com` 등). 그 출처의 절대 URL도 검사함                            |
+| `translations`    | `{ code, prefix?, suffix? }` 형태의 언어 목록. [위](#번역)처럼 번역 문서를 비교함                             |
+| `anchorPattern`   | 모든 명시 앵커가 전체로 맞아야 하는 정규식(`[a-z0-9]+(?:-[a-z0-9]+)*` 등)                                     |
+| `requireTitle`    | 글자가 있는 `#` 제목도 frontmatter `title`도 없는 문서를 보고함                                               |
+| `requireAlt`      | 대체 텍스트가 없는 이미지를 보고함                                                                            |
+| `unusedAssets`    | 작업 디렉터리 기준 글롭 패턴(`public/img/**` 등). 아무것도 참조하지 않는 파일을 보고함                        |
+| `withoutBase`     | 루트 상대 경로에서 배포 기준 경로를 떼는 함수. 함수이므로 `.mjs` 설정에서만 줄 수 있음                        |
+| `sourceRoot`      | 라이브러리 자체의 루트를 덮어씀. 디렉터리가 여럿이면 `roots`가 같은 역할                                      |
+
+`severity`로 정한 심각도는 명령줄, `--strict`, 언어 서버가 모두 그대로 봅니다.
 
 명령줄에는 플래그 두 개가 더 있습니다.
 
@@ -328,13 +390,19 @@ export default {
 
 ## 프로그래밍 방식
 
-`checkReferences`는 넘겨받은 라이브러리에 같은 검사를 실행하고, `formatCheckResult`는 그 결과를 명령줄이 출력하는 형식 그대로 씁니다.
+`checkReferences`는 넘겨받은 라이브러리에 같은 검사를 실행하고, `formatCheckResult`는 그 결과를 명령줄이 출력하는 형식 그대로 씁니다. 임베드 정책이 호스트 빌드가 끼우는 내용을 읽도록, `collectDocuments`가 돌려주는 라이브러리의 준비 결과도 함께 넘깁니다.
 
 ```js
+import { collectDocuments } from "@cudoment/cudoc/node/watch"
 import { checkReferences } from "@cudoment/cudoc/node/check"
 import { formatCheckResult } from "@cudoment/cudoc/node/report"
 
-const result = checkReferences(library, { ignore: ["unstable-anchor-link"] })
+const { library, prepared } = await collectDocuments(config)
+const result = checkReferences(
+  library,
+  { ignore: ["unstable-anchor-link"] },
+  prepared,
+)
 if (result.issues.length) console.log(formatCheckResult(result))
 ```
 
@@ -350,9 +418,30 @@ cudoc lsp --config cudoc.config.mjs
 
 편집기가 연결될 때와 저장할 때마다 `cudoc collect`가 읽는 설정으로 라이브러리를 `cudoc collect --watch`처럼 증분 수집하고, 설정의 `check` 옵션으로 검사합니다. 각 문제는 해당 파일의 해당 줄에 표시되며, 검사가 제안하는 수정(비슷한 문서 이름, 변수, 대소문자)은 참조 부분만 바꾸는 빠른 수정으로 제공됩니다. `translations`를 설정하면 `cudoc/counterpart` 요청이 문서의 다른 언어 버전을 반환하므로, 번역본을 옆에 여는 명령을 만들 수 있습니다.
 
-설정으로는 사이트가 수집할 때 쓰는 설정을 컴파일러까지 그대로 넘깁니다. Next.js에서는 가이드의 `cudoc.config.mjs`가 그 설정입니다. Docusaurus, Nextra, VitePress, Eleventy 가이드의 `cudoc.config.mjs`는 검사만 설정하므로, 수집 스크립트의 설정 전체를 `compiler`와 `compilerId`까지 포함해 기본 export로 내보내고 그 옆에 `check` 옵션을 둔 `.mjs` 모듈을 `cudoc lsp`에 넘깁니다.
+VS Code처럼 서버 대신 파일을 감시하는 편집기에서는 체크아웃처럼 디스크의 파일이 바뀔 때에도 회차를 실행합니다. 서버가 `outDir`에 직접 쓰는 파일로는 회차를 실행하지 않습니다.
 
-서버는 수집이 늘 그렇듯 `outDir`에 라이브러리를 쓰므로, 사이트 빌드는 편집기가 마지막으로 검사한 라이브러리를 읽습니다. 검사 전용 파일을 넘기면 그 컴파일러가 라이브러리를 수집한 컴파일러와 다르므로, 서버는 사이트가 읽는 라이브러리를 바꾸지 않고 아무것도 수집하지 않은 채 두 컴파일러를 밝힌 오류를 기록합니다. 이 거부는 `outDir`에 그 라이브러리가 있어야 동작합니다. 새로 클론했거나 `.cudoc`을 지운 뒤에는 서버가 받은 파일로 수집하므로, 사이트를 먼저 한 번 빌드합니다.
+설정으로는 사이트가 수집할 때 쓰는 설정을 컴파일러까지 그대로 넘깁니다. 모든 호스트 가이드의 `cudoc.config.mjs`가 그 설정입니다. 기본 export는 `compiler`와 `compilerId`를 포함한 수집기의 설정 전체이며, 그 옆에 `check` 옵션을 둡니다.
+
+서버는 수집이 늘 그렇듯 `outDir`에 라이브러리를 쓰므로, 사이트 빌드는 편집기가 마지막으로 검사한 라이브러리를 읽습니다. 검사만 설정한 파일을 넘기면 그 컴파일러가 라이브러리를 수집한 컴파일러와 다르므로, 서버는 사이트가 읽는 라이브러리를 바꾸지 않고 아무것도 수집하지 않은 채 두 컴파일러를 밝힌 오류를 기록합니다. 이 거부는 `outDir`에 그 라이브러리가 있어야 동작합니다. 새로 클론했거나 `.cudoc`을 지운 뒤에는 서버가 받은 파일로 수집하므로, 사이트를 먼저 한 번 빌드합니다.
+
+### VS Code에서
+
+cudoc 확장 프로그램은 이 서버를 대신 실행하며, Visual Studio Marketplace와 Open VSX에서 이름은 `cudoment.cudoc`입니다. 확장 보기에서 설치하거나 `code --install-extension cudoment.cudoc`로 설치합니다. 확장 프로그램에는 서버가 들어 있지 않습니다.
+
+설정 파일이 있는 작업 영역 폴더마다 서버를 하나씩, 그 파일의 폴더에서 프로젝트가 설치한 `@cudoment/cudoc`로 실행합니다. 이 패키지는 1.2.0 이상이어야 하며, 서버는 Node.js 22 이상으로 실행합니다. 찾을 위치는 두 설정이 정합니다.
+
+| 설정               | 기본값             | 의미                                    |
+| ------------------ | ------------------ | --------------------------------------- |
+| `cudoc.configPath` | `cudoc.config.mjs` | 작업 영역 폴더 기준의 설정 모듈입니다   |
+| `cudoc.nodePath`   | `node`             | 서버를 실행하는 Node.js 실행 파일입니다 |
+
+설정이 사이트의 컴파일러를 가져와 실행하므로, 제한 모드에서는 확장 프로그램이 동작하지 않습니다. 작업 영역을 신뢰해야 시작합니다. 설정의 기본 export에 `compiler`가 없을 때도 시작하지 않습니다. 검사만 설정한 파일이 그런 경우이므로, `cudoc.configPath`가 앞 문단의 모듈을 가리키게 합니다. 설정 파일이 없는 폴더는 그대로 두며, 그 밖의 이유는 **cudoc** 출력 채널에 쓰고 알림으로 한 번 보여 줍니다.
+
+명령 팔레트에는 cudoc 명령이 세 가지 있습니다.
+
+- **cudoc: Restart Language Server**는 설정이나 설치한 패키지가 바뀐 뒤 모든 서버를 다시 시작합니다.
+- **cudoc: Open Translation**은 `cudoc/counterpart`로 현재 문서의 번역본을 옆에 엽니다.
+- **cudoc: Show Output**은 서버의 기록과 서버가 없는 폴더의 이유를 보여 줍니다.
 
 ## 하지 않는 것
 

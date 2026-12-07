@@ -344,7 +344,7 @@ describe("prepareEmbeds with a previous preparation", () => {
     const { docs, outDir } = workspace()
     const library = collect(docs, outDir)
     const first = await prepareEmbeds(library, outDir)
-    expect(first.schemaVersion).toBe(2)
+    expect(first.schemaVersion).toBe(3)
     expect(first.dependencies[keyOf(first, "a")]).toEqual(["b"])
     // c embeds a, whose fence embeds b: both are dependencies.
     expect(first.dependencies[keyOf(first, "c")]).toEqual(["a", "b"])
@@ -414,7 +414,7 @@ describe("prepareEmbeds with a previous preparation", () => {
     expect(read.dependencies[keyOf(first, "a")]).toEqual(["b"])
     fs.writeFileSync(
       path.join(outDir, "embeds.json"),
-      JSON.stringify({ ...other, schemaVersion: 1 }),
+      JSON.stringify({ ...other, schemaVersion: 2 }),
     )
     expect(() => readPreparedEmbeds(outDir, "a", FILES["a.md"]!)).toThrow(
       /stale prepared embeds/,
@@ -452,7 +452,7 @@ describe("collectDocuments and watchDocuments", () => {
     // A new process finds the published files and continues from them.
     const state = previousCollection(outDir)
     expect(state.library?.documents).toHaveLength(5)
-    expect(state.prepared?.schemaVersion).toBe(2)
+    expect(state.prepared?.schemaVersion).toBe(3)
     fs.writeFileSync(path.join(docs, "e.md"), "# E (#e)\n\nedited\n")
     const second = await collectDocuments(config, state)
     expect(second.compiled).toEqual(["e"])

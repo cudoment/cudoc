@@ -20,6 +20,10 @@ examples/*/docs/portable.md
 examples/*/docs/reference.md
 examples/nextra/content/portable.md
 examples/nextra/content/reference.md
+examples/starlight/src/content/docs/portable.md
+examples/starlight/src/content/docs/reference.md
+examples/starlight/.astro/
+examples/starlight/dist/
 examples/export/site/
 # Committed export samples, compared byte for byte by tests/scripts/export-showcase.mjs
 examples/export/showcase-output/
@@ -30,3 +34,47 @@ examples/export/review-samples/report.md
 
 # The stylesheet golden fixture is compared byte for byte.
 packages/cudoc-export/__tests__/__fixtures__/
+
+# The VS Code extension: compiled tests and the downloaded editor
+editors/vscode/out/
+editors/vscode/.vscode-test/
+
+# Host demos: each starter's own files keep the starter's formatting, and the
+# build output and the documents demos/content/sync.mjs copies in are generated.
+demos/*/.cudoc/
+demos/docusaurus/build/
+demos/docusaurus/.docusaurus/
+demos/docusaurus/docs/
+demos/docusaurus/src/
+demos/docusaurus/*.js
+demos/starlight/dist/
+demos/starlight/.astro/
+demos/starlight/.vscode/
+demos/starlight/src/
+demos/starlight/astro.config.mjs
+demos/vitepress/docs/.vitepress/cache/
+demos/vitepress/docs/.vitepress/dist/
+demos/vitepress/docs/handbook/
+demos/vitepress/docs/index.md
+demos/vitepress/docs/markdown-examples.md
+demos/vitepress/docs/.vitepress/config.mjs
+demos/eleventy/_site/
+demos/eleventy/.cache/
+demos/eleventy/_config/
+demos/eleventy/_data/
+demos/eleventy/_includes/
+demos/eleventy/content/
+demos/eleventy/css/
+demos/eleventy/eleventy.config.js
+demos/nextra/.next/
+demos/nextra/out/
+demos/nextra/src/
+demos/nextra/*.js
+demos/nextra/next.config.mjs
+demos/next/.next/
+demos/next/out/
+demos/next/docs/
+demos/next/src/
+demos/next/*.ts
+demos/next/eslint.config.mjs
+demos/next/tsconfig.json

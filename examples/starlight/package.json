@@ -1,0 +1,20 @@
+{
+  "name": "cudoc-example-starlight",
+  "private": true,
+  "type": "module",
+  "description": "Starlight example wiring cudoc through cudoc-starlight.",
+  "scripts": {
+    "sync": "node sync.mjs",
+    "collect": "node collect.mjs",
+    "build": "npm run sync && npm run collect && astro build",
+    "dev": "npm run sync && npm run collect && astro dev"
+  },
+  "dependencies": {
+    "@astrojs/markdown-remark": "7.3.10",
+    "@astrojs/starlight": "0.43.2",
+    "@cudoment/cudoc": "file:../../packages/cudoc",
+    "astro": "7.4.14",
+    "cudoc-starlight": "file:../../packages/cudoc-starlight",
+    "sharp": "0.35.6"
+  }
+}

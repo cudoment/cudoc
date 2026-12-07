@@ -1,0 +1,43 @@
+{
+  "name": "cudoc-demo-next",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "sync": "node ../content/sync.mjs docs",
+    "collect": "cudoc collect --config cudoc.config.mjs",
+    "check": "cudoc check --config cudoc.config.mjs",
+    "dev": "npm run sync && npm run collect && next dev",
+    "dev:webpack": "npm run sync && npm run collect && next dev --webpack",
+    "build": "npm run sync && npm run collect && npm run check && next build",
+    "build:webpack": "npm run sync && npm run collect && npm run check && next build --webpack",
+    "lint": "eslint"
+  },
+  "dependencies": {
+    "@cudoment/cudoc": "file:../../packages/cudoc",
+    "@mdx-js/loader": "^3.1.1",
+    "@mdx-js/react": "^3.1.1",
+    "@next/mdx": "^16.4.6",
+    "cudoc-remark": "file:../../packages/cudoc-remark",
+    "next": "16.4.6",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "rehype-pretty-code": "^0.14.6",
+    "remark-gfm": "^4.0.1",
+    "shiki": "^4.6.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/turbopack": "4.3.3",
+    "@tailwindcss/typography": "^0.5.20",
+    "@tailwindcss/webpack": "^4.3.3",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^9",
+    "eslint-config-next": "16.4.6",
+    "tailwindcss": "4.3.3",
+    "typescript": "^5"
+  },
+  "overrides": {
+    "postcss-selector-parser": "6.1.6"
+  }
+}

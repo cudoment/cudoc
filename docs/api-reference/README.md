@@ -1,6 +1,6 @@
 # API reference
 
-**English** | [한국어](./README.ko.md) · [Usage guides](../README.md)
+**English** | [한국어](./README.ko.md) | [Usage guides](../README.md)
 
 This reference describes the current implementation: public imports, option defaults, data contracts, side effects and internal processing.
 

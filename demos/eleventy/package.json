@@ -1,0 +1,30 @@
+{
+	"name": "cudoc-demo-eleventy",
+	"version": "0.0.0",
+	"private": true,
+	"description": "The cudoc host demo for Eleventy, from the eleventy-base-blog starter.",
+	"type": "module",
+	"scripts": {
+		"sync": "node ../content/sync.mjs content/handbook --limits limits.md",
+		"collect": "node collect.mjs",
+		"check": "cudoc check --config cudoc.config.mjs",
+		"dev": "npm run sync && npm run collect && eleventy --serve",
+		"build": "npm run sync && npm run collect && npm run check && eleventy"
+	},
+	"devDependencies": {
+		"@11ty/eleventy": "3.1.7",
+		"@11ty/eleventy-img": "^7.1.1",
+		"@11ty/eleventy-navigation": "^1.0.5",
+		"@11ty/eleventy-plugin-syntaxhighlight": "^5.0.2",
+		"luxon": "^3.7.2",
+		"prismjs": "^1.30.0",
+		"zod": "^4.6.7"
+	},
+	"dependencies": {
+		"@cudoment/cudoc": "file:../../packages/cudoc",
+		"cudoc-eleventy": "file:../../packages/cudoc-eleventy",
+		"markdown-it-anchor": "9.2.1",
+		"markdown-it-attrs": "4.5.0",
+		"markdown-it-container": "4.0.0"
+	}
+}

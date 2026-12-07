@@ -1,0 +1,1 @@
+The tour and the handbook are `.md` pages, which Nextra highlights but does not give a code block's title or its marked lines. cudoc draws the title, as [Code titles and highlighted lines](#code-titles) shows, and the marked line `{2}` stays unmarked. The [host syntax page](advanced/code-highlighting.mdx), an `.mdx` page, shows both in Nextra's own style.

@@ -2,7 +2,7 @@ name: Pages
 
 # The documentation site: this repository's README and docs/, exported by
 # cudoc-export, with the committed export samples beside the guides that
-# describe them and each host example, built by its own host, under demos/.
+# describe them and each host demo, built by its own host, under demos/.
 # It deploys only when a release is complete, from the publish workflow, or
 # by hand for a version already released. The repository's Pages source has
 # to be set to GitHub Actions once, in its settings, and the github-pages
@@ -87,23 +87,31 @@ jobs:
           fi
       - run: npm ci
       - run: npm run build
-      # The host examples, built again for publication under demos/, each
-      # installed from its own lockfile. Releases before 1.0.0 have none.
+      # The host demos, built for publication under demos/, each installed
+      # from its own lockfile. A release from 1.2.0 on publishes the demos
+      # under demos/, which `demos.mjs --dirs` lists; an earlier one published
+      # its five test examples. Releases before 1.0.0 have none.
       - name: Build the host demos
         run: |
           if [ ! -f docs-site/demos.mjs ]; then
             echo "${{ steps.release.outputs.version }} has no host demos"
             exit 0
           fi
-          for example in next-mdx docusaurus nextra vitepress eleventy; do
-            (cd "examples/$example" && npm ci)
+          if [ -d demos ]; then
+            dirs=$(node docs-site/demos.mjs --dirs)
+          else
+            dirs="examples/next-mdx examples/docusaurus examples/nextra examples/vitepress examples/eleventy"
+          fi
+          for dir in $dirs; do
+            (cd "$dir" && npm ci)
           done
           npm run docs:demos
           echo "CUDOC_SITE_DEMOS=$PWD/.cudoc/docs-demos" >> "$GITHUB_ENV"
       # The site reads the commit it describes from the checkout above.
       - run: npm run docs:site
       # The directory checked here is the one uploaded.
-      - run: node docs-site/verify.mjs .cudoc/docs-site "${{ steps.release.outputs.version }}"
+      # A release from 1.2.0 on also holds version.json to the commit built.
+      - run: node docs-site/verify.mjs .cudoc/docs-site "${{ steps.release.outputs.version }}" "${{ steps.release.outputs.sha }}"
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: .cudoc/docs-site

@@ -36,6 +36,12 @@ import {
   type PresentationTarget,
 } from "@cudoment/cudoc/present"
 import { stripLibraryMarker } from "./loader.js"
+import {
+  addImageImports,
+  libraryRoutes,
+  rewriteLocalLinks,
+  type LocalLinkContext,
+} from "./local-links.js"
 
 export type EmbedPluginOptions = {
   /** The prepared library. Defaults to `.cudoc/documents`. */
@@ -44,6 +50,40 @@ export type EmbedPluginOptions = {
   sourceRoot?: string
   /** The roots collection used, so a file maps to the same id here. */
   roots?: SourceRoot[]
+  /**
+   * Compare the page with its collected snapshot as the file on disk reads,
+   * for a host that hands the compiler the page without its front matter.
+   */
+  sourceFromFile?: boolean
+  /**
+   * Point a relative link to a collected document at its route, and a
+   * relative image at an import the bundler serves, for a host that leaves
+   * both as written. Off by default.
+   */
+  localLinks?: boolean
+}
+
+/** What rewriting a page's local links needs, or nothing when it is off. */
+const localLinkContext = (
+  options: EmbedPluginOptions,
+  filePath: string | undefined,
+): LocalLinkContext | undefined => {
+  if (options.localLinks === undefined || options.localLinks === false)
+    return undefined
+  if (options.localLinks !== true)
+    throw new TypeError("cudoc: localLinks must be a boolean")
+  if (!filePath)
+    throw new Error("cudoc: localLinks needs the path of the page it compiles")
+  return {
+    file: path.resolve(filePath),
+    roots: resolveRoots(
+      options.roots === undefined && options.sourceRoot === undefined
+        ? { sourceRoot: "docs" }
+        : options,
+    ),
+    routes: libraryRoutes(options.outDir ?? ".cudoc/documents"),
+    imports: new Map(),
+  }
 }
 
 const parser = Parser.extend(jsx())
@@ -139,6 +179,10 @@ const embed: Plugin<[EmbedPluginOptions?], Root> =
   (options = {}) =>
   (tree, file) => {
     let spliced = false
+    const links = localLinkContext(options, file.path)
+    // The page's own links first, before any copy is in the tree: a copy's
+    // links are written for this page already.
+    if (links) rewriteLocalLinks(tree as unknown as DocumentNode, links, false)
     expandPreparedEmbeds(
       tree,
       // Resolved only when a fence is met: a file outside every root is fine
@@ -159,14 +203,20 @@ const embed: Plugin<[EmbedPluginOptions?], Root> =
           documentId,
           // The loader may have appended its marker line; the snapshot was
           // taken from the file itself.
-          source: stripLibraryMarker(String(file.value)),
+          source:
+            options.sourceFromFile && file.path
+              ? fs.readFileSync(file.path, "utf8")
+              : stripLibraryMarker(String(file.value)),
         }
       },
       (block, documentId) => {
         spliced = true
         restoreExpressions(block as unknown as DocumentNode, documentId)
+        if (links)
+          rewriteLocalLinks(block as unknown as DocumentNode, links, true)
       },
     )
+    if (links) addImageImports(tree, links)
     if (spliced)
       presentDocument(
         tree,

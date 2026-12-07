@@ -1,10 +1,10 @@
 # Docusaurus
 
-[English](./docusaurus.md) | **한국어** · [전체 가이드](./README.ko.md)
+[English](./docusaurus.md) | **한국어** | [전체 가이드](./README.ko.md)
 
 Docusaurus 사이트에 cudoc을 설정합니다. Markdown 문법 확장을 먼저 켜고, 그다음 문서 임베드를 더하며, 마지막의 HTML 내보내기는 선택 사항입니다.
 
-**먼저 보기:** [Docusaurus 데모](https://cudoment.github.io/cudoc/demos/docusaurus/docs/portable/)는 [실행 가능한 예제](../examples/docusaurus/docusaurus.config.mjs)를 Docusaurus 3.10.2로 빌드한 사이트이며, 빌드에 쓴 Markdown 원문으로 가는 링크가 함께 있습니다. → [호스트별 데모](./README.ko.md#호스트별-데모)
+**먼저 보기:** [Docusaurus 데모](https://cudoment.github.io/cudoc/demos/docusaurus/)는 공식 classic 스타터에 이 가이드의 설정을 더해 Docusaurus 3.10.2로 빌드한 사이트이며, [소스](../demos/docusaurus/docusaurus.config.js)도 함께 볼 수 있습니다. → [호스트별 데모](./README.ko.md#호스트별-데모)
 
 단계는 순서대로 따릅니다. 1–3단계는 Markdown 문법 확장을 켜고, 4–6단계는 한 문서가 다른 문서를 재사용하게 하는 문서 임베드를 더하며, 7단계는 선택 사항입니다.
 
@@ -44,20 +44,33 @@ npm install
 
 Docusaurus 릴리스가 수정판에 직접 의존하게 되면 해당 항목을 지웁니다. 항목이 아직 필요한지는 `npm audit`으로 확인할 수 있습니다.
 
+`npm audit`은 개발 서버가 `sockjs`를 거쳐 쓰는 `websocket-driver`의 권고를 계속 보고하며, 수정판을 받아들이는 `sockjs` 릴리스는 없습니다. 이 코드는 `docusaurus start`만 실행하고, 빌드와 빌드한 사이트는 실행하지 않습니다. → [예제가 남겨 둔 권고](../examples/README.md)
+
 ## 2단계 — remark 플러그인 등록
+
+페이지 내용을 바꾸는 옵션은 `cudoc.config.mjs`에 둡니다. 사이트, 수집기, `cudoc check`, 편집기가 모두 이 파일을 읽습니다.
+
+```js
+// cudoc.config.mjs
+export const documentOptions = { syntax: {} }
+```
 
 `docusaurus.config.mjs`에 아래를 병합하고, 사이트의 다른 설정은 그대로 둡니다.
 
 ```js
 // docusaurus.config.mjs
-import { cudocRemarkPlugins } from "cudoc-docusaurus"
+import { cudocParseFrontMatter, cudocRemarkPlugins } from "cudoc-docusaurus"
+import { documentOptions } from "./cudoc.config.mjs"
 
 export default {
   // Your site's own settings stay as they are.
   title: "My docs",
   url: "https://docs.example.com",
   baseUrl: "/",
-  markdown: { format: "detect" },
+  markdown: {
+    format: "detect",
+    parseFrontMatter: cudocParseFrontMatter(documentOptions),
+  },
   presets: [
     [
       "classic",
@@ -65,7 +78,7 @@ export default {
         docs: {
           path: "docs",
           routeBasePath: "docs",
-          beforeDefaultRemarkPlugins: cudocRemarkPlugins({ syntax: {} }),
+          beforeDefaultRemarkPlugins: cudocRemarkPlugins(documentOptions),
         },
         theme: { customCss: "./src/css/custom.css" },
       },
@@ -76,6 +89,8 @@ export default {
 
 `remarkPlugins`가 아니라 반드시 `beforeDefaultRemarkPlugins`여야 합니다. cudoc이 제목 앵커를 배정하고 나면 Docusaurus가 그 뒤에 자체 제목 id와 목차를 만들므로, cudoc을 나중에 실행하면 둘이 서로 어긋난 채로 남습니다.
 
+`parseFrontMatter`는 cudoc의 제목 표식을 뺀 페이지 글을 Docusaurus에 넘깁니다. Docusaurus는 페이지 제목과 설명을 파일에서 직접 읽으므로, 이 훅이 없으면 `# Features (#features)`의 페이지 제목이 "Features (#features)"가 됩니다. → [Docusaurus와 Nextra](./api-reference/adapters.ko.md#docusaurus와-nextra)
+
 ## 3단계 — 스타일시트 가져오기
 
 스타일시트는 사용자 정의 CSS의 맨 위에서 한 번만 가져옵니다.
@@ -85,7 +100,7 @@ export default {
 @import "@cudoment/cudoc/styles.css";
 ```
 
-콜아웃, 배지, 코드 제목, 탭, 표 주석, 문서 트리에 스타일을 입힙니다. 자체 텍스트 색상을 지정하지 않으므로 사이트의 라이트·다크 테마를 그대로 따릅니다.
+콜아웃, 배지, 코드 제목, 탭, 표 주석, 문서 트리에 스타일을 입힙니다. 자체 텍스트 색상을 지정하지 않으므로 사이트의 라이트/다크 테마를 그대로 따릅니다.
 
 **문법 확장만 필요하면 여기서 멈추어도 됩니다.** 사이트를 실행하면 [Markdown 문법](./syntax.ko.md)의 기능들이 동작합니다. 문서 임베드가 필요하면 계속 진행합니다.
 
@@ -96,16 +111,20 @@ export default {
 ```js
 // docusaurus.config.mjs
 import path from "node:path"
-import { cudocRemarkPlugins } from "cudoc-docusaurus"
+import { cudocParseFrontMatter, cudocRemarkPlugins } from "cudoc-docusaurus"
 import embed from "cudoc-remark/embed"
 import { libraryLoader } from "cudoc-remark/loader"
+import { documentOptions } from "./cudoc.config.mjs"
 
 export default {
   // Your site's own settings stay as they are.
   title: "My docs",
   url: "https://docs.example.com",
   baseUrl: "/",
-  markdown: { format: "detect" },
+  markdown: {
+    format: "detect",
+    parseFrontMatter: cudocParseFrontMatter(documentOptions),
+  },
   presets: [
     [
       "classic",
@@ -113,7 +132,7 @@ export default {
         docs: {
           path: "docs",
           routeBasePath: "docs",
-          beforeDefaultRemarkPlugins: cudocRemarkPlugins({ syntax: {} }),
+          beforeDefaultRemarkPlugins: cudocRemarkPlugins(documentOptions),
           remarkPlugins: [
             [embed, { sourceRoot: "docs", outDir: ".cudoc/documents" }],
           ],
@@ -147,29 +166,26 @@ export default {
 
 ## 5단계 — 수집기 추가
 
-사이트 루트에 `collect.mjs`를 만듭니다. 실제 Docusaurus MDX 프로세서를 실행해서 Docusaurus가 각 문서에 가하는 변환을 그대로 포착하고, 그 결과를 [`collectDocuments`](./api-reference/node.ko.md#감시)에 넘깁니다. `collectDocuments`는 라이브러리와 준비된 임베드를 함께 출력하므로, 실행이 실패하면 이전 두 결과가 그대로 남습니다.
+`cudoc.config.mjs`의 기본 내보내기에 수집기의 설정 전체를 둡니다. 그 컴파일러가 실제 Docusaurus MDX 프로세서를 실행해서 Docusaurus가 각 문서에 가하는 변환을 그대로 포착합니다.
 
 ```js
-// collect.mjs
+// cudoc.config.mjs
 import path from "node:path"
 import { createRequire } from "node:module"
 import { cudocRemarkPlugins } from "cudoc-docusaurus"
 import { createCompilerCapture } from "cudoc-remark"
-import { collectDocuments } from "@cudoment/cudoc/node/watch"
 
-// The options docusaurus.config.mjs passes to cudocRemarkPlugins.
-const documentOptions = { syntax: {} }
+/** The options docusaurus.config.mjs passes to cudocRemarkPlugins. */
+export const documentOptions = { syntax: {} }
 
 // Docusaurus's own MDX processor, the one @docusaurus/core depends on. It
-// is not a public entry point.
-const core = createRequire(import.meta.url).resolve(
-  "@docusaurus/core/package.json",
-)
-const { createProcessorUncached } = createRequire(core)(
-  "@docusaurus/mdx-loader/lib/processor.js",
-)
+// is not a public entry point, and is loaded only when collection runs.
+const processor = () =>
+  createRequire(
+    createRequire(import.meta.url).resolve("@docusaurus/core/package.json"),
+  )("@docusaurus/mdx-loader/lib/processor.js")
 
-await collectDocuments({
+export default {
   sourceRoot: "docs",
   outDir: ".cudoc/documents",
   routeBase: "/docs",
@@ -181,7 +197,7 @@ await collectDocuments({
     // An image named through Docusaurus's `@site` alias is recorded at the
     // address the site serves it from, which the check and the export find.
     const capture = createCompilerCapture({ aliases: { "@site/static/": "/" } })
-    const processor = await createProcessorUncached({
+    const compile = await processor().createProcessorUncached({
       format: options.format,
       options: {
         siteDir: process.cwd(),
@@ -208,7 +224,7 @@ await collectDocuments({
         rehypePlugins: [capture.rehype],
       },
     })
-    await processor.process({
+    await compile.process({
       content: source,
       filePath,
       frontMatter: {},
@@ -216,21 +232,30 @@ await collectDocuments({
     })
     return capture.read()
   },
-})
+  check: { assetDirs: ["static"] },
+}
 ```
 
-`sourceRoot`, `outDir`, `routeBase`는 사이트에 맞게 설정합니다.
+`sourceRoot`, `outDir`, `routeBase`는 사이트에 맞게 설정합니다. 사이트 루트에 `collect.mjs`를 만듭니다. [`collectDocuments`](./api-reference/node.ko.md#감시)는 라이브러리와 준비된 임베드를 함께 출력하므로, 실행이 실패하면 이전 두 결과가 그대로 남습니다.
 
-**수집과 렌더링은 반드시 일치해야 합니다.** 같은 문법 옵션, 같은 네이티브 Markdown 설정을 써야 합니다. 수집기는 문서 옵션을 `documentOptions` 객체 하나에 담아 `collectDocuments` 설정에 펼쳐 넣고, 컴파일러 안의 `cudocRemarkPlugins` 호출에도 넘깁니다. 이 객체에는 사이트 설정이 `cudocRemarkPlugins`에 넘기는 옵션을 그대로 적고, 한쪽을 바꾸면 다른 쪽도 바꿔야 합니다. → [컴파일러 캡처](./api-reference/adapters.ko.md#컴파일러-캡처)
+```js
+// collect.mjs
+import { collectDocuments } from "@cudoment/cudoc/node/watch"
+import config from "./cudoc.config.mjs"
+
+await collectDocuments(config)
+```
+
+**수집과 렌더링은 반드시 일치해야 합니다.** 같은 문법 옵션, 같은 네이티브 Markdown 설정을 써야 합니다. 사이트와 컴파일러가 이 모듈 하나에서 `documentOptions`를 가져오므로 문법 옵션은 구조상 일치합니다. 컴파일러의 `markdownConfig`는 사이트의 `markdown` 설정과 맞춰 둡니다. → [컴파일러 캡처](./api-reference/adapters.ko.md#컴파일러-캡처)
 
 정적 디렉터리는 네 곳에 적으며, 그래야 `@site/static/img/logo.png`로 쓴 이미지를 `/img/logo.png`로 검사하고 내보냅니다.
 
-- 수집기의 `staticDirs`에 정적 디렉터리를 모두 적습니다.
+- 컴파일러의 `staticDirs`에 정적 디렉터리를 모두 적습니다.
 - `aliases`에서 `@site/` 뒤에 각 디렉터리를 붙인 접두어를 Docusaurus가 그 파일을 서비스하는 주소인 `/`로 연결합니다.
-- `cudoc.config.mjs`의 `check.assetDirs`에 각 디렉터리를 적습니다.
+- `check.assetDirs`에 각 디렉터리를 적습니다.
 - 내보내기마다 `--asset-dir`에 각 디렉터리를 적습니다.
 
-> 수집기는 공개 API가 아닌 Docusaurus 내부 프로세서 모듈 `@docusaurus/mdx-loader/lib/processor.js`를 읽습니다. Docusaurus를 올릴 때 다시 확인해야 하며, 검증한 버전은 [지원 버전](./README.ko.md#지원-버전)에 있습니다.
+> 컴파일러는 공개 API가 아닌 Docusaurus 내부 프로세서 모듈 `@docusaurus/mdx-loader/lib/processor.js`를 읽습니다. Docusaurus를 올릴 때 다시 확인해야 하며, 검증한 버전은 [지원 버전](./README.ko.md#지원-버전)에 있습니다.
 
 ## 6단계 — 빌드 전마다 수집 실행
 
@@ -247,16 +272,7 @@ await collectDocuments({
 }
 ```
 
-`cudoc check`는 수집기가 게시한 라이브러리를 읽기만 하고 수집은 하지 않으므로 `collect` 다음에 실행하며, 설정 파일에는 그 라이브러리의 위치와 사이트가 루트 기준 이미지를 제공하는 디렉터리만 적으면 됩니다.
-
-```js
-// cudoc.config.mjs
-export default {
-  sourceRoot: "docs",
-  outDir: ".cudoc/documents",
-  check: { assetDirs: ["static"] },
-}
-```
+`cudoc check`는 수집기가 게시한 라이브러리를 읽기만 하고 수집은 하지 않으므로 `collect` 다음에 같은 설정으로 실행합니다. `cudoc lsp`와 VS Code 확장도 이 설정을 읽고, 저장할 때마다 수집합니다. → [참조 검사](./check.ko.md)
 
 수집은 사이트보다 먼저 돌아야 합니다. 글을 쓰는 동안 다시 수집하려면 `collectDocuments` 대신 `@cudoment/cudoc/node/watch`의 [`watchDocuments`](./api-reference/node.ko.md#감시)에 같은 옵션을 넘깁니다. 준비된 내용은 임베드 플러그인이 알아서 삽입합니다.
 
@@ -294,7 +310,7 @@ Docusaurus 빌드 결과와 수집 데이터는 변경되지 않습니다. → [
 | 한 절 임베드        | `sources: [reference.md#limits]` | [임베드](./embedding.ko.md#섹션-가져오기)       |
 | 제목 요약 표        | `select: { depth: 2 }`           | [임베드](./embedding.ko.md#제목-요약-표-만들기) |
 | 문서 트리           | `render: { type: tree }`         | [임베드](./embedding.ko.md#문서-트리-그리기)    |
-| 사본의 문구 치환    | `replace: [{ find, replace }]`   | [임베드](./embedding.ko.md#찾기바꾸기)          |
+| 사본의 문구 치환    | `replace: [{ find, replace }]`   | [임베드](./embedding.ko.md#찾기와-바꾸기)       |
 
 ## Docusaurus에서 알아 둘 점
 
@@ -310,7 +326,7 @@ cudocRemarkPlugins({ syntax: { headingAnchor: "both", callout: "both" } })
 
 순서가 반대이면 호스트마다 달라집니다. 앞선 제목의 글자가 이미 만든 id를 뒤에서 명시하면(`## Setup` 다음 `## Intro (#setup)`) 여기와 Nextra에서는 명시한 쪽이 `setup-1`이 되지만, VitePress, Eleventy, 독립 내보내기는 명시한 id에 `setup`을 남기고 앞의 제목에 번호를 붙입니다. 명시한 id를 가진 제목을 앞에 쓰거나, 다른 제목에도 id를 직접 지정합니다.
 
-페이지의 `#` 제목은 항상 id를 제목에 둡니다. Docusaurus가 `{#id}`를 떼어 내기 전에 그 글자에서 페이지 제목을 읽기 때문입니다. 그 제목에는 slug 형태의 id를 써야 하며, `(#v1.0)` 같은 id는 거기서 `v10`이 됩니다.
+페이지의 `#` 제목은 항상 id를 제목에 둡니다. Docusaurus가 `{#id}`를 떼어 내기 전에 그 글자에서 페이지 제목을 읽기 때문입니다. 그 제목에는 slug 형태의 id를 써야 하며, `(#v1.0)` 같은 id는 거기서 `v10`이 됩니다. Docusaurus 테마는 `#` 제목을 id 없이 그리므로, 그 id 대신 페이지 자체로 링크해야 합니다.
 
 임베드로 들어온 제목은 페이지의 앵커가 되지만 목차 항목은 되지 않습니다. Docusaurus가 임베드 플러그인이 실행되기 전에 목차를 만들기 때문입니다.
 

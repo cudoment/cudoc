@@ -19,7 +19,12 @@ import {
   VERSION,
 } from "../../docs-site/build.mjs"
 import { verifySite } from "../../docs-site/verify.mjs"
-import { DEMOS, demoMounts } from "../../docs-site/demos.mjs"
+import {
+  DEMOS,
+  demoMounts,
+  isHostDemo,
+  movedPage,
+} from "../../docs-site/demos.mjs"
 
 let temporary: string
 let outDir: string
@@ -169,15 +174,27 @@ describe("the documentation site", () => {
 
 /**
  * The host demos the site publishes under demos/ when the deploy has built
- * them. Building them takes every example's own build, which CI runs after
- * the examples; what is checked here is how the site receives them and that
- * every address the guides give for one names a page the build writes.
+ * them. Building them takes every demo's own build, which the CI demos job
+ * runs; what is checked here is how the site receives them, how the deploy
+ * check reads their links, and that every address the guides give for one
+ * names a page the build writes.
  */
 describe("the host demos", () => {
   const write = (dir: string, file: string, html: string) => {
     fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true })
     fs.writeFileSync(path.join(dir, file), html)
   }
+  /** One host demo and one demo still published as its example. */
+  const demos = [
+    {
+      name: "host",
+      dir: "demos/host",
+      page: "index.html",
+      tour: "docs/tour/",
+      moved: ["portable/index.html"],
+    },
+    { name: "next", dir: "demos/next", page: "portable/index.html" },
+  ]
 
   it("follows a demo's links from the path the site is served under", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cudoc-demo-links-"))
@@ -187,32 +204,112 @@ describe("the host demos", () => {
         "demos/next/portable/index.html",
         [
           '<a href="/cudoc/demos/next/reference/#limits">Limits</a>',
+          '<a href="/cudoc/demos/next/reference/#v-(%40v1)">as written</a>',
           '<a href="/cudoc/demos/next/guide">Guide</a>',
-          '<a href="reference.md#limits">kept</a>',
+          '<a href="reference.md#limits">relative</a>',
           '<a href="/reference/">outside the site</a>',
           '<a href="/cudoc/demos/next/gone/">missing</a>',
         ].join(""),
       )
-      write(dir, "demos/next/reference/index.html", '<h2 id="limits">L</h2>')
+      write(
+        dir,
+        "demos/next/reference/index.html",
+        '<h2 id="limits">L</h2><h2 id="v-(%40v1)">V</h2>',
+      )
       write(dir, "demos/next/guide.html", "<p>guide</p>")
       // A page cudoc-export wrote spells nothing from the root, the site's
       // own path included.
       write(dir, "index.html", '<a href="/cudoc/demos/next/guide">demo</a>')
-      const { problems, kept } = verifySite(dir) as {
+      const { problems } = verifySite(dir, { demos }) as {
         problems: string[]
-        kept: string[]
       }
       expect([...problems].sort()).toEqual([
         "demos/next/portable/index.html: /cudoc/demos/next/gone/ names a missing file",
         "demos/next/portable/index.html: /reference/ is spelled from the domain root",
+        "demos/next/portable/index.html: reference.md#limits links a Markdown file",
         "index.html: /cudoc/demos/next/guide is spelled from the domain root",
-      ])
-      expect(kept).toEqual([
-        "demos/next/portable/index.html: reference.md#limits",
       ])
     } finally {
       fs.rmSync(dir, { recursive: true, force: true })
     }
+  })
+
+  it("fails a host demo's Markdown links, broken images, links into the site and old addresses", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cudoc-demo-host-"))
+    try {
+      write(dir, "docs/guide.html", '<h2 id="step">Step</h2>')
+      write(
+        dir,
+        "demos/host/index.html",
+        [
+          '<a href="reference.md#limits">relative</a>',
+          '<a href="/cudoc/demos/host/docs/reference.md">from the path</a>',
+          '<img src="/cudoc/demos/host/img/missing.png" alt="">',
+          '<a href="https://cudoment.github.io/cudoc/docs/guide.html#step">guide</a>',
+          '<a href="https://cudoment.github.io/cudoc/docs/gone.html">gone</a>',
+          '<a href="https://cudoment.github.io/cudoc/docs/guide.html#none">no id</a>',
+        ].join(""),
+      )
+      write(
+        dir,
+        "demos/host/portable/index.html",
+        '<meta http-equiv="refresh" content="0; url=/cudoc/demos/host/docs/">',
+      )
+      write(dir, "version.json", '{"version":"1.2.0","commit":"abc"}')
+      const { problems } = verifySite(dir, {
+        demos,
+        version: "1.2.0",
+        commit: "def",
+      }) as { problems: string[] }
+      expect([...problems].sort()).toEqual([
+        "demos/host/index.html: /cudoc/demos/host/docs/reference.md links a Markdown file",
+        "demos/host/index.html: /cudoc/demos/host/img/missing.png names a missing file",
+        "demos/host/index.html: https://cudoment.github.io/cudoc/docs/gone.html names a missing file",
+        "demos/host/index.html: https://cudoment.github.io/cudoc/docs/guide.html#none names a missing id",
+        "demos/host/index.html: reference.md#limits links a Markdown file",
+        "demos/host/portable/index.html has no plain link to /cudoc/demos/host/docs/tour/",
+        "demos/host/portable/index.html refreshes to /cudoc/demos/host/docs/, not /cudoc/demos/host/docs/tour/",
+        "version.json states commit abc, not def",
+      ])
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it("moves a reader from an old address to the tour, and the check agrees", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cudoc-demo-moved-"))
+    try {
+      write(dir, "demos/host/index.html", "<p>home</p>")
+      write(dir, "demos/host/docs/tour/index.html", "<h1>Tour</h1>")
+      write(
+        dir,
+        "demos/host/portable/index.html",
+        movedPage("/cudoc/demos/host/docs/tour/"),
+      )
+      expect(verifySite(dir, { demos }).problems).toEqual([])
+      fs.rmSync(path.join(dir, "demos/host/portable"), { recursive: true })
+      expect(verifySite(dir, { demos }).problems).toEqual([
+        "demos/host/portable/index.html is missing, so its old address is a 404",
+      ])
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it("lists the directories each demo installs from", () => {
+    expect(
+      execFileSync("node", ["docs-site/demos.mjs", "--dirs"], {
+        cwd: ROOT,
+        encoding: "utf8",
+      })
+        .trim()
+        .split("\n"),
+    ).toEqual(DEMOS.map((demo) => demo.dir))
+    for (const demo of DEMOS)
+      expect(
+        fs.existsSync(path.join(ROOT, demo.dir, "package-lock.json")),
+        demo.dir,
+      ).toBe(true)
   })
 
   it("mounts every demo under demos/, and refuses a directory missing one", () => {
@@ -262,11 +359,12 @@ describe("the host demos", () => {
       expect(demo, `${url} in ${from.join(", ")}`).toBeDefined()
       // As GitHub Pages serves it: a folder's index.html, or page.html.
       const requested = rest.join("/")
-      const served = requested.endsWith("/")
-        ? `${requested}index.html`
-        : requested.endsWith(".html")
-          ? requested
-          : `${requested}.html`
+      const served =
+        requested === "" || requested.endsWith("/")
+          ? `${requested}index.html`
+          : requested.endsWith(".html")
+            ? requested
+            : `${requested}.html`
       expect(served, `${url} in ${from.join(", ")}`).toBe(demo!.page)
       expect(from.length, url).toBeGreaterThanOrEqual(5)
     }
@@ -274,6 +372,7 @@ describe("the host demos", () => {
 
   it("links each demo's navigation to a guide and a section the site has", async () => {
     const { demo } = await import("../../examples/fixtures/demo.mjs")
+    const { about } = await import("../../demos/content/site.mjs")
     const SITE = "https://cudoment.github.io/cudoc/"
     // The guide each example names, read from its configuration.
     const configs = [
@@ -296,15 +395,61 @@ describe("the host demos", () => {
       "vitepress",
       "eleventy",
     ])
-    for (const guide of guides) {
-      const links = demo({
-        host: "Host",
-        version: "1.0.0",
-        example: "example",
-        guide: guide!,
-      }).links.filter((link: { url: string }) => link.url.startsWith(SITE))
-      expect(links.length).toBeGreaterThan(1)
-      for (const { url } of links) {
+    // And the guide each host demo names in its notice, in whichever of
+    // the starter's files calls `about()`.
+    const SKIP =
+      /^(?:node_modules|build|dist|_site|out|cache|\.cudoc|\.docusaurus|\.next|\.astro)$/
+    const sources = (dir: string): string[] =>
+      fs
+        .readdirSync(dir, { withFileTypes: true })
+        .flatMap((entry) =>
+          SKIP.test(entry.name)
+            ? []
+            : entry.isDirectory()
+              ? sources(path.join(dir, entry.name))
+              : /\.(?:js|mjs|ts)$/.test(entry.name)
+                ? [path.join(dir, entry.name)]
+                : [],
+        )
+    const demoGuides = DEMOS.filter(isHostDemo).map((entry) => {
+      const named = sources(path.join(ROOT, entry.dir))
+        .map((file) => fs.readFileSync(file, "utf8"))
+        .filter((text) => /\babout\(\{/.test(text))
+        .map((text) => text.match(/\bguide: ['"]([^'"]+)['"]/)?.[1])
+      expect(named, entry.dir).toHaveLength(1)
+      return named[0]
+    })
+    expect(demoGuides).toEqual(
+      DEMOS.filter(isHostDemo).map((entry) => entry.name),
+    )
+    const links = [
+      ...guides.map(
+        (guide) =>
+          demo({
+            host: "Host",
+            version: "1.0.0",
+            example: "example",
+            guide: guide!,
+          }).links,
+      ),
+      ...demoGuides.map(
+        (guide) =>
+          about({
+            host: "Host",
+            version: "1.0.0",
+            starter: "starter",
+            name: guide!,
+            guide: guide!,
+            tour: "docs/tour",
+          }).links,
+      ),
+    ]
+    for (const list of links) {
+      const site = list.filter((link: { url: string }) =>
+        link.url.startsWith(SITE),
+      )
+      expect(site.length).toBeGreaterThan(1)
+      for (const { url } of site) {
         const [file, id] = url.slice(SITE.length).split("#")
         expect(fs.existsSync(path.join(outDir, file!)), url).toBe(true)
         if (id)

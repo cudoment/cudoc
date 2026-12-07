@@ -89,6 +89,9 @@ const docxLink =
   (url: string): ResolvedDocxLink => {
     const target = context.linkTarget(url, doc)
     switch (target.kind) {
+      // The text stays, as it does on the site.
+      case "missing":
+        return null
       case "external":
         return { href: target.url }
       // A heading is bookmarked under its id as written, so the anchor is

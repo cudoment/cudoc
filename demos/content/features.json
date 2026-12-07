@@ -1,0 +1,17 @@
+[
+  {
+    "title": "One section, every page",
+    "description": "Embed a section, a summary table or a tree of other documents. The copy is made at build time, so a correction in the source reaches every page that shows it.",
+    "tour": "embed-section"
+  },
+  {
+    "title": "Tables that say more",
+    "description": "Lists inside cells, merged cells, table notes and long lists split into columns, written in plain Markdown tables.",
+    "tour": "merged-cells"
+  },
+  {
+    "title": "Checked, then exported",
+    "description": "cudoc check stops the build on a broken link, anchor, image or embed, and the same Markdown becomes a bound PDF and a Word file.",
+    "url": "https://cudoment.github.io/cudoc/showcase/northlight-handbook.pdf"
+  }
+]

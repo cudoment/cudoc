@@ -21,7 +21,11 @@ import {
   type Library,
 } from "./library.js"
 import { collectLibrary, collectLibraryAsync } from "./collect.js"
-import { prepareEmbeds, type PreparedEmbeds } from "./prepare-embeds.js"
+import {
+  PREPARED_EMBEDS_SCHEMA_VERSION,
+  prepareEmbeds,
+  type PreparedEmbeds,
+} from "./prepare-embeds.js"
 import { publishDirectory } from "./storage.js"
 
 /**
@@ -75,7 +79,8 @@ export function previousCollection(
     const file = path.join(outDir, "embeds.json")
     if (state.library && fs.existsSync(file)) {
       const prepared = JSON.parse(fs.readFileSync(file, "utf8"))
-      if (prepared?.schemaVersion === 2) state.prepared = prepared
+      if (prepared?.schemaVersion === PREPARED_EMBEDS_SCHEMA_VERSION)
+        state.prepared = prepared
     }
   } catch {
     delete state.prepared

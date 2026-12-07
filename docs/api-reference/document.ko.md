@@ -35,19 +35,20 @@ type Host =
   | "docs"
 ```
 
-| `DocumentOptions` 속성 | 기본값               | 계약                                              |
-| ---------------------- | -------------------- | ------------------------------------------------- |
-| `syntax`               | `DEFAULT_SYNTAX`     | 기능별 정규화; 알 수 없는 키, 모드는 오류         |
-| `host`                 | `markdown`           | 고유 문법 프로필; 호스트 컴파일러를 설치하지 않음 |
-| `format`               | 독립 컴파일에서 `md` | `md` 또는 `mdx`; 수집은 파일 확장자로 결정        |
-| `headingIds`           | `host`가 아니면 생성 | `host`는 자동 ID 생성을 위임; 명시적 ID는 적용    |
-| `calloutTypes`         | `[]`                 | note/tip/important/warning/caution에 추가할 타입  |
-| `components`           | 호스트 매핑만 적용   | 정적 컴포넌트 이름과 의미 종류의 매핑             |
-| `tableColumnLayout`    | `[]`                 | 순서대로 적용할 열 배치 규칙                      |
-| `tableColumnWidths`    | `[]`                 | 헤더 글자별 최소 열 폭; 배치 규칙보다 먼저 적용   |
-| `ignoreDiagnostics`    | `[]`                 | 보고하지 않을 진단 코드; 노드 처리는 같음         |
-| `variables`            | 없음: 치환하지 않음  | `(=이름)` 표지를 바꿀 값                          |
-| `linkReferences`       | 없음                 | 모든 문서가 공유하는 레이블별 링크 참조 정의      |
+| `DocumentOptions` 속성   | 기본값               | 계약                                              |
+| ------------------------ | -------------------- | ------------------------------------------------- |
+| `syntax`                 | `DEFAULT_SYNTAX`     | 기능별 정규화; 알 수 없는 키, 모드는 오류         |
+| `host`                   | `markdown`           | 고유 문법 프로필; 호스트 컴파일러를 설치하지 않음 |
+| `format`                 | 독립 컴파일에서 `md` | `md` 또는 `mdx`; 수집은 파일 확장자로 결정        |
+| `headingIds`             | `host`가 아니면 생성 | `host`는 자동 ID 생성을 위임; 명시적 ID는 적용    |
+| `calloutTypes`           | `[]`                 | note/tip/important/warning/caution에 추가할 타입  |
+| `components`             | 호스트 매핑만 적용   | 정적 컴포넌트 이름과 의미 종류의 매핑             |
+| `tableColumnLayout`      | `[]`                 | 순서대로 적용할 열 배치 규칙                      |
+| `tableColumnWidths`      | `[]`                 | 헤더 글자별 최소 열 폭; 배치 규칙보다 먼저 적용   |
+| `ignoreDiagnostics`      | `[]`                 | 보고하지 않을 진단 코드; 노드 처리는 같음         |
+| `variables`              | 없음: 치환하지 않음  | `(=이름)` 표지를 바꿀 값                          |
+| `linkReferences`         | 없음                 | 모든 문서가 공유하는 레이블별 링크 참조 정의      |
+| `componentUrlAttributes` | 없음                 | 주소를 담는 컴포넌트 속성을 컴포넌트별로 더함     |
 
 `DEFAULT_SYNTAX`는 `{ headingAnchor: "cudoc", badge: "cudoc", tableCellList: "cudoc", callout: "cudoc", link: "host", tableCellSpan: "cudoc", tableNote: "host", codeMeta: "cudoc", tabs: "cudoc" }`입니다. `resolveSyntax(syntax?)`는 기본값을 채운 모든 모드를 반환합니다. 모드는 호스트 파서의 허용 여부가 아닌 정규화를 제어합니다. 일반 Markdown 링크는 모든 모드에서 유효합니다.
 
@@ -88,6 +89,10 @@ type Host =
 `cudoc-embed`와 `cudoc-pagebreak` 코드 블록은 건너뛰며, 호스트가 실행하는 코드인 MDX 표현식, `import`, `export`도 건너뜁니다. 아무것도 가리키지 않는 표지는 쓴 그대로 두고 노드마다 한 번 `UNDEFINED_VARIABLE`로 보고합니다.
 
 markdown-it 어댑터가 호스트의 링크 규칙보다 먼저 주소를 치환한 링크나 이미지에는 작성자가 쓴 주소가 `data.cudocWrittenAddress`에 들어 있습니다([markdown-it 호스트](./adapters.ko.md#markdown-it)). 이런 노드는 그 주소에서 표지를 보고하고, `url`과 `data.hProperties`의 `href`, `src`는 다시 치환하지 않습니다. 그다음 이 속성을 지우므로 저장 트리에는 남지 않습니다.
+
+`componentUrlAttributes`는 컴포넌트 이름, 또는 모든 컴포넌트를 뜻하는 `*`를 문자열 값이 모두 주소인 속성 이름에 대응시킵니다. `COMPONENT_URL_ATTRIBUTES`가 나열하는 `href`, `src`, `poster`, `data`, `xlink:href`는 값이 주소처럼 보일 때만 주소입니다. `./`, `../`, `/`로 시작하는 경로, `guide/help`처럼 구분자가 있는 상대 경로, 조각, `?tab=2` 같은 쿼리, 스킴이 있는 URL이 그렇습니다. `setup.md`처럼 확장자가 있는 파일 이름도 주소이지만, `metrics.cpu` 같은 점이 든 이름을 자주 담는 `data`에서는 주소가 아닙니다.
+
+임베드는 문자열로 쓴 이런 속성을 다시 계산하고, `cudoc check`는 검사합니다. `componentUrlAttributes(node, option?)`는 MDX JSX 요소의 그런 속성을 돌려주고, `resolveComponentUrlAttributes(value)`는 옵션을 검증합니다. 이 옵션은 라이브러리 설정에 들어가므로, 바꾸면 모든 임베드를 다시 준비합니다.
 
 `linkReferences`는 레이블을 주소나 `{ url, title? }`에 대응시킵니다. `resolveLinkReferences(value)`가 이를 검증하고 `normalizeLabel(label)`로 색인하며, 다음에는 예외를 던집니다.
 
@@ -265,6 +270,7 @@ Docusaurus가 `src`를 `require()` 호출로 적어 만드는 `img` JSX 요소�
 - 콜아웃, 배지, permalink, 쪽 나누기, 표 주석(`tableNote`), 탭(`tabs`와 `tab`), 제목이나 강조 줄이 있는 코드 블록(`code`), 공유 참조로 만든 링크(`reference`), 변환한 HTML 태그(`element`)는 위의 `data.cudoc` 종류입니다. [표현](#표현) 단계가 화면용으로 더하는 종류(`codeFrame`, `codeTitle`, `tabInput`, `tabLabel`)는 수집 과정, 즉 컴파일러 캡처와 AST 내보내기에서 지우므로 저장되지 않습니다.
 - `br`, `a`, `img`가 아닌 변환한 HTML 태그는 인라인이면 `strong`, 블록이면 `blockquote`이고, `hName`이 태그, `hProperties`가 그 속성이며 `kind: "element"`로 표시합니다. 따라서 그 노드는 타입보다 `hName`을 먼저 읽어야 합니다.
 - `private`와 `imports`는 트리가 아닌 manifest 항목에 있습니다.
+- 저장된 트리에는 `data.cudoc.embedded`가 없습니다. 이 표시 `{ render: "section" | "table" | "tree" }`는 준비된 블록과 그 안에 중첩된 블록의 최상위 노드에만 있습니다. 표시는 노드 자체의 `data.cudoc` 옆에 붙고, 원래 `data.cudoc`이 없던 노드에서는 `kind`가 없습니다. → [준비된 임베드](./node.ko.md#준비된-임베드)
 
 ## 표현
 
@@ -275,14 +281,17 @@ type TabElements = {
   tabs: string | { name: string; group?: string }
   tab: string | { name: string; value?: string; label?: string; default?: string }
 }
+type CalloutElement = string | { name: string; type?: string; title?: string }
 type PresentationTarget = {
   host: Host
   format?: "md" | "mdx"
   tabElements?: TabElements | false
+  calloutElement?: CalloutElement | false
 }
 presentDocument(tree: Root, target: PresentationTarget): void
 withoutPresentation<Tree extends Root>(tree: Tree): Tree
 resolveTabElements(value: unknown): TabElements | false | undefined
+resolveCalloutElement(value: unknown): CalloutElement | false | undefined
 ```
 
 정규화는 문서가 뜻하는 내용만 남기고, `presentDocument`는 정규화된 트리를 `target`이 화면에 그리는 형태로 직접 변경합니다.
@@ -305,7 +314,13 @@ resolveTabElements(value: unknown): TabElements | false | undefined
 
 `resolveTabElements(value)`는 이 옵션을 검증하며, `undefined`, `false`, 또는 두 항목이 모두 컴포넌트 이름(`/^[A-Za-z_$][\w$]*(\.[A-Za-z_$][\w$]*)*$/`)과 위에 나열한 prop만 가리키는 경우가 아니면 오류를 발생시킵니다. `docs` 호스트에서는 아직 그리지 않은 표 주석을 이 프로필의 주석 컴포넌트로 그립니다. 주석에 `presentation: true`를 표시하고, 각 문단에 `hName: "Footnote"`를 줍니다.
 
-`withoutPresentation`은 `presentation: true`로 표시된 노드를 걷어 낸 트리를 직접 변경해 반환합니다. 프레임은 감싸고 있던 코드 블록으로 돌아가고, 탭의 라디오와 레이블은 통째로 사라지며, 탭 요소로 그린 그룹은 그룹과 탭의 데이터를 되찾습니다. 호스트의 주석 컴포넌트로 그린 표 주석은 자기 데이터를 되찾고, 모든 코드 블록은 `data.cudocMeta`에서 작성 그대로의 메타를 되찾습니다.
+아직 그리지 않은 콜아웃은 사이트의 콜아웃 요소가 있으면 그 요소로 그립니다. 요소는 `target.calloutElement`이고, `false`가 아니면 `docs` 호스트에서는 `Infobox`입니다. `hName`은 컴포넌트 이름이 되고, `hProperties`는 `{ [type]: cudoc.type }`이 되며 작성한 제목이 있으면 `{ [title]: cudoc.title }`도 더합니다. prop 이름의 기본값은 `type`과 `title`입니다.
+
+제목 문단은 자식에서 빠지므로 컴포넌트는 본문만 받습니다. 빠진 문단은 이전 `hName`, `hProperties`와 함께 `data.cudocCallout`에 보관하고, `data.cudoc`에 `presentation: true`를 표시합니다. 탭 요소와 같은 이유로 `format: "md"`의 `nextra`에서는 콜아웃 요소를 쓰지 않습니다.
+
+`resolveCalloutElement(value)`는 `resolveTabElements`와 같은 방식으로 이 옵션을 검증합니다. 컴포넌트 이름 하나, 또는 prop이 속성 이름인 `{ name, type?, title? }`만 받습니다.
+
+`withoutPresentation`은 `presentation: true`로 표시된 노드를 걷어 낸 트리를 직접 변경해 반환합니다. 프레임은 감싸고 있던 코드 블록으로 돌아가고, 탭의 라디오와 레이블은 통째로 사라지며, 탭 요소로 그린 그룹은 그룹과 탭의 데이터를 되찾습니다. 콜아웃 요소로 그린 콜아웃은 `aside` 마크업과 제목 문단을, 호스트의 주석 컴포넌트로 그린 표 주석은 자기 데이터를 되찾고, 모든 코드 블록은 `data.cudocMeta`에서 작성 그대로의 메타를 되찾습니다.
 
 `cudoc-remark`의 prepare 플러그인은 정규화한 뒤 설정한 호스트와 파일 형식으로 페이지를 표현합니다. [컴파일러 캡처](./adapters.ko.md#컴파일러-캡처)는 저장하기 전에 표현을 걷어 내고, remark 임베드 플러그인은 prepare 플러그인이 파일에 남긴 대상, 없으면 라이브러리 매니페스트에 기록된 호스트로 끼워 넣은 내용을 표현합니다. markdown-it 플러그인은 수집이 트리를 저장한 뒤, HTML을 조립하기 전에 페이지 트리를 표현합니다. `cudoc-export`는 각 문서의 사본을 `html`로 표현합니다. 따라서 저장된 라이브러리, 데이터셋, Word 파일에는 의미만 남습니다.
 
@@ -341,6 +356,8 @@ type RenderOptions = {
 
 여기서 `components`는 **HTML 렌더러 콜백**이며 의미 매핑이나 React 컴포넌트와 다릅니다. `highlight`는 완성된 HTML 조각을 반환하고 빈 문자열이면 일반 코드 마크업으로 처리합니다. `node`는 렌더링하는 `code` 노드이므로, 구문 강조기가 `data.cudoc.lines`에 표시된 줄을 읽을 수 있습니다. 지원하지 않는 MDX, directive, 사용자 노드는 오류를 발생시킵니다.
 
+JavaScript 주석만 담은 MDX 표현식은 MDX처럼 아무것도 그리지 않습니다. `@cudoment/cudoc/document`의 `isCommentExpression(node)`가 이를 가려내며, Word 작성기도 이 표현식을 버립니다. 줄 주석은 JavaScript의 줄 종결 문자 LF, CR, U+2028, U+2029 가운데 어느 것에서든 끝나므로, 다음 줄의 값은 코드입니다.
+
 모듈 export는 실행하지 않으며 raw HTML과 콜백 결과는 정화 없이 전달합니다. 신뢰하는 문서에 사용하거나 소비자가 별도 정화 정책을 적용해야 합니다.
 
 렌더러는 표준 mdast와 HTML 메타데이터를 HAST로 변환합니다. 임베드 루트에서는 `data.cudocEmbedPrefix`로 각주의 접근성 레이블을 구분합니다.
@@ -359,9 +376,9 @@ type RenderOptions = {
 
 소스: [styles.css](../../packages/cudoc/styles.css). `@cudoment/cudoc/styles.css`로 import합니다. 렌더러가 생성하는 `cudoc-callout`, `cudoc-callout-warning`, `cudoc-callout-caution`, `cudoc-callout-title`, `cudoc-badge`, `cudoc-page-break`, `cudoc-tree`, `cudoc-tree-leaf`, `cudoc-code`, `cudoc-code-title`, `cudoc-table-note`, `cudoc-tabs`, `cudoc-tab`, `cudoc-tab-input`, `cudoc-tab-label`, `cudoc-tab-default` 클래스만 처리하며 그 밖의 요소에는 관여하지 않습니다.
 
-[라디오 탭](#표현)은 레이블을 줄바꿈되는 한 줄에 두고 탭을 그 아래에 둡니다. `@supports selector(:has(*))` 아래에서는 선택된 라디오 뒤의 탭만 보이고, 선택된 라디오가 없으면 기본 탭이 보이며, `:has()`를 지원하지 않는 브라우저는 모든 탭을 보여 줍니다. 인쇄할 때는 모든 탭을 레이블과 함께 보여 줍니다.
+[라디오 탭](#표현)은 레이블을 줄바꿈되는 한 줄에 두고 탭을 그 아래에 둡니다. `@supports selector(:has(*))` 아래에서는 선택된 라디오 뒤의 탭만 보이고, 선택된 라디오가 없으면 기본 탭이 보이며, `:has()`를 지원하지 않는 브라우저는 모든 탭을 보여 줍니다. 인쇄할 때는 모든 탭을 레이블과 함께 보여 줍니다. 탭 바로 안의 코드 블록은 VitePress처럼 휴대폰 폭에서 코드 블록을 본문 열 밖으로 넓히는 호스트에서도 탭의 안쪽 여백 안에 머뭅니다.
 
-코드 블록의 [제목 프레임](#표현)은 옅은 바탕의 막대에 제목을 넣어 호스트 코드 블록의 위쪽에 붙이고, 표 주석은 주변 글보다 작고 흐리게 표시합니다.
+코드 블록의 [제목 프레임](#표현)은 옅은 바탕의 막대에 제목을 넣어 호스트 코드 블록의 위쪽에 붙이고, 표 주석은 주변 글보다 작고 흐리게 표시합니다. 제목 아래 블록의 위쪽과 좌우 여백은 VitePress처럼 호스트가 코드 블록에 거는 규칙보다 우선하는 선택자로 없앱니다.
 
 [트리](../embedding.ko.md#문서-트리-그리기)는 개요 모양으로 그립니다. 아래에 다른 줄이 있는 항목은 잎 항목의 글머리표 자리에 펼침 삼각형을 보입니다. 이 항목의 `details`는 Docusaurus의 정보 알림이나 Nextra의 테두리 상자처럼 호스트가 직접 쓴 details에 입히는 상자 모양을 벗습니다. 이 `details`는 페이지의 글자 색과, Docusaurus 알림 안에서는 그 링크 색을 따릅니다.
 

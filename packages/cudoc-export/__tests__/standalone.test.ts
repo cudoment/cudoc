@@ -357,7 +357,7 @@ describe("links to files outside the output", () => {
           ...extra,
         }),
     }
-    expect(() => q.build(options)).toThrow(
+    expect(() => q.build({ ...options, missingTargets: "error" })).toThrow(
       /missing local target \.\.\/src\/none\.ts/,
     )
     fs.writeFileSync(p.at("src/none.ts"), "")

@@ -30,6 +30,14 @@ export type TabElements = {
     string | { name: string; value?: string; label?: string; default?: string }
 }
 
+/**
+ * A site's own component for a callout, by name or by name and the props it
+ * takes the callout's type and title as. The defaults are `type` and
+ * `title`.
+ */
+export type CalloutElement =
+  string | { name: string; type?: string; title?: string }
+
 export type PresentationTarget = {
   /** The host the page is drawn by, which decides what it draws itself. */
   host: Host
@@ -40,11 +48,22 @@ export type PresentationTarget = {
    * cudoc's own tabs. The `docs` host defaults to `Tabs` and `TabsContent`.
    */
   tabElements?: TabElements | false
+  /**
+   * Draw callouts with the site's component, on an MDX host: its type and
+   * title as props and the body as children. `false` draws cudoc's own
+   * `aside`. The `docs` host defaults to `Infobox`.
+   */
+  calloutElement?: CalloutElement | false
 }
 
 /** The tab components a host draws with unless told otherwise. */
 const HOST_TAB_ELEMENTS: Partial<Record<Host, TabElements>> = {
   docs: { tabs: "Tabs", tab: "TabsContent" },
+}
+
+/** The callout component a host draws with unless told otherwise. */
+const HOST_CALLOUT_ELEMENTS: Partial<Record<Host, CalloutElement>> = {
+  docs: "Infobox",
 }
 
 /**
@@ -90,9 +109,35 @@ export function resolveTabElements(
   return value as TabElements
 }
 
+/** Validates `calloutElement`, throwing for anything a page could not name. */
+export function resolveCalloutElement(
+  value: unknown,
+): CalloutElement | false | undefined {
+  if (value === undefined || value === false) return value
+  if (typeof value === "string" && COMPONENT_NAME.test(value)) return value
+  if (
+    value &&
+    typeof value === "object" &&
+    !Array.isArray(value) &&
+    "name" in value &&
+    Object.entries(value).every(([key, name]) =>
+      key === "name"
+        ? typeof name === "string" && COMPONENT_NAME.test(name)
+        : (key === "type" || key === "title") &&
+          typeof name === "string" &&
+          /^[A-Za-z_][\w-]*$/.test(name),
+    )
+  )
+    return value as CalloutElement
+  throw new TypeError(
+    "cudoc: calloutElement must name a component, as a name or { name, type?, title? }",
+  )
+}
+
 /** The meta key a host reads a code block's title from, where it has one. */
 const NATIVE_TITLE: Partial<Record<Host, string>> = {
   docusaurus: "title",
+  starlight: "title",
   nextra: "filename",
   docs: "filename",
 }
@@ -166,6 +211,33 @@ const tabsAsElements = (group: DocumentNode, elements: TabElements) => {
       },
     }
   }
+}
+
+/**
+ * A callout drawn by the site's own component: its type and written title
+ * as props, its body as children. The title line cudoc draws goes, and is
+ * kept with the `aside` markup for `withoutPresentation`.
+ */
+const calloutAsElement = (callout: DocumentNode, element: CalloutElement) => {
+  const own = typeof element === "string" ? { name: element } : element
+  const cudoc = callout.data!.cudoc!
+  const children = callout.children ?? []
+  const titled = children[0]?.data?.cudoc?.kind === "calloutTitle"
+  callout.data = {
+    ...callout.data,
+    cudocCallout: {
+      hName: callout.data!.hName,
+      hProperties: callout.data!.hProperties,
+      title: titled ? children[0] : undefined,
+    },
+    hName: own.name,
+    hProperties: {
+      [own.type ?? "type"]: cudoc.type,
+      ...(cudoc.title ? { [own.title ?? "title"]: cudoc.title } : {}),
+    },
+    cudoc: { ...cudoc, presentation: true },
+  }
+  if (titled) callout.children = children.slice(1)
 }
 
 /**
@@ -270,9 +342,21 @@ export function presentDocument(tree: Root, target: PresentationTarget): void {
     target.host === "nextra" && target.format === "md"
       ? undefined
       : HOST_NOTE_ELEMENTS[target.host]
+  const calloutElement =
+    target.calloutElement === false ||
+    (target.host === "nextra" && target.format === "md")
+      ? undefined
+      : (resolveCalloutElement(target.calloutElement) ??
+        HOST_CALLOUT_ELEMENTS[target.host])
   let names = usedTabNames(tree as unknown as DocumentNode)
   const visit = (node: DocumentNode) => {
     if (!node.children) return
+    if (
+      calloutElement &&
+      node.data?.cudoc?.kind === "callout" &&
+      !isPresentation(node)
+    )
+      calloutAsElement(node, calloutElement)
     if (node.data?.cudoc?.kind === "tabs" && !presentedTabs(node)) {
       if (elements) tabsAsElements(node, elements)
       else tabsAsRadios(node, `cudoc-tabs-${++names}`)
@@ -329,9 +413,9 @@ export function presentDocument(tree: Root, target: PresentationTarget): void {
 
 /**
  * The tree with everything `presentDocument` added taken off again: a frame
- * gives way to the block it holds, a tab's radio and label go, and tabs and
- * a table note drawn by a site's components are a group of tabs and a note
- * again. Collection stores what
+ * gives way to the block it holds, a tab's radio and label go, and tabs, a
+ * callout and a table note drawn by a site's components are a group of
+ * tabs, a callout and a note again. Collection stores what
  * this leaves.
  */
 export function withoutPresentation<Tree extends Root>(tree: Tree): Tree {
@@ -351,6 +435,33 @@ export function withoutPresentation<Tree extends Root>(tree: Tree): Tree {
               ...tabData(own.title ?? "", own.value ?? "", own.default),
             }
         }
+        visit(child)
+        return [child]
+      }
+      // A callout drawn by the site's component is cudoc's `aside` again,
+      // its title line back in front.
+      if (cudoc?.kind === "callout" && cudoc.presentation) {
+        const { presentation: _drawn, ...semantic } = cudoc
+        const {
+          cudocCallout,
+          hName: _name,
+          hProperties: _props,
+          ...data
+        } = child.data!
+        const kept = cudocCallout as {
+          hName?: string
+          hProperties?: Record<string, unknown>
+          title?: DocumentNode
+        }
+        child.data = {
+          ...(kept.hName === undefined ? {} : { hName: kept.hName }),
+          ...(kept.hProperties === undefined
+            ? {}
+            : { hProperties: kept.hProperties }),
+          ...data,
+          cudoc: semantic,
+        }
+        if (kept.title) child.children = [kept.title, ...(child.children ?? [])]
         visit(child)
         return [child]
       }

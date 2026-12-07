@@ -350,3 +350,37 @@ export function transformedSection(
     replacedSectionSource(document, anchor, rules, includeChildren),
   )
 }
+
+/**
+ * Whether a rule finds anything, asked the way the resolver asks it.
+ *
+ * Rules run in order and each sees the previous one's output, so a later rule
+ * can legitimately depend on an earlier substitution. Testing them against the
+ * untouched slice would report those as unmatched.
+ */
+export const matchedRules = (
+  slice: string,
+  rules: Replacement[],
+): boolean[] => {
+  const matched: boolean[] = []
+  let value = slice
+  rules.forEach((rule, index) => {
+    try {
+      if (rule.regex) {
+        const pattern = new RegExp(rule.find, rule.flags ?? "g")
+        matched[index] = pattern.test(value)
+        value = value.replace(
+          new RegExp(rule.find, rule.flags ?? "g"),
+          rule.replace,
+        )
+      } else {
+        matched[index] = value.includes(rule.find)
+        value = value.split(rule.find).join(rule.replace)
+      }
+    } catch {
+      // An unusable pattern is the resolver's error to raise, not a miss.
+      matched[index] = true
+    }
+  })
+  return matched
+}

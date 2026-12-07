@@ -1,0 +1,17 @@
+---
+layout: layouts/base.njk
+---
+<!-- The cudoc introduction, in the starter's message box -->
+<style>{% include "css/message-box.css" %}</style>
+<div class="message-box">
+	<p>One Markdown handbook, with sections reused across pages, richer tables and checked links, built by Eleventy. <a href="/handbook/tour/">Take the feature tour</a>.</p>
+	<ul>
+		{%- for feature in demo.features %}
+		<li><strong>{{ feature.title }}.</strong> {{ feature.description }}
+			{% if feature.tour %}<a href="/handbook/tour/#{{ feature.tour }}">See it in the tour</a>{% else %}<a href="{{ feature.url }}">Open the handbook as a PDF</a>{% endif %}</li>
+		{%- endfor %}
+	</ul>
+	<p><em>This is an <a href="https://www.11ty.dev/">Eleventy project</a> created from the <a href="https://github.com/11ty/eleventy-base-blog"><code>eleventy-base-blog</code> repo</a>.</em></p>
+</div>
+
+{{ content | safe }}

@@ -1522,7 +1522,48 @@ header > :is(a, span):first-of-type::before {
 결과만 전달하세요.</p>
 </aside>
 <h2 id="request">요청 보내기</h2>
-<p><code>Authorization</code> 헤더에 키를 담고 관측소 코드로 요청합니다.</p>
+<p><code>Authorization</code> 헤더에 키를 담고 관측소 코드로 요청합니다. 같은 요청을
+<code>curl</code>, Node.js, Python 탭으로 보여 주며, 강조한 줄은 오류를 처리하는 부분입니다.</p>
+<div class="cudoc-tabs">
+<input type="radio" name="cudoc-tabs-1" id="cudoc-tabs-1-0" class="cudoc-tab-input cudoc-tab-default">
+<label for="cudoc-tabs-1-0" class="cudoc-tab-label">curl</label>
+<div class="cudoc-tab">
 <pre><code class="hljs language-sh">curl -H <span class="hljs-string">"Authorization: Bearer <span class="hljs-variable">$NORTHLIGHT_KEY</span>"</span> \
   <span class="hljs-string">"https://api.northlight.example/v1/weather/current?station=OSL-01"</span></code></pre>
+</div>
+<input type="radio" name="cudoc-tabs-1" id="cudoc-tabs-1-1" class="cudoc-tab-input">
+<label for="cudoc-tabs-1-1" class="cudoc-tab-label">Node.js</label>
+<div class="cudoc-tab">
+<div class="cudoc-code">
+<div class="cudoc-code-title">current.js</div>
+<pre><code class="hljs language-js"><span class="line"><span class="hljs-keyword">const</span> response = <span class="hljs-keyword">await</span> <span class="hljs-title function_">fetch</span>(</span>
+<span class="line">  <span class="hljs-string">"https://api.northlight.example/v1/weather/current?station=OSL-01"</span>,</span>
+<span class="line">  { <span class="hljs-attr">headers</span>: { <span class="hljs-title class_">Authorization</span>: <span class="hljs-string">`Bearer <span class="hljs-subst">${process.env.NORTHLIGHT_KEY}</span>`</span> } },</span>
+<span class="line">)</span>
+<span class="line"><span class="hljs-keyword">const</span> body = <span class="hljs-keyword">await</span> response.<span class="hljs-title function_">json</span>()</span>
+<span class="line highlighted"><span class="hljs-keyword">if</span> (!response.<span class="hljs-property">ok</span>) <span class="hljs-keyword">throw</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">Error</span>(<span class="hljs-string">`<span class="hljs-subst">${body.error.code}</span>: <span class="hljs-subst">${body.error.message}</span>`</span>)</span>
+<span class="line"><span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(<span class="hljs-string">`<span class="hljs-subst">${body.station}</span>: <span class="hljs-subst">${body.temperature}</span> °<span class="hljs-subst">${body.units.temperature}</span>`</span>)</span></code></pre>
+</div>
+</div>
+<input type="radio" name="cudoc-tabs-1" id="cudoc-tabs-1-2" class="cudoc-tab-input">
+<label for="cudoc-tabs-1-2" class="cudoc-tab-label">Python</label>
+<div class="cudoc-tab">
+<div class="cudoc-code">
+<div class="cudoc-code-title">current.py</div>
+<pre><code class="hljs language-python"><span class="line"><span class="hljs-keyword">import</span> os</span>
+<span class="line"><span class="hljs-keyword">import</span> requests</span>
+<span class="line"></span>
+<span class="line">response = requests.get(</span>
+<span class="line">    <span class="hljs-string">"https://api.northlight.example/v1/weather/current"</span>,</span>
+<span class="line">    params={<span class="hljs-string">"station"</span>: <span class="hljs-string">"OSL-01"</span>},</span>
+<span class="line">    headers={<span class="hljs-string">"Authorization"</span>: <span class="hljs-string">f"Bearer <span class="hljs-subst">{os.environ[<span class="hljs-string">'NORTHLIGHT_KEY'</span>]}</span>"</span>},</span>
+<span class="line">    timeout=<span class="hljs-number">5</span>,</span>
+<span class="line">)</span>
+<span class="line">body = response.json()</span>
+<span class="line highlighted"><span class="hljs-keyword">if</span> <span class="hljs-keyword">not</span> response.ok:</span>
+<span class="line highlighted">    <span class="hljs-keyword">raise</span> RuntimeError(<span class="hljs-string">f"<span class="hljs-subst">{body[<span class="hljs-string">'error'</span>][<span class="hljs-string">'code'</span>]}</span>: <span class="hljs-subst">{body[<span class="hljs-string">'error'</span>][<span class="hljs-string">'message'</span>]}</span>"</span>)</span>
+<span class="line"><span class="hljs-built_in">print</span>(body[<span class="hljs-string">"station"</span>], body[<span class="hljs-string">"temperature"</span>], body[<span class="hljs-string">"units"</span>][<span class="hljs-string">"temperature"</span>])</span></code></pre>
+</div>
+</div>
+</div>
 <p>응답 필드와 오류 코드는 영어 <a href="https://cudoment.github.io/cudoc/showcase/reference/endpoints">레퍼런스</a>에 있습니다.</p><footer>Northlight Weather API</footer></main><nav class="toc" aria-label="이 페이지 목차"><p class="nav-title">이 페이지 목차</p><ul><li data-depth="2"><a href="#key">키 발급</a></li><li data-depth="2"><a href="#request">요청 보내기</a></li></ul></nav></div></body></html>

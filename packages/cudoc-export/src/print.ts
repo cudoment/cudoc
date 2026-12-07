@@ -486,7 +486,7 @@ export type PrintOutputOptions = {
     url: string,
     doc: StoredDocument,
     bound: boolean,
-  ) => RewrittenLink
+  ) => RewrittenLink | null
 }
 
 /**

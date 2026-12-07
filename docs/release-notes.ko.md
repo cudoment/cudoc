@@ -2,7 +2,50 @@
 
 [English](./release-notes.md) | **한국어** | [전체 가이드](./README.ko.md)
 
-이 페이지는 버전마다 바뀐 내용을 최신 버전부터 정리합니다. 여덟 패키지는 모두 같은 버전 번호를 공유하며, 수 버전, 부 버전, 주 버전이 각각 무엇을 바꿀 수 있는지는 [지원 버전](./README.ko.md#지원-버전)에 있습니다.
+이 페이지는 버전마다 바뀐 내용을 최신 버전부터 정리합니다. 아홉 패키지는 모두 같은 버전 번호를 공유하며, 수 버전, 부 버전, 주 버전이 각각 무엇을 바꿀 수 있는지는 [지원 버전](./README.ko.md#지원-버전)에 있습니다.
+
+## 1.2.0
+
+Starlight가 호스트에 더해지고, 내보내기는 기존 Markdown 폴더를 그대로 받습니다. 대상이 없는 링크나 그림이 더는 빌드를 멈추지 않습니다.
+
+- 새 패키지 `cudoc-starlight`는 Astro의 `unified()` 처리기로 Astro 7 위의 Starlight 사이트에 cudoc을 설정합니다. 문법 확장, 임베딩, 참조 검사, 내보내기를 제공하고 Starlight의 asides와 코드 틀은 그대로 둡니다. 다시 수집하면 모든 페이지를 다시 렌더링하고 개발 서버가 다시 시작됩니다. → [Starlight](./starlight.ko.md)
+- `createStarlightCompiler`는 사이트가 `unified()`에 준 `remarkPlugins`, `gfm`, `smartypants`를 받으므로, 수집은 사이트와 같은 방식으로 페이지를 읽습니다. 통합은 Astro를 어디에서 실행하든 Astro의 루트를 기준으로 경로를 읽습니다. → [Starlight 어댑터](./api-reference/adapters.ko.md#starlight)
+- 호스트 `starlight`는 호스트 문법에서 Starlight의 asides, 코드 제목, 탭을 cudoc의 것으로 읽습니다. → [Starlight 어댑터](./api-reference/adapters.ko.md#starlight)
+- Starlight에서 수집한 `.md`나 `.mdx` 파일을 가리키는 상대 링크가 그 페이지를 엽니다. `12:00:30`의 `:30`처럼 처리한 플러그인이 없는 텍스트 디렉티브는 사이트에서처럼 수집한 트리에서도 글자로 남습니다. → [Starlight](./starlight.ko.md#starlight에서-알아-둘-점)
+- Starlight 데모는 공식 Starlight 스타터에 가이드대로 cudoc을 설정한 사이트이며, 핸드북과 기능 둘러보기를 담습니다. 옛 주소는 둘러보기로 이어집니다. → [호스트별 데모](./README.ko.md#호스트별-데모)
+
+- VS Code용 cudoc 확장 프로그램 `cudoment.cudoc`은 프로젝트가 설치한 `@cudoment/cudoc`의 `cudoc lsp`를 `cudoc.config.mjs`(`cudoc.configPath`)가 있는 작업 영역 폴더마다 실행합니다. 신뢰한 작업 영역에서 설정이 `compiler`를 지정할 때만 시작하며, 검사 진단과 빠른 수정을 보여 주고 문서의 번역본을 옆에 엽니다. → [VS Code에서](./check.ko.md#vs-code에서)
+- `cudoc lsp`는 파일 감시를 지원하는 편집기에서, 체크아웃처럼 디스크의 파일이 바뀔 때에도 다시 검사합니다.
+- 모든 호스트 가이드는 컴파일러를 포함한 수집기의 설정 전체를 `cudoc.config.mjs`에 두고, `collect.mjs`, `cudoc check`, `cudoc lsp`, 확장 프로그램이 이 파일을 읽습니다. 이전 가이드로 만든 사이트는 수집기 설정을 컴파일러와 함께 이 파일의 기본 내보내기로 옮기고, `collect.mjs`가 그 설정을 `collectDocuments`에 넘기게 합니다. Docusaurus와 Nextra 사이트는 `documentOptions`도 이 파일에서 가져옵니다. → [Docusaurus](./docusaurus.ko.md#5단계--수집기-추가), [Nextra](./nextra.ko.md#5단계--수집기-추가), [VitePress](./vitepress.ko.md#4단계--수집기-추가), [Eleventy](./eleventy.ko.md#5단계--수집기-추가)
+- `@cudoment/cudoc/styles.css`가 VitePress에서도 코드 제목을 코드 블록에 붙여 그립니다. 전에는 테마의 여백 때문에 블록이 제목보다 16px 아래에 놓였고, 휴대폰 폭에서는 제목보다 넓었습니다. 휴대폰 폭에서 탭 안의 코드 블록이 탭 테두리를 넘지 않습니다.
+- VitePress에서 제목만 한 줄에 쓴 콜아웃의 제목 뒤에 빈 문단이 생기지 않습니다. 페이지와 수집한 트리 모두 같습니다.
+- VitePress와 Eleventy에서 `callout: "cudoc"`, `"off"`는 `:::` 컨테이너를 호스트에 맡깁니다. 제목 없는 `::: info`는 VitePress의 INFO 제목을, `::: danger`는 DANGER를 유지하고, `::: details`는 상자를 유지하며 `host`, `both`에서도 상자를 유지합니다. VitePress 가이드는 이제 `callout: "cudoc"`을 권합니다. → [VitePress](./vitepress.ko.md#2단계--markdown-옵션을-공용-모듈에-두기)
+- 수집한 라이브러리를 감시하는 개발 서버가 재수집을 알아챕니다. 게시할 때 디렉터리를 바꾼 뒤 라이브러리 파일의 시각을 갱신하므로, Docusaurus, Nextra, Starlight가 1초 안에 반영합니다.
+- Docusaurus에서 cudoc이 `remark-directive`를 한 번 더 등록하지 않으므로, `16:9[link](…)` 같은 글이 Docusaurus만 쓸 때처럼 글로 남습니다.
+- `cudoc-docusaurus`가 `cudocParseFrontMatter`를 내보냅니다. Docusaurus가 파일에서 읽는 페이지 제목과 설명에서 cudoc의 제목 표식을 빼는 `markdown.parseFrontMatter` 훅이며, 제목 속 링크와 인라인 코드는 쓴 그대로 둡니다. 예전 가이드로 만든 사이트는 `docusaurus.config.mjs`에 이 훅을 더합니다. → [Docusaurus](./docusaurus.ko.md#2단계--remark-플러그인-등록)
+- 임베드 플러그인의 `localLinks` 옵션은 `@next/mdx`에서 상대 `.md` 링크를 수집한 경로로, 상대 경로 그림을 번들러가 제공하는 import로 바꿉니다. 라이브러리 로더가 `pages.json`도 감시하므로 경로가 바뀌면 캐시된 페이지에도 반영됩니다. → [Next.js](./next.ko.md#7단계--md-링크와-그림을-사이트가-제공하는-주소로-바꾸기-선택)
+- 내보내기 시작 가이드는 빈 디렉터리나 MkDocs, Hugo 같은 도구의 Markdown 폴더에서 시작해 HTML, PDF, Word로 끝납니다. 가이드의 명령은 PDF와 Word까지 새 프로젝트에서 검사합니다. → [내보내기 시작하기](./export-quickstart.ko.md)
+- 로컬 대상을 찾지 못한 링크나 그림(Word의 raw HTML `<img>` 포함)은 빌드를 멈추는 대신 모든 형식에서 글자나 대체 텍스트를 남기고 `missing-target`으로 보고합니다. 이전 동작은 `missingTargets: "error"`(CLI `--missing-targets error`)로 유지합니다. → [내보내기 링크와 자산](./api-reference/adapters.ko.md#내보내기-링크와-자산)
+- Docusaurus 데모는 이제 공식 classic 스타터에 가이드대로 cudoc을 설정한 사이트입니다. Northlight 핸드북과 기능마다 Markdown 원문 아래에 결과를 보여 주는 기능 둘러보기를 담고, 옛 주소는 둘러보기로 이어집니다. → [호스트별 데모](./README.ko.md#호스트별-데모)
+- Nextra 데모도 공식 docs 스타터에 같은 방식으로 cudoc을 설정했으며, 스타터의 Pagefind 검색을 그대로 둡니다. Nextra 가이드는 이 스타터로 만든 사이트가 바꿀 점을 안내합니다. → [Nextra](./nextra.ko.md#nextra에서-알아-둘-점)
+- Next.js 데모는 `create-next-app` 스타터에 같은 방식으로 cudoc을 설정했습니다. Markdown은 `@tailwindcss/typography`로, 코드는 `rehype-pretty-code`로 꾸미며, 이 강조기가 펜스의 `{…}`가 지정한 줄을 표시합니다. Next.js 가이드는 이 스타터로 만든 사이트가 바꿀 점과 강조기를 더하는 방법을 안내합니다. → [Next.js](./next.ko.md#nextjs에서-알아-둘-점)
+- 내보내기 쇼케이스의 Northlight 핸드북이 탭, 강조 줄이 있는 코드 제목, 변수, 셀 병합, 표 각주, 공유 링크 참조를 씁니다. 핸드북의 HTML, PDF, Word 예시도 다시 만들었습니다. → [내보내기](./export.ko.md#완성-예시)
+- Next.js 예제와 검증한 버전을 Next.js 16.4.6으로, Nextra는 Next.js 15.5.29로 올립니다. 두 버전은 `npm audit`가 16.4.2와 15.5.28에 보고하는 권고를 고치며, 자체 호스팅 앱의 응답 주입([GHSA-pc58-hwjq-p385](https://github.com/advisories/GHSA-pc58-hwjq-p385))도 그 가운데 하나입니다. → [지원 버전](./README.ko.md#지원-버전)
+- 앵커가 있는 임베드 원본은 `select`의 범위를 좁히므로, `reference.md#limits`와 `depth: 5`는 실패하는 대신 제한 아래의 `#####` 섹션을 복사합니다. `anchors`, `titles`, `depth`가 없는 선택과 앵커 제목을 가리키는 선택은 전과 같은 내용을 복사하고, 앵커가 있는 원본 옆의 `select.anchors`는 무시되지 않고 그 범위 안에서 고르며, 범위 밖 항목은 실패합니다. → [섹션 안에서 섹션 고르기](./embedding.ko.md#섹션-안에서-섹션-고르기)
+- `readExpandedDocument(outDir, id)`는 준비된 임베드를 끼우고 수집한 원문으로 확인한 저장 문서를 비공개 문서까지 반환하며, `generateDataset`도 `embeds: "expand"`로 같은 일을 합니다. 끼운 최상위 노드마다 블록의 `render`를 담은 `data.cudoc.embedded`가 붙습니다. → [준비된 임베드](./api-reference/node.ko.md#준비된-임베드)
+- 검사는 `severity`로 코드의 심각도를 올리거나 내리며, CLI, `--strict`, 언어 서버가 그 값을 봅니다. 새로 생긴 임베드 정책 네 가지는 `private-embed-source`, `embedSources` 규칙(`excluded-embed-source`), `embedTabs: "single"`(`embed-crosses-tabs`), `embedComponents`(`disallowed-embed-component`)입니다. 정책은 `replace`와 중첩된 임베드까지 반영한 빌드 결과 페이지로 판정하고, `from`이 없는 규칙은 다른 규칙의 허용과 상관없이 출처를 막습니다. → [임베드 정책](./check.ko.md#임베드-정책)
+- `embeds.json`은 스키마 3으로 바뀌어 사이트 자체의 컴파일러로 블록마다 가져온 내용을 기록하고, 임베드 정책이 이 기록을 읽으므로 이전 버전이 준비한 라이브러리는 다시 수집해야 합니다. `checkReferences`는 준비 결과를 세 번째 인수로 받고, 기록이 없는 블록은 정한 정책마다 오류가 됩니다. → [참조 검사](./api-reference/node.ko.md#참조-검사)
+- `replace` 규칙이 복사한 내용 속의 중첩 임베드를 깨뜨린 블록은 정책을 정했든 안 했든 그 펜스 위치에 실패 원인에 맞는 코드(예: `missing-embed-source`)로 보고합니다. → [참조 검사](./api-reference/node.ko.md#참조-검사)
+- `imported-embed-component`는 복사본 안에 중첩된 임베드가 가져오는 컴포넌트도 보고합니다. 원본이나 거쳐 온 문서가 import하고 페이지는 import하지 않을 때이며, 페이지의 펜스 위치에 보고합니다. → [imported-component 오류](./check.ko.md#imported-component-오류)
+- `docs` 호스트는 cudoc의 `aside` 대신 사이트의 `Infobox`로 모든 콜아웃을 그리며, 유형, 작성한 제목, 본문을 prop과 자식으로 넘기므로, 사이트가 `Infobox`를 MDX 컴포넌트로 제공해야 합니다. 복사한 콜아웃도 같은 컴포넌트를 받습니다. `calloutElement`는 다른 컴포넌트를 지정하고, `false`는 `aside`를 유지합니다. → [콜아웃](./syntax.ko.md#콜아웃)
+- 다른 디렉터리로 들어가는 복사본은 `<Button href="../setup.md">`처럼 컴포넌트가 문자열로 가진 주소를 쓴 그대로 두지 않고 Markdown 링크처럼 옮깁니다. 기본으로 값이 주소처럼 보이는 `href`, `src`, `poster`, `xlink:href`와 경로나 URL인 `data`를 옮기고, `componentUrlAttributes`로 더 지정하며, `cudoc check`가 모두 검사합니다. → [문서 옵션](./api-reference/document.ko.md#문서-옵션)
+- `<Link href="?tab=2">`처럼 쿼리만 있는 컴포넌트 주소도 복사본에서 Markdown 링크처럼 원본 문서를 가리키고, `cudoc check`가 검사합니다. → [문서 옵션](./api-reference/document.ko.md#문서-옵션)
+- VitePress와 Eleventy를 포함한 모든 호스트 어댑터가 `componentUrlAttributes`를 받으므로, 사이트와 수집기가 옵션 객체 하나를 함께 씁니다. → [markdown-it](./api-reference/adapters.ko.md#markdown-it)
+- `<Panel id="demo" />`처럼 컴포넌트가 가진 문자열 `id`는 검사가 찾는 앵커입니다. 복사본은 그 id를 쓴 그대로 두므로, 복사본 안에서 그 id를 가리키는 조각도 그 요소를 계속 가리킵니다. → [임베딩](./embedding.ko.md#문제-해결)
+- `cudoc check`는 복사본만이 아니라 모든 페이지에서 이 컴포넌트 주소를 읽으므로, 기존 페이지에도 `missing-document`, `missing-anchor`, `missing-asset` 보고가 새로 생길 수 있습니다. → [무엇을 보고하는가](./check.ko.md#무엇을-보고하는가)
+- 복사본의 제목 id는 페이지와 이 복사본, 그리고 페이지의 다른 모든 펜스가 만드는 복사본에 있는 컴포넌트의 문자열 `id`를 모두 피해 번호를 매기므로 겹치지 않습니다. → [임베드](./api-reference/node.ko.md#임베드)
+- `duplicate-embed-section`은 페이지 자체의 절과 복사본, 두 복사본, 중첩된 임베드를 모두 세어 한 페이지가 같은 절을 두 번 담을 때 경고합니다. 복사본은 컴포넌트의 id를 바꾸지 않기 때문입니다. → [duplicate-section 경고](./check.ko.md#duplicate-section-경고)
+- MDX 주석 `{/* … */}`은 컴포넌트가 아닙니다. 검사는 복사본의 주석을 더 이상 보고하지 않고, HTML과 Word 내보내기는 실패하던 자리에 아무것도 그리지 않습니다. 줄 주석은 LF뿐 아니라 CR, U+2028, U+2029에서도 끝나므로, 그 뒤의 값을 주석으로 여기지 않습니다.
 
 ## 1.1.0
 

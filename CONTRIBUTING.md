@@ -14,7 +14,7 @@ A question or an idea is welcome as an issue too. A security problem is reported
 
 ## Setting up
 
-cudoc is a workspace of eight packages under `packages/`, with a runnable example per host under `examples/`. Node.js 22.12 or later, which the test tools need (the packages themselves run on any Node.js 22):
+cudoc is a workspace of nine packages under `packages/`, with a runnable example per host under `examples/`. Node.js 22.12 or later, which the test tools need (the packages themselves run on any Node.js 22):
 
 ```sh
 npm ci
@@ -22,7 +22,7 @@ npm run build
 npm test
 ```
 
-`npm test` runs three tiers: the packages' unit tests, the shared fixtures compiled by each example's own host compiler, and assertions on the built example sites. A tier whose prerequisite is missing skips and names the command that provides it, such as `npm ci` inside an example; `CUDOC_STRICT=1 npm test` turns any skip into a failure. [`tests/README.md`](./tests/README.md) describes the tiers, and `npm run test:scripts` runs the checks that rebuild the examples and install the packed packages.
+`npm test` runs four tiers: the packages' unit tests, the shared fixtures compiled by each example's own host compiler, assertions on the built example sites, and the host demos read back and opened in a browser. A tier whose prerequisite is missing skips and names the command that provides it, such as `npm ci` inside an example; `CUDOC_STRICT=1 npm test` turns any skip into a failure. [`tests/README.md`](./tests/README.md) describes the tiers, and `npm run test:scripts` runs the checks that rebuild the examples and install the packed packages.
 
 `npm run typecheck` and `npm run format:check` are what continuous integration runs besides the tests.
 

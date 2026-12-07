@@ -10,7 +10,8 @@ pages, so a correction there reaches this page too.</p>
 <p>The site, the PDF and the Word file come from one <code>cudoc-export build</code> run
 and one set of design tokens. The configuration is a single file,
 <code>showcase.config.mjs</code>, beside the documents, and the summary table further
-down is assembled from the endpoint reference at build time.</p>
+down is assembled from the endpoint reference at build time. The copy you
+are reading was built by cudoc-export.</p>
 </aside>
 <h2 id="provides">What the API provides</h2>
 <p>Every station reports temperature, wind, humidity, pressure and precipitation
@@ -265,17 +266,19 @@ site, the PDF and the Word file.</p>
 </tr>
 </tbody>
 </table>
-<p>Request and response samples are given as <code>curl</code>, Node.js and Python, and
-every JSON sample is a real response for the station <code>OSL-01</code>.</p>
+<p>Request samples are given as tabs for <code>curl</code>, Node.js and Python, which print
+one after another on paper, and a highlighted line in a sample is the one the
+text around it talks about. Every JSON sample is a real response for the
+station <code>OSL-01</code>.</p>
 <h2 id="start">Where to start</h2>
 <ol>
-<li>Read <a href="getting-started.html#getting-started">Getting started</a> for a key, a
+<li>Read <a href="getting-started.html">Getting started</a> for a key, a
 first request and a polling schedule.</li>
 <li>Keep <a href="reference/limits.html#windows">Rate limits</a> open while you design that
 schedule; the request costs table tells you what each call weighs.</li>
-<li>Handle every code in <a href="reference/errors.html#errors">Error codes</a> before you
+<li>Handle every code in <a href="reference/errors.html">Error codes</a> before you
 switch to a live key.</li>
-<li>Check the <a href="release-notes.html#release-notes">release notes</a> before upgrading
+<li>Check the <a href="release-notes.html">release notes</a> before upgrading
 a client.</li>
 </ol>
 <aside class="cudoc-callout cudoc-callout-tip" data-callout="tip">

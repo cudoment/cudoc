@@ -52,22 +52,34 @@ export const stripLibraryMarker = (source: string): string =>
 const cache = new Map<string, { key: string; hash: string }>()
 
 /**
- * A hash of the prepared embeds, or `""` before the library exists. Reads
- * the file once per change, keyed on its size and modification time.
+ * The library files a compiled page depends on: the prepared embeds it
+ * splices, and the routes the embed plugin's `localLinks` reads.
+ */
+const LIBRARY_FILES = ["embeds.json", "pages.json"]
+
+/**
+ * A hash of the prepared embeds and the collected routes, or `""` before the
+ * embeds exist. Reads the files once per change, keyed on their sizes and
+ * modification times.
  */
 export function libraryFingerprint(outDir = ".cudoc/documents"): string {
-  const file = path.resolve(outDir, "embeds.json")
-  if (!fs.existsSync(file)) return ""
-  const stat = fs.statSync(file)
-  const key = `${stat.size}:${stat.mtimeMs}`
-  const cached = cache.get(file)
+  const files = LIBRARY_FILES.map((name) => path.resolve(outDir, name))
+  if (!fs.existsSync(files[0]!)) return ""
+  const key = files
+    .map((file) => {
+      if (!fs.existsSync(file)) return "-"
+      const stat = fs.statSync(file)
+      return `${stat.size}:${stat.mtimeMs}`
+    })
+    .join("|")
+  const cached = cache.get(files[0]!)
   if (cached?.key === key) return cached.hash
-  const hash = crypto
-    .createHash("sha256")
-    .update(fs.readFileSync(file))
-    .digest("hex")
-  cache.set(file, { key, hash })
-  return hash
+  const hash = crypto.createHash("sha256")
+  for (const file of files)
+    if (fs.existsSync(file)) hash.update(fs.readFileSync(file))
+  const digest = hash.digest("hex")
+  cache.set(files[0]!, { key, hash: digest })
+  return digest
 }
 
 /** The rule entry for webpack's `use` and Turbopack's `loaders`, as plain JSON. */
@@ -96,7 +108,7 @@ export default function cudocLibraryLoader(
     this.rootContext ?? process.cwd(),
     options.outDir ?? ".cudoc/documents",
   )
-  this.addDependency(path.join(outDir, "embeds.json"))
+  for (const name of LIBRARY_FILES) this.addDependency(path.join(outDir, name))
   const text = typeof source === "string" ? source : source.toString("utf8")
   return `${stripLibraryMarker(text)}\n\n[${LIBRARY_MARKER_LABEL}]: #${libraryFingerprint(outDir)}\n`
 }

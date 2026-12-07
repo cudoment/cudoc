@@ -1,10 +1,10 @@
 # VitePress
 
-**English** | [한국어](./vitepress.ko.md) · [All guides](./README.md)
+**English** | [한국어](./vitepress.ko.md) | [All guides](./README.md)
 
 Set up cudoc in a VitePress site: the Markdown extensions first, then document embedding, and an optional HTML export at the end.
 
-**See it first:** the [VitePress demo](https://cudoment.github.io/cudoc/demos/vitepress/portable.html) is the [runnable example](../examples/vitepress/docs/.vitepress/config.mjs) built by VitePress 1.6.4, with links to the Markdown it was built from. → [Host demos](./README.md#host-demos)
+**See it first:** the [VitePress demo](https://cudoment.github.io/cudoc/demos/vitepress/) is the `vitepress init` default theme with this guide's setup, built by VitePress 1.6.4, with [its source](../demos/vitepress/docs/.vitepress/config.mjs) beside it. → [Host demos](./README.md#host-demos)
 
 Follow the steps in order. Steps 1–3 enable the Markdown extensions; steps 4–6 add document embedding, which lets one document reuse another; step 7 is optional.
 
@@ -28,7 +28,7 @@ Keep the Markdown options in one module that the site and the collector both imp
 // markdown.mjs
 import cudoc from "cudoc-vitepress"
 
-export const syntax = { headingAnchor: "both", callout: "both" }
+export const syntax = { headingAnchor: "both", callout: "cudoc" }
 
 /** The `markdown` options of the site, and of the collector's renderer. */
 export const markdown = (library) => ({
@@ -48,7 +48,7 @@ export default defineConfig({
 })
 ```
 
-`both` is the recommended starting point here: VitePress sites usually already contain `{#id}` anchors and `::: warning` containers, and `both` lets cudoc normalize those alongside its own syntax rather than making you rewrite them.
+`callout: "cudoc"` keeps VitePress's containers as VitePress draws them, and `> [!NOTE]` still becomes a cudoc callout. An untitled `::: info` keeps its INFO title, `::: danger` stays DANGER and `::: details` keeps its box. The trade-off is that cudoc does not read those containers, so an embed or an export does not carry them as callouts. `callout: "both"` reads them as callouts and draws them as cudoc callouts, `info` as a NOTE and `danger` as a CAUTION; `details` keeps its box. `headingAnchor: "both"` reads the `{#id}` anchors a VitePress site usually has beside cudoc's own.
 
 ## Step 3 — Import the stylesheet
 
@@ -65,30 +65,45 @@ export default DefaultTheme
 
 ## Step 4 — Add the collector
 
-Create `collect.mjs` in your site root. It builds the real VitePress renderer from the same options and passes `createDocumentCompiler(md)` to [`collectDocuments`](./api-reference/node.md#watching), which writes the library and the prepared embeds together. A failed run leaves the previous pair in place. `sourceRoot` and the renderer's directory are the directory `vitepress build` is given, `docs` here.
+Give `cudoc.config.mjs` the collector's whole configuration as its default export, which the collector, `cudoc check` and the editor all read. Its compiler builds the real VitePress renderer from the same options as the site; `sourceRoot` and the renderer's directory are the directory `vitepress build` is given, `docs` here:
 
 ```js
-// collect.mjs
+// cudoc.config.mjs
 import path from "node:path"
-import { createMarkdownRenderer, disposeMdItInstance } from "vitepress"
+import { createMarkdownRenderer } from "vitepress"
 import { createDocumentCompiler } from "cudoc-vitepress"
-import { collectDocuments } from "@cudoment/cudoc/node/watch"
 import { markdown, syntax } from "./markdown.mjs"
 
-// The renderer the site builds with. It needs no library: collection
-// resolves embeds from the documents it collects.
-const md = await createMarkdownRenderer(path.resolve("docs"), markdown())
-await collectDocuments({
+// The renderer the site builds with, made when collection first needs it. It
+// needs no library: collection resolves embeds from the documents it collects.
+let compile
+export default {
   sourceRoot: "docs",
   outDir: ".cudoc/documents",
   host: "vitepress",
   routeSuffix: ".html",
   syntax,
-  compiler: createDocumentCompiler(md),
+  async compiler(source, context) {
+    compile ??= createDocumentCompiler(
+      await createMarkdownRenderer(path.resolve("docs"), markdown()),
+    )
+    return compile(source, context)
+  },
   // Change it whenever markdown.mjs or the VitePress version changes.
   compilerId: "vitepress-v1",
-})
-disposeMdItInstance()
+  // VitePress serves root-relative images from `public`.
+  check: { assetDirs: ["docs/public"] },
+}
+```
+
+Create `collect.mjs` in your site root. [`collectDocuments`](./api-reference/node.md#watching) writes the library and the prepared embeds together, and a failed run leaves the previous pair in place:
+
+```js
+// collect.mjs
+import { collectDocuments } from "@cudoment/cudoc/node/watch"
+import config from "./cudoc.config.mjs"
+
+await collectDocuments(config)
 ```
 
 ## Step 5 — Load the library into the renderer
@@ -123,16 +138,9 @@ Add the scripts to `package.json`:
 }
 ```
 
-`cudoc check` runs after `collect`: it reads the library the collector published and collects nothing, so its configuration only has to say where that library is and where the site serves root-relative images from, VitePress's `public` directory:
+These replace the `docs:dev` and `docs:build` scripts that `vitepress init` writes. Those start VitePress without collecting, so a first run stops with `ENOENT` on `.cudoc/documents/manifest.json`. Every collection rewrites `.cudoc/`, so add it to `.gitignore`.
 
-```js
-// cudoc.config.mjs
-export default {
-  sourceRoot: "docs",
-  outDir: ".cudoc/documents",
-  check: { assetDirs: ["docs/public"] },
-}
-```
+`cudoc check` runs after `collect` with the same configuration: it reads the library the collector published and collects nothing. `cudoc lsp` and the VS Code extension read it too, and collect as you save.
 
 After editing a source document, run collection again **and restart the dev server**. [`watchDocuments`](./api-reference/node.md#watching) called with the collector's configuration collects on every change, and so does `cudoc collect --watch` given a configuration file that holds the collector's whole configuration, `compiler` included. The restart is needed because the plugin holds the library it loaded when the configuration was evaluated, and reports a stale source until it is reloaded. → [Reference checking](./check.md)
 

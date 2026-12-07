@@ -1,6 +1,6 @@
 # Reference checking
 
-**English** | [한국어](./check.ko.md) · [All guides](./README.md)
+**English** | [한국어](./check.ko.md) | [All guides](./README.md)
 
 `cudoc check` reports every unresolved reference (link, anchor, image or embed) and every table that does not render as written, in one pass.
 
@@ -10,7 +10,7 @@ The build refuses a broken link one at a time: you fix one, rebuild, and learn a
 cudoc check --config cudoc.config.mjs
 ```
 
-It resolves through the same code the build uses, so a reference the check accepts is a reference the build can resolve. One exception is a link to a `.md` file on Next.js and Eleventy, which the check accepts as the document it names while those hosts leave it as written ([Next.js](./next.md#nextjs-specifics), [Eleventy](./eleventy.md#eleventy-specifics)).
+It resolves through the same code the build uses, so a reference the check accepts is a reference the build can resolve. One exception is a link to a `.md` file on Next.js and Eleventy, which the check accepts as the document it names while those hosts leave it as written, Next.js unless the embed plugin's `localLinks` is on ([Next.js](./next.md#nextjs-specifics), [Eleventy](./eleventy.md#eleventy-specifics)).
 
 ## Add it to your build
 
@@ -60,6 +60,11 @@ Every issue carries one of these codes and a severity:
 | `unreplaceable-embed-section` | error    | A `replace` rule targets a section inside another block whose text, read on its own, is not that section                        |
 | `empty-embed-cell`            | warning  | A defined table column found nothing in one of its rows                                                                         |
 | `imported-embed-component`    | error    | An embed copies a component its source file imports for itself                                                                  |
+| `private-embed-source`        | warning  | A published page copies, tabulates or lists a private document                                                                  |
+| `excluded-embed-source`       | error    | With `embedSources`, an embed takes content from a document its rules keep off that page                                        |
+| `embed-crosses-tabs`          | error    | With `embedTabs: "single"`, one copy holds a group of tabs or headings from more than one tab                                   |
+| `duplicate-embed-section`     | warning  | A page holds one section twice, its own and a copy or two copies                                                                |
+| `disallowed-embed-component`  | error    | With `embedComponents`, a copy carries a component the list does not name                                                       |
 | `unstable-anchor-link`        | warning  | A link depends on a generated anchor that document order can move                                                               |
 | `unportable-embed-component`  | warning  | An embed copies a component that HTML export cannot render                                                                      |
 | `unmatched-tree-order`        | warning  | A tree's `order` names no line of its first level                                                                               |
@@ -82,6 +87,10 @@ External URLs are out of scope. Whether `https://example.com` is reachable is a 
 A link to your own site written as an absolute URL is not external: list the site's origin in `siteOrigins`, and `https://docs.example.com/guide#setup` is checked as `/guide#setup`, document, anchor and file alike.
 
 A path on your own domain that another application serves, such as `/sdk/js/start` beside a documentation site, is out of scope once you list its prefix in `externalPaths`. Without that it is reported as a missing document, because the checker has no other way to know the page exists.
+
+A component's address written as a string, such as `<Button href="../setup.md">`, is checked like a link. `href`, `src`, `poster` and `xlink:href` count when the value looks like an address, such as `guide/help`, `setup.md` or `?tab=2`. `data` counts only as a path or a URL, so `<Chart data="sales" />` and `<Chart data="metrics.cpu" />` are left alone; the attributes [`componentUrlAttributes`](./api-reference/document.md#document-options) names always count. An address written as an expression is not read.
+
+A component's string `id`, such as `<Panel id="demo" />`, is an anchor a link can land on, as a heading's is.
 
 An anchor is a heading's id or an `id` written on an element in raw HTML, such as `<a id="legacy"></a>`. A fragment written percent-encoded, as hosts write a fragment that is not ASCII, matches the same anchor as the decoded one.
 
@@ -187,7 +196,7 @@ guide.md
         replacement 1 found no "was reworded away" in what this embed copies from reference, so nothing was changed. The source may have been reworded; literal rules are case-sensitive.
 ```
 
-Only a rule matching **none** of the selected sections is reported. A rule list applies to every selected section, so a rule aimed at one section of a `depth: 2` selection finds nothing in the others by design. Rules are tested in order, each against what the previous one produced, exactly as the resolver applies them. → [Find and replace](./embedding.md#find-and-replace)
+Only a rule matching **none** of the selected sections is reported. A rule list applies to every selected section, so a rule aimed at one section of a `depth: 2` selection finds nothing in the others by design. Rules are tested in order, each against what the previous one produced, exactly as the resolver applies them. When a `replace` rewrites an embed nested in the copy, that embed's rules are reported on the page that copies it. → [Find and replace](./embedding.md#find-and-replace)
 
 ## The empty-cell warning
 
@@ -256,7 +265,7 @@ guide.md
         this embed copies <Chart> out of widget, which imports it in its own file. guide has no such import, so the spliced copy cannot render it. Provide the component through the host's shared components, import it in guide as well, or move it out of the embedded section.
 ```
 
-Provide the component through the host's shared components (`mdx-components.tsx`, an `MDXProvider`, a theme), import it in the embedding document as well, or move it out of the embedded section. The error is not reported when the embedding document imports the same name.
+Provide the component through the host's shared components (`mdx-components.tsx`, an `MDXProvider`, a theme), import it in the embedding document as well, or move it out of the embedded section. The error is not reported when the embedding document imports the same name. A component an embed nested in the copy brings along counts too, imported by its source or by a document it passed through, and the error stands at the page's fence.
 
 ## The unportable-component warning
 
@@ -284,7 +293,9 @@ guide.md
         this embed copies <Chart> out of widget. Neither this host nor standalone HTML export can render them. Keep embedded sections to Markdown, or pass a renderer for each name.
 ```
 
-It inspects what the embed would actually copy, not the whole source document. A `select` or `includeChildren: false` that leaves the component out keeps the warning quiet, so does a `replace` rule that rewrites the component into prose, and a `render: { type: table }` embed is skipped entirely, because only heading text travels. The checker compiles a rewritten copy with the standalone compiler, and one it cannot compile, such as Docusaurus MDX with a `{#id}` heading, is left unchecked rather than guessed at.
+It inspects what the embed would actually copy, not the whole source document. A `select` or `includeChildren: false` that leaves the component out keeps the warning quiet, so does a `replace` rule that rewrites the component into prose, and a `render: { type: table }` embed is skipped entirely, because only heading text travels. The check reads the copy that collection built with your site's own compiler, so Docusaurus MDX with a `{#id}` heading or an HTML comment is judged as the site renders it.
+
+An MDX comment, `{/* … */}`, is no component, and every renderer draws nothing for it.
 
 There are two ways out. Keep embedded sections to Markdown, which is what makes a fact reusable in the first place. Or, if both HTML export and the component matter, give the exporter a renderer for each name:
 
@@ -301,23 +312,74 @@ export default {
 }
 ```
 
+## The duplicate-section warning
+
+A page that holds one section twice gets `duplicate-embed-section` at the copy that repeats it. The section may be the page's own, an earlier copy's, or one an embed nested in a copy brings along. A copy renames its heading ids, but not the `id` a component carries, so the page would repeat that id. Embed the section once, or embed a narrower one. A section a `replace` rule removes from a copy is not on the page and does not count, and a table embed copies no section.
+
+## Embed policies
+
+Four checks state what an embed may take, and a project turns on the ones it wants. They read what collection recorded in `embeds.json` while your site's own compiler built each block: the sections it copies after `replace`, and what embeds nested in a copy bring along. So an anchored source with `select` is judged by the headings it really takes. → [Choosing sections](./embedding.md#choose-sections-inside-a-section)
+
+An `embeds.json` from an earlier version stops `cudoc check` until you collect again. A block with no record cannot be judged, and with a policy set it is an error at its fence under that policy's code. That happens when `checkReferences` gets a library collected with an asynchronous compiler but no preparation. It also happens when a block stops resolving and no error saying why, such as `missing-embed-source`, stands at error. → [Programmatic use](#programmatic-use)
+
+### Private sources
+
+A published page that copies a section from a private document, takes table rows from one or names one in a tree's `sources` gets `private-embed-source`. Content an embed nested in a copy brings along counts too. Preparation still copies it: a private document stays embeddable, and the check is where a project decides. A site whose published pages must pass it raises the code to an error with `severity`.
+
+```js
+export default {
+  sourceRoot: "docs",
+  private: ["internal/**"],
+  check: { severity: { "private-embed-source": "error" } },
+}
+```
+
+### Source rules
+
+`embedSources` says which documents may take content from which, in the glob dialect of `private`, matched against each document's library path, such as `drafts/a.md`. A document a rule's `sources` match may land only on a page its `from` matches, and on no page when `from` is absent or empty. Where several rules match one source, one without `from` forbids it whatever the others allow; otherwise any of them allows it.
+
+```js
+check: {
+  embedSources: [
+    { sources: ["drafts/**"], from: ["drafts/**"] },
+    { sources: ["archive/**"] },
+  ],
+}
+```
+
+Here a draft may be embedded only into another draft, and an archived page into nothing. The rules hold for a copy, a table's rows and a tree's lines alike. They hold for every page the content lands on: when a page embeds a section that embeds a draft in turn, the draft lands on that page too and is judged there. Each breach is an `excluded-embed-source` error naming the source, the page and the rules.
+
+### One tab per copy
+
+`embedTabs: "single"` keeps one copy to the content of one tab. A copy whose section holds a whole group of tabs is reported, and so is one whose selected headings stand in different tabs, or some in a tab and some outside every tab. Several anchors or several `sources` in one block count together, so split such a copy into one embed per tab. A group a `replace` rule makes, or one a nested embed brings along, counts as well. The default, `any`, reports nothing.
+
+### Allowed components
+
+`embedComponents` lists the components a copied section may carry, by name, such as `["Infobox", "Chart"]`. When it is given, a copy carrying any other component is a `disallowed-embed-component` error naming each one. The names are those `unportable-embed-component` reports, which that warning still reports beside it. Components an embed nested in the copy brings along count too. A table embed copies no component and is not checked.
+
 ## Options
 
 `check` in your collection configuration takes these options:
 
-| Option          | Effect                                                                                                       |
-| --------------- | ------------------------------------------------------------------------------------------------------------ |
-| `ignore`        | Codes to leave out of the result entirely                                                                    |
-| `assetDirs`     | Extra roots for images, matching your host's `public` or `static`                                            |
-| `externalPaths` | Root-relative prefixes another app serves on your domain, such as `/sdk`; links into them are not checked    |
-| `siteOrigins`   | Origins your site is served from, such as `https://docs.example.com`; absolute URLs on them are checked      |
-| `translations`  | Languages as `{ code, prefix?, suffix? }`; translations are compared, as [above](#translations)              |
-| `anchorPattern` | A regular expression every explicit anchor must match whole, such as `[a-z0-9]+(?:-[a-z0-9]+)*`              |
-| `requireTitle`  | Reports a document with neither a `#` heading with text nor a front matter `title`                           |
-| `requireAlt`    | Reports an image without alternative text                                                                    |
-| `unusedAssets`  | Glob patterns from the working directory, such as `public/img/**`; files nothing references are reported     |
-| `withoutBase`   | A function removing your deployment base from a root-relative path, so only an `.mjs` configuration gives it |
-| `sourceRoot`    | Overrides the library's own root; `roots` does the same for several directories                              |
+| Option            | Effect                                                                                                                         |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `ignore`          | Codes to leave out of the result entirely                                                                                      |
+| `severity`        | A severity per code in place of its own, such as `{ "unmatched-embed-replacement": "error" }`; an unknown code fails the check |
+| `embedSources`    | Rules `{ sources, from? }` naming which documents may be embedded into which, as [above](#source-rules)                        |
+| `embedTabs`       | `"single"` keeps one copy to one tab's content, as [above](#one-tab-per-copy); default `"any"`                                 |
+| `embedComponents` | The components a copied section may carry, as [above](#allowed-components)                                                     |
+| `assetDirs`       | Extra roots for images, matching your host's `public` or `static`                                                              |
+| `externalPaths`   | Root-relative prefixes another app serves on your domain, such as `/sdk`; links into them are not checked                      |
+| `siteOrigins`     | Origins your site is served from, such as `https://docs.example.com`; absolute URLs on them are checked                        |
+| `translations`    | Languages as `{ code, prefix?, suffix? }`; translations are compared, as [above](#translations)                                |
+| `anchorPattern`   | A regular expression every explicit anchor must match whole, such as `[a-z0-9]+(?:-[a-z0-9]+)*`                                |
+| `requireTitle`    | Reports a document with neither a `#` heading with text nor a front matter `title`                                             |
+| `requireAlt`      | Reports an image without alternative text                                                                                      |
+| `unusedAssets`    | Glob patterns from the working directory, such as `public/img/**`; files nothing references are reported                       |
+| `withoutBase`     | A function removing your deployment base from a root-relative path, so only an `.mjs` configuration gives it                   |
+| `sourceRoot`      | Overrides the library's own root; `roots` does the same for several directories                                                |
+
+A severity set in `severity` is the one the command line, `--strict` and the language server see.
 
 The command line adds two flags:
 
@@ -328,13 +390,19 @@ The command line adds two flags:
 
 ## Programmatic use
 
-`checkReferences` runs the same check on a library you pass it, and `formatCheckResult` writes the result as the command line prints it:
+`checkReferences` runs the same check on a library you pass it, and `formatCheckResult` writes the result as the command line prints it. Pass the library's preparation as well, as `collectDocuments` returns it, so the embed policies read what the host build splices:
 
 ```js
+import { collectDocuments } from "@cudoment/cudoc/node/watch"
 import { checkReferences } from "@cudoment/cudoc/node/check"
 import { formatCheckResult } from "@cudoment/cudoc/node/report"
 
-const result = checkReferences(library, { ignore: ["unstable-anchor-link"] })
+const { library, prepared } = await collectDocuments(config)
+const result = checkReferences(
+  library,
+  { ignore: ["unstable-anchor-link"] },
+  prepared,
+)
 if (result.issues.length) console.log(formatCheckResult(result))
 ```
 
@@ -350,9 +418,30 @@ cudoc lsp --config cudoc.config.mjs
 
 When the editor connects, and after every save, it collects the library incrementally from the configuration `cudoc collect` reads, as `cudoc collect --watch` does, and checks it with the configuration's `check` options. Each issue appears on its line in its file, and a correction the check suggests, a near document name, variable or letter case, is offered as a quick fix that replaces just the reference. With `translations` configured, the request `cudoc/counterpart` returns the other languages' versions of a document, for a command that opens the translation beside it.
 
-Give it the configuration the site collects with, compiler included. On Next.js that is the guide's `cudoc.config.mjs`. On Docusaurus, Nextra, VitePress and Eleventy the guide's `cudoc.config.mjs` only configures the check, so give `cudoc lsp` an `.mjs` module whose default export is the collector's whole configuration, `compiler` and `compilerId` included, with the `check` options beside them.
+An editor that watches files for the server, as VS Code does, also starts a pass when a file changes on disk, as a checkout changes it. A file the server writes itself, in `outDir`, starts none.
 
-The server writes the library to `outDir` as collection always does, so a site's build reads what the editor last checked. Given the check-only file, whose compiler differs from the one the library was collected with, it collects nothing and logs an error naming both, rather than replace the library the site reads. The refusal needs that library in `outDir`: in a fresh clone, or after `.cudoc` is deleted, the server collects with the file it is given, so build the site once first.
+Give it the configuration the site collects with, compiler included. Every host guide's `cudoc.config.mjs` is that configuration: its default export is the collector's whole configuration, `compiler` and `compilerId` included, with the `check` options beside them.
+
+The server writes the library to `outDir` as collection always does, so a site's build reads what the editor last checked. Given a check-only file, whose compiler differs from the one the library was collected with, it collects nothing and logs an error naming both, rather than replace the library the site reads. The refusal needs that library in `outDir`: in a fresh clone, or after `.cudoc` is deleted, the server collects with the file it is given, so build the site once first.
+
+### In VS Code
+
+The cudoc extension, `cudoment.cudoc` on the Visual Studio Marketplace and Open VSX, runs this server for you. Install it from the Extensions view or with `code --install-extension cudoment.cudoc`; it has no server of its own.
+
+It starts one server for each workspace folder that holds the configuration file, from that file's folder, with the `@cudoment/cudoc` the project installs. That package has to be 1.2.0 or later, and Node.js 22 or later runs it. Two settings say where to look:
+
+| Setting            | Default            | Meaning                                                    |
+| ------------------ | ------------------ | ---------------------------------------------------------- |
+| `cudoc.configPath` | `cudoc.config.mjs` | The configuration module, relative to the workspace folder |
+| `cudoc.nodePath`   | `node`             | The Node.js executable that runs the server                |
+
+The extension stays off in Restricted Mode, because the configuration imports and runs the site's compiler; trust the workspace to start it. It also stays off when the configuration's default export has no `compiler`, as in a check-only file. Point `cudoc.configPath` at the module the previous paragraphs describe instead. A folder without the file is left alone, and any other reason is written to the **cudoc** output channel and shown once as a notification.
+
+The Command Palette has three cudoc commands:
+
+- **cudoc: Restart Language Server** starts every server again, after the configuration or the installed package changes.
+- **cudoc: Open Translation** opens the active document's translation beside it, through `cudoc/counterpart`.
+- **cudoc: Show Output** shows the servers' log and the reasons a folder has none.
 
 ## What it does not do
 

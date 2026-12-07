@@ -261,16 +261,54 @@ export function useMDXComponents(components) {
     build: ["eleventy"],
     page: "_site/index.html",
   },
+  starlight: {
+    guide: "docs/starlight.md",
+    example: "starlight",
+    content: "src/content/docs",
+    dependencies: ["astro", "@astrojs/starlight"],
+    // What `npm create astro -- --template starlight` writes, less its pages.
+    files: {
+      "astro.config.mjs": `import { defineConfig } from "astro/config"
+import starlight from "@astrojs/starlight"
+
+export default defineConfig({
+  integrations: [starlight({ title: "My Docs" })],
+})
+`,
+      "src/content.config.ts": `import { defineCollection } from "astro:content"
+import { docsLoader } from "@astrojs/starlight/loaders"
+import { docsSchema } from "@astrojs/starlight/schema"
+
+export const collections = {
+  docs: defineCollection({ loader: docsLoader(), schema: docsSchema() }),
+}
+`,
+    },
+    // Starlight requires a title in every page's front matter.
+    frontmatterTitle: true,
+    logo: "public/img/logo.png",
+    build: ["astro", "build"],
+    page: "dist/index.html",
+  },
   // No site at all: the guide writes its own two documents, and the
   // summary table it embeds links each row into the reference.
   export: {
-    guide: "docs/export.md",
-    section: "Your first site, from an empty directory",
+    guide: "docs/export-quickstart.md",
+    // The sections a reader follows from an empty directory; the last one
+    // runs the same command on a folder of their own.
+    section: ["Start from an empty directory", "Add PDF and Word"],
     example: "export",
     dependencies: [],
     files: {},
     page: "site/index.html",
     expect: 'href="reference.html#limits"',
+    // What the PDF and Word files must hold, so a flag left out of the
+    // guide's command fails here: the PDF's title, the Word file's text.
+    paginated: {
+      "site/index.pdf": { title: "Product guide" },
+      "site/index.docx": { text: "100 requests per minute" },
+    },
+    browser: true,
   },
 }
 
@@ -281,13 +319,16 @@ const ENV = {
   NEXT_TELEMETRY_DISABLED: "1",
 }
 
+/** The export guide prints PDF, so its run installs the browser as the guide says. */
+let env = ENV
+
 /** Runs one command in a site, printing its output only when it fails. */
 function run(command, args, cwd) {
   try {
     return execFileSync(command, args, {
       cwd,
       encoding: "utf8",
-      env: ENV,
+      env,
       stdio: ["ignore", "pipe", "pipe"],
       maxBuffer: 256 * 1024 * 1024,
     })
@@ -349,6 +390,13 @@ function pack(destination) {
 }
 
 function followGuide(name, host, tarballs, workspace, latest, pins = {}) {
+  env = host.browser
+    ? Object.fromEntries(
+        Object.entries(ENV).filter(
+          ([key]) => key !== "CUDOC_SKIP_BROWSER_DOWNLOAD",
+        ),
+      )
+    : ENV
   const site = path.join(workspace, name)
   fs.mkdirSync(site)
   const version = latest ? (spec) => pins[spec] : lockedVersions(host.example)
@@ -419,7 +467,12 @@ function followGuide(name, host, tarballs, workspace, latest, pins = {}) {
   const writeDocuments = (documents) => {
     if (host.content)
       for (const [file, content] of Object.entries(documents))
-        write(path.join(host.content, file), content)
+        write(
+          path.join(host.content, file),
+          host.frontmatterTitle
+            ? `---\ntitle: ${JSON.stringify(/^# (.+)$/m.exec(content)?.[1] ?? file)}\n---\n\n${content}`
+            : content,
+        )
   }
   const documents = host.aliasImage
     ? {
@@ -548,6 +601,35 @@ function followGuide(name, host, tarballs, workspace, latest, pins = {}) {
     if (!imageSource(built, alt))
       throw new Error(`${name}: ${host.page} does not show the image ${alt}`)
   console.log(`${name}: ${host.page} carries the embedded section`)
+  for (const [file, want] of Object.entries(host.paginated ?? {})) {
+    const target = path.join(site, file)
+    if (!fs.existsSync(target))
+      throw new Error(`${name}: the build wrote no ${file}`)
+    if (want.title) {
+      // Chromium writes the document's title into the PDF's information
+      // dictionary as UTF-16 hex, readable without a PDF parser.
+      const hex = /\/Title <FEFF([0-9A-F]+)>/.exec(
+        fs.readFileSync(target, "latin1"),
+      )?.[1]
+      const title = hex
+        ? Buffer.from(hex, "hex").swap16().toString("utf16le")
+        : ""
+      if (!title.includes(want.title))
+        throw new Error(
+          `${name}: ${file} is titled "${title}", not "${want.title}"`,
+        )
+    }
+    if (want.text) {
+      const xml = execFileSync("unzip", ["-p", target, "word/document.xml"], {
+        encoding: "utf8",
+        maxBuffer: 64 * 1024 * 1024,
+      })
+      if (!xml.includes(want.text))
+        throw new Error(`${name}: ${file} does not hold "${want.text}"`)
+    }
+  }
+  if (host.paginated)
+    console.log(`${name}: the PDF and Word files carry the documents`)
 
   for (const command of afterBuild) run("sh", ["-c", command], site)
   if (afterBuild.some((command) => command.includes("cudoc-export build"))) {

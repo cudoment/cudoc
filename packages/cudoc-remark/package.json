@@ -1,6 +1,6 @@
 {
   "name": "cudoc-remark",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Remark plugins for cudoc: syntax normalization, heading anchors, badges, callouts, table cell lists and layout, prepared embeds and the library loader.",
   "license": "MIT",
   "repository": {
@@ -84,12 +84,11 @@
   },
   "dependencies": {
     "@types/mdast": "^4.0.4",
-    "@cudoment/cudoc": "1.1.0",
+    "@cudoment/cudoc": "1.2.0",
     "estree-util-value-to-estree": "^3.5.0",
     "mdast-util-mdx-jsx": "^3.2.0",
     "unified": "^11.0.5",
     "unist-util-visit": "^5.0.0",
-    "remark-directive": "^4.0.0",
     "acorn": "^8.15.0",
     "acorn-jsx": "^5.3.2",
     "remark-frontmatter": "^5.0.0",

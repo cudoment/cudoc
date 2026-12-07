@@ -4,6 +4,8 @@ import type { Root } from "mdast"
 import { validateAstContract } from "../internal/core/ast/validate.js"
 import { projectAst, type ProjectionOptions } from "../dataset.js"
 import { LIBRARY_SCHEMA_VERSION } from "./library.js"
+import { expandPreparedEmbeds } from "./prepare-embeds.js"
+import { snapshotText } from "./snapshot-text.js"
 import {
   hash,
   sourceFiles,
@@ -28,6 +30,13 @@ export type DatasetOptions = ProjectionOptions & {
   scopes?: string[]
   projectionId?: string
   requireVersion?: boolean
+  /**
+   * What an embed fence becomes: `keep` leaves the fence as collected, and
+   * `expand` splices its prepared block in, as `readExpandedDocument` reads
+   * it. `expand` needs the library, given or found from `inputDir`, and its
+   * `embeds.json`. Default `keep`.
+   */
+  embeds?: "keep" | "expand"
 }
 
 /** What the generator reads from a library manifest, when it is given one. */
@@ -99,9 +108,22 @@ export function generateDataset({
   scopes,
   projectionId = "custom",
   requireVersion = true,
+  embeds = "keep",
   ...projection
 }: DatasetOptions) {
+  if (embeds !== "keep" && embeds !== "expand")
+    throw new Error('cudoc: dataset embeds must be "keep" or "expand"')
   const source = library ?? enclosingLibrary(inputDir)
+  if (embeds === "expand") {
+    if (!source)
+      throw new Error(
+        "cudoc: dataset embeds: expand needs the collected library; pass library or read the documents directory of one",
+      )
+    if (!fs.existsSync(path.join(source, "embeds.json")))
+      throw new Error(
+        `cudoc: dataset embeds: expand needs prepared embeds, and ${source} has no embeds.json; prepare embeds after collecting`,
+      )
+  }
   const facts = source
     ? readLibraryFacts(source)
     : { bases: [""], privateIds: new Set<string>() }
@@ -135,13 +157,24 @@ export function generateDataset({
   publishDirectory(inputDir, outDir, (staging) => {
     for (const { file, id } of entries) {
       try {
-        const source = fs.readFileSync(file, "utf8")
-        const input = JSON.parse(source) as Root
-        validateAstContract(input, { requireVersion })
+        const text = fs.readFileSync(file, "utf8")
+        const stored = JSON.parse(text) as Root
+        validateAstContract(stored, { requireVersion })
+        // Spliced where a host build would splice it, checked against the
+        // source snapshot the same way, and validated again as spliced.
+        const input =
+          embeds === "expand"
+            ? expandPreparedEmbeds(stored, () => ({
+                outDir: source!,
+                documentId: id,
+                source: snapshotText(source!, id),
+              }))
+            : stored
+        if (embeds === "expand") validateAstContract(input, { requireVersion })
         const tree = projectAst(input, projection)
         const serialized = JSON.stringify(tree)
         writeJson(safePath(staging, `documents/${id}.json`), tree)
-        inputs.push({ id, hash: hash(source), outputHash: hash(serialized) })
+        inputs.push({ id, hash: hash(text), outputHash: hash(serialized) })
       } catch (cause) {
         throw new Error(`cudoc: dataset projection failed for ${file}`, {
           cause,
@@ -152,6 +185,7 @@ export function generateDataset({
       schemaVersion: "1.0.0",
       projectionId,
       projection,
+      embeds,
       documentCount: inputs.length,
       scopes: scopes ?? [
         ...new Set(entries.map((e) => scopeOf(e.id, facts.bases))),

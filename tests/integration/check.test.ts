@@ -19,6 +19,7 @@ import { buildDocumentsAsync } from "@cudoment/cudoc/node/library"
 import type { Library } from "@cudoment/cudoc/node/library"
 import type { DocumentNode } from "@cudoment/cudoc/document"
 import { checkReferences } from "@cudoment/cudoc/node/check"
+import { prepareEmbeds } from "@cudoment/cudoc/node/prepare-embeds"
 import type {
   CheckOptions,
   CheckResult,
@@ -73,6 +74,16 @@ type Case = {
   /** Extra assertions beyond the code appearing exactly once. */
   also?: (result: CheckResult) => void
 }
+
+/**
+ * Whether the options set an embed policy, which the check judges from what
+ * preparation took, so a case with one cannot pass without its preparation.
+ */
+const setsPolicy = (options: CheckOptions | undefined) =>
+  options !== undefined &&
+  (["embedSources", "embedTabs", "embedComponents", "severity"] as const).some(
+    (key) => options[key] !== undefined,
+  )
 
 /** Two languages told apart by a file suffix, as `guide.ko.md`. */
 const TRANSLATIONS: CheckOptions["translations"] = [
@@ -176,6 +187,59 @@ const CASES: Case[] = [
         line: 7,
         column: 11,
       })
+    },
+  },
+  {
+    code: "private-embed-source",
+    severity: "warning",
+    markdown:
+      "# A (#a)\n\n```cudoc-embed\nsources: [reference.md#limits]\n```\n",
+    private: ["reference.md"],
+  },
+  {
+    code: "excluded-embed-source",
+    markdown:
+      "# A (#a)\n\n```cudoc-embed\nsources: [reference.md#limits]\n```\n",
+    options: {
+      embedSources: [{ sources: ["reference.md"], from: ["other/**"] }],
+    },
+    also: (result) => {
+      expect(result.issues[0]!.reference).toBe("reference.md#limits")
+    },
+  },
+  {
+    code: "embed-crosses-tabs",
+    // The copied section holds a whole group of tabs.
+    markdown: "# A (#a)\n\n```cudoc-embed\nsources: [tabs.md#setup]\n```\n",
+    files: {
+      "tabs.md":
+        "# Tabs (#tabs)\n\n## Setup (#setup)\n\n> [!TAB] One\n> First.\n\n> [!TAB] Two\n> Second.\n",
+    },
+    options: { embedTabs: "single" },
+  },
+  {
+    code: "disallowed-embed-component",
+    // A host that cannot read MDX refuses the source, which also stops it.
+    markdown: "# A (#a)\n\n```cudoc-embed\nsources: [widget.mdx#live]\n```\n",
+    files: {
+      "widget.mdx":
+        "# W (#w)\n\n## Live (#live)\n\n{/* For authors only. */}\n\n<Chart data={points} />\n",
+    },
+    options: { embedComponents: ["Table"] },
+    also: (result) => {
+      expect(result.issues[0]!.message).toContain("<Chart>")
+      expect(result.issues[0]!.message).not.toContain("Expression")
+    },
+  },
+  {
+    code: "duplicate-embed-section",
+    severity: "warning",
+    // The second copy puts Limits on the page again.
+    markdown:
+      "# A (#a)\n\n```cudoc-embed\nsources: [reference.md#limits]\n```\n\n```cudoc-embed\nsources: [reference.md#limits]\n```\n",
+    also: (result) => {
+      expect(result.issues[0]!.reference).toBe("embed block 2")
+      expect(result.issues[0]!.message).toContain("reference#limits")
     },
   },
   {
@@ -343,7 +407,8 @@ for (const host of HOST_CASES) {
   suite(`${host.name}: reference checking`, () => {
     let workspace: string
     type Attempt =
-      { result: CheckResult; library: Library } | { rejected: string }
+      | { result: CheckResult; library: Library; unprepared?: string }
+      | { rejected: string }
     const results = new Map<ReferenceIssueCode, Attempt>()
     const placed = new Map<string, Attempt>()
     let clean: CheckResult
@@ -384,11 +449,28 @@ for (const host of HOST_CASES) {
         },
         ...(setup.private ? { private: setup.private } : {}),
       })
+      // The embed policies read what preparation took with the host's own
+      // compiler. A case whose embed cannot resolve has no preparation, as
+      // collection would publish none; the check reports that embed itself.
+      // A case that sets a policy needs the preparation to judge it, so its
+      // failure is kept for the case to fail on.
+      let unprepared: string | undefined
+      const prepared = await prepareEmbeds(
+        library,
+        path.join(workspace, id, "library"),
+      ).catch((error: Error) => {
+        if (setsPolicy(setup.options)) unprepared = error.message
+        return undefined
+      })
       // Patterns for unreferenced files are read from the working directory.
       const cwd = process.cwd()
       process.chdir(path.join(workspace, id))
       try {
-        return { result: checkReferences(library, setup.options), library }
+        return {
+          result: checkReferences(library, setup.options, prepared),
+          library,
+          ...(unprepared === undefined ? {} : { unprepared }),
+        }
       } finally {
         process.chdir(cwd)
       }
@@ -568,10 +650,14 @@ for (const host of HOST_CASES) {
           expect(attempted.rejected).toBeTruthy()
           return
         }
+        // A policy judged without the preparation it reads is no verdict.
+        expect(attempted.unprepared).toBeUndefined()
         const result = attempted.result
         const matching = result.issues.filter(
           (issue) => issue.code === entry.code,
         )
+        for (const issue of matching)
+          expect(issue.message).not.toContain("cannot be judged")
 
         expect(
           matching,
@@ -707,6 +793,75 @@ for (const host of HOST_CASES) {
   })
 }
 
+/**
+ * Docusaurus's MDX takes an HTML comment that the standalone compiler
+ * refuses. A page that copies such a document and points its nested embed at
+ * a private one shows that private content, and only the preparation, made
+ * with the host's compiler, knows it.
+ */
+const docusaurus = HOST_CASES.find((host) => host.name === "docusaurus")!
+;(docusaurus.compiler ? describe : describe.skip)(
+  "docusaurus: embed policies read the host's preparation",
+  () => {
+    it("reports the private source a replaced nested embed copies", async () => {
+      const workspace = fs.mkdtempSync(
+        path.join(os.tmpdir(), "cudoc-check-host-"),
+      )
+      try {
+        const source = path.join(workspace, "docs")
+        fs.mkdirSync(source)
+        const fence = (body: string) => "```cudoc-embed\n" + body + "\n```\n"
+        const files: Record<string, string> = {
+          "secret.mdx": "# Secret (#secret)\n\nSECRET_BODY\n",
+          "open.mdx": "# Open (#open)\n\nOPEN_BODY\n",
+          "mid.mdx":
+            "# Mid (#mid)\n\n<!-- for authors -->\n\n" +
+            fence("sources: [open.mdx]"),
+          "page.mdx":
+            "# Page (#page)\n\n" +
+            fence(
+              'sources: [mid.mdx]\nreplace:\n  - find: "open.mdx"\n    replace: "secret.mdx"',
+            ),
+        }
+        for (const [name, content] of Object.entries(files))
+          fs.writeFileSync(path.join(source, name), content)
+        const compile = await docusaurus.compiler!()
+        const outDir = path.join(workspace, "library")
+        const library = await buildDocumentsAsync({
+          ...OPTIONS,
+          sourceRoot: source,
+          outDir,
+          host: docusaurus.host,
+          compilerId: "docusaurus-policy",
+          private: ["secret.mdx"],
+          async compiler(text, context) {
+            return compile(text, context)
+          },
+        })
+        const prepared = await prepareEmbeds(library, outDir)
+        expect(JSON.stringify(prepared.blocks)).toContain("SECRET_BODY")
+        const options: CheckOptions = {
+          severity: { "private-embed-source": "error" },
+          embedSources: [{ sources: ["secret.mdx"] }],
+        }
+        expect(
+          checkReferences(library, options, prepared).issues.map((issue) => [
+            issue.documentId,
+            issue.code,
+            issue.severity,
+            issue.reference,
+          ]),
+        ).toEqual([
+          ["page", "private-embed-source", "error", "secret.mdx"],
+          ["page", "excluded-embed-source", "error", "secret.mdx"],
+        ])
+      } finally {
+        fs.rmSync(workspace, { recursive: true, force: true })
+      }
+    })
+  },
+)
+
 describe("diagnostic coverage", () => {
   it("exercises every code the checker can emit", () => {
     // A new code added to the union without a case here would ship
@@ -726,6 +881,11 @@ describe("diagnostic coverage", () => {
       "empty-embed-cell": true,
       "unportable-embed-component": true,
       "imported-embed-component": true,
+      "private-embed-source": true,
+      "excluded-embed-source": true,
+      "embed-crosses-tabs": true,
+      "disallowed-embed-component": true,
+      "duplicate-embed-section": true,
       "cyclic-embed": true,
       "unmatched-tree-order": true,
       "table-column-count": true,

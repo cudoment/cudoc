@@ -47,6 +47,37 @@ describe("actual Eleventy markdown-it renderer", () => {
     expect(html).toMatch(/<ul>[\s\S]*<ul>/)
   })
 
+  it("leaves containers to markdown-it-container unless callouts take host syntax", () => {
+    const source =
+      "::: warning Careful\nBody\n:::\n\n::: details More\nHidden\n:::\n\n> [!NOTE] Portable\n> Body\n"
+    const alone = (md: MarkdownIt) => {
+      for (const type of ["warning", "details"]) md.use(container, type)
+    }
+    // What the site's own container plugin renders, without cudoc.
+    const plain = createMarkdownRenderer({ syntax: { callout: "off" } }, alone)
+    for (const callout of ["cudoc", "off"] as const) {
+      const html = createMarkdownRenderer(
+        { syntax: { callout } },
+        alone,
+      ).render(source, page("guide"))
+      expect(html).toMatch(/<div class="warning">\s*<p>Body<\/p>\s*<\/div>/)
+      expect(html).toMatch(/<div class="details">\s*<p>Hidden<\/p>\s*<\/div>/)
+      expect(html).not.toContain("custom-block")
+      expect(html).toContain(
+        callout === "cudoc" ? 'data-callout="note"' : "[!NOTE]",
+      )
+    }
+    expect(
+      plain.render("::: warning Careful\nBody\n:::\n", page("guide")),
+    ).toMatch(/^<div class="warning">/)
+    const both = createMarkdownRenderer({ syntax: { callout: "both" } }, alone)
+    const html = both.render(source, page("guide"))
+    expect(html).toContain('data-callout="warning"')
+    expect(html).toMatch(
+      /<details class="details custom-block">\s*<summary>More<\/summary>/,
+    )
+  })
+
   it("collects through the same renderer and keeps front matter out of the body", () => {
     const md = createMarkdownRenderer(
       { syntax: { headingAnchor: "both", callout: "both" } },
@@ -100,6 +131,14 @@ describe("actual Eleventy markdown-it renderer", () => {
     expect(() =>
       md.use(cudocEleventy, { headingIds: "generate" } as never),
     ).toThrow(/headingIds must be "host"/)
+  })
+
+  it("accepts componentUrlAttributes, which the collector reads", () => {
+    expect(() =>
+      createMarkdownRenderer().use(cudocEleventy, {
+        componentUrlAttributes: { Button: ["to"] },
+      }),
+    ).not.toThrow()
   })
 
   it("names setLibrary when it is handed to addPlugin", () => {

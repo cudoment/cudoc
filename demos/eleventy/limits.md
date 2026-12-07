@@ -1,0 +1,1 @@
+**Highlighted lines.** The [code titles](#code-titles) example marks its second line with `{2}`. The Prism plugin this starter uses colours the code but does not read the lines cudoc passes on, so that line shows no mark here. The title and the rest of the tour look as they do on the other hosts.

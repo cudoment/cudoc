@@ -20,10 +20,18 @@ import remarkGfm from "remark-gfm"
 import type { Root, Table, TableRow } from "mdast"
 import { ROOT } from "./hosts.js"
 import { readGuide } from "../scripts/guide-steps.mjs"
+import { DEMOS, isHostDemo } from "../../docs-site/demos.mjs"
 
 type Step = ReturnType<typeof readGuide>[number]
 
-const GUIDES = ["next", "docusaurus", "nextra", "vitepress", "eleventy"]
+const GUIDES = [
+  "next",
+  "docusaurus",
+  "nextra",
+  "vitepress",
+  "eleventy",
+  "starlight",
+]
 
 describe("the Korean guides give the steps of the English ones", () => {
   it.each(GUIDES)("docs/%s.ko.md", (guide) => {
@@ -40,6 +48,7 @@ describe("the Korean guides give the steps of the English ones", () => {
     ["nextra", "nextra"],
     ["vitepress", "vitepress"],
     ["eleventy", "eleventy"],
+    ["starlight", "starlight"],
   ])("docs/%s.md pins what examples/%s pins", (guide, example) => {
     // The example is where a pin is shown to build; the guide check
     // compares the audits of both, and this keeps the two lists one.
@@ -58,19 +67,24 @@ describe("the Korean guides give the steps of the English ones", () => {
     expect(pinned).toEqual(manifest.overrides ?? {})
   })
 
-  it("docs/export.ko.md starts the first site with the same commands", () => {
+  it("docs/export-quickstart.ko.md runs the same commands", () => {
     // The two documents are written in each language; the commands are not.
-    const commands = (file: string, section: string) =>
+    const commands = (file: string, section: string[]) =>
       readGuide(path.join(ROOT, file), section).filter(
         (step: Step) => step.kind === "command",
       )
-    const english = commands(
-      "docs/export.md",
-      "Your first site, from an empty directory",
-    )
-    expect(english.length).toBeGreaterThan(1)
+    const english = commands("docs/export-quickstart.md", [
+      "Start from an empty directory",
+      "Add PDF and Word",
+      "Export the folder you already have",
+    ])
+    expect(english.length).toBeGreaterThan(3)
     expect(
-      commands("docs/export.ko.md", "빈 디렉터리에서 첫 사이트 만들기"),
+      commands("docs/export-quickstart.ko.md", [
+        "빈 디렉터리에서 시작하기",
+        "PDF와 Word 더하기",
+        "이미 있는 폴더 내보내기",
+      ]),
     ).toEqual(english)
   })
 })
@@ -134,6 +148,14 @@ const ROWS = [
     tested: ["@11ty/eleventy"],
     adapter: "cudoc-eleventy",
     open: true,
+  },
+  {
+    host: "Starlight",
+    example: "starlight",
+    tested: ["@astrojs/starlight", "astro"],
+    adapter: "cudoc-starlight",
+    // Starlight is 0.x: each minor may change what the adapter relies on.
+    open: false,
   },
 ]
 
@@ -282,4 +304,34 @@ describe.each(ROWS)("the $host demo", ({ host, example, tested, adapter }) => {
     expect(readme).toContain(`Tested with ${release}`)
     expect(readme).toContain(`as ${release} renders them`)
   })
+
+  // A host with a demo under demos/ is offered at that demo's home page,
+  // where its feature tour starts. A host without one has no such case,
+  // rather than a skipped one, which `CUDOC_STRICT` would fail.
+  const hostDemo = DEMOS.find((demo) => isHostDemo(demo) && demo.name === guide)
+  if (hostDemo)
+    it("is linked at its demo's home page", () => {
+      const home = `https://cudoment.github.io/cudoc/demos/${guide}/`
+      const links = (file: string) =>
+        [
+          ...fs
+            .readFileSync(path.join(ROOT, file), "utf8")
+            .matchAll(
+              /https:\/\/cudoment\.github\.io\/cudoc\/demos\/[^\s)"'>]+/g,
+            ),
+        ].map(([url]) => url)
+      for (const file of [
+        "README.md",
+        "README.ko.md",
+        "docs/README.md",
+        "docs/README.ko.md",
+        `docs/${guide}.md`,
+        `docs/${guide}.ko.md`,
+        `packages/${adapter}/README.md`,
+      ])
+        expect(
+          links(file).filter((url) => url.includes(`/demos/${guide}/`)),
+          file,
+        ).toEqual([home])
+    })
 })

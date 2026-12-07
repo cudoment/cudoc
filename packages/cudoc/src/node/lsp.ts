@@ -2,15 +2,17 @@
  * `cudoc lsp`: the reference checker as a language server, over stdio.
  *
  * An editor starts it with the same configuration `cudoc collect` and
- * `cudoc check` read. When the editor is ready, and after every save, the
- * server collects the library incrementally, as `cudoc collect --watch`
- * does, and checks it; each issue becomes a diagnostic on the file it is
- * in, a suggestion the checker made becomes a quick fix, and the custom
- * `cudoc/counterpart` request names a document's translations.
+ * `cudoc check` read. When the editor is ready, after every save, and after
+ * a change on disk the editor's watcher reports, the server collects the
+ * library incrementally, as `cudoc collect --watch` does, and checks it;
+ * each issue becomes a diagnostic on the file it is in, a suggestion the
+ * checker made becomes a quick fix, and the custom `cudoc/counterpart`
+ * request names a document's translations.
  *
  * It speaks the subset of the Language Server Protocol that needs: one
- * full-text document sync, diagnostics, code actions, shutdown. The
- * protocol's messages are JSON-RPC 2.0 with a `Content-Length` header each.
+ * full-text document sync, watched files, diagnostics, code actions,
+ * shutdown. The protocol's messages are JSON-RPC 2.0 with a
+ * `Content-Length` header each.
  */
 
 import fs from "node:fs"
@@ -197,6 +199,33 @@ export function serveLanguageServer(
   const open = new Map<string, string>()
   /** The files given diagnostics by the last pass, to clear the ones fixed. */
   let published = new Set<string>()
+  /**
+   * Where a pass writes: the library in `outDir` and the lock, staging and
+   * backup directories beside it, all named after it. A change there is the
+   * server's own and starts no pass.
+   */
+  const written = (() => {
+    const outDir = path.resolve(collectConfig.outDir ?? ".cudoc/documents")
+    const prefixes = new Set([outDir])
+    try {
+      prefixes.add(
+        path.join(fs.realpathSync(path.dirname(outDir)), path.basename(outDir)),
+      )
+    } catch {
+      // A parent that does not exist yet has no other spelling.
+    }
+    return [...prefixes]
+  })()
+  /** Whether a change on disk is one a pass should read. */
+  const readable = (uri: string) => {
+    if (!uri.startsWith("file:")) return false
+    const file = fileURLToPath(uri)
+    if (written.some((prefix) => file.startsWith(prefix))) return false
+    return !file
+      .split(path.sep)
+      .some((segment) => segment === ".git" || segment === "node_modules")
+  }
+  let watchFiles = false
   let running: Promise<void> | undefined
   let again = false
   let shutdown = false
@@ -230,7 +259,11 @@ export function serveLanguageServer(
       refuseOtherCompiler(collectConfig)
       const result = await collectDocuments(collectConfig, state)
       state = { library: result.library, prepared: result.prepared }
-      const checked = checkReferences(result.library, checkOptions)
+      const checked = checkReferences(
+        result.library,
+        checkOptions,
+        result.prepared,
+      )
       const byFile = new Map<string, Diagnostic[]>()
       for (const issue of checked.issues) {
         const file = fileOf(issue)
@@ -361,9 +394,19 @@ export function serveLanguageServer(
   })
   function handle(message: Message): void {
     const { id, method, params = {} } = message
+    // A reply to the server's own request, the watcher registration.
+    if (!method) return
     const reply = (result: unknown) => send({ id, result })
     switch (method) {
       case "initialize":
+        watchFiles =
+          (
+            params.capabilities as {
+              workspace?: {
+                didChangeWatchedFiles?: { dynamicRegistration?: boolean }
+              }
+            }
+          )?.workspace?.didChangeWatchedFiles?.dynamicRegistration === true
         return reply({
           capabilities: {
             textDocumentSync: {
@@ -376,8 +419,29 @@ export function serveLanguageServer(
           serverInfo: { name: "cudoc", version: VERSION },
         })
       case "initialized":
+        // A file the editor does not save, written by a checkout or another
+        // tool, reaches the server through the editor's own watcher.
+        if (watchFiles)
+          send({
+            id: "cudoc/watch",
+            method: "client/registerCapability",
+            params: {
+              registrations: [
+                {
+                  id: "cudoc/watched-files",
+                  method: "workspace/didChangeWatchedFiles",
+                  registerOptions: { watchers: [{ globPattern: "**/*" }] },
+                },
+              ],
+            },
+          })
         void schedule()
         return
+      case "workspace/didChangeWatchedFiles": {
+        const changes = (params.changes as { uri: string }[] | undefined) ?? []
+        if (changes.some((change) => readable(change.uri))) void schedule()
+        return
+      }
       case "textDocument/didOpen": {
         const document = params.textDocument as { uri: string; text: string }
         open.set(document.uri, document.text)

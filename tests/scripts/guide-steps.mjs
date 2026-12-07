@@ -13,33 +13,40 @@ import remarkParse from "remark-parse"
 
 /**
  * What a guide asks for, in the order it asks for it: the whole guide, or
- * the one `##` section a title names.
+ * the `##` sections the titles name, in that order.
+ *
+ * @param {string} file
+ * @param {string | string[]} [section]
  */
 export function readGuide(file, section) {
   const tree = unified().use(remarkParse).parse(fs.readFileSync(file, "utf8"))
   const title = (node) => node.children.map((child) => child.value).join("")
   let nodes = tree.children
+  // One section, or several read in the order given.
   if (section) {
-    const start = nodes.findIndex(
-      (node) =>
-        node.type === "heading" && node.depth === 2 && title(node) === section,
-    )
-    if (start < 0) throw new Error(`${file} has no section "${section}"`)
-    const end = nodes.findIndex(
-      (node, index) =>
-        index > start && node.type === "heading" && node.depth <= 2,
-    )
-    nodes = nodes.slice(start + 1, end < 0 ? undefined : end)
+    const all = nodes
+    nodes = [section].flat().flatMap((name) => {
+      const start = all.findIndex(
+        (node) =>
+          node.type === "heading" && node.depth === 2 && title(node) === name,
+      )
+      if (start < 0) throw new Error(`${file} has no section "${name}"`)
+      const end = all.findIndex(
+        (node, index) =>
+          index > start && node.type === "heading" && node.depth <= 2,
+      )
+      return all.slice(start + 1, end < 0 ? undefined : end)
+    })
   }
   const steps = []
   for (const [index, node] of nodes.entries()) {
     // "Stop here if you only want the syntax extensions", which the Korean
-    // guides end with "여기서 멈추셔도 됩니다": a site the reader may leave as
-    // it is, so it has to build as it is.
+    // guides write as "여기서 멈추어도 됩니다" or "여기서 멈춥니다": a site
+    // the reader may leave as it is, so it has to build as it is.
     if (
       node.type === "paragraph" &&
       node.children[0]?.type === "strong" &&
-      /^Stop here|여기서 멈추/.test(title(node.children[0]))
+      /^Stop here|여기서 멈(?:추|춥)/.test(title(node.children[0]))
     ) {
       steps.push({ kind: "stop" })
       continue

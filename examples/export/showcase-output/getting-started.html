@@ -78,9 +78,52 @@ mobile app or a public repository. If a key leaks, revoke it in the console
 and issue a new one; requests with a revoked key fail with <code>key_revoked</code>.</p>
 </aside>
 <h2 id="request">Make a request  <span class="cudoc-badge">New</span></h2>
-<p>Send the key in the <code>Authorization</code> header and ask for a station by its code:</p>
+<p>Send the key in the <code>Authorization</code> header and ask for a station by its code.
+The same request is given for <code>curl</code>, a Node.js service and Python; pick the
+tab you need, and the highlighted lines are the ones that handle an error:</p>
+<div class="cudoc-tabs">
+<input type="radio" name="cudoc-tabs-1" id="cudoc-tabs-1-0" class="cudoc-tab-input cudoc-tab-default">
+<label for="cudoc-tabs-1-0" class="cudoc-tab-label">curl</label>
+<div class="cudoc-tab">
 <pre><code class="hljs language-sh">curl -H <span class="hljs-string">"Authorization: Bearer <span class="hljs-variable">$NORTHLIGHT_KEY</span>"</span> \
   <span class="hljs-string">"https://api.northlight.example/v1/weather/current?station=OSL-01"</span></code></pre>
+</div>
+<input type="radio" name="cudoc-tabs-1" id="cudoc-tabs-1-1" class="cudoc-tab-input">
+<label for="cudoc-tabs-1-1" class="cudoc-tab-label">Node.js</label>
+<div class="cudoc-tab">
+<div class="cudoc-code">
+<div class="cudoc-code-title">current.js</div>
+<pre><code class="hljs language-js"><span class="line"><span class="hljs-keyword">const</span> response = <span class="hljs-keyword">await</span> <span class="hljs-title function_">fetch</span>(</span>
+<span class="line">  <span class="hljs-string">"https://api.northlight.example/v1/weather/current?station=OSL-01"</span>,</span>
+<span class="line">  { <span class="hljs-attr">headers</span>: { <span class="hljs-title class_">Authorization</span>: <span class="hljs-string">`Bearer <span class="hljs-subst">${process.env.NORTHLIGHT_KEY}</span>`</span> } },</span>
+<span class="line">)</span>
+<span class="line"><span class="hljs-keyword">const</span> body = <span class="hljs-keyword">await</span> response.<span class="hljs-title function_">json</span>()</span>
+<span class="line highlighted"><span class="hljs-keyword">if</span> (!response.<span class="hljs-property">ok</span>) <span class="hljs-keyword">throw</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">Error</span>(<span class="hljs-string">`<span class="hljs-subst">${body.error.code}</span>: <span class="hljs-subst">${body.error.message}</span>`</span>)</span>
+<span class="line"><span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(<span class="hljs-string">`<span class="hljs-subst">${body.station}</span>: <span class="hljs-subst">${body.temperature}</span> °<span class="hljs-subst">${body.units.temperature}</span>`</span>)</span></code></pre>
+</div>
+</div>
+<input type="radio" name="cudoc-tabs-1" id="cudoc-tabs-1-2" class="cudoc-tab-input">
+<label for="cudoc-tabs-1-2" class="cudoc-tab-label">Python</label>
+<div class="cudoc-tab">
+<div class="cudoc-code">
+<div class="cudoc-code-title">current.py</div>
+<pre><code class="hljs language-python"><span class="line"><span class="hljs-keyword">import</span> os</span>
+<span class="line"><span class="hljs-keyword">import</span> requests</span>
+<span class="line"></span>
+<span class="line">response = requests.get(</span>
+<span class="line">    <span class="hljs-string">"https://api.northlight.example/v1/weather/current"</span>,</span>
+<span class="line">    params={<span class="hljs-string">"station"</span>: <span class="hljs-string">"OSL-01"</span>},</span>
+<span class="line">    headers={<span class="hljs-string">"Authorization"</span>: <span class="hljs-string">f"Bearer <span class="hljs-subst">{os.environ[<span class="hljs-string">'NORTHLIGHT_KEY'</span>]}</span>"</span>},</span>
+<span class="line">    timeout=<span class="hljs-number">5</span>,</span>
+<span class="line">)</span>
+<span class="line">body = response.json()</span>
+<span class="line highlighted"><span class="hljs-keyword">if</span> <span class="hljs-keyword">not</span> response.ok:</span>
+<span class="line highlighted">    <span class="hljs-keyword">raise</span> RuntimeError(<span class="hljs-string">f"<span class="hljs-subst">{body[<span class="hljs-string">'error'</span>][<span class="hljs-string">'code'</span>]}</span>: <span class="hljs-subst">{body[<span class="hljs-string">'error'</span>][<span class="hljs-string">'message'</span>]}</span>"</span>)</span>
+<span class="line"><span class="hljs-built_in">print</span>(body[<span class="hljs-string">"station"</span>], body[<span class="hljs-string">"temperature"</span>], body[<span class="hljs-string">"units"</span>][<span class="hljs-string">"temperature"</span>])</span></code></pre>
+</div>
+</div>
+</div>
+<p>Each of them receives the same body:</p>
 <pre><code class="hljs language-json"><span class="hljs-punctuation">{</span>
   <span class="hljs-attr">"station"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"OSL-01"</span><span class="hljs-punctuation">,</span>
   <span class="hljs-attr">"observedAt"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"2026-09-22T06:00:00Z"</span><span class="hljs-punctuation">,</span>
@@ -99,28 +142,6 @@ and issue a new one; requests with a revoked key fail with <code>key_revoked</co
     <span class="hljs-attr">"precipitation"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"mm"</span>
   <span class="hljs-punctuation">}</span>
 <span class="hljs-punctuation">}</span></code></pre>
-<p>The same request from a Node.js service, with the error envelope handled:</p>
-<pre><code class="hljs language-js"><span class="hljs-keyword">const</span> response = <span class="hljs-keyword">await</span> <span class="hljs-title function_">fetch</span>(
-  <span class="hljs-string">"https://api.northlight.example/v1/weather/current?station=OSL-01"</span>,
-  { <span class="hljs-attr">headers</span>: { <span class="hljs-title class_">Authorization</span>: <span class="hljs-string">`Bearer <span class="hljs-subst">${process.env.NORTHLIGHT_KEY}</span>`</span> } },
-)
-<span class="hljs-keyword">const</span> body = <span class="hljs-keyword">await</span> response.<span class="hljs-title function_">json</span>()
-<span class="hljs-keyword">if</span> (!response.<span class="hljs-property">ok</span>) <span class="hljs-keyword">throw</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">Error</span>(<span class="hljs-string">`<span class="hljs-subst">${body.error.code}</span>: <span class="hljs-subst">${body.error.message}</span>`</span>)
-<span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(<span class="hljs-string">`<span class="hljs-subst">${body.station}</span>: <span class="hljs-subst">${body.temperature}</span> °<span class="hljs-subst">${body.units.temperature}</span>`</span>)</code></pre>
-<p>And from Python:</p>
-<pre><code class="hljs language-python"><span class="hljs-keyword">import</span> os
-<span class="hljs-keyword">import</span> requests
-
-response = requests.get(
-    <span class="hljs-string">"https://api.northlight.example/v1/weather/current"</span>,
-    params={<span class="hljs-string">"station"</span>: <span class="hljs-string">"OSL-01"</span>},
-    headers={<span class="hljs-string">"Authorization"</span>: <span class="hljs-string">f"Bearer <span class="hljs-subst">{os.environ[<span class="hljs-string">'NORTHLIGHT_KEY'</span>]}</span>"</span>},
-    timeout=<span class="hljs-number">5</span>,
-)
-body = response.json()
-<span class="hljs-keyword">if</span> <span class="hljs-keyword">not</span> response.ok:
-    <span class="hljs-keyword">raise</span> RuntimeError(<span class="hljs-string">f"<span class="hljs-subst">{body[<span class="hljs-string">'error'</span>][<span class="hljs-string">'code'</span>]}</span>: <span class="hljs-subst">{body[<span class="hljs-string">'error'</span>][<span class="hljs-string">'message'</span>]}</span>"</span>)
-<span class="hljs-built_in">print</span>(body[<span class="hljs-string">"station"</span>], body[<span class="hljs-string">"temperature"</span>], body[<span class="hljs-string">"units"</span>][<span class="hljs-string">"temperature"</span>])</code></pre>
 <h2 id="response">Read the response</h2>
 <p>Every response carries <code>observedAt</code>, the instant the station reported<sup><a href="#user-content-fn-utc" id="user-content-fnref-utc" data-footnote-ref="" aria-describedby="footnote-label">1</a></sup>,
 and a <code>units</code> object naming the unit of every numeric field. The fields you
@@ -167,7 +188,7 @@ will use most:</p>
 </tbody>
 </table>
 <p>A missing station returns <code>404</code> with a machine-readable <code>code</code>, listed under
-<a href="reference/errors.html#errors">Error codes</a>. Branch on the code; the <code>message</code> is
+<a href="reference/errors.html">Error codes</a>. Branch on the code; the <code>message</code> is
 for humans and may change between releases.</p>
 <p>Two response headers matter from the first request on. <code>X-Limit-Minute</code> and
 <code>X-Limit-Hour</code> report how many requests remain in the current windows, and
@@ -180,8 +201,8 @@ receive a <code>304</code> that does not count against any window:</p>
 <h2 id="limits">Stay within the limits</h2>
 <p>Current conditions are cached at the edge for sixty seconds, so polling faster
 than that returns the same reading and spends your quota. The windows and the
-headers that report them are in <a href="reference/limits.html#windows">Rate limits</a>; the
-short version is below.</p>
+headers that report them are in <a href="reference/limits.html#windows">Rate limits</a>; the short version
+is below.</p>
 <h2 id="embed-1-1-windows">Windows</h2>
 <p>As a new integrator you share one rule: a key has a rolling minute window on
 <code>/v1/weather/current</code> and a rolling hour window across all endpoints, the size
@@ -234,7 +255,7 @@ without stopping everything else.</p>
 <ul>
 <li>reads <code>units</code> instead of assuming metric;</li>
 <li>treats <code>stale: true</code> as a reason to show the reading's age, not to drop it;</li>
-<li>handles every code in <a href="reference/errors.html#errors">Error codes</a>, including
+<li>handles every code in <a href="reference/errors.html">Error codes</a>, including
 <code>station_retired</code>, which arrives one day for any long-running client;</li>
 <li>logs <code>X-Request-Id</code> from every response, so support can find the request;</li>
 <li>ignores fields it does not know, since additive changes ship without notice

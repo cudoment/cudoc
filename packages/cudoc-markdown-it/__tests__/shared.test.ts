@@ -548,6 +548,17 @@ describe("shared option validation", () => {
     )
   })
 
+  it("accepts componentUrlAttributes, so one options object serves the collector too", () => {
+    const options = { componentUrlAttributes: { Button: ["to"] } }
+    expect(resolveHostOptions(options, "a")).toBe(options)
+    expect(() =>
+      resolveHostOptions(
+        { componentUrlAttributes: { Button: "to" } } as never,
+        "a",
+      ),
+    ).toThrow(/componentUrlAttributes must map component names/)
+  })
+
   it("writes width rules into the rendered table and drops ignored codes", () => {
     const md = markdownIt()
     installHostPlugin(

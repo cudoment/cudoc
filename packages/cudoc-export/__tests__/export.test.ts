@@ -13,6 +13,8 @@ import os from "node:os"
 import path from "node:path"
 import { parse } from "node-html-parser"
 import JSZip from "jszip"
+import { Paragraph, TextRun } from "docx"
+import type { DocumentNode } from "@cudoment/cudoc/document"
 import { buildExport } from "../src/export.js"
 import { bookmarkName } from "../src/docx.js"
 import { buildSite } from "../src/index.js"
@@ -95,6 +97,65 @@ const workspace = (files: Record<string, string | Buffer> = {}) => {
 
 const read = (outDir: string, file: string) =>
   fs.readFileSync(path.join(outDir, file), "utf8")
+
+describe("a copied component", () => {
+  it("renders through the same callbacks as the page's own, in HTML and Word, its address moved", async () => {
+    const { sourceRoot, outDir, libraryDir } = workspace({
+      "parts/source.mdx":
+        '# Source\n\n## Part (#part)\n\n<Button href="../reference.md#limits">Open</Button>\n',
+      "page.md":
+        "# Page\n\n```cudoc-embed\nsources: [parts/source.mdx#part]\n```\n",
+    })
+    const seen: unknown[] = []
+    const href = (node: DocumentNode) =>
+      (node.attributes as { name: string; value: unknown }[]).find(
+        (attribute) => attribute.name === "href",
+      )?.value
+    const result = await buildExport({
+      sourceRoot,
+      outDir,
+      libraryDir,
+      formats: ["html", "docx"],
+      renderOptions: {
+        components: {
+          Button: (node) => {
+            seen.push(href(node))
+            return `<span class="button" data-to="${String(href(node))}">Open</span>`
+          },
+        },
+      },
+      docx: {
+        components: {
+          Button: (node) => [
+            new Paragraph({ children: [new TextRun(`BUTTON ${href(node)}`)] }),
+          ],
+        },
+      },
+    })
+    // The page's own component as written, the copy's rebased to the route.
+    expect(read(outDir, "parts/source.html")).toContain(
+      'data-to="../reference.md#limits"',
+    )
+    expect(read(outDir, "page.html")).toContain(
+      '<span class="button" data-to="/reference#limits">Open</span>',
+    )
+    expect(seen).toContain("/reference#limits")
+    const words = async (file: string) => {
+      const zip = await JSZip.loadAsync(
+        fs.readFileSync(path.join(outDir, file)),
+      )
+      const xml = (await zip.file("word/document.xml")?.async("string")) ?? ""
+      return [...xml.matchAll(/<w:t[^>]*>([^<]*)<\/w:t>/g)]
+        .map((match) => match[1])
+        .join(" ")
+    }
+    expect(result.files.docx).toContain("page.docx")
+    expect(await words("page.docx")).toContain("BUTTON /reference#limits")
+    expect(await words("parts/source.docx")).toContain(
+      "BUTTON ../reference.md#limits",
+    )
+  })
+})
 
 describe("print-ready HTML", () => {
   it("is written by an ordinary site build, browser or not", () => {
@@ -737,7 +798,7 @@ describe("a local target outside every root", () => {
       .querySelectorAll("a")
       .map((a) => a.getAttribute("href") ?? "")
 
-  it("stops the build as a resource under every policy", () => {
+  it("stops the build as a resource under every policy, with missingTargets error", () => {
     // A resource stays local under every policy, and nothing is copied from
     // outside the roots, even a file that is there.
     for (const links of ["relative", "host", "none"] as const) {
@@ -753,6 +814,7 @@ describe("a local target outside every root", () => {
           buildSite({
             ...site,
             links,
+            missingTargets: "error",
             ...(links === "host" ? { hostUrl: HOST } : {}),
           }),
         links,
@@ -775,9 +837,13 @@ describe("a local target outside every root", () => {
       PNG,
     )
     // Private, so the only copy that loads the image is the embedded one.
-    expect(() => buildSite({ ...site, private: ["internal/**"] })).toThrow(
-      "missing local target ../outside.png in guide",
-    )
+    expect(() =>
+      buildSite({
+        ...site,
+        private: ["internal/**"],
+        missingTargets: "error",
+      }),
+    ).toThrow("missing local target ../outside.png in guide")
   })
 
   it("stops it as a link only where the link would be copied", async () => {
@@ -792,6 +858,7 @@ describe("a local target outside every root", () => {
       const result = await buildExport({
         ...site,
         links,
+        missingTargets: "error",
         ...(links === "host" ? { hostUrl: HOST } : {}),
         formats: ["html", "docx"],
         granularity: "both",
@@ -825,6 +892,70 @@ describe("a local target outside every root", () => {
       ).toEqual([])
     expect(read(removed.outDir, "guide.html")).toContain("outside")
     expect(fs.existsSync(path.join(removed.outDir, "outside.md"))).toBe(false)
+  })
+
+  it("keeps a link's text and an image's alternative text by default, and reports each once", async () => {
+    const site = workspace({
+      "guide.md":
+        '# Guide\n\n[Outside page](../outside.md) and [again](../outside.md).\n\n![Request flow](missing.png)\n\n<img src="missing-html.png" alt="HTML fallback">\n\nInline <img src="inline.png" alt="Inline fallback"> image.\n\n[Glossary](g)\n',
+    })
+    const result = await buildExport({
+      ...site,
+      formats: ["html", "docx"],
+      granularity: "both",
+    })
+    for (const file of ["guide.html", "guide.print.html", VOLUME_FILE]) {
+      const page = parse(read(site.outDir, file))
+      expect(
+        hrefs(site.outDir, file).filter(
+          (href) => href.includes("outside") || href === "g",
+        ),
+        file,
+      ).toEqual([])
+      expect(page.querySelector("main img"), file).toBeNull()
+      expect(page.querySelector("main")!.text, file).toContain("Outside page")
+      expect(page.querySelector("main")!.text, file).toContain("Request flow")
+      expect(page.querySelector("main")!.text, file).toContain("Glossary")
+    }
+    for (const file of ["guide.docx", "volume.docx"]) {
+      const zip = await JSZip.loadAsync(
+        fs.readFileSync(path.join(site.outDir, file)),
+      )
+      const xml = (await zip.file("word/document.xml")?.async("string")) ?? ""
+      expect(xml, file).toContain("Outside page")
+      // A missing image keeps its alternative text in Word as on the page,
+      // written in Markdown or as raw HTML alike.
+      for (const alt of ["Request flow", "HTML fallback", "Inline fallback"])
+        expect(xml, `${file} ${alt}`).toContain(alt)
+      expect(
+        (await zip.file("word/_rels/document.xml.rels")?.async("string")) ?? "",
+        file,
+      ).not.toContain("outside.md")
+    }
+    expect(
+      result.diagnostics
+        .filter((d) => d.code === "missing-target")
+        .map((d) => `${d.document} ${"url" in d ? d.url : ""}`)
+        .sort(),
+    ).toEqual([
+      "guide ../outside.md",
+      "guide g",
+      "guide inline.png",
+      "guide missing-html.png",
+      "guide missing.png",
+    ])
+    expect(
+      result.diagnostics.filter(
+        (d) => d.code === "dropped-html" && d.message.includes("fallback"),
+      ),
+    ).toEqual([])
+  })
+
+  it("accepts only warn or error for missingTargets", () => {
+    const site = workspace({ "guide.md": "# Guide\n" })
+    expect(() =>
+      buildSite({ ...site, missingTargets: "ignore" as "warn" }),
+    ).toThrow('missingTargets must be "warn" or "error"')
   })
 })
 

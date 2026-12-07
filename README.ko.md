@@ -5,7 +5,7 @@
 [![npm downloads](https://img.shields.io/npm/dm/@cudoment/cudoc)](https://www.npmjs.com/package/@cudoment/cudoc)
 [![Node.js](https://img.shields.io/node/v/@cudoment/cudoc?logo=nodedotjs&logoColor=white)](./docs/README.ko.md#지원-버전)
 [![License](https://img.shields.io/npm/l/@cudoment/cudoc)](./LICENSE)
-[![Hosts](https://img.shields.io/badge/hosts-Next.js%20%C2%B7%20Docusaurus%20%C2%B7%20Nextra%20%C2%B7%20VitePress%20%C2%B7%20Eleventy-blue)](#사이트-생성기-고르기)
+[![Hosts](https://img.shields.io/badge/hosts-Next.js%2C%20Docusaurus%2C%20Nextra%2C%20VitePress%2C%20Eleventy%2C%20Starlight-blue)](#사이트-생성기-고르기)
 [![Export](https://img.shields.io/badge/export-HTML%20%C2%B7%20PDF%20%C2%B7%20Word-blue)](./docs/export.ko.md)
 
 [English](./README.md) | **한국어**
@@ -18,9 +18,9 @@ cudoc은 지금 있는 Markdown 문서와 사용 중인 사이트 생성기에 �
 - **문서 임베드**는 빌드할 때 다른 문서나 그 문서의 절을 페이지로 가져오므로, 같은 사실을 한 번만 쓰면 됩니다.
 - **내보내기**는 같은 문서를 HTML 사이트, 단일 HTML 페이지, PDF, Word로 만듭니다.
 
-작성자는 컴포넌트를 임포트하지 않고 평소처럼 Markdown을 씁니다. 이제 문서에는 독자가 둘입니다. 하나는 문서를 여는 사람이고, 다른 하나는 그보다 훨씬 자주 문서를 읽는 검색 파이프라인·에이전트·모델 같은 기계입니다. cudoc은 원본 하나로 두 독자 모두에게 같은 문서를 제공합니다.
+작성자는 컴포넌트를 임포트하지 않고 평소처럼 Markdown을 씁니다. 이제 문서에는 독자가 둘입니다. 하나는 문서를 여는 사람이고, 다른 하나는 그보다 훨씬 자주 문서를 읽는 검색 파이프라인, 에이전트, 모델 같은 기계입니다. cudoc은 원본 하나로 두 독자 모두에게 같은 문서를 제공합니다.
 
-**설정 가이드:** [Next.js](./docs/next.ko.md) · [Docusaurus](./docs/docusaurus.ko.md) · [Nextra](./docs/nextra.ko.md) · [VitePress](./docs/vitepress.ko.md) · [Eleventy](./docs/eleventy.ko.md) · [아직 생성기가 없음](./docs/export.ko.md) · [호스트마다 필요한 조건](#사이트-생성기-고르기)
+**설정 가이드:** [Next.js](./docs/next.ko.md) | [Docusaurus](./docs/docusaurus.ko.md) | [Nextra](./docs/nextra.ko.md) | [VitePress](./docs/vitepress.ko.md) | [Eleventy](./docs/eleventy.ko.md) | [Starlight](./docs/starlight.ko.md) | [아직 생성기가 없음](./docs/export-quickstart.ko.md) | [호스트마다 필요한 조건](#사이트-생성기-고르기)
 
 **이 README는 [웹사이트](https://cudoment.github.io/cudoc/index.ko.html)로도 읽을 수 있습니다.** 정적 사이트 생성기 없이 `cudoc-export`가 이 파일과 `docs/`로 만든 사이트이며, cudoc의 문서를 cudoc이 직접 내보냈습니다.
 
@@ -69,7 +69,7 @@ sources: [reference.md#limits]
 | 재사용의 단위                | 파일 하나 전체. VitePress는 줄 범위나 파일에 표시해 둔 영역도 가져옴                                | 실제 페이지의 아무 절이나. 앵커, 제목, 깊이로 고르고 원본에는 표시하지 않음 |
 | 사실이 놓이는 자리           | URL도 앵커도 없고 목차에도 없는 조각 파일. VitePress 영역은 페이지 안에 표시해 둠                   | 독자가 링크할 수 있는 정식 문서                                             |
 | 작성 방식                    | `.mdx`와, 쓰는 페이지마다 붙는 import 한 줄                                                         | 평범한 `.md`. 가져올 것도 등록할 것도 없음                                  |
-| 호스트 사이의 이동           | 호스트마다 표기가 다름                                                                              | 여섯 호스트에서 같은 블록                                                   |
+| 호스트 사이의 이동           | 호스트마다 표기가 다름                                                                              | 일곱 호스트에서 같은 블록                                                   |
 | 가져온 내용 손보기           | props를 붙이거나 조각 파일을 하나 더 만듦                                                           | `replace`로 이 페이지에서만 바꿔 씀. 원본은 그대로                          |
 | 파생해서 보여 주기           | 가져오는 것만 가능                                                                                  | `render: { type: table }`로 제목 요약 표를 만들어 냄                        |
 | 검사                         | 없는 파일을 가져오면 빌드가 하나씩 실패함. VitePress include는 파일이나 영역이 없어도 조용히 넘어감 | `cudoc check`가 깨진 원본과 앵커를 한 번에 보고                             |
@@ -106,16 +106,17 @@ cudoc이 해석해 놓은 결과는 실제 내용이므로, 어느 도착지든 
 
 각 가이드는 설치, 설정, 수집 연결, 빌드 순으로 번호를 매긴 절차입니다. 모든 단계가 그대로 복사해 사용할 수 있는 명령이나 파일이라, 직접 따라 해도 되고 코딩 에이전트에게 그대로 넘겨 설정을 맡겨도 됩니다.
 
-| 사이트 생성기          | 가이드                                       | 데모                                                                                         | 설치                                            |
-| ---------------------- | -------------------------------------------- | -------------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| **Next.js**            | [Next.js 설정 →](./docs/next.ko.md)          | [Next.js가 빌드한 데모](https://cudoment.github.io/cudoc/demos/next/portable/)               | `@cudoment/cudoc cudoc-remark`                  |
-| **Docusaurus**         | [Docusaurus 설정 →](./docs/docusaurus.ko.md) | [Docusaurus가 빌드한 데모](https://cudoment.github.io/cudoc/demos/docusaurus/docs/portable/) | `@cudoment/cudoc cudoc-remark cudoc-docusaurus` |
-| **Nextra**             | [Nextra 설정 →](./docs/nextra.ko.md)         | [Nextra가 빌드한 데모](https://cudoment.github.io/cudoc/demos/nextra/portable)               | `@cudoment/cudoc cudoc-remark cudoc-nextra`     |
-| **VitePress**          | [VitePress 설정 →](./docs/vitepress.ko.md)   | [VitePress가 빌드한 데모](https://cudoment.github.io/cudoc/demos/vitepress/portable.html)    | `@cudoment/cudoc cudoc-vitepress`               |
-| **Eleventy**           | [Eleventy 설정 →](./docs/eleventy.ko.md)     | [Eleventy가 빌드한 데모](https://cudoment.github.io/cudoc/demos/eleventy/portable/)          | `@cudoment/cudoc cudoc-eleventy`                |
-| **아직 생성기가 없음** | [HTML 내보내기 →](./docs/export.ko.md)       | [사이트로 본 이 README](https://cudoment.github.io/cudoc/index.ko.html)                      | `@cudoment/cudoc cudoc-export`                  |
+| 사이트 생성기          | 가이드                                                | 데모                                                                           | 설치                                            |
+| ---------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------- |
+| **Next.js**            | [Next.js 설정 →](./docs/next.ko.md)                   | [Next.js가 빌드한 데모](https://cudoment.github.io/cudoc/demos/next/)          | `@cudoment/cudoc cudoc-remark`                  |
+| **Docusaurus**         | [Docusaurus 설정 →](./docs/docusaurus.ko.md)          | [Docusaurus가 빌드한 데모](https://cudoment.github.io/cudoc/demos/docusaurus/) | `@cudoment/cudoc cudoc-remark cudoc-docusaurus` |
+| **Nextra**             | [Nextra 설정 →](./docs/nextra.ko.md)                  | [Nextra가 빌드한 데모](https://cudoment.github.io/cudoc/demos/nextra/)         | `@cudoment/cudoc cudoc-remark cudoc-nextra`     |
+| **VitePress**          | [VitePress 설정 →](./docs/vitepress.ko.md)            | [VitePress가 빌드한 데모](https://cudoment.github.io/cudoc/demos/vitepress/)   | `@cudoment/cudoc cudoc-vitepress`               |
+| **Eleventy**           | [Eleventy 설정 →](./docs/eleventy.ko.md)              | [Eleventy가 빌드한 데모](https://cudoment.github.io/cudoc/demos/eleventy/)     | `@cudoment/cudoc cudoc-eleventy`                |
+| **Starlight**          | [Starlight 설정 →](./docs/starlight.ko.md)            | [Starlight가 빌드한 데모](https://cudoment.github.io/cudoc/demos/starlight/)   | `@cudoment/cudoc cudoc-starlight`               |
+| **아직 생성기가 없음** | [내보내기 시작하기 →](./docs/export-quickstart.ko.md) | [사이트로 본 이 README](https://cudoment.github.io/cudoc/index.ko.html)        | `@cudoment/cudoc cudoc-export`                  |
 
-호스트별 데모는 모두 같은 Markdown 파일 두 개를 [실행 가능한 예제](./examples/README.md)에서 각 호스트가 빌드한 결과이며, 각 데모와 함께 볼 원문 파일은 [호스트별 데모](./docs/README.ko.md#호스트별-데모)에 있습니다. 아직 생성기가 없다면 마지막 줄이 빈 디렉터리에서 시작하는 길입니다. 명령 두 번과 문서 두 개면 사이트 하나가 나옵니다. → [첫 사이트 만들기](./docs/export.ko.md#빈-디렉터리에서-첫-사이트-만들기)
+호스트별 데모는 각 호스트가 cudoc으로 빌드한 사이트이며, 데모마다 무엇을 보여 주는지는 [호스트별 데모](./docs/README.ko.md#호스트별-데모)에 있습니다. 아직 생성기가 없다면 마지막 줄이 빈 디렉터리에서 시작하는 길입니다. 명령 두 번과 문서 두 개면 사이트 하나가 나옵니다. → [내보내기 시작하기](./docs/export-quickstart.ko.md)
 
 설치 열에는 cudoc 패키지만 적었고, 호스트에 따로 필요한 패키지는 각 가이드의 1단계에서 함께 설치합니다. 모든 패키지는 ESM이며 Node.js 22 이상이 필요합니다. 모든 변경을 어떤 호스트 버전으로 검증하는지와 호스트마다 필요한 조건의 자세한 내용은 [지원 버전](./docs/README.ko.md#지원-버전)에 있습니다.
 
@@ -149,7 +150,7 @@ HTML, PDF, Word 내보내기는 어느 호스트에서든 같은 수집 결과�
 | 접근 | - 계정<br />-- 이메일 인증<br />- 액세스 토큰 |
 ```
 
-확장 문법은 명시적 제목 앵커, 배지, 제목이 붙는 콜아웃, 표 셀 안의 중첩 목록, 셀 병합, 표 주석, 제목·강조 줄이 있는 코드 블록, 탭, 공유 변수, 공유 링크 정의입니다. 호스트에도 고유 표기가 있는 기능은 cudoc 문법과 호스트 고유 문법 중 하나만 쓰거나 둘 다 받아들이도록 고를 수 있으므로, 기존 페이지를 한 줄도 손대지 않고 cudoc을 들일 수 있습니다. 쓰지 않는 기능은 끌 수 있으며, 끈 기능의 문법은 쓴 글자 그대로 남습니다. → [Markdown 문법](./docs/syntax.ko.md)
+확장 문법은 명시적 제목 앵커, 배지, 제목이 붙는 콜아웃, 표 셀 안의 중첩 목록, 셀 병합, 표 주석, 제목, 강조 줄이 있는 코드 블록, 탭, 공유 변수, 공유 링크 정의입니다. 호스트에도 고유 표기가 있는 기능은 cudoc 문법과 호스트 고유 문법 중 하나만 쓰거나 둘 다 받아들이도록 고를 수 있으므로, 기존 페이지를 한 줄도 손대지 않고 cudoc을 들일 수 있습니다. 쓰지 않는 기능은 끌 수 있으며, 끈 기능의 문법은 쓴 글자 그대로 남습니다. → [Markdown 문법](./docs/syntax.ko.md)
 
 ### 통째로가 아니라 골라서 가져옵니다
 
@@ -186,7 +187,7 @@ MDX 호스트에서는 등록해 둔 로더가 그 문서를 임베드한 페이
 | HTML 내보내기 | `cudoc-export build` | 오프라인 전달, 파일 하나로 첨부, 리뷰 회차, 정적 배포     |
 | AST 데이터셋  | `cudoc dataset`      | RAG 파이프라인, 검색 인덱스, MCP 서버, 에이전트 참고 자료 |
 
-HTML 내보내기는 사이트, 스타일·그림을 품은 단일 페이지, 리뷰 메모를 받는 페이지 가운데 하나를 만듭니다. 하이퍼링크는 로컬 파일로 잇기, 배포 URL로 바꾸기, 링크 없애기의 세 정책 가운데 하나로 처리합니다. 그래서 같은 내용을 디스크에서 열든, 메시지에 첨부하든, 웹에 올리든 그대로 동작합니다.
+HTML 내보내기는 사이트, 스타일과 그림을 품은 단일 페이지, 리뷰 메모를 받는 페이지 가운데 하나를 만듭니다. 하이퍼링크는 로컬 파일로 잇기, 배포 URL로 바꾸기, 링크 없애기의 세 정책 가운데 하나로 처리합니다. 그래서 같은 내용을 디스크에서 열든, 메시지에 첨부하든, 웹에 올리든 그대로 동작합니다.
 
 완성된 예시가 저장소에 함께 들어 있습니다. 문서 여섯 개로 된 API 핸드북을 [설정 파일 하나](./examples/export/showcase.config.mjs)로 두 언어의 사이트, 문서별 파일, 표지와 목차가 붙은 묶음 파일로 내보냈고, 설정 세 개를 더해 [단일 페이지](./examples/export/standalone-output/getting-started.html), [리뷰용 페이지](./examples/export/annotate-output/getting-started.html), [호스팅 리뷰](./examples/export/review-output/)로도 내보냈습니다. [PDF](./examples/export/showcase-output/northlight-handbook.pdf)와 [Word 파일](./examples/export/showcase-output/northlight-handbook.docx)은 바로 열어 볼 수 있고, [사이트](./examples/export/showcase-output/index.html)는 문서 사이트에서 보거나 저장소를 내려받아 디스크에서 열 수 있으며, 이 결과를 만든 Markdown은 [원본 문서](./examples/export/showcase/)에서 비교할 수 있습니다. → [완성 예시](./docs/export.ko.md#완성-예시)
 

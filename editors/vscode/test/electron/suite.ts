@@ -1,0 +1,175 @@
+/**
+ * The assertions that run inside VS Code, for the run `run.ts` names in
+ * `CUDOC_TEST_RUN`. A thrown error fails the run.
+ */
+
+import assert from "node:assert/strict"
+import fs from "node:fs"
+import path from "node:path"
+import * as vscode from "vscode"
+import type { CudocApi } from "../../src/extension"
+
+const root = process.env.CUDOC_TEST_ROOT!
+const site = path.join(root, "site")
+
+/** Resolves once `test` holds, checking every 100ms until `timeout`. */
+async function until<T>(
+  what: string,
+  test: () => T | undefined | false | Promise<T | undefined | false>,
+  timeout = 60_000,
+): Promise<T> {
+  const end = Date.now() + timeout
+  for (;;) {
+    const value = await test()
+    if (value) return value
+    if (Date.now() > end) throw new Error(`timed out waiting for ${what}`)
+    await new Promise((resolve) => setTimeout(resolve, 100))
+  }
+}
+
+const cudocDiagnostics = (uri: vscode.Uri) =>
+  vscode.languages.getDiagnostics(uri).filter((d) => d.source === "cudoc")
+
+const codeOf = (diagnostic: vscode.Diagnostic) =>
+  typeof diagnostic.code === "object" ? diagnostic.code.value : diagnostic.code
+
+async function untrusted(): Promise<void> {
+  assert.equal(vscode.workspace.isTrusted, false, "the folder is trusted")
+  assert.ok(
+    fs
+      .readdirSync(path.join(root, "extensions"))
+      .some((entry) => entry.startsWith("cudoment.cudoc-")),
+    "the extension is not installed",
+  )
+  // Opening a Markdown file is one of its activation events.
+  const document = await vscode.workspace.openTextDocument(
+    path.join(site, "docs/guide.md"),
+  )
+  await vscode.window.showTextDocument(document)
+  await new Promise((resolve) => setTimeout(resolve, 5000))
+  // Restricted Mode disables it, so it is either not listed or inactive.
+  const extension = vscode.extensions.getExtension("cudoment.cudoc")
+  assert.equal(extension?.isActive ?? false, false, "the extension activated")
+  assert.deepEqual(cudocDiagnostics(document.uri), [])
+  // A server that ran would have written the library.
+  assert.equal(fs.existsSync(path.join(site, ".cudoc")), false)
+}
+
+async function trusted(): Promise<void> {
+  assert.equal(vscode.workspace.isTrusted, true)
+  const extension = vscode.extensions.getExtension<CudocApi>("cudoment.cudoc")
+  assert.ok(extension, "the extension is not installed")
+  const api = await extension.activate()
+  await api.ready()
+  const states = Object.fromEntries(
+    api
+      .folders()
+      .map((entry) => [
+        path.basename(vscode.Uri.parse(entry.folder).fsPath),
+        entry,
+      ]),
+  )
+  assert.equal(
+    states.site?.state,
+    "running",
+    `site did not start: ${states.site?.reason}`,
+  )
+  assert.equal(states.plain?.state, "stopped")
+  assert.match(states.plain?.reason ?? "", /there is no cudoc\.config\.mjs/)
+  assert.equal(states["no-compiler"]?.state, "stopped")
+  assert.match(
+    states["no-compiler"]?.reason ?? "",
+    /cudoc\.config\.mjs names no compiler/,
+  )
+  // One notification, for the folder whose configuration cannot run; a
+  // folder that is no cudoc site gets none.
+  assert.equal(api.notices.length, 1, api.notices.join("\n"))
+  assert.match(api.notices[0]!, /no-compiler: .*names no compiler/)
+
+  // A broken link shows up, and its quick fix clears it once saved.
+  const guide = vscode.Uri.file(path.join(site, "docs/guide.md"))
+  const document = await vscode.workspace.openTextDocument(guide)
+  await vscode.window.showTextDocument(document)
+  const diagnostic = await until("the missing-document diagnostic", () =>
+    cudocDiagnostics(guide).find((d) => codeOf(d) === "missing-document"),
+  )
+  assert.equal(document.getText(diagnostic.range), "./instal.md")
+  // The editor's own light bulb request can cancel this one while the
+  // document settles, so ask until the fix arrives.
+  let titles: string[] = []
+  const fix = await until(
+    "the quick fix",
+    async () => {
+      const actions = await vscode.commands
+        .executeCommand<vscode.CodeAction[]>(
+          "vscode.executeCodeActionProvider",
+          guide,
+          diagnostic.range,
+          vscode.CodeActionKind.QuickFix.value,
+        )
+        .then(
+          (found) => found,
+          () => [],
+        )
+      titles = actions.map((action) => action.title)
+      return actions.find(
+        (action) => action.title === "Replace with ./install.md" && action.edit,
+      )
+    },
+    30_000,
+  ).catch((error: Error) => {
+    throw new Error(`${error.message}; the actions were ${titles.join(", ")}`)
+  })
+  assert.ok(fix.edit)
+  assert.ok(await vscode.workspace.applyEdit(fix.edit))
+  assert.equal(
+    document.getText(),
+    "# Guide (#guide)\n\nSee [the install page](./install.md).\n",
+  )
+  assert.ok(await document.save())
+  await until(
+    "the diagnostic to clear",
+    () =>
+      !cudocDiagnostics(guide).some((d) => codeOf(d) === "missing-document"),
+  )
+
+  // A page written on disk, not saved in the editor, is checked too.
+  const other = vscode.Uri.file(path.join(site, "docs/other.md"))
+  fs.writeFileSync(
+    other.fsPath,
+    "# Other (#other)\n\nSee [a page](./gone.md).\n",
+  )
+  await until("the diagnostic of a file written on disk", () =>
+    cudocDiagnostics(other).some((d) => codeOf(d) === "missing-document"),
+  )
+
+  // The translation opens beside the document.
+  await vscode.window.showTextDocument(document)
+  await vscode.commands.executeCommand("cudoc.openCounterpart")
+  await until(
+    "the translation to open",
+    () =>
+      vscode.window.activeTextEditor?.document.uri.fsPath ===
+      path.join(site, "docs/guide.ko.md"),
+  )
+
+  // Restarting starts the site again and the others stay stopped.
+  await vscode.commands.executeCommand("cudoc.restartServer")
+  await api.ready()
+  assert.deepEqual(
+    api
+      .folders()
+      .map((entry) => entry.state)
+      .sort(),
+    ["running", "stopped", "stopped"],
+  )
+}
+
+export async function run(): Promise<void> {
+  const name = process.env.CUDOC_TEST_RUN
+  console.log(`cudoc extension: ${name} run`)
+  if (name === "untrusted") await untrusted()
+  else if (name === "trusted") await trusted()
+  else throw new Error(`no run named ${name}`)
+  console.log(`cudoc extension: ${name} run passed`)
+}

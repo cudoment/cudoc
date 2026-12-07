@@ -123,7 +123,12 @@ import {
   type ShellLink,
   type ShellNavItem,
 } from "./design/shell.js"
-import type { SiteDependency, SiteOptions, SiteResult } from "./index.js"
+import type {
+  MissingTargetDiagnostic,
+  SiteDependency,
+  SiteOptions,
+  SiteResult,
+} from "./index.js"
 
 /**
  * The attributes that load a rendering resource, by element: an image, a
@@ -163,6 +168,8 @@ export type LinkTarget =
     }
   /** A local file: copied to `asset` (root-relative) under the relative policy, or `hosted`. */
   | { kind: "local"; asset?: string; suffix: string; hosted?: string }
+  /** A local target that is not found, under `missingTargets: "warn"`: the link keeps its text alone. */
+  | { kind: "missing"; url: string }
 
 /** What the paginated formats are given, inside the same publish transaction. */
 export type StagingContext = {
@@ -222,6 +229,7 @@ const COLLECTION_KEYS = {
   ignoreDiagnostics: true,
   variables: true,
   linkReferences: true,
+  componentUrlAttributes: true,
   sourceRoot: true,
   roots: true,
   exclude: true,
@@ -246,6 +254,7 @@ const SITE_KEYS = {
   annotate: true,
   documents: true,
   strict: true,
+  missingTargets: true,
   standalone: true,
   home: true,
   header: true,
@@ -329,6 +338,7 @@ export function stageSite(
     annotate = {},
     documents: selection,
     strict = false,
+    missingTargets = "warn",
     standalone: standaloneOptions = {},
     home,
     header = {},
@@ -420,6 +430,8 @@ export function stageSite(
     throw new Error(
       "cudoc-export: strict applies to single pages: standalone, or annotate with the file target",
     )
+  if (missingTargets !== "warn" && missingTargets !== "error")
+    throw new Error('cudoc-export: missingTargets must be "warn" or "error"')
   if (typeof themeSwitch !== "boolean")
     throw new Error("cudoc-export: themeSwitch must be true or false")
   if (!isRecord(standaloneOptions))
@@ -781,16 +793,36 @@ export function stageSite(
       `${volume.fileName}.docx`,
     ].map((name) => name.toLowerCase()),
   )
-  const resources = createResources(localRoots, {
-    privateFiles,
-    libraryPath,
-    reserved: reservedOutputs,
-    reservedPrefixes: [
-      "cudoc-css/",
-      "cudoc-js/",
-      ...mountList.map((mount) => `${mount.to.toLowerCase()}/`),
-    ],
-  })
+  // Each missing target is reported once per document, however many
+  // outputs, pages or formats meet it.
+  const missingDiagnostics: MissingTargetDiagnostic[] = []
+  const reportedMissing = new Set<string>()
+  const resources = createResources(
+    localRoots,
+    {
+      privateFiles,
+      libraryPath,
+      reserved: reservedOutputs,
+      reservedPrefixes: [
+        "cudoc-css/",
+        "cudoc-js/",
+        ...mountList.map((mount) => `${mount.to.toLowerCase()}/`),
+      ],
+    },
+    missingTargets === "warn"
+      ? (url, doc) => {
+          const key = `${doc.id}\0${url}`
+          if (reportedMissing.has(key)) return
+          reportedMissing.add(key)
+          missingDiagnostics.push({
+            code: "missing-target",
+            document: doc.id,
+            url,
+            message: `${url} is not found from ${doc.sourcePath}, so the output keeps the link's text or the image's alternative text`,
+          })
+        }
+      : undefined,
+  )
   // The runtime is looked up before anything is written, so a package built
   // without it fails here rather than after the site is on disk.
   const runtime = annotations ? annotationRuntimeFiles() : undefined
@@ -937,16 +969,22 @@ export function stageSite(
               : new URL(url, hostedRoute(doc.route, deployment!)).href,
           }
         const copied = resources.resolve(url, doc, "link")
+        if (copied === "missing") return { kind: "missing", url }
         if (copied && singlePages)
           depend({ kind: "file", document: doc.id, url })
         return copied
           ? { kind: "local", asset: copied.asset, suffix: copied.suffix }
           : { kind: "external", url }
       }
-      /** The site's spelling of a target: pages beside pages, from the page's own file. */
-      const siteLink = (url: string, doc: StoredDocument): string => {
+      /**
+       * The site's spelling of a target: pages beside pages, from the page's
+       * own file. A missing target has no spelling, and its link keeps its text.
+       */
+      const siteLink = (url: string, doc: StoredDocument): string | null => {
         const target = linkTarget(url, doc)
         switch (target.kind) {
+          case "missing":
+            return null
           case "external":
             return target.url
           case "fragment":
@@ -965,6 +1003,9 @@ export function stageSite(
             )
         }
       }
+      /** A collected document's page, which always has a spelling. */
+      const documentLink = (ref: string, doc: StoredDocument): string =>
+        siteLink(ref, doc) ?? ref
       /**
        * The print HTML's spelling. Inside the volume every exported document is
        * present, so a link to one becomes a fragment; in a per-document file it
@@ -979,9 +1020,11 @@ export function stageSite(
         url: string,
         doc: StoredDocument,
         bound: boolean,
-      ): RewrittenLink => {
+      ): RewrittenLink | null => {
         const target = linkTarget(url, doc)
         switch (target.kind) {
+          case "missing":
+            return null
           case "external":
             return target.url
           // An element's id in the volume is its prefix and its own id as
@@ -1361,7 +1404,7 @@ export function stageSite(
         ) || path.posix.basename(to.sourcePath)
       const homeHref = (doc: StoredDocument, code: string) => {
         const homeDoc = plan.homes.get(code)
-        if (homeDoc) return siteLink(sourceRef(doc, homeDoc), doc)
+        if (homeDoc) return documentLink(sourceRef(doc, homeDoc), doc)
         return links === "host"
           ? deployment!.href
           : relativeTo(outputPath(doc.id), plan.homeFile(code))
@@ -1376,7 +1419,7 @@ export function stageSite(
             return {
               kind: "page",
               title: titles.get(entry.doc.id)!,
-              href: siteLink(sourceRef(doc, entry.doc), doc),
+              href: documentLink(sourceRef(doc, entry.doc), doc),
               current: entry.doc.id === current,
             }
           if (entry.kind === "link")
@@ -1393,7 +1436,7 @@ export function stageSite(
             kind: "group",
             title: entry.title,
             ...(entry.page
-              ? { href: siteLink(sourceRef(doc, entry.page), doc) }
+              ? { href: documentLink(sourceRef(doc, entry.page), doc) }
               : {}),
             current: isCurrent,
             open: !entry.collapsed || isCurrent || containsCurrent(children),
@@ -1423,7 +1466,7 @@ export function stageSite(
                 label: locale.label,
                 lang: locale.code,
                 href: other
-                  ? siteLink(sourceRef(doc, other), doc)
+                  ? documentLink(sourceRef(doc, other), doc)
                   : homeHref(doc, locale.code),
                 current: false,
               }
@@ -1460,10 +1503,16 @@ export function stageSite(
             // resources local. The path is recorded root-relative and marked,
             // so each output re-expresses it from its own location.
             const marks: AssetMark[] = []
+            let missing = false
             for (const key of assetAttributes(node.tagName)) {
               const url = node.properties[key]
               if (typeof url !== "string" || externalUrl(url)) continue
               const copied = resources.resolve(url, doc, "render")
+              if (copied === "missing") {
+                missing = true
+                delete node.properties[key]
+                continue
+              }
               if (!copied) continue
               recordedSources.set(copied.asset.toLowerCase(), copied.source)
               node.properties[key] = `${urlPath(copied.asset)}${copied.suffix}`
@@ -1479,21 +1528,42 @@ export function stageSite(
                 Array.isArray(srcSet)
                   ? srcSet.flatMap((item) => parseSrcSet(String(item)))
                   : parseSrcSet(srcSet)
-              ).map(({ url, descriptor }) => {
+              ).flatMap(({ url, descriptor }) => {
                 const copied = externalUrl(url)
                   ? null
                   : resources.resolve(url, doc, "render")
+                if (copied === "missing") return []
                 if (copied)
                   recordedSources.set(copied.asset.toLowerCase(), copied.source)
                 // A candidate on another host stays as written in every output.
-                return copied
-                  ? { asset: copied.asset, suffix: copied.suffix, descriptor }
-                  : { url, descriptor }
+                return [
+                  copied
+                    ? { asset: copied.asset, suffix: copied.suffix, descriptor }
+                    : { url, descriptor },
+                ]
               })
-              marks.push({ key: "srcSet", candidates })
-              node.properties.srcSet = candidates
-                .map((candidate) => srcSetCandidate(candidate, (a) => a))
-                .join(", ")
+              if (candidates.length) {
+                marks.push({ key: "srcSet", candidates })
+                node.properties.srcSet = candidates
+                  .map((candidate) => srcSetCandidate(candidate, (a) => a))
+                  .join(", ")
+              } else delete node.properties.srcSet
+            }
+            // An image whose file is not found reads as its alternative text.
+            if (
+              missing &&
+              node.tagName === "img" &&
+              node.properties.src === undefined &&
+              node.properties.srcSet === undefined
+            ) {
+              const alt = node.properties.alt
+              node.tagName = "span"
+              node.properties = {}
+              node.children =
+                typeof alt === "string" && alt
+                  ? [{ type: "text", value: alt }]
+                  : []
+              marks.length = 0
             }
             if (marks.length)
               node.data = {
@@ -1685,7 +1755,7 @@ export function stageSite(
     documentCount: written.length,
     libraryDir: path.resolve(libraryDir),
     files: [...files].sort(),
-    diagnostics: plan.diagnostics,
+    diagnostics: [...plan.diagnostics, ...missingDiagnostics],
     dependencies: sortedDependencies(),
     omitted: plan.omitted,
   })

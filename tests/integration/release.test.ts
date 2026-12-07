@@ -8,6 +8,7 @@
  * `gh release view` and `git ls-remote`.
  */
 
+import fs from "node:fs"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
 import { ROOT } from "./hosts.js"
@@ -432,5 +433,20 @@ describe("the workspace manifests", () => {
     const ranges = new Set(published.map((m) => m.engines?.node))
     expect([...ranges]).toEqual([published[0]!.engines?.node])
     expect(published[0]!.engines?.node).toMatch(/^>=\d+/)
+  })
+
+  it("release the VS Code extension at the same version, outside npm", () => {
+    // The extension needs the language server of its own release, so the two
+    // are bumped together; it lives outside packages/, where the publish
+    // workflow would take it for an npm package.
+    const extension = JSON.parse(
+      fs.readFileSync(path.join(ROOT, "editors/vscode/package.json"), "utf8"),
+    ) as Manifest & { publisher?: string }
+    expect(extension.version).toBe(version)
+    expect([extension.publisher, extension.name]).toEqual(["cudoment", "cudoc"])
+    expect(extension.private).toBe(true)
+    expect([...manifests.values()].map((m) => m.name)).not.toContain(
+      extension.name,
+    )
   })
 })

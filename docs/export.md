@@ -6,52 +6,7 @@
 
 It is an optional output beside the site you have, for documents written with cudoc's Markdown extensions and document embedding. Keep Next.js, Docusaurus, Nextra, VitePress or Eleventy as the primary documentation host and run `cudoc-export` beside it on the same collected documents and prepared embeds: no second document set, and no change of host. It also runs on its own, with no application scaffold, and the output deploys to a static server or opens from disk.
 
-## Your first site, from an empty directory
-
-Two commands and two documents give you a complete site. You need Node.js 22 or later and npm: no site, no framework, no config file.
-
-```sh
-npm install @cudoment/cudoc cudoc-export
-```
-
-Write two documents. `docs/reference.md` holds the facts:
-
-```md
-# Reference
-
-## Limits (#limits)
-
-The limit is 100 requests per minute.
-
-## Authentication (#authentication)
-
-Send an access token with each request.
-```
-
-`docs/index.md` reuses them instead of repeating them:
-
-````md
-# Product guide
-
-> [!NOTE] About this guide
-> The table below is generated from the reference document.
-
-```cudoc-embed
-sources: [reference.md]
-select: { depth: 2 }
-render: { type: table }
-```
-````
-
-Build:
-
-```sh
-npx cudoc-export build docs --out-dir site
-```
-
-`site/index.html` is a styled site with navigation, a heading table of contents and a summary table whose rows link into `reference.html`. The builder collected the documents, resolved the embed and wrote HTML, styles and local assets, with callouts, scrollable tables and highlighted code. Edit a document, run the command again, and every page that references it updates with it.
-
-Share the whole `site/` directory or deploy it to any static host: nothing in the output needs a server, a bundler or a CDN, so it opens from `file://` as readily as from a URL. To send one page as a single file instead, write it with `mode: "standalone"`. → [Three kinds of HTML](#three-kinds-of-html)
+To start from an empty directory, or from the Markdown folder of another tool, follow the quickstart: install, one command, and the site, PDF and Word it writes. → [Export quickstart](./export-quickstart.md)
 
 ## Complete examples
 
@@ -277,6 +232,7 @@ What each part of a document becomes in Word, and what is dropped:
 | A task item                                                | Leads with ☑ or ☐                                                                                                                            |
 | A table written in HTML in an MDX document                 | Keeps its row and column spans                                                                                                               |
 | A `<br>` in a table cell                                   | Becomes a line break, in `.md` and MDX alike                                                                                                 |
+| A raw HTML `<img>` whose file is missing                   | Keeps its alternative text, as a Markdown image with a missing file does                                                                     |
 | Other raw HTML in a `.md` document, an HTML table included | Is dropped and reported as `dropped-html`                                                                                                    |
 | `<details>`                                                | Ships expanded                                                                                                                               |
 | A tree embed                                               | Becomes a nested list down to its `print` level                                                                                              |
@@ -506,7 +462,7 @@ const renderOptions = {
 }
 ```
 
-Add this `renderOptions` to the site options. Component callbacks return HTML, and the chosen link policy also applies to their output; [rendering contracts](./api-reference/document.md#components-and-rendering) gives the node and child arguments. An unsupported component fails rather than being silently omitted, and cudoc sanitizes neither source HTML nor renderer output.
+Add this `renderOptions` to the site options. Component callbacks return HTML, and the chosen link policy also applies to their output; [rendering contracts](./api-reference/document.md#components-and-rendering) gives the node and child arguments. A string address in the node, such as `href`, arrives as written on its own page and rebased to the route in an embedded copy, as a copied Markdown link is. An unsupported component fails rather than being silently omitted, and cudoc sanitizes neither source HTML nor renderer output.
 
 ## Collect feedback on the exported site
 

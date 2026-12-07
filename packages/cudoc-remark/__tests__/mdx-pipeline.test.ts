@@ -193,3 +193,44 @@ describe("tabs through @mdx-js/mdx", () => {
     ).toThrow("tabElements")
   })
 })
+
+describe("callouts through @mdx-js/mdx", () => {
+  it("hands the docs host's Infobox the type, the written title and the body", async () => {
+    const output = await compileMdx(
+      '<Infobox type="warning" title="Before you start">\n\nKeep the key secret.\n\n</Infobox>\n\n> [!NOTE]\n> No title here.\n',
+      { host: "docs" },
+    )
+    expect(output).toContain("{Infobox} = _components")
+    expect(output).toContain(
+      '<Infobox type="warning" title="Before you start">',
+    )
+    // A callout with no title of its own is given none, not its type's name.
+    expect(output).toContain('<Infobox type="note">')
+    expect(output).not.toContain("cudoc-callout-title")
+    expect(output).not.toContain('"NOTE"')
+  })
+
+  it("takes another component and its prop names, or cudoc's own aside", async () => {
+    const source = "> [!TIP] Shortcut\n> Press the key.\n"
+    const named = await compileMdx(source, {
+      host: "next",
+      calloutElement: { name: "Notice", type: "tone", title: "heading" },
+    })
+    expect(named).toContain('<Notice tone="tip" heading="Shortcut">')
+    const own = await compileMdx(source, {
+      host: "docs",
+      calloutElement: false,
+    })
+    expect(own).not.toContain("Infobox")
+    expect(own).toContain("cudoc-callout-title")
+  })
+
+  it("rejects a callout component a page could not name", () => {
+    expect(() =>
+      cudocPrepare.call(
+        { use() {} } as never,
+        { calloutElement: "not a name" } as never,
+      ),
+    ).toThrow("calloutElement")
+  })
+})

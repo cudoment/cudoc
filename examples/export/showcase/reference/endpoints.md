@@ -8,7 +8,7 @@ lang: en
 Each second-level section describes one endpoint. The first table of a section
 is its basic information, which the overview page reads into a summary table;
 the tables that follow describe parameters and the response. Error responses
-share one shape and are listed separately under [Error codes](errors.md#errors).
+share one shape and are listed separately under [Error codes](errors.md).
 
 All endpoints are served from `https://api.northlight.example` and answer `GET`
 only. Requests carry these headers:

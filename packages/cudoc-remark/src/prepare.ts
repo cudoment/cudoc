@@ -23,7 +23,6 @@ import {
 } from "./transforms/table-column-layout/index.js"
 import { transformTableCellList } from "./transforms/table-cell-list/index.js"
 import { addTocExport, collectHeadingToc, createToc } from "./toc.js"
-import remarkDirective from "remark-directive"
 import remarkFrontmatter from "remark-frontmatter"
 import { normalizeDocument } from "@cudoment/cudoc/document"
 import {
@@ -100,8 +99,10 @@ const cudocPrepare: Plugin<[CudocRemarkOptions?], Root> = function (
   // A host that parses no front matter itself, as @next/mdx does not, would
   // otherwise read it as a rule and a heading. The node is kept for later
   // plugins and rendered by nothing.
+  // No directive syntax here: Docusaurus registers its own, and a second,
+  // newer `remark-directive` would read text such as `16:9[link](…)` as a
+  // directive the host alone leaves as text.
   this.use(remarkFrontmatter)
-  if (portable && options.host === "docusaurus") this.use(remarkDirective)
   const { pre, post } = buildTransforms(resolved)
 
   return function (tree: Root, file: VFile) {
@@ -133,6 +134,7 @@ const cudocPrepare: Plugin<[CudocRemarkOptions?], Root> = function (
         host: options.host ?? "markdown",
         format,
         tabElements: options.tabElements,
+        calloutElement: options.calloutElement,
       }
       presentDocument(tree, target)
       file.data.cudocPresentation = target

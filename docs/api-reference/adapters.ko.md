@@ -8,17 +8,19 @@
 
 `cudoc-remark`와 `cudoc-remark/prepare`의 기본 export인 `cudocPrepare`는 `CudocRemarkOptions`를 받는 unified 플러그인입니다. 소스: [prepare.ts](../../packages/cudoc-remark/src/prepare.ts), [options.ts](../../packages/cudoc-remark/src/options.ts).
 
-권장 옵션은 `DocumentOptions`의 `syntax`, `host`, `format`, `calloutTypes`, `components`, `headingIds`, `tableColumnWidths`, `ignoreDiagnostics`, `variables`, `linkReferences`에 `tableColumnLayout`, `toc`, `transforms`, `tabElements`를 더한 구성입니다. `tabElements`는 MDX 호스트에서 탭을 그릴 사이트 컴포넌트를 지정하며([표현](./document.ko.md#표현)) `resolveTabElements`로 검증합니다. 옵션을 생략하거나 `syntax: {}`를 전달하면 컴포넌트 없는 기본 설정을 사용합니다.
+권장 옵션은 `DocumentOptions`의 `syntax`, `host`, `format`, `calloutTypes`, `components`, `headingIds`, `tableColumnWidths`, `ignoreDiagnostics`, `variables`, `linkReferences`에 `tableColumnLayout`, `toc`, `transforms`, `tabElements`, `calloutElement`를 더한 구성입니다. `tabElements`는 MDX 호스트에서 탭을 그릴 사이트 컴포넌트를 지정하며 `resolveTabElements`로 검증합니다. `calloutElement`는 콜아웃을 그릴 컴포넌트를 지정하며, `docs` 호스트의 기본값은 `Infobox`이고 `resolveCalloutElement`로 검증합니다. 옵션을 생략하거나 `syntax: {}`를 전달하면 컴포넌트 없는 기본 설정을 사용합니다. → [표현](./document.ko.md#표현)
+
+플러그인은 `componentUrlAttributes`도 받으므로, 사이트는 플러그인과 수집기에 옵션 한 벌을 넘길 수 있습니다. 이 옵션은 임베드와 `cudoc check`만 읽습니다. → [문서 옵션](./document.ko.md#문서-옵션)
 
 `tableColumnWidths`는 `tableColumnLayout`과 같은 검증을 거쳐 그보다 먼저 실행됩니다. `ignoreDiagnostics`, `variables`, `linkReferences`는 `normalizeDocument`에 그대로 전달하며, 먼저 `resolveVariables`와 `resolveLinkReferences`로 검증합니다([문서 옵션](./document.ko.md#문서-옵션)).
 
-플러그인은 자체 파서를 들여오지 않습니다. Markdown과 MDX는 호스트의 프로세서가 파싱하고, GFM은 호스트 또는 `remark-gfm`으로 설치합니다. 플러그인은 frontmatter 파싱을 설치하고 공통 Docusaurus 파이프라인에 directive 파싱을 추가합니다.
+플러그인은 자체 파서를 들여오지 않습니다. Markdown과 MDX는 호스트의 프로세서가 파싱하고, GFM은 호스트 또는 `remark-gfm`으로 설치합니다. 플러그인은 frontmatter 파싱만 설치합니다. Docusaurus가 자체 `remark-directive`를 등록하며, 다른 메이저 버전을 한 번 더 등록하면 `16:9[link](…)` 같은 글을 directive로 읽기 때문입니다.
 
 플러그인은 다섯 단계로 실행됩니다.
 
 1. 옵션을 해석하고 알 수 없는 최상위 키를 거부합니다.
 2. `cudoc-remark/loader`가 덧붙인 `[cudoc-library]` 링크 참조 정의를 제거하므로, 이 정의는 렌더링된 페이지에도 내보낸 트리에도 남지 않습니다.
-3. 기본 설정에서는 소스와 함께 `normalizeDocument`를 호출하되 frontmatter는 쓴 그대로 두고, 진단은 VFile에 추가합니다. 이어서 설정한 호스트, 파일 형식, `tabElements`로 페이지를 [표현](./document.ko.md#표현)하고, 임베드 플러그인이 같은 파일에 끼워 넣는 내용에 쓰도록 그 대상을 `file.data.cudocPresentation`에 보관합니다. 이 단계는 파일 경로가 없거나 `format: "md"`를 명시해도 적용합니다.
+3. 기본 설정에서는 소스와 함께 `normalizeDocument`를 호출하되 frontmatter는 쓴 그대로 두고, 진단은 VFile에 추가합니다. 이어서 설정한 호스트, 파일 형식, `tabElements`, `calloutElement`로 페이지를 [표현](./document.ko.md#표현)하고, 임베드 플러그인이 같은 파일에 끼워 넣는 내용에 쓰도록 그 대상을 `file.data.cudocPresentation`에 보관합니다. 이 단계는 파일 경로가 없거나 `format: "md"`를 명시해도 적용합니다.
 4. 정규화 후 순회에서 사용자 `transforms.pre`/`post`를 실행합니다. 여기서 pre/post는 순회 진입, 종료를 뜻하며 내장 정규화 전, 후가 아닙니다.
 5. 선택적 TOC를 수집하고 적용 형식이 `mdx`일 때만 ESM export를 추가합니다. 명시한 `format`은 파일 확장자보다 우선합니다.
 
@@ -46,7 +48,7 @@ Markdown 파일은 항상 공통 정규화를 사용하므로 컴포넌트 전�
 | `cudoc-remark/table-cell-list`     | 셀 목록 변환과 파싱. `@cudoment/cudoc/transforms/table-cell-list`를 다시 내보냅니다                                                                                                     |
 | `cudoc-remark/table-column-layout` | 배치 변환, 옵션, 표 생성, 분할. `@cudoment/cudoc/transforms/table-column-layout`을 다시 내보냅니다                                                                                      |
 | `cudoc-remark/toc`                 | `createToc`, `resolveTocOptions`, `collectHeadingToc`, `addTocExport`, TOC 타입, 기본 export 이름                                                                                       |
-| `cudoc-remark/embed`               | 준비된 임베드 접합 플러그인, `restoreExpressions`                                                                                                                                       |
+| `cudoc-remark/embed`               | 준비된 임베드 접합 플러그인(`localLinks` 포함), `restoreExpressions`                                                                                                                    |
 | `cudoc-remark/loader`              | 문서를 준비된 라이브러리에 묶는 번들러 로더(기본 export). `libraryLoader`, `libraryFingerprint`, `stripLibraryMarker`, `LIBRARY_LOADER`, `LIBRARY_MARKER_LABEL`, `LibraryLoaderOptions` |
 | `cudoc-remark/components`          | 하위 컴포넌트 출력용 `Anchor`, `Badge`, `cudocComponents`                                                                                                                               |
 
@@ -66,7 +68,7 @@ createCompilerCapture(options?: CompilerCaptureOptions): {
 
 컴파일마다 캡처 객체를 하나 생성합니다. remark 플러그인은 현재 트리 참조와 그 시점의 `yaml` 노드를 보관합니다. Nextra가 이 노드를 `metadata` export로 바꾸듯 뒤에 오는 호스트 플러그인이 노드를 바꾸기 전에 잡아 두기 위해서입니다. rehype 플러그인은 호스트 remark 처리 후 트리를 복제해 정적 HTML JSX를 변환하고, [표현](./document.ko.md#표현)이 더한 것을 걷어 내고, YAML/ESM을 제거합니다. 캡처 단계까지 컴파일하지 않으면 `read()`가 오류를 발생시킵니다.
 
-기록하는 frontmatter는 호스트가 직접 파싱한 값입니다. Docusaurus처럼 `file.data.frontMatter` 또는 `file.data.frontmatter`에 키가 하나라도 있으면 그 값을 쓰고, 없을 때만 보관한 노드를 [`frontmatterOf`](./document.ko.md#페이지-메타데이터)로 읽으며, 파싱도 그때만 합니다. 그래서 Docusaurus에 `frontMatter: {}`를 넘기는 수집기도 페이지 자신의 frontmatter를 저장하고, 호스트가 이미 파싱한 frontmatter를 다시 파싱하지 않습니다.
+기록하는 frontmatter는 호스트가 직접 파싱한 값입니다. Docusaurus와 Astro처럼 `file.data.frontMatter`, `file.data.frontmatter`, Astro의 `file.data.astro.frontmatter`에 키가 하나라도 있으면 그 값을 쓰고, 없을 때만 보관한 노드를 [`frontmatterOf`](./document.ko.md#페이지-메타데이터)로 읽으며, 파싱도 그때만 합니다. 그래서 Docusaurus에 `frontMatter: {}`를 넘기는 수집기도 페이지 자신의 frontmatter를 저장하고, 호스트가 이미 파싱한 frontmatter를 다시 파싱하지 않습니다.
 
 remark 플러그인은 각 `image` 노드의 `url`, `alt`, `title`도 기록합니다. rehype 플러그인이 실행되기 전에 호스트 플러그인이 그런 노드를 제자리에서 고쳐 쓰면(Docusaurus는 로컬 이미지를 `src`가 `require()` 호출인 `img` JSX 요소로 바꿉니다), 캡처는 그 노드에 세 값을 담은 `data.cudocImage`를 표시합니다([캡처한 이미지](./document.ko.md#의미-ast)). 그래서 저장된 트리에도 작성자가 쓴 이미지가 무엇이었는지 남습니다. 노드를 새 노드로 갈아 끼우는 플러그인이면 표시할 노드가 남지 않습니다.
 
@@ -80,9 +82,23 @@ Docusaurus는 `@site/static/img/logo.png`를 사이트 디렉터리에서 읽어
 
 ## 준비된 임베드 접합
 
-`cudoc-remark/embed` 플러그인은 준비된 임베드 블록을 컴파일하는 페이지에 접합하고, `cudoc-remark/loader`는 번들러가 그 블록이 나온 라이브러리를 알아차리게 합니다. 소스: [embed.ts](../../packages/cudoc-remark/src/embed.ts), [loader.ts](../../packages/cudoc-remark/src/loader.ts).
+`cudoc-remark/embed` 플러그인은 준비된 임베드 블록을 컴파일하는 페이지에 접합하고, `cudoc-remark/loader`는 번들러가 그 블록이 나온 라이브러리를 알아차리게 합니다. 소스: [embed.ts](../../packages/cudoc-remark/src/embed.ts), [local-links.ts](../../packages/cudoc-remark/src/local-links.ts), [loader.ts](../../packages/cudoc-remark/src/loader.ts).
 
-`cudoc-remark/embed`의 기본 export는 `{ sourceRoot?: string, roots?: SourceRoot[], outDir?: string }`를 받으며 기본값은 `sourceRoot: "docs"`, `.cudoc/documents`입니다. 수집에 쓴 것과 같은 `roots`를 주면 같은 ID를 얻습니다. `file.path`를 담는 가장 안쪽 루트의 기준 경로 뒤에 그 아래 경로를 잇고 확장자를 뗀 값입니다. 루트는 코드 블록을 만났을 때에만 해석하므로, 어느 루트에도 속하지 않는 파일도 임베드가 없으면 그대로 컴파일되고 임베드가 있으면 파일 이름을 알리며 실패합니다.
+`cudoc-remark/embed`의 기본 export는 `{ sourceRoot?: string, roots?: SourceRoot[], outDir?: string, sourceFromFile?: boolean, localLinks?: boolean }`를 받으며 기본값은 `sourceRoot: "docs"`, `.cudoc/documents`입니다. 수집에 쓴 것과 같은 `roots`를 주면 같은 ID를 얻습니다. `file.path`를 담는 가장 안쪽 루트의 기준 경로 뒤에 그 아래 경로를 잇고 확장자를 뗀 값입니다. 루트는 코드 블록을 만났을 때에만 해석하므로, 어느 루트에도 속하지 않는 파일도 임베드가 없으면 그대로 컴파일되고 임베드가 있으면 파일 이름을 알리며 실패합니다.
+
+`sourceFromFile: true`는 Astro처럼 머리말을 뺀 페이지를 컴파일러에 넘기는 호스트를 위해, 디스크의 파일을 읽어 스냅숏과 비교합니다.
+
+`localLinks: true`는 `@next/mdx`처럼 로컬 주소를 쓴 그대로 두는 호스트를 위해, 그 주소를 사이트가 제공하는 주소로 바꿉니다. 경로는 `<outDir>/pages.json`에서 읽으므로 수집에 쓴 `routeBase`, `routeSuffix`, `routes`가 그대로 적용되며, 루트는 모든 페이지에서 해석합니다. `pages.json`이 없거나 값이 불리언이 아니면 오류를 던집니다. 기본값은 꺼짐입니다. Nextra는 `.md` 링크를 직접 해석하고 이 옵션이 `.md` 페이지에 쓰는 그림 요소를 컴파일하지 못하므로, Nextra에서는 끕니다.
+
+| 주소                                 | 바뀐 결과                                                                                                                                                           |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.md`/`.mdx`로 거는 상대 링크나 정의 | 그 링크가 가리키는 수집된 문서의 경로. 쿼리와 프래그먼트는 쓴 그대로 둠                                                                                             |
+| 상대 경로 그림이나 그림 참조         | 페이지 맨 위의 `import`에서 `src`를 읽는 `img` 요소. 파일마다 import 하나이며, 이름은 페이지의 `import`, `export` 블록이 선언한 이름과 겹치지 않는 `_cudocImage<n>` |
+| 임베드로 들어온 링크                 | 그대로 둠. 해석기가 이미 경로나 페이지의 프래그먼트로 썼음                                                                                                          |
+| 임베드로 들어온 그림                 | `/assets/flow.png` 같은 라이브러리 경로가 루트 아래에서 가리키는 파일의 import                                                                                      |
+| 그 밖의 주소                         | 그대로 둠. 외부 URL, 루트 기준 URL, 프래그먼트, 없거나 수집되지 않은 파일                                                                                           |
+
+페이지 자신의 주소는 `file.path`에서 해석하므로, 어느 루트에도 속하지 않는 페이지도 수집된 문서로 링크합니다. 그림은 확장자가 `.avif`, `.bmp`, `.gif`, `.ico`, `.jpg`, `.jpeg`, `.png`, `.svg`, `.webp` 가운데 하나이고 파일이 있을 때만 바뀝니다. 요소의 `src`는 import 자체이거나, Next.js가 정적 그림 import로 주는 객체의 `src` 필드입니다. 요소는 Markdown 그림처럼 페이지의 `img` 컴포넌트로 그립니다. 로더는 `pages.json`의 지문도 계산하므로, 경로를 바꾼 재수집이 이미 컴파일된 페이지에도 닿습니다.
 
 접합 자체는 `@cudoment/cudoc/node/prepare-embeds`의 `expandPreparedEmbeds`가 수행하며, markdown-it 어댑터와 `cudoc-export`도 같은 함수를 씁니다([준비된 임베드](./node.ko.md#준비된-임베드)). 블록 번호를 매기며 로더의 표식을 뗀 `file.value`로 준비 데이터의 최신 상태를 검사하고, 각 코드 블록을 `embeds.json`에서 읽은 준비 블록의 자식 노드로 바꿉니다. 복제한 노드를 코드 블록이 있던 자리에 접합합니다.
 
@@ -100,11 +116,11 @@ Docusaurus는 `@site/static/img/logo.png`를 사이트 디렉터리에서 읽어
 
 `cudoc-remark/loader`는 같은 파일에 MDX 로더보다 앞서 거는 webpack, Turbopack 로더입니다. 컴파일된 페이지가 이제 라이브러리 내용을 담아 `embeds.json`에 의존하는데, 번들러는 remark 플러그인이 읽은 파일을 볼 수 없기 때문입니다. 로더는 세 가지 일을 합니다.
 
-- `addDependency`로 `embeds.json`을 모듈의 의존성으로 선언합니다. 개발 서버와 webpack의 영구 캐시가 이 의존성을 지켜봅니다.
-- 원문 끝에 빈 줄을 두고 `[cudoc-library]: #<embeds.json의 sha256>` 한 줄을 덧붙입니다. Markdown에서도 MDX에서도 아무것도 렌더링하지 않는 링크 참조 정의이며, 그 덕에 라이브러리가 바뀔 때마다 MDX 로더의 입력이 바뀝니다. Turbopack은 작업의 출력을 비교해 캐시하므로 원문을 건드리지 않는 로더로는 그 뒤의 컴파일에 닿을 수 없습니다.
+- `addDependency`로 `embeds.json`과, `localLinks`가 읽는 경로인 `pages.json`을 모듈의 의존성으로 선언합니다. 개발 서버와 webpack의 영구 캐시가 이 의존성을 지켜봅니다.
+- 원문 끝에 빈 줄을 두고 `[cudoc-library]: #<지문>` 한 줄을 덧붙입니다. Markdown에서도 MDX에서도 아무것도 렌더링하지 않는 링크 참조 정의이며, 그 덕에 라이브러리가 바뀔 때마다 MDX 로더의 입력이 바뀝니다. Turbopack은 작업의 출력을 비교해 캐시하므로 원문을 건드리지 않는 로더로는 그 뒤의 컴파일에 닿을 수 없습니다.
 - 번들러 설정을 평가하는 시점에 계산한 라이브러리의 `fingerprint`를 옵션에 담습니다. 이것이 Turbopack의 영구 빌드 캐시가 두 빌드 사이에 이 로더를 다시 실행하게 만드는 조건입니다.
 
-임베드 플러그인은 원문을 라이브러리 스냅숏과 비교하기 전에 `stripLibraryMarker`로 표식을 떼어 내므로 최신 상태 검사는 파일을 쓴 그대로 봅니다. 로더를 두 번 거쳐도 표식이 쌓이지 않습니다. `libraryFingerprint(outDir?)`는 `embeds.json`의 SHA-256이며 파일이 없으면 `""`이고, 파일의 크기와 수정 시각을 키로 캐시합니다.
+임베드 플러그인은 원문을 라이브러리 스냅숏과 비교하기 전에 `stripLibraryMarker`로 표식을 떼어 내므로 최신 상태 검사는 파일을 쓴 그대로 봅니다. 로더를 두 번 거쳐도 표식이 쌓이지 않습니다. `libraryFingerprint(outDir?)`는 `embeds.json`에 `pages.json`(있을 때)을 이어 계산한 SHA-256이며, `embeds.json`이 없으면 `""`입니다. 두 파일의 크기와 수정 시각을 키로 캐시합니다.
 
 `libraryLoader(outDir?)`는 webpack `use` 항목이나 Turbopack `loaders` 항목으로 쓸 수 있는 순수 JSON `{ loader: "cudoc-remark/loader", options: { outDir, fingerprint } }`를 돌려줍니다. 빌드 스크립트에서는 설정 평가가 `cudoc collect` 뒤에 일어나므로 fingerprint는 새 라이브러리에서 계산한 값입니다.
 
@@ -134,7 +150,19 @@ createHostPlugins(
 
 slugger는 글자에서 만든 ID도 기록하므로, 순서가 반대인 `## Setup` 다음 `## Intro (#setup)`에서는 Docusaurus에서 명시한 ID 쪽이 `setup-1`이 되고, 모든 ID를 문서 순서대로 slugger에 넣는 Nextra에서도 같습니다. markdown-it 호스트와 독립 컴파일은 명시한 ID에 `setup`을 남기고 앞의 제목에 번호를 붙입니다. 명시한 ID를 가진 제목을 앞에 쓰거나 다른 제목에도 ID를 직접 지정하면 모든 호스트가 같은 값을 냅니다.
 
-페이지의 `#` 제목은 항상 ID를 제목에 둡니다. Docusaurus는 `{#id}`를 떼어 내기 전에 그 제목 글자에서 페이지 제목을 읽기 때문에, 표식이 제목에 섞이게 됩니다. 따라서 그 제목의 id를 slugger가 바꾸는 경우(`(#v1.0)` 등)에는 바뀐 값이 나오므로, 페이지 제목에는 slug 형태의 id를 써야 합니다.
+페이지의 `#` 제목은 항상 ID를 제목에 둡니다. Docusaurus는 `{#id}`를 떼어 내기 전에 그 제목 글자에서 페이지 제목을 읽기 때문에, 표식이 제목에 섞이게 됩니다. 따라서 그 제목의 id를 slugger가 바꾸는 경우(`(#v1.0)` 등)에는 바뀐 값이 나오므로, 페이지 제목에는 slug 형태의 id를 써야 합니다. 이어서 Docusaurus 테마는 자체 `{#id}`를 포함해 어떤 id도 `h1`에 그리지 않습니다.
+
+`cudoc-docusaurus`는 Docusaurus의 `markdown.parseFrontMatter`에 넣을 훅을 돌려주는 `cudocParseFrontMatter(options?)`도 내보냅니다. Docusaurus는 페이지 제목과 설명을 컴파일한 페이지가 아니라 파일에서 정규식으로 읽습니다. 훅이 없으면 `# Features (#features)`의 페이지 제목은 "Features (#features)", 설명은 "features)"가 됩니다.
+
+```ts
+cudocParseFrontMatter(
+  options?: Pick<DocumentOptions, "syntax" | "variables">,
+): (params: ParseFrontMatterParams) => Promise<ParsedFrontMatter>
+```
+
+훅은 Docusaurus의 `defaultParseFrontMatter`를 호출하고 그 머리말을 그대로 둡니다. 코드 펜스 밖 모든 제목에서 `syntax`가 읽는 `(#id)`와 `(@badge)` 표식을 잘라 내고, 본문 전체에서 `variables`의 각 항목을 값으로 바꿔 돌려줍니다. Docusaurus는 페이지를 파일 자체에서 컴파일하므로 `h1`, `contentTitle`, 목차는 바뀌지 않습니다. `syntax`나 `variables`가 잘못되면 설정을 불러올 때 오류를 던집니다.
+
+표식은 컴파일한 제목에서도 빠지는 제목 자체의 글자에서만 앞의 공백과 함께 잘라 냅니다. 인라인 코드, 대상까지 포함한 링크와 링크 참조, 자동 링크, raw HTML은 공백까지 쓴 그대로 둡니다. 그래서 `# [Read (#example)](https://example.com)`은 cudoc이 없을 때처럼 바뀌지 않고 Docusaurus에 전달됩니다.
 
 Nextra는 자체 `[#id]`를 포함한 모든 제목 ID를 slugger에 통과시키므로, ID는 이미 slug 형태일 때만 철자가 유지됩니다. `(#v1.2)`는 `id="v12"`로, `(#release-2)`는 그대로 렌더링됩니다. 이 slugger는 ID를 문서 순서대로 받으므로, Docusaurus에서처럼 앞선 제목의 글자가 이미 만든 ID를 뒤에서 명시하면 명시한 쪽이 `-1`을 받습니다. 영문 소문자, 숫자, 하이픈으로 쓴 앵커는, 같은 ID를 만들 글자의 제목보다 앞에 있으면 모든 호스트에서 같게 해석됩니다.
 
@@ -146,6 +174,36 @@ Nextra는 자체 `[#id]`를 포함한 모든 제목 ID를 slugger에 통과시�
 Docusaurus는 `{ name, getThemePath }`를 반환하는 기본 플러그인과 `./package.json`도 제공합니다. 이 플러그인은 이름 있는 컴포넌트의 테마 매핑용이며 가이드의 명시적 `syntax` 설정에는 필요하지 않습니다. Nextra는 `./components`, `./package.json`을 추가 제공하며 마찬가지로 해당 설정에 컴포넌트 매핑은 필요하지 않습니다.
 
 Docusaurus 예제는 버전별 내부 MDX 프로세서 진입점을 사용합니다. 의존성 업그레이드 때 다시 확인합니다. 호스트 이름만 지정한다고 독립 파싱과 실제 호스트 파이프라인이 같아지지는 않습니다.
+
+## Starlight
+
+`cudoc-starlight`는 Astro의 `unified()` Markdown 처리기로 Starlight 사이트에 cudoc을 설치하고, 수집할 페이지를 그 처리기와 같은 방식으로 컴파일합니다. 소스: [index.ts](../../packages/cudoc-starlight/src/index.ts).
+
+| 내보내기                                   | 설명                                                                                                                                                                                     |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 기본 `cudocStarlight(options?)`            | Astro 통합입니다. `options`는 `HostPluginOptions`에 `sourceRoot`(기본값 `src/content/docs`)와 `outDir`(기본값 `.cudoc/documents`)를 더한 것입니다                                        |
+| `cudocRemarkPlugins(options?)`             | 통합이 설치하는 remark 플러그인으로, 호스트 `starlight`로 `createHostPlugins`가 만듭니다                                                                                                 |
+| `createStarlightCompiler(options?)`        | 수집용 `AsyncDocumentCompiler`입니다. `options`(`CudocStarlightCompilerOptions`)는 `HostPluginOptions`에 사이트가 `unified()`에 준 `remarkPlugins`, `gfm`, `smartypants`를 더한 것입니다 |
+| `promoteAnchorIds`, `HostPluginOptions` 등 | 다른 remark 어댑터처럼 `cudoc-remark`에서 다시 내보냅니다                                                                                                                                |
+
+통합은 `astro:config:setup`에서 `markdown.processor`가 `@astrojs/markdown-remark`의 `unified()`이기를 요구합니다. Astro 7의 기본값인 `satteri()`를 포함해 다른 처리기는 그 이름을 알리는 오류입니다. 통합은 처리기의 `remarkPlugins` 맨 앞에 네 항목을 넣으므로, 통합을 어떤 순서로 나열해도 Starlight의 asides보다 먼저 실행됩니다:
+
+1. `headingIds: "generate"`로 정규화하는 `cudocRemarkPlugins(options)`입니다. Astro는 rehype 단계에서 제목에 id를 붙이고 페이지가 지정한 id를 기록하지 않습니다. 그래서 cudoc이 GitHub의 slugger로 모든 id를 먼저 정하고 명시적 id와 같은 이름이 될 제목에는 번호를 붙이며, Astro는 그 id를 유지합니다.
+2. `sourceRoot`, `outDir`, `sourceFromFile: true`를 받은 임베드 플러그인입니다. Astro가 머리말을 뺀 페이지를 처리기에 넘기기 때문입니다. 두 경로는 링크 플러그인처럼 Astro의 `config.root`를 기준으로 해석하므로, Astro를 다른 디렉터리에서 실행해도 라이브러리를 찾습니다.
+3. 수집한 `.md`나 `.mdx` 파일을 가리키는 상대 링크와 정의를 `<outDir>/pages.json`에 있는 그 문서의 경로로 바꾸고 쿼리와 프래그먼트는 남기는 플러그인으로, Astro는 이런 링크를 그대로 둡니다. 파일이 바뀌면 다시 읽고 파일이 없으면 아무것도 바꾸지 않으므로 문법만 쓰는 사이트는 수집이 필요 없습니다. 그림은 상대 경로 그림을 직접 제공하는 Astro에 맡깁니다.
+4. 아무 일도 하지 않는 플러그인으로, 옵션에 `embeds.json`과 `manifest.json`의 SHA-256을 담습니다. Astro는 설정이 지난 빌드와 다르면 콘텐츠 저장소를 비우므로, 다시 수집하면 모든 페이지를 다시 렌더링합니다.
+
+통합은 두 파일을 `addWatchFile`에도 넘기므로, 다시 수집하면 개발 서버가 다시 시작됩니다.
+
+호스트 `starlight`는 호스트 문법에서 `title="…"`을 코드 제목으로, Starlight의 `<Tabs syncKey>`와 `<TabItem label>`을 탭으로 읽습니다. 호스트 콜아웃 문법에서는 `:::note`, `:::tip`, `:::caution`, `:::danger`와 등록한 종류를 콜아웃으로 읽습니다. `.mdx` 페이지는 다른 MDX 호스트처럼 컴포넌트를 이어 붙일 수 있습니다.
+
+`createStarlightCompiler`는 피어 의존성인 사이트의 `@astrojs/markdown-remark`에서 `unified`와 `parseFrontmatter`를 가져옵니다. 페이지마다 `parseFrontmatter(source, { frontmatter: "empty-with-spaces" })`로 머리말을 공백으로 지우므로, 모든 오프셋이 그대로 파일 맨 위부터 셉니다. 이어서 Starlight asides의 지시문 문법을 더해 `unified({ remarkPlugins: [remarkDirective, ...cudoc, ...remarkPlugins, restore, capture.remark], rehypePlugins: [capture.rehype] })`를 만듭니다.
+
+`remarkPlugins`, `gfm`, `smartypants`는 수집이 보관하는 Markdown 트리를 바꾸므로, 사이트가 준 값 그대로 이 `unified()`에 넣습니다. `gfm: false`가 없으면 수집기는 `~~text~~`를 삭제선으로 읽고, `smartypants: false`가 없으면 따옴표를 둥글게 바꾸고 `--`를 대시로 바꿉니다. 사이트가 자신의 `unified()`에 이 중 하나를 주면 여기에도 같은 값을 줘야 합니다. `rehypePlugins`와 `remarkRehype`는 수집이 보관하지 않는 HTML만 바꿉니다.
+
+`restore`는 처리한 플러그인이 없는 텍스트 디렉티브와 리프 디렉티브를 원문 글자로 되돌립니다. 사이트에서 Starlight가 하는 복원과 같으므로 `12:00:30`이 `:30` 디렉티브로 수집되지 않습니다. 독립 컴파일러도 호스트 `starlight`와 `docusaurus`에서 같게 처리합니다. 두 사이트 모두 이런 디렉티브를 글자로 되돌리기 때문입니다.
+
+`.mdx`는 그 처리기의 `createMdxRenderer`로, `.md`는 `createRenderer`로 구문 강조 없이 렌더링하고, [캡처](#컴파일러-캡처)를 돌려줍니다.
 
 ## markdown-it
 
@@ -188,7 +246,7 @@ type TokenConversion = {
 - 잘못된 `syntax`
 - markdown-it이 만들지 않는 MDX 요소를 매핑하는 `components`
 - 유효한 규칙의 배열이 아닌 `tableColumnLayout`, `tableColumnWidths`(remark 어댑터와 같은 해석 함수로 검사하며 `tableColumnWidths[0]`처럼 위치를 알림)
-- `resolveVariables`나 `resolveLinkReferences`가 거부하는 `variables`, `linkReferences`
+- `resolveVariables`, `resolveLinkReferences`, `resolveComponentUrlAttributes`가 거부하는 `variables`, `linkReferences`, `componentUrlAttributes`
 
 `linkReferences`가 있으면 `inline` 앞의 core 규칙이 각 공유 정의를 markdown-it의 `normalizeReference` 키로 `env.references`에 더하고 주소는 `md.normalizeLink`로 정리합니다. 페이지가 그 레이블을 직접 정의했으면 더하지 않습니다. 따라서 호스트가 참조를 링크로 파싱하고, 주소도 자기 링크처럼 다시 씁니다.
 
@@ -213,7 +271,9 @@ type TokenConversion = {
 
 `tokensToAst`는 실제 markdown-it 토큰을 호스트 처리 후 mdast로 변환하며 Markdown을 두 번 파싱하지 않습니다. 호스트의 `token` 훅이 공통 변환보다 먼저 호출되므로 호스트 고유 요소가 기본 변환을 대체할 수 있고, 표 셀 인라인 파싱도 같은 설정의 파서를 사용합니다. `tokensToAst`는 모든 호스트가 공통으로 만드는 블록, 인라인 토큰, 담고 있는 문자로 바꾸는 `emoji` 토큰(VitePress가 켜는 markdown-it-emoji), `github_alert_*`, `markdown-it-container` 블록을 처리합니다.
 
-컨테이너 이름이 대소문자 구분 없이 `note`, `tip`, `important`, `warning`, `caution`, `info`, `danger`이거나, 콜아웃 타입의 별칭인 호스트 이름 `default`, `error`, `warn`이거나, 등록한 `calloutTypes` 항목이면 콜아웃이 되고, `container_details_*`는 펼칠 수 있는 `details` 인용문이 됩니다. 콜아웃이 호스트 문법을 받지 않으면 모든 markdown-it 호스트가 이런 컨테이너를 VitePress처럼 `custom-block`과 컨테이너 이름을 클래스로 가진 `div`로 그리고, 제목은 `custom-block-title` 클래스의 문단이 됩니다. `callout: "off"`에서는 알림도 `github-alert` 클래스와 호스트의 제목을 가진 상자로 남습니다.
+`callout: "host"`, `"both"`에서는 컨테이너 이름이 대소문자 구분 없이 콜아웃 타입, `info`, `danger`, 별칭 `default`, `error`, `warn`, 등록한 `calloutTypes` 항목 가운데 하나이면 콜아웃이 됩니다. 이때 `container_details_*`는 VitePress의 클래스 `details`, `custom-block`을 가진, 펼칠 수 있는 `details` 인용문이 됩니다.
+
+`cudoc`, `off`에서는 컨테이너를 읽지 않고 아래처럼 호스트 방식으로 열고 닫으므로, 페이지는 VitePress의 `INFO` 제목과 `details` 상자를 포함해 호스트 혼자 그린 모양을 보여 줍니다. `callout: "off"`에서는 알림도 `github-alert` 클래스와 호스트의 제목을 가진 상자로 남습니다.
 
 VitePress의 `code-group`, `raw`나 사이트가 등록한 컨테이너처럼 그 밖의 컨테이너는 호스트 방식으로 열고 닫습니다. 여는 토큰과 닫는 토큰은 각각 호스트가 렌더링하는 `html` 노드가 되고, 그 사이의 내용은 페이지의 나머지와 똑같이 변환하므로 코드 그룹이나 상자 안의 제목 앵커와 임베드도 그대로 동작합니다.
 
@@ -231,11 +291,12 @@ VitePress의 `code-group`, `raw`나 사이트가 등록한 컨테이너처럼 �
 
 중괄호를 참조로 남기는 것은 VitePress가 페이지를 Vue 템플릿으로 컴파일하기 때문입니다. 작성자는 `{{`가 보간으로 읽히지 않도록 참조로 쓰며, 그곳에서 수집한 라이브러리는 그런 페이지에 임베드됩니다. 페이지 본문과 따로 파싱하는 표 셀 안의 목록도 이런 중괄호를 같은 방식으로 남깁니다. 컨테이너 제목은 VitePress가 인라인 Markdown으로 렌더링하므로 역슬래시 이스케이프도 읽고, 콜아웃 제목은 VitePress가 쓴 그대로 페이지에 넣습니다.
 
-변환한 트리가 remark 계열과 같은 의미를 갖도록 세 가지를 처리합니다.
+변환한 트리가 remark 계열과 같은 의미를 갖도록 네 가지를 처리합니다.
 
 - markdown-it이 각 셀의 인라인 스타일로만 알려 주는 열 정렬을 표 노드의 `align` 배열로 모읍니다.
 - 제목 퍼머링크는 정규화보다 먼저, 토큰을 변환하는 시점에 `data.cudoc.kind: "permalink"`로 표시하므로 제목 본문을 읽는 모든 변환이 이를 제외할 수 있습니다. 이 퍼머링크의 `href`는 ID가 확정된 뒤에 보정합니다. 클래스가 markdown-it-anchor의 기본값 `header-anchor`인 링크만 퍼머링크로 봅니다.
 - 호스트가 제목 없는 `> [!TIP]`에 자기 타입 이름을 제목으로 넣는 경우, 타입을 그대로 반복하는 제목은 제거하므로 같은 Markdown이 모든 호스트에서 같은 콜아웃이 됩니다.
+- VitePress가 알림의 `[!TYPE] Title` 줄을 잘라 내고 남긴 빈 문단은 제거합니다. 그래서 제목만 있는 줄 뒤에 빈 `<p>`가 생기지 않습니다.
 
 플러그인은 자신의 `md.core` 규칙을 맨 뒤에 추가하므로, cudoc이 읽는 시점에 네이티브 앵커, 링크, 컨테이너가 이미 토큰으로 존재합니다. 그 전에 실행되는 core 규칙 두 개가 이를 준비합니다.
 
@@ -323,7 +384,7 @@ type SiteResult = {
   documentCount: number // 이번 실행이 쓴 페이지 수
   libraryDir: string
   files: string[] // 빌더가 직접 쓴 파일, outDir 기준 상대 경로, 정렬됨
-  diagnostics: NavigationDiagnostic[]
+  diagnostics: (NavigationDiagnostic | MissingTargetDiagnostic)[]
   dependencies: SiteDependency[] // 단일 페이지에서만, 문서, 종류, url 순으로 정렬
   omitted: OmittedDocument[]
 }
@@ -365,43 +426,44 @@ type NavigationDiagnostic = {
 | `DesignTokens`, `DesignTokenOverrides`                                                                | 해석한 토큰과 `tokens` 옵션의 타입입니다.                                                                                                                                  |
 | `PageOptions`, `PageGeometry`, `PageLength`, `RunningText`, `ResolvedGeometry`, `ResolvedPageOptions` | `page` 옵션의 타입과 `resolvePageGeometry`, `resolvePageOptions`의 반환 타입입니다. [페이지를 나누는 출력](#페이지를-나누는-출력)을 참고합니다.                            |
 
-| 옵션            | 타입 / 기본값                                                      | 계약                                                                                                                                                                                                                                                                                                                                                                         |
-| --------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sourceRoot`    | `string`; `sourceRoot`, `roots` 중 하나 필수                       | 라이브러리 최상위에 놓이는 소스 디렉터리 하나이며 `roots: [{ dir }]`의 축약형입니다. 자산 해석과 출력 보호에 쓰므로 `library`를 지정해도 필요합니다.                                                                                                                                                                                                                         |
-| `roots`         | `SourceRoot[]`; `sourceRoot`, `roots` 중 하나 필수                 | 문서가 있는 디렉터리들과 각각의 기준 경로입니다. `library`와 함께 쓰면 라이브러리를 수집한 기준 경로와 같아야 합니다.                                                                                                                                                                                                                                                        |
-| `exclude`       | `string[]`, 수집 전용                                              | 문서가 아닌 파일이며 수집에 전달합니다. [수집](./node.ko.md#수집)을 참고합니다.                                                                                                                                                                                                                                                                                              |
-| `private`       | `string[]`, 수집 전용                                              | 수집은 하되 내보내지 않는 문서이며 수집에 전달합니다. 비공개 문서는 어느 형식에서도 렌더링되지 않으며, `navigation`이나 `home`, `documents`에 비공개 문서를 적으면 오류입니다.                                                                                                                                                                                               |
-| `imageSizes`    | `boolean`, `false`, 수집 전용                                      | 라이브러리 옆에 로컬 이미지마다 픽셀 크기를 적은 `images.json`도 쓰며 수집에 전달합니다. [수집](./node.ko.md#수집)을 참고합니다.                                                                                                                                                                                                                                             |
-| `externalPaths` | `string[]`, `[]`                                                   | 같은 호스트에서 다른 애플리케이션이 담당하는 루트 상대 접두어(`/sdk` 등)입니다. 그 아래로 가는 링크는 외부로 봅니다. `relative`와 `host`에서는 쓴 그대로 두고 `none`에서는 제거하며, 해석하거나 복사하지 않습니다.                                                                                                                                                           |
-| `extractors`    | `Record<string, TableExtractor>`, 수집 전용                        | 임베드 표가 부를 수 있는 셀 추출기이며 수집에 전달합니다. [임베드](./node.ko.md#임베드)를 참고합니다.                                                                                                                                                                                                                                                                        |
-| `outDir`        | 필수 `string`                                                      | 소스, 라이브러리, 자산, 마운트 루트와 분리한 전용 출력 경로입니다.                                                                                                                                                                                                                                                                                                           |
-| `title`         | `string`, `"Documentation"`                                        | 사이트 머리말과 페이지 제목 접미사입니다.                                                                                                                                                                                                                                                                                                                                    |
-| `mode`          | `HtmlMode`, `"site"`                                               | `site`는 공유 스타일시트, 탐색, 홈, 인쇄 HTML과 함께 게시하는 모든 페이지를 쓰고, `standalone`은 [단일 페이지](#단일-페이지)를 쓰며, `annotate`는 `annotate.target`에 따라 단일 페이지나 사이트에 메모 런타임을 싣습니다.                                                                                                                                                    |
-| `annotate`      | `AnnotateOptions`, `{}`                                            | `target`(기본값 `"file"` 또는 `"hosted"`), `reviewId`(`hosted`에서 필수, 영문자나 숫자로 시작하는 64자 이하의 영문자, 숫자, `.`, `-`, `_`), `inbox`(`hosted` 전용)입니다. [주석](#주석)을 참고합니다.                                                                                                                                                                        |
-| `documents`     | 선택적 `string[]`                                                  | 단일 페이지 실행이 쓸 문서이며 ID나 소스 경로로 적고, 사이트가 게시하는 문서여야 합니다. 사이트는 게시하는 페이지를 모두 쓰므로 사이트에서 지정하면 오류입니다.                                                                                                                                                                                                              |
-| `strict`        | `boolean`, `false`                                                 | 단일 페이지에 `dependencies`가 하나라도 있으면 아무것도 게시하기 전에 실행을 실패시킵니다. 사이트에서 지정하면 오류입니다.                                                                                                                                                                                                                                                   |
-| `standalone`    | `StandaloneOptions`, `{}`                                          | `maxAssetBytes`(5 MiB)는 본문에 넣어 쓴 자원 하나, `maxPageBytes`(20 MiB)는 단일 페이지 하나의 상한입니다. 둘 다 28 MiB 이하의 바이트 수(정수)입니다.                                                                                                                                                                                                                        |
-| `home`          | 선택적 `string`                                                    | `index.html`로 쓸 문서이며 `README.md`처럼 소스 경로로 적고, 그 번역은 `index.<code>.html`이 됩니다. 언어마다 홈이 있어야 합니다.                                                                                                                                                                                                                                            |
-| `header`        | `{ links?: { title: NavigationTitle; url: string }[] }`, `{}`      | 사이트 제목 옆에 둘 링크이며 각각 `http(s)`나 `mailto` 절대 URL입니다.                                                                                                                                                                                                                                                                                                       |
-| `navigation`    | `NavigationOption`, 폴더별 전체 문서                               | 왼쪽 목록이자 사이트가 게시하는 문서입니다. [사이트 구성](#사이트-구성)을 참고합니다.                                                                                                                                                                                                                                                                                        |
-| `locales`       | 선택적 `Record<string, LocaleOption>`                              | 사이트의 언어이며 첫 언어가 기본 언어이고, 각 언어는 파일 이름 접미사로 찾습니다. [사이트 구성](#사이트-구성)을 참고합니다.                                                                                                                                                                                                                                                  |
-| `toc`           | `false \| { depth?: number }`, `{ depth: 6 }`                      | 오른쪽 목차가 `depth`(2–6) 단계까지 나열할 제목입니다. `false`는 모든 페이지에서, front matter `toc: false`는 그 페이지에서만 목차 열을 뺍니다.                                                                                                                                                                                                                              |
-| `css`           | 선택적 `string \| string[]`                                        | 기본 스타일시트 다음에 불러올 로컬 스타일시트이며 사이트에서는 파일로 연결하고, 단일 페이지에서는 본문에 넣어 싣습니다. HTML 표현 전용이며 CSS를 읽지 않는 형식에는 닿지 않습니다.                                                                                                                                                                                           |
-| `scripts`       | 선택적 `string \| string[]`                                        | cudoc의 스크립트 다음에 읽을 로컬 JavaScript 파일이며, 사이트에서는 `cudoc-js/` 아래에 복사해 `<body>` 끝에서 `<script defer>`로 읽고 단일 페이지에서는 본문에 넣어 싣습니다. 클래식 스크립트만 쓸 수 있습니다. [사용자 스크립트](#사용자-스크립트)를 참고합니다.                                                                                                            |
-| `connect`       | 선택적 `string[]`                                                  | 페이지의 스크립트가 요청을 보낼 수 있는 곳이며, `'self'` 같은 Content-Security-Policy 출처를 `connect-src 'none'` 대신 정책에 씁니다. `scripts`나 `themeSwitch`가 있어야 하고, `mode: "annotate"`에서는 거부합니다. [사용자 스크립트](#사용자-스크립트)를 참고합니다.                                                                                                        |
-| `sourceLinks`   | 선택적 `{ root: string; url: string }`                             | `root` 아래에 있지만 수집하지 않은 파일로 가는 링크의 대상이며 `url` 뒤에 그 파일의 라이브러리 경로를 붙입니다. `url`은 쿼리나 프래그먼트가 없는 `http(s)` 절대 URL입니다.                                                                                                                                                                                                   |
-| `mounts`        | `{ from: string; to: string }[]`, `[]`                             | 출력의 `to` 아래로 복사할 디렉터리이며 `from` 안으로 가는 링크는 그 복사본을 가리킵니다. `relative` 링크를 쓰는 사이트 전용입니다.                                                                                                                                                                                                                                           |
-| `tokens`        | 선택적 `DesignTokenOverrides`                                      | 기본 토큰 위에 그룹마다 한 단계씩 병합하는 재정의이며 모든 출력 형식이 함께 읽습니다. 기본값에 없는 그룹이나 키는 그 이름을 밝힌 오류입니다.                                                                                                                                                                                                                                 |
-| `page`          | 선택적 `PageOptions`                                               | 용지, 여백, 머리글과 바닥글, 제목 앞 쪽 나누기, 링크 주소 인쇄입니다. [페이지를 나누는 출력](#페이지를-나누는-출력)을 참고합니다.                                                                                                                                                                                                                                            |
-| `volume`        | 선택적 `VolumeOptions`                                             | 묶은 파일의 이름, 표지, 목차, 순서입니다. [페이지를 나누는 출력](#페이지를-나누는-출력)을 참고합니다.                                                                                                                                                                                                                                                                        |
-| `libraryDir`    | `string`, `path.join(path.dirname(outDir), ".cudoc", "documents")` | `library`가 없을 때의 수집 출력이며 `library`를 지정하면 무시합니다.                                                                                                                                                                                                                                                                                                         |
-| `library`       | 선택적 `string`                                                    | 컴파일하거나 다시 출력하지 않고 읽을 기존 수집 라이브러리 디렉터리입니다.                                                                                                                                                                                                                                                                                                    |
-| `links`         | `SiteLinkMode`, `"relative"`                                       | 출력 전체의 하이퍼링크 정책입니다.                                                                                                                                                                                                                                                                                                                                           |
-| `hostUrl`       | 선택적 `string`, `"host"`에서 필수                                 | 기본 경로를 포함한 HTTP(S) 절대 배포 URL입니다. 인증정보, 쿼리, 프래그먼트를 허용하지 않으며 마지막 `/`를 정규화합니다.                                                                                                                                                                                                                                                      |
-| `siteUrl`       | 선택적 `string`                                                    | 내보낸 사이트를 게시하는 기본 경로 포함 HTTP(S) 절대 URL이며 `hostUrl`과 같은 방식으로 검증하고, `site`가 아닌 `mode`와 함께 지정하면 오류입니다. 페이지마다 그 아래의 주소를 `<link rel="canonical">`로 밝히고, 다른 언어 버전이 있는 문서 페이지는 `<link rel="alternate" hreflang>`로 나열하며(생성된 홈에는 없음), `sitemap.xml`이 모든 페이지를 쓴 순서대로 나열합니다. |
-| `assetDirs`     | `string[]`, `[]`                                                   | 루트 다음 순서대로 탐색할 URL 루트 자산 디렉터리입니다. `library`가 없으면 수집에도 넘기며, 수집은 `imageSizes`를 위해 이 디렉터리에서 이미지 크기를 읽습니다([수집](./node.ko.md#수집)).                                                                                                                                                                                    |
-| `renderOptions` | 선택적 `RenderOptions`                                             | HTML 컴포넌트 콜백과 코드 강조 재정의입니다. [렌더링](./document.ko.md#컴포넌트와-렌더링)을 참고합니다.                                                                                                                                                                                                                                                                      |
-| `themeSwitch`   | `boolean`, `false`                                                 | 머리글에 라이트와 다크 중에서 고르는 메뉴를 더하며, 고르기 전에는 시스템 설정을 보여 주고 선택을 브라우저에 기억합니다. [테마 전환](#테마-전환)을 참고합니다.                                                                                                                                                                                                                |
+| 옵션             | 타입 / 기본값                                                      | 계약                                                                                                                                                                                                                                                                                                                                                                         |
+| ---------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sourceRoot`     | `string`; `sourceRoot`, `roots` 중 하나 필수                       | 라이브러리 최상위에 놓이는 소스 디렉터리 하나이며 `roots: [{ dir }]`의 축약형입니다. 자산 해석과 출력 보호에 쓰므로 `library`를 지정해도 필요합니다.                                                                                                                                                                                                                         |
+| `roots`          | `SourceRoot[]`; `sourceRoot`, `roots` 중 하나 필수                 | 문서가 있는 디렉터리들과 각각의 기준 경로입니다. `library`와 함께 쓰면 라이브러리를 수집한 기준 경로와 같아야 합니다.                                                                                                                                                                                                                                                        |
+| `exclude`        | `string[]`, 수집 전용                                              | 문서가 아닌 파일이며 수집에 전달합니다. [수집](./node.ko.md#수집)을 참고합니다.                                                                                                                                                                                                                                                                                              |
+| `private`        | `string[]`, 수집 전용                                              | 수집은 하되 내보내지 않는 문서이며 수집에 전달합니다. 비공개 문서는 어느 형식에서도 렌더링되지 않으며, `navigation`이나 `home`, `documents`에 비공개 문서를 적으면 오류입니다.                                                                                                                                                                                               |
+| `imageSizes`     | `boolean`, `false`, 수집 전용                                      | 라이브러리 옆에 로컬 이미지마다 픽셀 크기를 적은 `images.json`도 쓰며 수집에 전달합니다. [수집](./node.ko.md#수집)을 참고합니다.                                                                                                                                                                                                                                             |
+| `externalPaths`  | `string[]`, `[]`                                                   | 같은 호스트에서 다른 애플리케이션이 담당하는 루트 상대 접두어(`/sdk` 등)입니다. 그 아래로 가는 링크는 외부로 봅니다. `relative`와 `host`에서는 쓴 그대로 두고 `none`에서는 제거하며, 해석하거나 복사하지 않습니다.                                                                                                                                                           |
+| `extractors`     | `Record<string, TableExtractor>`, 수집 전용                        | 임베드 표가 부를 수 있는 셀 추출기이며 수집에 전달합니다. [임베드](./node.ko.md#임베드)를 참고합니다.                                                                                                                                                                                                                                                                        |
+| `outDir`         | 필수 `string`                                                      | 소스, 라이브러리, 자산, 마운트 루트와 분리한 전용 출력 경로입니다.                                                                                                                                                                                                                                                                                                           |
+| `title`          | `string`, `"Documentation"`                                        | 사이트 머리말과 페이지 제목 접미사입니다.                                                                                                                                                                                                                                                                                                                                    |
+| `mode`           | `HtmlMode`, `"site"`                                               | `site`는 공유 스타일시트, 탐색, 홈, 인쇄 HTML과 함께 게시하는 모든 페이지를 쓰고, `standalone`은 [단일 페이지](#단일-페이지)를 쓰며, `annotate`는 `annotate.target`에 따라 단일 페이지나 사이트에 메모 런타임을 싣습니다.                                                                                                                                                    |
+| `annotate`       | `AnnotateOptions`, `{}`                                            | `target`(기본값 `"file"` 또는 `"hosted"`), `reviewId`(`hosted`에서 필수, 영문자나 숫자로 시작하는 64자 이하의 영문자, 숫자, `.`, `-`, `_`), `inbox`(`hosted` 전용)입니다. [주석](#주석)을 참고합니다.                                                                                                                                                                        |
+| `documents`      | 선택적 `string[]`                                                  | 단일 페이지 실행이 쓸 문서이며 ID나 소스 경로로 적고, 사이트가 게시하는 문서여야 합니다. 사이트는 게시하는 페이지를 모두 쓰므로 사이트에서 지정하면 오류입니다.                                                                                                                                                                                                              |
+| `strict`         | `boolean`, `false`                                                 | 단일 페이지에 `dependencies`가 하나라도 있으면 아무것도 게시하기 전에 실행을 실패시킵니다. 사이트에서 지정하면 오류입니다.                                                                                                                                                                                                                                                   |
+| `missingTargets` | `"warn" \| "error"`, `"warn"`                                      | 로컬 대상을 찾지 못한 링크나 그림입니다. `"warn"`은 모든 형식에서 링크의 글자와 그림의 대체 텍스트를 남기고 `missing-target`을 보고하며, `"error"`는 빌드를 멈춥니다. → [내보내기 링크와 자산](#내보내기-링크와-자산)                                                                                                                                                        |
+| `standalone`     | `StandaloneOptions`, `{}`                                          | `maxAssetBytes`(5 MiB)는 본문에 넣어 쓴 자원 하나, `maxPageBytes`(20 MiB)는 단일 페이지 하나의 상한입니다. 둘 다 28 MiB 이하의 바이트 수(정수)입니다.                                                                                                                                                                                                                        |
+| `home`           | 선택적 `string`                                                    | `index.html`로 쓸 문서이며 `README.md`처럼 소스 경로로 적고, 그 번역은 `index.<code>.html`이 됩니다. 언어마다 홈이 있어야 합니다.                                                                                                                                                                                                                                            |
+| `header`         | `{ links?: { title: NavigationTitle; url: string }[] }`, `{}`      | 사이트 제목 옆에 둘 링크이며 각각 `http(s)`나 `mailto` 절대 URL입니다.                                                                                                                                                                                                                                                                                                       |
+| `navigation`     | `NavigationOption`, 폴더별 전체 문서                               | 왼쪽 목록이자 사이트가 게시하는 문서입니다. [사이트 구성](#사이트-구성)을 참고합니다.                                                                                                                                                                                                                                                                                        |
+| `locales`        | 선택적 `Record<string, LocaleOption>`                              | 사이트의 언어이며 첫 언어가 기본 언어이고, 각 언어는 파일 이름 접미사로 찾습니다. [사이트 구성](#사이트-구성)을 참고합니다.                                                                                                                                                                                                                                                  |
+| `toc`            | `false \| { depth?: number }`, `{ depth: 6 }`                      | 오른쪽 목차가 `depth`(2–6) 단계까지 나열할 제목입니다. `false`는 모든 페이지에서, front matter `toc: false`는 그 페이지에서만 목차 열을 뺍니다.                                                                                                                                                                                                                              |
+| `css`            | 선택적 `string \| string[]`                                        | 기본 스타일시트 다음에 불러올 로컬 스타일시트이며 사이트에서는 파일로 연결하고, 단일 페이지에서는 본문에 넣어 싣습니다. HTML 표현 전용이며 CSS를 읽지 않는 형식에는 닿지 않습니다.                                                                                                                                                                                           |
+| `scripts`        | 선택적 `string \| string[]`                                        | cudoc의 스크립트 다음에 읽을 로컬 JavaScript 파일이며, 사이트에서는 `cudoc-js/` 아래에 복사해 `<body>` 끝에서 `<script defer>`로 읽고 단일 페이지에서는 본문에 넣어 싣습니다. 클래식 스크립트만 쓸 수 있습니다. [사용자 스크립트](#사용자-스크립트)를 참고합니다.                                                                                                            |
+| `connect`        | 선택적 `string[]`                                                  | 페이지의 스크립트가 요청을 보낼 수 있는 곳이며, `'self'` 같은 Content-Security-Policy 출처를 `connect-src 'none'` 대신 정책에 씁니다. `scripts`나 `themeSwitch`가 있어야 하고, `mode: "annotate"`에서는 거부합니다. [사용자 스크립트](#사용자-스크립트)를 참고합니다.                                                                                                        |
+| `sourceLinks`    | 선택적 `{ root: string; url: string }`                             | `root` 아래에 있지만 수집하지 않은 파일로 가는 링크의 대상이며 `url` 뒤에 그 파일의 라이브러리 경로를 붙입니다. `url`은 쿼리나 프래그먼트가 없는 `http(s)` 절대 URL입니다.                                                                                                                                                                                                   |
+| `mounts`         | `{ from: string; to: string }[]`, `[]`                             | 출력의 `to` 아래로 복사할 디렉터리이며 `from` 안으로 가는 링크는 그 복사본을 가리킵니다. `relative` 링크를 쓰는 사이트 전용입니다.                                                                                                                                                                                                                                           |
+| `tokens`         | 선택적 `DesignTokenOverrides`                                      | 기본 토큰 위에 그룹마다 한 단계씩 병합하는 재정의이며 모든 출력 형식이 함께 읽습니다. 기본값에 없는 그룹이나 키는 그 이름을 밝힌 오류입니다.                                                                                                                                                                                                                                 |
+| `page`           | 선택적 `PageOptions`                                               | 용지, 여백, 머리글과 바닥글, 제목 앞 쪽 나누기, 링크 주소 인쇄입니다. [페이지를 나누는 출력](#페이지를-나누는-출력)을 참고합니다.                                                                                                                                                                                                                                            |
+| `volume`         | 선택적 `VolumeOptions`                                             | 묶은 파일의 이름, 표지, 목차, 순서입니다. [페이지를 나누는 출력](#페이지를-나누는-출력)을 참고합니다.                                                                                                                                                                                                                                                                        |
+| `libraryDir`     | `string`, `path.join(path.dirname(outDir), ".cudoc", "documents")` | `library`가 없을 때의 수집 출력이며 `library`를 지정하면 무시합니다.                                                                                                                                                                                                                                                                                                         |
+| `library`        | 선택적 `string`                                                    | 컴파일하거나 다시 출력하지 않고 읽을 기존 수집 라이브러리 디렉터리입니다.                                                                                                                                                                                                                                                                                                    |
+| `links`          | `SiteLinkMode`, `"relative"`                                       | 출력 전체의 하이퍼링크 정책입니다.                                                                                                                                                                                                                                                                                                                                           |
+| `hostUrl`        | 선택적 `string`, `"host"`에서 필수                                 | 기본 경로를 포함한 HTTP(S) 절대 배포 URL입니다. 인증정보, 쿼리, 프래그먼트를 허용하지 않으며 마지막 `/`를 정규화합니다.                                                                                                                                                                                                                                                      |
+| `siteUrl`        | 선택적 `string`                                                    | 내보낸 사이트를 게시하는 기본 경로 포함 HTTP(S) 절대 URL이며 `hostUrl`과 같은 방식으로 검증하고, `site`가 아닌 `mode`와 함께 지정하면 오류입니다. 페이지마다 그 아래의 주소를 `<link rel="canonical">`로 밝히고, 다른 언어 버전이 있는 문서 페이지는 `<link rel="alternate" hreflang>`로 나열하며(생성된 홈에는 없음), `sitemap.xml`이 모든 페이지를 쓴 순서대로 나열합니다. |
+| `assetDirs`      | `string[]`, `[]`                                                   | 루트 다음 순서대로 탐색할 URL 루트 자산 디렉터리입니다. `library`가 없으면 수집에도 넘기며, 수집은 `imageSizes`를 위해 이 디렉터리에서 이미지 크기를 읽습니다([수집](./node.ko.md#수집)).                                                                                                                                                                                    |
+| `renderOptions`  | 선택적 `RenderOptions`                                             | HTML 컴포넌트 콜백과 코드 강조 재정의입니다. [렌더링](./document.ko.md#컴포넌트와-렌더링)을 참고합니다.                                                                                                                                                                                                                                                                      |
+| `themeSwitch`    | `boolean`, `false`                                                 | 머리글에 라이트와 다크 중에서 고르는 메뉴를 더하며, 고르기 전에는 시스템 설정을 보여 주고 선택을 브라우저에 기억합니다. [테마 전환](#테마-전환)을 참고합니다.                                                                                                                                                                                                                |
 
 동기 생성기는 두 입력 경로를 제공합니다.
 
@@ -930,7 +992,9 @@ Markdown 보고서는 사실만 적고 지시문을 담지 않습니다. 저자�
 
 잘못된 링크 모드, URL, 빈 입력, 문서나 폴더를 가리키지 않는 탐색 항목, 자산 누락, 자산, 출력 충돌, 동일 출력 경로를 공유하는 서로 다른 자산, 미지원 노드, 잘못된 출력 디렉터리는 오류입니다. 소스, 라이브러리, 자산, 마운트 루트와 출력이 겹치면 쓰기 전에 거부합니다.
 
-모든 루트와 모든 `assetDirs` 루트를 벗어나는 로컬 렌더링 자원은 모든 정책에서 URL과 그것을 담은 문서를 함께 알리는 로컬 대상 누락 오류로 보고합니다. 같은 위치를 가리키는 하이퍼링크는 그 파일을 복사하는 `relative`에서만 이렇게 보고하고, `host`에서는 배포 주소를 기준으로 해석하며, `none`에서는 제거합니다. 해당 루트 밖에서는 어떤 파일도 복사하지 않습니다.
+어느 루트와 `assetDirs` 루트에서도 찾지 못한 로컬 렌더링 자원은 모든 정책에서 누락 대상입니다. 같은 위치를 가리키는 하이퍼링크는 그 파일을 복사하는 `relative`에서만 누락 대상이고, `host`에서는 배포 주소를 기준으로 해석하며, `none`에서는 제거합니다. 해당 루트 밖에서는 어떤 파일도 복사하지 않습니다.
+
+기본값 `missingTargets: "warn"`에서는 누락된 링크가 글자를, 누락된 그림이 대체 텍스트를 사이트, 인쇄 HTML, PDF, Word에 똑같이 남깁니다. Word는 그 밖의 raw HTML을 `dropped-html`로 버리지만, raw HTML `<img>`의 대체 텍스트는 남깁니다. 각 누락은 문서마다 한 번 `diagnostics`에 `{ code: "missing-target", document, url, message }`로 보고하며, CLI는 이를 표준 오류에 출력합니다. `missingTargets: "error"`(CLI `--missing-targets error`)는 대신 첫 누락에서 URL과 문서를 알리며 빌드를 멈춥니다.
 
 내보내는 문서가 비공개 문서로 링크하면 `relative`에서는 두 문서를 알리는 오류입니다. 그 페이지가 출력에 없고 원문을 복사하면 공개되어 버리기 때문입니다. `host`에서는 묶은 파일을 포함한 모든 출력에서 그 페이지를 서비스하는 배포 주소를 가리키고, `none`에서는 다른 링크처럼 제거합니다.
 
@@ -962,6 +1026,7 @@ cudoc-export install-browser
 | `--mode`                        | `mode`를 정합니다.                                                                                                    |
 | `--document`(반복 가능)         | 설정의 목록을 대체하는 `documents` 목록을 만듭니다.                                                                   |
 | `--strict`, `--theme-switch`    | 각 옵션을 켭니다.                                                                                                     |
+| `--missing-targets warn\|error` | `missingTargets`를 정합니다.                                                                                          |
 | `--annotations`                 | 폐지되었으며, `--mode annotate`를 알리는 메시지와 함께 실패합니다.                                                    |
 | `--format`(반복 가능)           | 그 목록으로 설정의 `formats`를 대체합니다.                                                                            |
 | `--granularity`                 | `granularity`를 정합니다.                                                                                             |

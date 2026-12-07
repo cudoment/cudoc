@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest"
 import fs from "node:fs"
 import path from "node:path"
-import cudocDocusaurus, { cudocRemarkPlugins } from "cudoc-docusaurus"
+import cudocDocusaurus, {
+  cudocParseFrontMatter,
+  cudocRemarkPlugins,
+} from "cudoc-docusaurus"
 
 describe("cudocRemarkPlugins", () => {
   it("builds the shared plugin list", () => {
@@ -69,5 +72,49 @@ describe("the Docusaurus plugin", () => {
 
     expect(source).toContain('from "cudoc-remark/components"')
     expect(fs.existsSync(path.join(themePath, "components.jsx"))).toBe(false)
+  })
+})
+
+describe("cudocParseFrontMatter", () => {
+  /** The text the hook hands Docusaurus for a page, front matter left out. */
+  const metadata = async (fileContent: string) =>
+    (
+      await cudocParseFrontMatter()({
+        filePath: "docs/page.md",
+        fileContent,
+        defaultParseFrontMatter: async ({ fileContent }) => ({
+          frontMatter: {},
+          content: fileContent,
+        }),
+      })
+    ).content
+
+  it("takes the markers out of the heading's own text", async () => {
+    expect(await metadata("# Features (#features) (@New)\n")).toBe(
+      "# Features\n",
+    )
+    expect(await metadata("# A (@New) B (#ab)\n")).toBe("# A B\n")
+    expect(await metadata("## **Bold (#bold)**\n")).toBe("## **Bold**\n")
+  })
+
+  it("leaves a marker inside a link, and the link's syntax, as written", async () => {
+    expect(await metadata("# [Read (#example)](https://example.com)\n")).toBe(
+      "# [Read (#example)](https://example.com)\n",
+    )
+    expect(await metadata("# See [the list](#list) (#see)\n")).toBe(
+      "# See [the list](#list)\n",
+    )
+    expect(await metadata("# Use [Ref (#r)][ref] (#use)\n")).toBe(
+      "# Use [Ref (#r)][ref]\n",
+    )
+  })
+
+  it("leaves inline code as written, its spaces included", async () => {
+    expect(await metadata("# Call `a  b` and `f(#x)` (#call)\n")).toBe(
+      "# Call `a  b` and `f(#x)`\n",
+    )
+    expect(await metadata("# Run ``a ` (#b)`` (#run)\n")).toBe(
+      "# Run ``a ` (#b)``\n",
+    )
   })
 })

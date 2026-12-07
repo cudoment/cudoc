@@ -1,0 +1,66 @@
+{
+  "name": "cudoc-starlight",
+  "version": "1.2.0",
+  "description": "cudoc for Starlight: embed a section of one document in another, kept in step with its source, and write merged table cells, lists inside cells and variables in plain Markdown, keeping Starlight's asides, heading IDs and table of contents.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cudoment/cudoc.git",
+    "directory": "packages/cudoc-starlight"
+  },
+  "homepage": "https://github.com/cudoment/cudoc#readme",
+  "bugs": {
+    "url": "https://github.com/cudoment/cudoc/issues"
+  },
+  "keywords": [
+    "cudoc",
+    "starlight",
+    "astro",
+    "astro-integration",
+    "withastro",
+    "markdown",
+    "documentation"
+  ],
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsc --build",
+    "clean": "rm -rf dist *.tsbuildinfo"
+  },
+  "dependencies": {
+    "@cudoment/cudoc": "1.2.0",
+    "cudoc-remark": "1.2.0",
+    "remark-directive": "^4.0.0",
+    "unified": "^11.0.5"
+  },
+  "peerDependencies": {
+    "@astrojs/markdown-remark": "^7.3.0",
+    "@astrojs/starlight": "^0.43.0",
+    "astro": "^7.2.10"
+  },
+  "author": "cudoment",
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "@astrojs/markdown-remark": "^7.3.10",
+    "astro": "^7.4.14",
+    "@astrojs/starlight": "^0.43.2"
+  }
+}

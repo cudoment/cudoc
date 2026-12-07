@@ -1,6 +1,6 @@
 # Node APIs
 
-**English** | [한국어](./node.ko.md) · [API reference](./README.md)
+**English** | [한국어](./node.ko.md) | [API reference](./README.md)
 
 These entry points read or write files and belong in Node.js build or server code. Relative paths resolve from the current working directory unless noted.
 
@@ -129,7 +129,7 @@ A published library is one directory, `outDir`, holding these files:
 | `manifest.json`       | `schemaVersion: 2`, configuration hash, document options, optional compiler ID, `roots: [{ base }]`, per-document metadata and hashes |
 | `documents/<id>.json` | Versioned mdast root; `data.cudocAstVersion: 1`; export strips `position`/`estree` and drops `mdxjsEsm`, `yaml` and `toml`            |
 | `sources/<id>.json`   | Original text, SHA-256 hash, format and section offsets                                                                               |
-| `embeds.json`         | `schemaVersion: 2`; prepared embedded AST blocks, the documents each block read, and freshness metadata                               |
+| `embeds.json`         | `schemaVersion: 3`; prepared embedded AST blocks, the documents each block read, what each block took, and freshness metadata         |
 | `pages.json`          | `schemaVersion: 1`; `pages`, one entry per document in library order, for a site's titles, descriptions and navigation                |
 | `images.json`         | `schemaVersion: 1`; `documents`, each document's local images by the address it writes, with `type`, `width` and `height`             |
 
@@ -340,17 +340,21 @@ References resolve relative to `context.documentId`, or from the document root w
 
 Resolution clones source ASTs and never mutates the original source or AST. When replacement is requested, it reads the original selected source range, applies rules in order and recompiles with the original compiler/options. Literal replacement uses split/join (all occurrences); regex uses JavaScript `RegExp`, default flags `g`. Dependencies outside the selected range are appended unchanged. Async APIs retain an async compiler through a per-resolution compile cache.
 
-The returned root carries `data.cudocEmbedPrefix`, `cudoc-<document id>-<prefix or embed>-` with the id spelled by [`idToken`](./document.md#document-options), which the renderer uses to namespace footnote labels. It also carries `data.cudocDependencies`: the sorted ids of every document the resolution read, the fence's sources and those of every embed nested in them. They include `"*"` when a `{ extractor }` column ran, since an extractor may read any document. For a tree, they are the documents its lines were read from.
+The returned root carries `data.cudocEmbedPrefix`, `cudoc-<document id>-<prefix or embed>-` with the id spelled by [`idToken`](./document.md#document-options), which the renderer uses to namespace footnote labels. It also carries `data.cudocDependencies`: the sorted ids of every document the resolution read, the fence's sources and those of every embed nested in them, and the sources the page's other fences copy from. They include `"*"` when a `{ extractor }` column ran, since an extractor may read any document. For a tree, they are the documents its lines were read from.
 
-IDs, footnotes and definitions are namespaced; links/images and supported raw HTML attributes are rebased. Each node is rebased once, by the innermost copy that holds it.
+IDs, footnotes and definitions are namespaced; links/images and supported raw HTML attributes are rebased. Each node is rebased once, by the innermost copy that holds it. A copy's ids take the prefix `<prefix>-<n>-` with the first `n` that makes none of them an id already reserved. Reserved ids are the page's, those of earlier copies and every component's string `id` on the page, which stays as written.
+
+Component ids are collected before the first heading id is chosen, from every document any fence on the page copies from, nested fences included. An earlier copy's heading therefore never takes the id a later copy keeps, and those documents become the block's dependencies.
 
 A node an inner copy already rebased, or a table or a tree wrote, holds addresses on the page. So a copy around it renames its ids, points a bare fragment that names one of the copy's ids at that id's new name, and leaves every other address as it is. Read again as a source path, a route could name another document when `routes` gives one document another's path, and a path that climbed out of the library would be spelled from the wrong directory.
 
 The raw HTML attributes are `href`, `src`, `poster`, `data`, `xlink:href` and each candidate of `srcset`, which keeps its width or density, the same resources the exporter copies. The matching `hProperties` of a lowered element (`srcSet` among them) are rebased alike.
 
+A JSX element's attributes written as strings are rebased by the same rules when `componentUrlAttributes` from `@cudoment/cudoc/document` returns them: those five names and what the library's `componentUrlAttributes` option adds for the element. An attribute written as an expression is left to the `require()` rule below, and an `id` stays as written, so a fragment naming it keeps pointing at it in the copy.
+
 An address is rebased by what it spells:
 
-- A fragment link keeps pointing into the copy when the copy carries that id and otherwise names the source document's route with the fragment.
+- A fragment link keeps pointing into the copy when the copy carries that id, renamed, or a component in it carries it as its own `id`, kept. Otherwise it names the source document's route with the fragment.
 - A link with no path, `?tab=2` or an empty `href`, names the source document it was copied from, not that document's directory.
 - A relative path resolves against the source document's library path. A path naming a collected document by its library path or id (`/guide/setup.md`, `/guide/setup`, `/guide/setup/`), or naming the directory of an index document (`/guide/` for `guide/index`), takes that document's route, and any other path stays as the normalized root-relative path.
 - A directory spelled with its trailing slash names its index document even beside a document of the directory's own name, which the spelling without one names. A `.` or `..` path names a directory the same way.
@@ -420,6 +424,7 @@ expandPreparedEmbeds(
   target: PreparedTarget | (() => PreparedTarget),
   onBlock?: (block: Root, documentId: string) => void,
 ): Root
+readExpandedDocument(outDir: string, documentId: string): Root
 type PreparedTarget = { outDir: string; documentId: string; source: string }
 ```
 
@@ -427,13 +432,21 @@ type PreparedTarget = { outDir: string; documentId: string; source: string }
 
 A single block that fails is thrown as `cudoc: <sourcePath>, embed <number>: <message>` with the resolver's error as its `cause`, and several as one `AggregateError` whose `errors` are the individual failures and whose message is `cudoc: <n> embeds could not be prepared:` followed by a line per block (`<sourcePath>, embed <number>: <message>`).
 
-`PreparedEmbeds` contains `schemaVersion: 2`, `configuration`, `sourceHashes: Record<string,string>`, `blocks: Record<string,Root>` and `dependencies: Record<string,string[]>`, the `cudocDependencies` of each block under the same key. Keys are `documentId:index:sha256(fenceValue)`, with block numbering starting at 1.
+`PreparedEmbeds` contains `schemaVersion: 3`, `configuration`, `sourceHashes: Record<string,string>`, `blocks: Record<string,Root>`, `dependencies: Record<string,string[]>`, the `cudocDependencies` of each block under the same key, and `provenance: Record<string,EmbedProvenance>`. Keys are `documentId:index:sha256(fenceValue)`, with block numbering starting at 1.
+
+`provenance` records what each block took while the library's own compiler resolved it, and [reference checking](#reference-checking) judges the embed policies by it. `fences` lists every fence that ran, the page's own first, each nested one with the `document` it is written in, its `parent` fence, its `rules` and `rewritten: true` when the copy holding it changed its text. `takes` lists what each fence put on the page: the `document`, `anchor`, `render` and `reference`, and `matched`, whether each rule found something.
+
+A take that stands on the page as copied text also carries `copy`, read after `replace` and before the fences nested in it expand. It holds the `tab` its selected heading stands in, as `document#tab-n` or `null`, `tabs` when it holds a whole group, the `components` no portable renderer draws, and the `sections` it still has. A block taken over from a previous preparation keeps its record.
 
 `readPreparedEmbeds` checks schema, manifest configuration, current document source hash and manifest document hashes. Missing or stale data throws and requests recollection; a file written by an earlier version is stale. The returned object is shared between calls: copy a block before putting it into a tree of your own.
 
 `embeds.json` and `manifest.json` are parsed once per resolved `outDir` and kept while neither file's inode, size and modification time change, so a host that asks once per page, or once per block, does not parse them again. Every publication replaces both, so the next call after a recollection reads the new files.
 
 `expandPreparedEmbeds` is the splice every host integration performs: it replaces each `cudoc-embed` fence in `tree`, in document order, with the children of a copy of its prepared block, and returns the same tree, modified in place. The remark embed plugin, the markdown-it adapter and `cudoc-export`'s `library` mode all splice through it.
+
+Each block marks its top-level nodes with `data.cudoc.embedded = { render }`, where `render` is `"section"`, `"table"` or `"tree"` as the block's fence says, merged beside the node's own `data.cudoc`. A node a block nested in the copy spliced keeps that block's mark, so a table nested in a copied section reads as a table. Other nodes deeper in a block and the page's own nodes carry no mark. Nothing renders it. → [Semantic AST](./document.md#semantic-ast)
+
+`readExpandedDocument` reads `documents/<id>.json` from the library in `outDir` and splices its prepared blocks through `expandPreparedEmbeds`, with the source text of `sources/<id>.json` as the target's `source`. A stale `embeds.json` therefore throws as it does for a host build. A private document is read like any other, and an id the manifest lacks throws `cudoc: missing document <id> in <outDir>`. It returns a new tree.
 
 `target` names the published library (`outDir`), the embedding document and its source as collected. It is read only when the first fence is met, so a document without embeds needs no library, and a function defers the work of finding the target until then. `onBlock` receives each copy before it is spliced in. A fence without a prepared block throws `cudoc: prepared embed missing in <id>; recollect documents`.
 
@@ -486,7 +499,20 @@ A failed pass, a document that does not compile or an embed whose source is miss
 
 `checkReferences` reports every broken link, anchor, image and embed of a collected library as issues with codes, and `formatCheckResult` renders them. Source/import: [node/check.ts](../../packages/cudoc/src/node/check.ts), `@cudoment/cudoc/node/check`; [node/report.ts](../../packages/cudoc/src/node/report.ts), `@cudoment/cudoc/node/report`.
 
-`checkReferences(library: Library, options?: CheckOptions): CheckResult` walks every document and returns `{ issues, documentCount, checkedReferences }`. It reads only; nothing is written and the library is not modified.
+`checkReferences(library: Library, options?: CheckOptions, prepared?: PreparedEmbeds): CheckResult` walks every document and returns `{ issues, documentCount, checkedReferences }`. It reads only; nothing is written and the library is not modified.
+
+`prepared` is the preparation the host build splices, whose `provenance` the embed policies read. One that does not belong to `library`, by schema, configuration or document hashes, throws `cudoc: stale prepared embeds; recollect documents before checking them`. Without it each block is resolved here as `prepareEmbeds` would resolve it, which a library with an asynchronous compiler cannot do.
+
+A block whose `replace` rules break a fence nested in what it copies fails only on that page. The check reports that failure at the block's fence under the code it maps to, such as `missing-embed-source` for a source the rewrite names and the library lacks. It does so with or without `options`, and for a block a passed preparation lacks when the library resolves here. A block that fails the same way without its rules is left to the document the failure lies in.
+
+A block the preparation lacks, or one that stops resolving partway, is reported at its fence under each policy `options` sets. What it took before it stopped is still judged. A block that stops is left to the error saying why when the page has one at error after `severity`: `missing-embed-source`, `missing-embed-anchor`, `unreplaceable-embed-section`, `invalid-embed-spec` or `cyclic-embed`. Each report is an error saying the block cannot be judged, unless `severity` lowers its code:
+
+| Set in `options`                                                                                                                                            | Reported as                  |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| `embedSources`                                                                                                                                              | `excluded-embed-source`      |
+| `embedTabs: "single"`                                                                                                                                       | `embed-crosses-tabs`         |
+| `embedComponents`                                                                                                                                           | `disallowed-embed-component` |
+| `severity` for `private-embed-source`, `unportable-embed-component`, `imported-embed-component`, `duplicate-embed-section` or `unmatched-embed-replacement` | That code                    |
 
 Each `ReferenceIssue` carries these fields:
 
@@ -529,6 +555,11 @@ This table lists each code and its severity; the paragraphs below give the rules
 | `empty-embed-cell`            | warning  |
 | `unportable-embed-component`  | warning  |
 | `imported-embed-component`    | error    |
+| `private-embed-source`        | warning  |
+| `excluded-embed-source`       | error    |
+| `embed-crosses-tabs`          | error    |
+| `disallowed-embed-component`  | error    |
+| `duplicate-embed-section`     | warning  |
 | `cyclic-embed`                | error    |
 | `unmatched-tree-order`        | warning  |
 | `table-column-count`          | error    |
@@ -562,6 +593,10 @@ Links and images are checked as the tree stores them. A reference-style one, whi
 | `requireTitle`        | Reports `missing-title`                                                                                                                                                                                                                                |
 | `requireAlt`          | Reports `empty-alt`                                                                                                                                                                                                                                    |
 | `unusedAssets`        | Glob patterns, from the working directory, for files every one of which some document should reference                                                                                                                                                 |
+| `severity`            | A severity per code, `"error"` or `"warning"`, in place of the code's own                                                                                                                                                                              |
+| `embedSources`        | `EmbedSourceRule[]`, each `{ sources: string[]; from?: string[] }`: which documents may be embedded into which                                                                                                                                         |
+| `embedTabs`           | `"any"` (default) or `"single"`, which keeps one copy to one tab's content                                                                                                                                                                             |
+| `embedComponents`     | The component names a copied section may carry                                                                                                                                                                                                         |
 
 A document link resolves in library coordinates: a relative path against the document's library path and a root-relative path as a library path directly. When `withoutBase` is given, a root-relative path is looked up once more with the deployment base removed, the way the exporter looks a route up. A relative path that climbs above the top of the library names no document.
 
@@ -579,13 +614,15 @@ It tries the files a URL may name in order: under the roots by the library path 
 
 `siteOrigins` lists origins as URLs; each is reduced to `scheme://host[:port]` and one that does not parse, or is not `http` or `https`, throws. An absolute link or image URL starting with one of them, compared without letter case and followed by `/`, `?`, `#` or nothing, is checked as the root-relative path after it, through every step above. It is reported with the URL as written.
 
+`severity` maps codes to `"error"` or `"warning"`, applied to every issue before the result is returned, so the CLI's exit code, `--strict` and the language server see it. A key that is not in the exported `REFERENCE_ISSUE_CODES`, or a value other than those two, throws a `TypeError`. The four embed options below are validated the same way.
+
 `anchorPattern` is a regular expression source matched against every explicit heading anchor whole (`^(?:pattern)$` with the `u` flag), one that does not compile throws, and a mismatch is `invalid-anchor-format`, placed at the anchor's marker.
 
 `requireTitle` reports `missing-title` at 1:1 for a document with no depth-1 heading with visible text anywhere in its tree and no front matter `title` that [`documentTitle`](./document.md#page-metadata) would take. Docusaurus wraps the page's `#` heading in a `<header>`, and a badge is not text. The `title` it would take is a string that is not only white space, or a number. `requireAlt` reports `empty-alt` for a Markdown image, or a host component standing for one, whose alternative text is empty or white space.
 
 `unusedAssets` is a list of glob patterns in the [collection dialect](#collection), read from the working directory. Each pattern's leading segments without `*` or `?` name the folder walked, dot entries and `node_modules` skipped. Every file a pattern matches that no link, image or definition (`[label]: ./chart.svg`, which `![alt][label]` cites) resolved to during the check is `unused-asset`. The paths are compared as `fs.realpathSync.native` spells them.
 
-Raw HTML, an MDX element left a JSX element because an attribute is an expression, such as `<img src={img}>`, and front matter are not read, so a file referenced only there is reported.
+A JSX element's string attributes that `componentUrlAttributes` returns are checked as well, `src`, `poster` and `data` as files and every other one as a link that may name a document and anchor. Raw HTML, an attribute written as an expression, such as `<img src={img}>`, and front matter are not read, so a file referenced only there is reported.
 
 `path-case-mismatch` is decided the same way on every disk. A document link whose path names no document but does name one when ids are compared without letter case is reported with that document's library path written the way the link was.
 
@@ -671,6 +708,8 @@ When every source resolves, each `order` entry other than `...` that matches no 
 
 `cyclic-embed` follows the embeds inside every section a block copies, parsing each nested block the way the resolver expands it, in the copy the block's `replace` rules leave. So a rule that turns a nested fence into ordinary code ends the chain there, and one that points a nested source back starts one. It reports a chain that returns to a section already being copied, or reaches the resolver's depth limit of 64, as `a#* -> b#limits -> a#*` at the line of the fence that starts it. The build fails on the same chain.
 
+A block whose record comes from a resolution that finished is not followed for cycles. The host's compiler may read a nested source otherwise than this reading, so that record decides what the block took, and only a block without one, or one that stopped, is followed.
+
 `invalid-embed-spec` covers a block that `parseEmbedSpec` rejects. The reported line is the fence line plus the parser's own line when it has one. The column is the parser's own column plus whatever stands before the block's text on that line of the file (indentation, a quote's `>`, a list item's offset). So the coordinate is the file's rather than the block's, and the parser's block-relative `at line N, column M` suffix is removed from the message instead of being repeated. An error without a coordinate is placed on the fence.
 
 The fences are found by parsing the stored source as Markdown with GFM and front matter, as MDX for an `.mdx` document. A fence shown inside a longer fence or an indented code block is example text, and one inside a quote, a callout or a list item counts. The fences found have to hold the document's embed blocks in order, compared by their text without `\r` or trailing whitespace. When they do not, or the source does not parse, the source is scanned line by line, with a fence closed as Markdown closes it. When that does not find the blocks either, the embed diagnostics carry no position.
@@ -679,25 +718,39 @@ A host that reads a block differently from Markdown, such as a VitePress compone
 
 `unmatched-embed-replacement` reads the same text the rules rewrite, `sectionText` in [replace.ts](../../packages/cudoc/src/node/replace.ts): `source.sections[anchor]` bounded by `end` or `ownEnd`, a list item's marks and indentation taken off, or the whole `source.text` for a whole-document embed. It applies the rules in order to each, recording which found something. A rule is reported only when it matched no slice, because a rule list runs against every selected section and one aimed at a single section misses the rest by design. An unusable pattern counts as matched; that is the resolver's error to raise.
 
+A nested fence marked `rewritten` in a block's record runs rules its own document never shows. Its matches are added up per `sources` entry, over the sections that entry's `select` chose, as on the page's own fence. Each rule that matched nothing an entry took is reported on the page, at the fence of the block, naming the entry's document. A nested fence as its document writes it is reported on that document instead.
+
 `unreplaceable-embed-section` reports each selected section that `unreplaceableSection` from the same file refuses, with its message, so the check stops where the build would, whichever compiler each has.
 
 `empty-embed-cell` runs the same extraction a table render performs, through `buildEmbedRow` and `extractCell`, over every selected section of every column written as a mapping. It reports each cell whose value is missing with the column's number and header, the row's section and the extractor's `problem` text. Shorthand columns are not reported: `summary` of a section that opens with a table is legitimately blank. An `{ extractor }` column naming an unregistered extractor is reported as `invalid-embed-spec` once per row instead of aborting the check.
 
-`unportable-embed-component` inspects what an embed would actually copy. The selection is applied with [`collectSections`](../../packages/cudoc/src/sections.ts), the same function the resolver uses, so `includeChildren: false` and `select` narrow the inspected tree the way they narrow the copy. A section named in the source (`reference.md#limits`) is combined with `select` as the resolver combines them, and a `render: { type: table }` embed is skipped because only heading text travels.
+`unportable-embed-component` reads the `components` a block's record gives for each copy: the copy as built after `replace`, through the selection [`embedSections`](../../packages/cudoc/src/node/embed-sections.ts) applies. So `includeChildren: false` and `select` narrow what it reads the way they narrow the copy, and a table is never read, because only heading text travels. A copy an embed nested in the block makes is read too, and reported at the fence once per source document and reference.
 
-A node whose type begins with `mdx` or ends with `Directive` is reported, excluding `mdxjsEsm` and `yaml`, which [`documentToHast`](../../packages/cudoc/src/render.ts) drops rather than refusing. When `select.anchors` names a section that does not exist, `collectSections` throws and that is reported as `missing-embed-anchor` rather than swallowed, because the build raises the same error.
+A node whose type begins with `mdx` or ends with `Directive` is reported, excluding `mdxjsEsm`, `yaml` and an expression `isCommentExpression` accepts, which [`documentToHast`](../../packages/cudoc/src/render.ts) drops rather than refusing. When `select.anchors` names a section that does not exist, or one outside an anchored source's section, `embedSections` throws and that is reported as `missing-embed-anchor` rather than swallowed, because the build raises the same error.
 
-Under `replace` rules the copy is not the section as collected but its rewritten Markdown compiled again, and `cyclic-embed`, `empty-embed-cell`, `unportable-embed-component` and `imported-embed-component` all read that copy, so a rule that rewrites a component into prose leaves nothing to report. The rewriting is the resolver's own: both import it from [replace.ts](../../packages/cudoc/src/node/replace.ts). Each copy is compiled once per check, however many inspections and chains read it.
+Under `replace` rules the copy is not the section as collected but its rewritten Markdown compiled again, so a rule that rewrites a component into prose leaves nothing to report. The record holds that copy as the library's own compiler built it. `cyclic-embed` and `empty-embed-cell`, which must also judge a block that cannot be prepared, rewrite it here with the resolver's own [replace.ts](../../packages/cudoc/src/node/replace.ts), once per copy.
 
 A library with a synchronous host compiler compiles the copy with it. `cudoc check` loads one without, and a library collected through an asynchronous compiler keeps none the checker can call, so there the standalone compiler reads the rewritten Markdown with the library's options. It reads embed fences, components and tables as the host does, but syntax only the host's parser knows is lost or refused. A VitePress `::: tip` container stays text, and MDX that carries Docusaurus's `{#id}` or an HTML comment does not compile.
 
-A section whose copy cannot be built is left out of those four inspections rather than read as collected, since the rules may have changed exactly what they look for. Its copy cannot be built when the standalone compiler loses or refuses host-only syntax, or when the resolver refuses the rules, the snapshot or a repeated section id, which fails the build on its own.
+A section whose copy cannot be built is left out of those two inspections rather than read as collected, since the rules may have changed exactly what they look for. Its copy cannot be built when the standalone compiler loses or refuses host-only syntax, or when the resolver refuses the rules, the snapshot or a repeated section id, which fails the build on its own.
 
 `unportable-embed-component`'s wording depends on the library's host: for `next`, `docusaurus` and `nextra` it says the host renders the copy where it is spliced in and only standalone export needs a renderer. For every other host it says neither can render it.
 
-`imported-embed-component` compares the copied components' names (the part before any `.`) against `target.imports` and `doc.imports`. A name the source document imports in its own file and the embedding document does not is reported as an error. That is an error because the export drops `mdxjsEsm` and the spliced copy lands in a module with no binding for it. It is reported only for a `render: section` embed, after `unportable-embed-component`.
+`imported-embed-component` compares the copied components' names (the part before any `.`) against the `imports` of the documents the copy passed through and of the page. For the page's own fence that is the source document. For a copy an embed nested in it makes, it is the source document and each document whose fence carried the copy on toward the page. A name one of them imports in its own file and the page does not is an error, since the export drops `mdxjsEsm` and the copy lands in a module with no binding for it. It is reported at the block's fence, after `unportable-embed-component`.
 
-`collectAnchors(tree: Root)` returns `{ id, explicit }` for every heading anchor and for every id an element in raw HTML declares, such as `<a id="legacy"></a>`, which counts as explicit because an author wrote it. For a heading, `explicit` reflects `data.cudoc.explicitId`, which is what separates an author's anchor from a slugger's, and therefore what `unstable-anchor-link` keys on. `duplicate-anchor` compares heading ids only.
+`private-embed-source` is a warning on a document without `private` whose copy or table names a private document as a source, and whose tree names one directly as a document or section source. A folder source is left out, since a tree on a public page lists no private document. A private document an embed nested in the copy takes is reported too, as below. Preparation copies a private source all the same, so the check is the contract a project holds its published pages to.
+
+`excluded-embed-source` judges every source document against the page the content lands on. A rule applies to a source when its `sources` match the source's library path. An applying rule without `from`, or with an empty one, forbids the source on every page, whatever another rule allows. Otherwise the source may land on the page when any applying rule's `from` matches the page's library path, and with no applying rule it may land anywhere.
+
+A copy and a table are judged by their sources. A tree is judged by every document it lists, read through `resolveTree`, and reported against the source that lists it. What embeds nested in a copy bring is read from the block's record. So a nested fence counts as `replace` left it, compiled by the library's own compiler, and a nested tree lists by the privacy of the page it lands on, as it renders. Each nested document is judged against that page once, placed on the fence, and each message names the source, the page and the applying rules.
+
+`embed-crosses-tabs`, with `embedTabs: "single"`, reads the record of every fence that ran for a block, the page's own and each nested one, across all of a fence's sources. It reports the block once, at its fence, when a copy any of them makes holds a node of kind `tabs` after `replace`. It does the same when the headings one fence selects do not all stand in the same `tab` node of their source, where a heading outside every tab and a whole-document source count as one place of their own. Only tabs normalization gathered are seen, so a host's own tab components that cudoc leaves as written are not.
+
+`disallowed-embed-component`, with `embedComponents`, compares the names `unportable-embed-component` collects, without angle brackets, against the list, and reports the rest as one error per source. A source an embed nested in the copy takes is reported once per document and reference, with every name its sections carry. An expression without a name is reported by its node type, such as `mdxTextExpression`, which the list may also name.
+
+`duplicate-embed-section` counts the sections on a page in document order: every heading the page holds, then every heading each `render: section` block copies, including the embeds nested in what it copies, and a whole document copied as one more. Headings are counted by document and id, so the same section from two blocks is one. Every copy's sections come from the block's record, after `replace`, so a section a rule removed is not counted. A block that adds one already counted is reported once, at its fence, naming those sections. A block in a cycle is left to `cyclic-embed`.
+
+`collectAnchors(tree: Root)` returns `{ id, explicit }` for every heading anchor, every id an element in raw HTML declares, such as `<a id="legacy"></a>`, and every string `id` a component carries, such as `<Panel id="demo" />`. Those count as explicit because an author wrote them. For a heading, `explicit` reflects `data.cudoc.explicitId`, which is what separates an author's anchor from a slugger's, and therefore what `unstable-anchor-link` keys on. `duplicate-anchor` compares heading ids only.
 
 `unstable-anchor-link` fires for a link to a generated anchor ending in `-<digits>` only when the same id without the suffix is also in the document. `#overview-1` beside `#overview` is a slugger's disambiguation that moves when another heading of that title is inserted, while `## Version 2`, whose own text makes `version-2`, is left alone.
 
@@ -717,6 +770,7 @@ A section whose copy cannot be built is left out of those four inspections rathe
 | `documents`, `scopes` | Optional; the documents and scopes to include                                                                                                                            |
 | `projectionId`        | Default `custom`                                                                                                                                                         |
 | `requireVersion`      | Default true                                                                                                                                                             |
+| `embeds`              | `"keep"` (default) or `"expand"`: whether a `cudoc-embed` fence stays as collected or is replaced by its prepared block                                                  |
 
 A `manifest.json` or `meta.json` at the top of `inputDir` is skipped; a document with either name in a subdirectory is a document like any other. Document IDs are exact extensionless relative paths. Explicitly requested missing IDs throw.
 
@@ -724,9 +778,11 @@ With `library`, its manifest's root bases decide where a document's scope segmen
 
 Without `library`, an `inputDir` named `documents` beside a library's `manifest.json` reads that library, so a dataset made straight from a collection leaves its private documents out. A `manifest.json` whose `schemaVersion` is not a number, such as a dataset's own, is not a library's. For any other input the scope is the first path segment and nothing is private.
 
-The generator projects the stored ASTs and resolves nothing: a `cudoc-embed` block stays the `code` node it was collected as, so an embedded section appears in the dataset only in the document that owns it.
+With `embeds: "keep"`, the generator projects the stored ASTs and resolves nothing: a `cudoc-embed` block stays the `code` node it was collected as, so an embedded section appears in the dataset only in the document that owns it. With `embeds: "expand"`, each tree is spliced as `readExpandedDocument` splices it, against the library's `embeds.json` and source snapshots, then validated and projected.
 
-Output is `documents/<id>.json` plus `manifest.json`, containing schema `"1.0.0"`, projection ID/options, document count, scopes and `{ id, hash, outputHash }` entries. `hash` covers input file bytes decoded as UTF-8; `outputHash` covers serialized projected AST. Input and output are validated. File-specific failures retain their cause and abort publication. See [projectAst](./document.md#projection) for filtering semantics.
+It throws when no library is given or found, and when that library has no `embeds.json`. A spliced node carries `data.cudoc.embedded`, so a projection or a consumer can tell a copy from a table or a tree. Private documents stay out of the dataset, though a public page that copies one carries the copy.
+
+Output is `documents/<id>.json` plus `manifest.json`, containing schema `"1.0.0"`, projection ID/options, the `embeds` mode, document count, scopes and `{ id, hash, outputHash }` entries. `hash` covers the stored document file decoded as UTF-8, even with `embeds: "expand"`, so a change only in an embedded source shows in `outputHash`, which covers the serialized projected AST. Input and output are validated. File-specific failures retain their cause and abort publication. See [projectAst](./document.md#projection) for filtering semantics.
 
 ## Storage
 
@@ -788,7 +844,9 @@ Errors go to stderr and set exit code 1. The usage line and an error whose messa
 
 `collect --watch` runs [`watchDocuments`](#watching) with the same configuration and keeps running. The first pass continues from what `outDir` already holds, and every pass prints one JSON line (`documentCount`, `compiled`, the ids compiled, `reused`, `blocks`, `reusedBlocks`, `outDir`, `elapsed`). A failed pass prints its error and leaves the last good output in place.
 
-`check` reads the library the last collection published in `outDir` (default `.cudoc/documents`) through `loadLibrary`, and runs [reference checking](#reference-checking) against it with the optional `check` key of the same configuration, which takes every [`CheckOptions`](#reference-checking) field. It collects nothing and writes nothing, so it needs no compiler; the only Markdown it compiles is an embed's copy that `replace` rules rewrite, which the standalone compiler reads. A host whose collector is a script of its own gives `check` a configuration naming the same `outDir`.
+`check` reads the library the last collection published in `outDir` (default `.cudoc/documents`) through `loadLibrary`, and runs [reference checking](#reference-checking) against it with the optional `check` key of the same configuration, which takes every [`CheckOptions`](#reference-checking) field. It collects nothing and writes nothing, so it needs no compiler. A host whose collector is a script of its own gives `check` a configuration naming the same `outDir`.
+
+`check` passes the `embeds.json` that collection published beside the library as `prepared`, and fails when that file is stale. Without an `embeds.json`, it resolves each block itself, and the standalone compiler reads any copy `replace` rules rewrite.
 
 `roots` or `sourceRoot` at the top level of the configuration are handed to `loadLibrary`, so they must carry the bases the library was collected with. They tell the check where documents live on disk. Without them, at the top level or under `check`, a path is checked only against the collected documents: an image with no file and a link that names neither a document nor a file are not reported. Without a collected library it fails with `cudoc: no collected library in <outDir>; collect documents before checking them`.
 
@@ -809,17 +867,18 @@ serveLanguageServer(
 
 It reads JSON-RPC 2.0 messages framed by `Content-Length` headers from `input`, writes its own to `output` and nothing else there, and implements this part of the Language Server Protocol:
 
-| Message                                         | Behaviour                                                                                                                                                                                                                              |
-| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `initialize`                                    | Replies with `capabilities` holding `textDocumentSync` `{ openClose: true, change: 1, save: { includeText: false } }` and `codeActionProvider` `{ codeActionKinds: ["quickfix"] }`, and with `serverInfo` `{ name: "cudoc", version }` |
-| `initialized`, `textDocument/didSave`           | Runs a pass: `collectDocuments(config without check, previous)`, starting from `previousCollection(outDir)`, then `checkReferences(library, config.check)`. One pass runs at a time; saves during it ask for one more after            |
-| `textDocument/didOpen`, `didChange`, `didClose` | Keeps the editor's text of each open document (full sync), which code actions read                                                                                                                                                     |
-| `textDocument/codeAction`                       | Offers, for each diagnostic carrying suggestions, one `quickfix` per suggestion, the first preferred, replacing the first occurrence of the diagnostic's `reference` within its range with the suggestion                              |
-| `cudoc/counterpart`                             | Answers `{ textDocument: { uri } }` with `{ language, uri }[]`, the documents the `check.translations` languages pair with it that exist; `[]` without `translations` or for a document in no language                                 |
-| `shutdown`                                      | Replies `null` once a pass in progress has published                                                                                                                                                                                   |
-| `exit`, or the end of `input`                   | Stops reading `input` and resolves with 0 after `shutdown`, 1 without it                                                                                                                                                               |
+| Message                                         | Behaviour                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `initialize`                                    | Replies with `capabilities` holding `textDocumentSync` `{ openClose: true, change: 1, save: { includeText: false } }` and `codeActionProvider` `{ codeActionKinds: ["quickfix"] }`, and with `serverInfo` `{ name: "cudoc", version }`. Notes whether the client's `capabilities.workspace.didChangeWatchedFiles.dynamicRegistration` is true                                                                         |
+| `initialized`, `textDocument/didSave`           | `initialized` first sends the request `client/registerCapability` for `workspace/didChangeWatchedFiles` with the watcher `**/*` when the client registers dynamically. Both then run a pass: `collectDocuments(config without check, previous)`, starting from `previousCollection(outDir)`, then `checkReferences(library, config.check, prepared)`. One pass runs at a time; saves during it ask for one more after |
+| `workspace/didChangeWatchedFiles`               | Runs a pass when a change names a file outside `outDir`, the lock, staging and backup directories named after it, `.git` and `node_modules`. A checkout or another tool's write reaches the check this way, without a save                                                                                                                                                                                            |
+| `textDocument/didOpen`, `didChange`, `didClose` | Keeps the editor's text of each open document (full sync), which code actions read                                                                                                                                                                                                                                                                                                                                    |
+| `textDocument/codeAction`                       | Offers, for each diagnostic carrying suggestions, one `quickfix` per suggestion, the first preferred, replacing the first occurrence of the diagnostic's `reference` within its range with the suggestion                                                                                                                                                                                                             |
+| `cudoc/counterpart`                             | Answers `{ textDocument: { uri } }` with `{ language, uri }[]`, the documents the `check.translations` languages pair with it that exist; `[]` without `translations` or for a document in no language                                                                                                                                                                                                                |
+| `shutdown`                                      | Replies `null` once a pass in progress has published                                                                                                                                                                                                                                                                                                                                                                  |
+| `exit`, or the end of `input`                   | Stops reading `input` and resolves with 0 after `shutdown`, 1 without it                                                                                                                                                                                                                                                                                                                                              |
 
-Any other request is answered with error `-32601`; any other notification is ignored. A request whose handler throws, as `cudoc/counterpart` does for a URI that names no file, is answered with error `-32603` and the error's message.
+Any other request is answered with error `-32601`; any other notification, and the client's reply to the registration, is ignored. A request whose handler throws, as `cudoc/counterpart` does for a URI that names no file, is answered with error `-32603` and the error's message.
 
 A pass publishes `textDocument/publishDiagnostics` for every file with issues and an empty list for each file the previous pass published and this one does not. An issue's file is its document's source file through the library's roots, or for `unused-asset` its path from the working directory. Its range is the issue's position converted to 0-based lines and characters, or the start of the file when it has none.
 

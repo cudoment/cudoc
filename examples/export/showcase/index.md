@@ -16,7 +16,8 @@ pages, so a correction there reaches this page too.
 > The site, the PDF and the Word file come from one `cudoc-export build` run
 > and one set of design tokens. The configuration is a single file,
 > `showcase.config.mjs`, beside the documents, and the summary table further
-> down is assembled from the endpoint reference at build time.
+> down is assembled from the endpoint reference at build time. The copy you
+> are reading was built by (=site.builder).
 
 ## What the API provides (#provides)
 
@@ -130,18 +131,20 @@ site, the PDF and the Word file.
 | A **Ready** box                                   | A checkpoint listing what a client needs before it moves on.                                                                    |
 | `code` in running text                            | A literal parameter, field, header or value.                                                                                    |
 
-Request and response samples are given as `curl`, Node.js and Python, and
-every JSON sample is a real response for the station `OSL-01`.
+Request samples are given as tabs for `curl`, Node.js and Python, which print
+one after another on paper, and a highlighted line in a sample is the one the
+text around it talks about. Every JSON sample is a real response for the
+station `OSL-01`.
 
 ## Where to start (#start)
 
-1. Read [Getting started](getting-started.md#getting-started) for a key, a
+1. Read [Getting started](getting-started.md) for a key, a
    first request and a polling schedule.
-2. Keep [Rate limits](reference/limits.md#windows) open while you design that
+2. Keep [Rate limits][rate limits] open while you design that
    schedule; the request costs table tells you what each call weighs.
-3. Handle every code in [Error codes](reference/errors.md#errors) before you
+3. Handle every code in [Error codes](reference/errors.md) before you
    switch to a live key.
-4. Check the [release notes](release-notes.md#release-notes) before upgrading
+4. Check the [release notes](release-notes.md) before upgrading
    a client.
 
 > [!TIP] Reading this on paper?
