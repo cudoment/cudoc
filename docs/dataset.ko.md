@@ -58,7 +58,7 @@ npx cudoc dataset --config dataset.config.mjs
 
 `docs` 호스트 프로필의 표 컴포넌트로 쓴 문서라면 `@cudoment/cudoc/dataset`의 `docsDatasetProjection`을 설정에 펼쳐 넣습니다. 이 프리셋은 `Table`을 제외합니다. 표의 자식 컴포넌트인 `TableHeader`, `TableBody`, `TableRow`, `TableHead`와 `TableCell`도 제외합니다. `DocDataEmbed`는 제외하고 일반 Markdown 표는 유지합니다.
 
-출력 디렉터리는 한 번에 출력하므로, 실패한 실행은 이전에 출력한 데이터셋을 그대로 남깁니다. manifest가 있는지가 아니라 명령이 성공했는지를 확인합니다.
+출력 디렉터리의 내용은 모든 파일을 쓴 뒤에야 교체하므로, 실패한 실행은 이전에 출력한 데이터셋을 그대로 남깁니다. manifest가 있는지가 아니라 명령이 성공했는지를 확인합니다.
 
 코드 호출과 manifest는 [데이터셋 API](./api-reference/node.ko.md#데이터셋), 메모리에서의 변환은 [projectAst](./api-reference/document.ko.md#필터링)를 참고합니다.
 

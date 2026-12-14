@@ -11,6 +11,7 @@ cudoc을 써 보고, 사이트를 설정하고, 실행하는 단계가 줄어들
 - 요약 표는 열이 셀 자체에 링크를 걸지 않으면 원본 셀의 인라인 코드, 강조, 인라인 링크를 그대로 옮기고, 셀 안의 링크는 복사한 절처럼 페이지 기준으로 다시 씁니다. 그 밖의 내용이 든 셀은 일반 텍스트로 남으므로 표는 여전히 컴포넌트를 옮기지 않습니다. → [열을 직접 정의하기](./embedding.ko.md#열을-직접-정의하기)
 - `cudoc init`은 여섯 호스트의 기록한 스타터를 설정합니다. 빠진 가이드 파일을 쓰고, 스타터와 정확히 같은 스크립트는 바꾸며, 사용자 스크립트는 적용할 예를 출력합니다. → [CLI](./api-reference/node.ko.md#cli)
 - `cudoc dev --config cudoc.config.mjs -- <command>`는 수집하고, 첫 수집이 성공하면 명령을 시작한 뒤 바뀔 때마다 다시 수집합니다. Next.js, Docusaurus, Nextra, Starlight 가이드가 이 명령으로 개발 서버를 시작합니다. 첫 수집이 실패하면 아무것도 시작하지 않고, SIGINT와 SIGTERM은 명령에 넘기며 명령의 종료 코드로 끝납니다. → [CLI](./api-reference/node.ko.md#cli)
+- 게시가 라이브러리 디렉터리를 그대로 두고 그 안의 항목을 교체하므로, Linux의 개발 서버가 이제 재수집을 모두 반영합니다. 1.2.0은 디렉터리 자체를 바꿔서 디렉터리를 따라가는 파일 감시가 대상을 잃었고, Rspack을 쓰는 Docusaurus는 컴파일 도중 도착한 재수집을 대부분 놓쳤습니다. 1.2에서 강제로 종료된 빌드가 출력 없이 남긴 백업은 복원하지 않고 삭제합니다. → [저장](./api-reference/node.ko.md#저장)
 - 모든 호스트 가이드와 호스트 데모가 자체 `collect.mjs` 대신 호스트의 컴파일러를 설정에 담은 `cudoc collect`로 수집합니다. `cudoc dev`도 같은 설정을 읽으므로 Next.js, Docusaurus, Nextra, Starlight에서는 개발 실행이 빌드가 수집한 결과에서 시작합니다. 없는 문서 폴더는 이제 스택 대신 그 이름과 함께 수집을 실패시킵니다. → [수집 설정](./embedding.ko.md#문서-수집-설정)
 - 문서 사이트의 Playground는 브라우저에서 편집한 두 문서를 cudoc으로 수집해 임베드를 해석하고 렌더링 결과, AST, 진단을 보여 줍니다. `starters/next`는 init의 수집과 Markdown 설정을 쓰고 `/guide`에서 임베드를 보여 줍니다. → [Next.js 스타터](../starters/next/README.md)
 - `cudoc check --format github`는 문제마다 파일과 줄을 가리키는 GitHub Actions 주석을 쓰고, `--only <glob>`은 참조를 라이브러리 전체로 해석하면서 출력과 종료 코드를 고른 파일로 좁힙니다. 검사 페이지에 복사할 워크플로가 있습니다. → [GitHub Actions에서](./check.ko.md#github-actions에서)

@@ -3,9 +3,9 @@
  *
  * The HTML site, the print-ready HTML, the PDFs and the Word files are written
  * inside a single publish transaction, so a run either replaces the output
- * directory with all of them or leaves the previous one untouched. That is why
- * `publishDirectory` accepts an asynchronous build: printing needs a browser,
- * and a browser is asynchronous.
+ * directory's contents with all of them or leaves the previous ones. That is
+ * why `publishDirectory` accepts an asynchronous build: printing needs a
+ * browser, and a browser is asynchronous.
  */
 
 import fs from "node:fs"

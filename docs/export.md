@@ -558,7 +558,7 @@ export default {
 }
 ```
 
-Run the build again to update the output. Keep `outDir` separate from source, library and asset directories, and use an output directory owned by cudoc. A build that fails leaves the previous output as it was, and a successful one replaces it whole, so no file from an earlier mode or an earlier page is left behind.
+Run the build again to update the output. Keep `outDir` separate from source, library and asset directories, and use an output directory owned by cudoc. A build that fails leaves the previous output as it was, and a successful one replaces everything in it, so no file from an earlier mode or an earlier page is left behind.
 
 Without `library`, the generated document library is a separate output, by default `.cudoc/documents` under the output directory's parent (`site` → `.cudoc/documents`). With `library`, that input stays unchanged.
 

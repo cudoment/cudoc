@@ -59,6 +59,24 @@ suite("review notes in the browser", () => {
   let url: string
   const errors: string[] = []
 
+  /** A page in a context of its own, so it shares no storage with another. */
+  const newPage = async () => {
+    const fresh = await browser.newPage()
+    fresh.on("pageerror", (error) => errors.push(error.message))
+    fresh.on("console", (message) => {
+      if (message.type() === "error") errors.push(message.text())
+    })
+    await fresh.addInitScript(() => {
+      window.violations = []
+      window.addEventListener("securitypolicyviolation", (event) =>
+        window.violations.push(
+          `${event.violatedDirective} ${event.blockedURI}`,
+        ),
+      )
+    })
+    return fresh
+  }
+
   beforeAll(async () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), "cudoc-ann-browser-"))
     const sourceRoot = path.join(root, "docs")
@@ -79,19 +97,7 @@ suite("review notes in the browser", () => {
     })
     url = pathToFileURL(path.join(root, "site", "index.html")).href
     browser = await launchBrowser()
-    page = await browser.newPage()
-    page.on("pageerror", (error) => errors.push(error.message))
-    page.on("console", (message) => {
-      if (message.type() === "error") errors.push(message.text())
-    })
-    await page.addInitScript(() => {
-      window.violations = []
-      window.addEventListener("securitypolicyviolation", (event) =>
-        window.violations.push(
-          `${event.violatedDirective} ${event.blockedURI}`,
-        ),
-      )
-    })
+    page = await newPage()
   }, 120_000)
 
   afterAll(async () => {
@@ -106,10 +112,14 @@ suite("review notes in the browser", () => {
       () => typeof window.cudocAnnotations === "object",
     )
   }
-  /** A page with nothing remembered from the previous case. */
+  /**
+   * A page with nothing remembered from the previous case. Clearing storage
+   * from a page whose runtime is running lets that runtime write its notes
+   * back, so the case gets a new context, whose storage starts empty.
+   */
   const openFresh = async (hash = "") => {
-    await open()
-    await page.evaluate(() => localStorage.clear())
+    await page.context().close()
+    page = await newPage()
     await open(hash)
   }
 

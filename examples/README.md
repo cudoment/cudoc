@@ -99,7 +99,7 @@ Each host example collects its documents with its own compiler, through the coll
 | Export     | Collection is part of `cudoc-export build`                                  |
 | RAG        | `cudoc collect` with [cudoc.config.mjs](./rag/cudoc.config.mjs), no host    |
 
-Every collector calls `collectDocuments` from `@cudoment/cudoc/node/watch`, which writes the library and the prepared embeds in one step, so a failed collection leaves the previous pair in place. Collection must finish before a host attempts to render an embed.
+Every collector calls `collectDocuments` from `@cudoment/cudoc/node/watch`, which writes the library and the prepared embeds in one publication, so a failed collection leaves the previous pair in place. Collection must finish before a host attempts to render an embed.
 
 Every example also reads [`fixtures/cudoc-options.mjs`](./fixtures/cudoc-options.mjs), VitePress and Eleventy through their `markdown.mjs`, which exists only in this repository so that every example is given the same options. To set up a site of your own, follow the [host guide](../docs/README.md#set-up-your-site), which shows every file it needs.
 

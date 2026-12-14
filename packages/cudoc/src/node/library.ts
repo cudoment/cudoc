@@ -130,9 +130,9 @@ export type BuildDocumentsOptions = DocumentOptions & {
 
 /**
  * Compiles every document and publishes the library to `outDir`, replacing
- * what was there in one step. Prepared embeds are not part of it: a separate
- * `prepareEmbeds` adds `embeds.json`, and `collectDocuments` does both into
- * one publication.
+ * what was there in one `publishDirectory` call. Prepared embeds are not part
+ * of it: a separate `prepareEmbeds` adds `embeds.json`, and
+ * `collectDocuments` does both into one publication.
  */
 export function buildDocuments(options: BuildDocumentsOptions): Library {
   const collection = collectLibrary(options)

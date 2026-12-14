@@ -58,7 +58,7 @@ Versioned input is required by default. Use `requireVersion: false` only when in
 
 For documents written with the `docs` host profile's table components, spread `docsDatasetProjection` from `@cudoment/cudoc/dataset` into your configuration. The preset excludes `Table` and its child components `TableHeader`, `TableBody`, `TableRow`, `TableHead` and `TableCell`. It also excludes `DocDataEmbed` and keeps ordinary Markdown tables.
 
-The output directory is published in one step, so a failed run leaves the previously published dataset in place. Check that the command succeeded rather than that a manifest exists.
+The output directory's contents are replaced only after every file is written, so a failed run leaves the previously published dataset in place. Check that the command succeeded rather than that a manifest exists.
 
 See [projection APIs and manifest](./api-reference/node.md#datasets) for programmatic use and [projectAst](./api-reference/document.md#projection) for an in-memory transform.
 
