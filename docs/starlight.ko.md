@@ -4,9 +4,25 @@
 
 Starlight 사이트에 cudoc을 설정합니다. Markdown 확장을 먼저 켜고, 문서 임베딩을 더한 뒤, 끝으로 HTML 내보내기를 선택해 씁니다.
 
-**먼저 보기:** [Starlight 데모](https://cudoment.github.io/cudoc/demos/starlight/)는 공식 Starlight 스타터에 이 가이드의 설정을 더해 Astro 7.4.14 위의 Starlight 0.43.2로 빌드한 사이트이며, [소스](../demos/starlight/astro.config.mjs)도 함께 볼 수 있습니다. → [호스트별 데모](./README.ko.md#호스트별-데모)
+**먼저 보기:** [Starlight 데모](https://cudoment.github.io/cudoc/demos/starlight/)는 공식 Starlight 스타터에 이 가이드의 설정을 더해 Astro 7.5.0 위의 Starlight 0.43.2로 빌드한 사이트이며, [소스](../demos/starlight/astro.config.mjs)도 함께 볼 수 있습니다. → [호스트별 데모](./README.ko.md#호스트별-데모)
 
 단계를 차례대로 따라 합니다. 1~~4단계는 Markdown 확장을 켜고, 5~~6단계는 한 문서가 다른 문서를 재사용하는 문서 임베딩을 더하며, 7단계는 선택 사항입니다.
+
+## `cudoc init`으로 설정하기
+
+사이트 폴더에서 `npx @cudoment/cudoc init`을 실행해 스타터를 설정합니다. `dev`와 `build` 값 전체가 기록한 Starlight 스타터 값과 같으면 갱신합니다. `cudoc.config.mjs`와 `src/styles/tables.css` 가운데 없는 파일을 씁니다. 설치 명령과 합칠 Astro 설정을 출력합니다.
+
+자동 배치에는 `src/content.config.ts`에 스타터나 가이드의 로더 설정이 있어야 합니다. 로더가 이전 경로인 `src/content/config.ts`에만 있으면 수동 배치를 안내하고 첫 임베드 주소를 생략합니다.
+
+설정 계획은 `--dry-run`으로 확인합니다. Init이 예시나 에이전트 지침을 직접 추가하라고 안내하면 출력한 배치 절차를 따릅니다. 사이트 안의 `cudoc example.md` 같은 항목도 예시 이름과 충돌할 수 있습니다. → [자동 쓰기 조건](./api-reference/node.ko.md#cli)
+
+### 첫 임베드 확인
+
+출력한 설정을 적용합니다. Init이 예시 주소를 안내하면 `npm run dev`를 실행합니다. `/cudoc-example/`을 엽니다.
+
+Init이 예시 문장을 인용하면 `src/content/docs/cudoc-example/reference.md`의 `Limits` 절을 고칩니다. 같은 페이지에서 변경 내용을 확인합니다.
+
+예시 주소가 나오지 않으면 아래 절차에 따라 사이트 문서에서 임베드를 확인합니다.
 
 ## 1단계 — 설치
 
@@ -91,15 +107,7 @@ Starlight는 표의 각 행 아래에만 선을 그어서, 여러 행을 병합�
 
 ## 5단계 — 수집기 추가
 
-사이트 루트에 `collect.mjs`를 만듭니다. [`collectDocuments`](./api-reference/node.ko.md#감시)는 2단계의 설정을 읽어 라이브러리와 미리 준비한 임베드를 함께 쓰며, 실패한 실행은 이전 한 쌍을 그대로 둡니다.
-
-```js
-// collect.mjs
-import { collectDocuments } from "@cudoment/cudoc/node/watch"
-import config from "./cudoc.config.mjs"
-
-await collectDocuments(config)
-```
+`cudoc collect --config cudoc.config.mjs`는 2단계의 설정으로 수집합니다. 라이브러리와 미리 준비한 임베드를 함께 쓰며, 실패한 실행은 이전 한 쌍을 그대로 둡니다.
 
 컴파일러는 `.md`와 `.mdx`를 Astro의 `unified()` 렌더러로 렌더링합니다. 사이트가 자신의 `unified()`에 `remarkPlugins`, `gfm`, `smartypants`를 주면 `createStarlightCompiler`에도 같은 값을 줘야 합니다. 셋 모두 수집이 보관하는 내용을 바꾸기 때문입니다. → [Starlight 어댑터](./api-reference/adapters.ko.md#starlight)
 
@@ -110,19 +118,19 @@ await collectDocuments(config)
 ```json
 {
   "scripts": {
-    "collect": "node collect.mjs",
+    "collect": "cudoc collect --config cudoc.config.mjs",
     "check": "cudoc check --config cudoc.config.mjs",
-    "dev": "npm run collect && astro dev",
+    "dev": "cudoc dev --config cudoc.config.mjs -- astro dev",
     "build": "npm run collect && npm run check && astro build"
   }
 }
 ```
 
-`cudoc check`는 수집기가 게시한 라이브러리를 읽고, `check.assetDirs`는 Starlight가 루트 기준 그림을 제공하는 `public`을 가리킵니다. → [참조 검사](./check.ko.md)
+`cudoc check`는 `collect`가 게시한 라이브러리를 읽고, `check.assetDirs`는 Starlight가 루트 기준 그림을 제공하는 `public`을 가리킵니다. → [참조 검사](./check.ko.md)
 
-원본 문서를 고친 뒤에는 수집을 다시 실행합니다. 통합이 라이브러리 파일을 감시하므로 개발 서버가 다시 시작되고, 그 문서를 임베드한 모든 페이지에 새 내용이 나타납니다.
+`dev`는 `cudoc dev`를 실행합니다. `cudoc dev`는 수집하고, 첫 수집이 성공하면 Astro를 시작하며, 바뀔 때마다 다시 수집합니다. 통합이 라이브러리 파일을 감시하므로, 직접 재시작하지 않아도 바뀐 문서를 임베드한 모든 페이지에 새 내용이 나타납니다. → [CLI](./api-reference/node.ko.md#cli)
 
-## 7단계 — HTML로도 내보내기 (선택)
+## 7단계 — HTML, PDF, Word로도 내보내기 (선택)
 
 `cudoc-export`를 설치하고 수집한 라이브러리를 HTML로 내보냅니다:
 
@@ -133,6 +141,8 @@ npx cudoc-export build src/content/docs --library .cudoc/documents --out-dir sha
 ```
 
 Starlight 빌드와 수집한 데이터는 바뀌지 않습니다. → [내보내기](./export.ko.md)
+
+같은 명령에 `--format pdf --format docx --granularity volume`을 더하면, 사이트와 함께 넘길 수 있도록 이 문서들을 표지와 목차가 있는 PDF 파일 하나와 Word 파일 하나로 묶습니다. PDF는 `npx cudoc-export install-browser`도 한 번 실행해야 합니다. → [기존 사이트와 함께 생성](./export.ko.md#기존-사이트와-함께-생성)
 
 ---
 
@@ -159,6 +169,8 @@ Starlight 빌드와 수집한 데이터는 바뀌지 않습니다. → [내보�
 ## Starlight에서 알아 둘 점
 
 **asides는 Starlight의 것으로 남습니다.** `callout: "cudoc"`에서는 `:::note[제목]` aside를 Starlight가 렌더링하는 그대로 둡니다. `host`나 `both`는 네 가지 aside를 콜아웃으로도 읽어 `> [!NOTE]`처럼 임베드하고 내보내며, 이때 aside는 cudoc 콜아웃으로 렌더링됩니다.
+
+**코딩 에이전트가 실행하면 Astro는 백그라운드에서 돕니다.** Astro 7은 코딩 에이전트를 감지하면 개발 서버를 백그라운드 프로세스로 띄우고, `astro dev`는 곧바로 끝납니다. 그러면 `cudoc dev`도 함께 끝나 수집을 멈추므로, 에이전트는 `--` 뒤에 Astro가 전경에서 실행하는 `astro dev --ignore-lock`을 씁니다.
 
 **cudoc이 모든 제목 id를 정합니다.** Astro는 remark 다음 단계에서야 제목에 id를 붙이고 페이지가 지정한 id를 기록하지 않으므로, 뒤의 제목이 같은 id를 받을 수 있습니다. cudoc이 같은 slugger로 모든 id를 먼저 정하고, Starlight의 목차는 그 id로 연결합니다.
 

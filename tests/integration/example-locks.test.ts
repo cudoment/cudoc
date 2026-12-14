@@ -57,6 +57,18 @@ const locked = (parent: string) =>
 const examples = [...locked("examples"), ...locked("demos")]
 
 /**
+ * Install units below an example that link no workspace package, so the
+ * one-level scan above and `npm run lock:examples` leave them alone: the
+ * retrieval tutorials read the RAG example's `chunks.json` and nothing else.
+ * Each still installs from the lockfile beside its manifest.
+ */
+const UNLINKED: Record<string, string[]> = {
+  "examples/rag/langchain": ["package.json", "package-lock.json"],
+  "examples/rag/mcp": ["package.json", "package-lock.json"],
+  "examples/rag/llamaindex": ["pyproject.toml", "uv.lock"],
+}
+
+/**
  * For each host demo, the example that tests its host and the packages
  * whose release the two lockfiles must agree on, the host itself first.
  */
@@ -106,6 +118,32 @@ describe("example and demo lockfiles", () => {
       ).toEqual([])
     },
   )
+})
+
+describe("install units that link no workspace package", () => {
+  it.each(Object.entries(UNLINKED))(
+    "%s has its manifest and lockfile",
+    (dir, files) => {
+      for (const file of files)
+        expect(
+          fs.existsSync(path.join(ROOT, dir, file)),
+          `${dir}/${file}`,
+        ).toBe(true)
+    },
+  )
+
+  it.each(
+    Object.keys(UNLINKED).filter((dir) =>
+      fs.existsSync(path.join(ROOT, dir, "package-lock.json")),
+    ),
+  )("%s links no workspace package", (dir) => {
+    const lock = read<Lockfile>(path.join(ROOT, dir, "package-lock.json"))
+    expect(
+      Object.entries(lock.packages)
+        .filter(([key, entry]) => key.includes("packages/") || entry.link)
+        .map(([key]) => key),
+    ).toEqual([])
+  })
 })
 
 describe("host demo lockfiles", () => {

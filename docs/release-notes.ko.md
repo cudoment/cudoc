@@ -4,6 +4,27 @@
 
 이 페이지는 버전마다 바뀐 내용을 최신 버전부터 정리합니다. 아홉 패키지는 모두 같은 버전 번호를 공유하며, 수 버전, 부 버전, 주 버전이 각각 무엇을 바꿀 수 있는지는 [지원 버전](./README.ko.md#지원-버전)에 있습니다.
 
+## 1.3.0
+
+cudoc을 써 보고, 사이트를 설정하고, 실행하는 단계가 줄어들며, 문서가 독자마다 어디서 시작할지 안내합니다. 임베딩 결함 두 가지도 고쳤습니다.
+
+- 요약 표는 열이 셀 자체에 링크를 걸지 않으면 원본 셀의 인라인 코드, 강조, 인라인 링크를 그대로 옮기고, 셀 안의 링크는 복사한 절처럼 페이지 기준으로 다시 씁니다. 그 밖의 내용이 든 셀은 일반 텍스트로 남으므로 표는 여전히 컴포넌트를 옮기지 않습니다. → [열을 직접 정의하기](./embedding.ko.md#열을-직접-정의하기)
+- `cudoc init`은 여섯 호스트의 기록한 스타터를 설정합니다. 빠진 가이드 파일을 쓰고, 스타터와 정확히 같은 스크립트는 바꾸며, 사용자 스크립트는 적용할 예를 출력합니다. → [CLI](./api-reference/node.ko.md#cli)
+- `cudoc dev --config cudoc.config.mjs -- <command>`는 수집하고, 첫 수집이 성공하면 명령을 시작한 뒤 바뀔 때마다 다시 수집합니다. Next.js, Docusaurus, Nextra, Starlight 가이드가 이 명령으로 개발 서버를 시작합니다. 첫 수집이 실패하면 아무것도 시작하지 않고, SIGINT와 SIGTERM은 명령에 넘기며 명령의 종료 코드로 끝납니다. → [CLI](./api-reference/node.ko.md#cli)
+- 모든 호스트 가이드와 호스트 데모가 자체 `collect.mjs` 대신 호스트의 컴파일러를 설정에 담은 `cudoc collect`로 수집합니다. `cudoc dev`도 같은 설정을 읽으므로 Next.js, Docusaurus, Nextra, Starlight에서는 개발 실행이 빌드가 수집한 결과에서 시작합니다. 없는 문서 폴더는 이제 스택 대신 그 이름과 함께 수집을 실패시킵니다. → [수집 설정](./embedding.ko.md#문서-수집-설정)
+- 문서 사이트의 Playground는 브라우저에서 편집한 두 문서를 cudoc으로 수집해 임베드를 해석하고 렌더링 결과, AST, 진단을 보여 줍니다. `starters/next`는 init의 수집과 Markdown 설정을 쓰고 `/guide`에서 임베드를 보여 줍니다. → [Next.js 스타터](../starters/next/README.md)
+- `cudoc check --format github`는 문제마다 파일과 줄을 가리키는 GitHub Actions 주석을 쓰고, `--only <glob>`은 참조를 라이브러리 전체로 해석하면서 출력과 종료 코드를 고른 파일로 좁힙니다. 검사 페이지에 복사할 워크플로가 있습니다. → [GitHub Actions에서](./check.ko.md#github-actions에서)
+- `cudoc init`은 수집 루트 아래 `cudoc-example/`에 새 예시를 씁니다. 예시와 `--agents` 지침에 같은 배치 조건을 적용하며, 조건을 충족하지 못하면 예시 주소 없이 수동 설정을 안내합니다. → [CLI](./api-reference/node.ko.md#cli)
+- VS Code 확장의 설치 안내가 `vscode-v<version>` 릴리스마다 붙는 VSIX를 가리키며, 같은 파일을 Cursor에서도 설치합니다. → [VS Code에서](./check.ko.md#vs-code에서)
+- VS Code 확장은 이제 `compiler`가 없어도 `host`가 `markdown`, `html`, `next`이면 시작하므로, Next.js 가이드의 `cudoc.config.mjs`로도 시작합니다. `host`와 `compiler`를 모두 적지 않은 파일로는 여전히 시작하지 않으며, 알림이 `host: "markdown"`이나 사이트의 컴파일러를 넣으라고 안내합니다. → [VS Code에서](./check.ko.md#vs-code에서)
+- RAG 예제는 여섯 호스트의 수집 문서를 청크로 나누고 LangChain 검색에서 사본이 원본과 동점이 되는 과정을 보여 줍니다. 튜토리얼은 LangChain, LlamaIndex, MCP의 오프라인 검색에 이 청크 ID를 씁니다. → [검색 튜토리얼](./rag.ko.md)
+- README가 cudoc이 돕는 독자와 그 문제, 시작할 곳으로 열립니다. 독자는 검색 인덱스를 만드는 팀, 코딩 에이전트가 문서를 고치는 팀, Word와 PDF를 납품하는 팀입니다. 그 뒤에 브라우저와 `cudoc init` 두 시작점이 오고, 새 절이 코딩 에이전트와 납품 문서를 설명합니다. → [원본 하나로 사이트와 납품 문서](../README.ko.md#원본-하나로-사이트와-납품-문서)
+- 호스트 가이드마다 내보내기 단계가 HTML에 더해 PDF 묶음과 Word 파일을 만들고, 내보내기 페이지가 기존 사이트 옆에서 이를 쓰는 명령 하나를 보여 줍니다. → [기존 사이트와 함께 생성](./export.ko.md#기존-사이트와-함께-생성)
+- `separator`는 내보낸 페이지와 인쇄 파일 제목에서 문서 제목과 사이트 제목 사이, 검토 메모에서 작성자와 시각 사이의 글자를 정하며 기본값은 앞뒤에 공백을 둔 U+00B7입니다. 보고서에서는 `cudoc-export annotations --separator`가, 트리 임베드에서는 `render.separator`가 같은 일을 합니다. → [내보내기 옵션](./api-reference/adapters.ko.md#내보내기), [트리 설정](./embedding.ko.md#설정)
+- `./`나 `/`로 시작하는 한 단계 glob 패턴은 이제 맨 위에서만 맞으므로, `./index.md`는 맨 위의 `index.md`만 가리킵니다. `exclude`, `private`, `unusedAssets`, 임베드 정책, `--only`, 탐색 폴더의 `exclude`까지 모든 패턴 옵션이 같으며, `--only`는 절대 경로를 거부하므로 `./` 형태만 씁니다. 모든 폴더의 같은 이름을 가리던 `./name.md` 형태의 `private`나 `exclude`는 업그레이드 전에 `name.md`나 `**/name.md`로 고쳐야 하며, 그러지 않으면 하위 폴더의 문서가 공개됩니다. → [수집](./api-reference/node.ko.md#수집)
+- 1.2.0은 `#`이 든 문서를 `routes`가 경로를 준 경우에만 수집하고 그 밖에는 기본 경로 검사에서 실패했지만, 이제는 그 파일을 알리며 수집이 실패합니다. 임베드 원본은 첫 `#`을 앵커의 시작으로 읽으므로 그런 문서에서는 어떤 임베드도 복사할 수 없었고, `<document>#<anchor>`로 쓴 키가 두 절을 가리킬 수 있었습니다. 업그레이드 전에 파일이나 폴더 이름을 바꾸거나 `exclude`로 빼야 합니다. → [수집](./api-reference/node.ko.md#수집)
+- MDX 사이트인 `docs` 호스트에서도 `unportable-embed-component`는 다른 MDX 호스트처럼 사이트는 복사한 컴포넌트를 렌더링하고 독립 내보내기만 렌더링하지 못한다고 알립니다.
+
 ## 1.2.0
 
 Starlight가 호스트에 더해지고, 내보내기는 기존 Markdown 폴더를 그대로 받습니다. 대상이 없는 링크나 그림이 더는 빌드를 멈추지 않습니다.

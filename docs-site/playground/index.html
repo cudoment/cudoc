@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>cudoc Playground</title>
+    <meta
+      name="description"
+      content="Edit two Markdown documents and see cudoc embed one in the other, with the resolved AST and the diagnostics, in your browser."
+    />
+    <link rel="stylesheet" href="playground.css" />
+    <script src="playground.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <h1>cudoc Playground</h1>
+      <p>
+        Edit the two documents: <code>index.md</code> embeds from
+        <code>reference.md</code>. The page collects, resolves and renders them
+        with <code>@cudoment/cudoc</code> {{version}}, in your browser, as you
+        type.
+      </p>
+      <p><a href="../index.html">Documentation</a></p>
+    </header>
+    <main>
+      <section class="inputs" aria-labelledby="inputs-title">
+        <h2 id="inputs-title">Documents</h2>
+        <label for="example">Example</label>
+        <select id="example"></select>
+        <label for="file-index"><code>index.md</code></label>
+        <textarea
+          id="file-index"
+          spellcheck="false"
+          autocapitalize="off"
+          rows="14"
+        ></textarea>
+        <label for="file-reference"><code>reference.md</code></label>
+        <textarea
+          id="file-reference"
+          spellcheck="false"
+          autocapitalize="off"
+          rows="18"
+        ></textarea>
+      </section>
+      <section class="outputs" aria-labelledby="outputs-title">
+        <h2 id="outputs-title">Result</h2>
+        <div role="tablist" aria-label="Result">
+          <button
+            type="button"
+            role="tab"
+            id="tab-output"
+            aria-controls="panel-output"
+            aria-selected="true"
+          >
+            Output
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-ast"
+            aria-controls="panel-ast"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            AST
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-diagnostics"
+            aria-controls="panel-diagnostics"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Diagnostics (<span id="diagnostic-count">0</span>)
+          </button>
+        </div>
+        <div role="tabpanel" id="panel-output" aria-labelledby="tab-output">
+          <p id="failure" class="failure" role="alert" hidden></p>
+          <iframe
+            id="preview"
+            title="index.md rendered"
+            sandbox=""
+            referrerpolicy="no-referrer"
+          ></iframe>
+        </div>
+        <div
+          role="tabpanel"
+          id="panel-ast"
+          aria-labelledby="tab-ast"
+          tabindex="0"
+          hidden
+        >
+          <pre><code id="ast"></code></pre>
+        </div>
+        <div
+          role="tabpanel"
+          id="panel-diagnostics"
+          aria-labelledby="tab-diagnostics"
+          hidden
+        >
+          <ul id="diagnostics"></ul>
+          <p id="no-diagnostics">No diagnostics.</p>
+        </div>
+        <p id="status" class="status" role="status" aria-live="polite"></p>
+      </section>
+    </main>
+  </body>
+</html>

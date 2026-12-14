@@ -468,4 +468,26 @@ describe("the workspace manifests", () => {
       extension.name,
     )
   })
+
+  it("let each starter install the release from npm", () => {
+    // A starter opens in StackBlitz from main, which installs from npm and
+    // cannot reach a `file:` link: each cudoc package is the release's.
+    const starters = fs.readdirSync(path.join(ROOT, "starters"))
+    // The Next.js starter the guides link to is always there.
+    expect(starters).toContain("next")
+    for (const starter of starters) {
+      const manifest = JSON.parse(
+        fs.readFileSync(
+          path.join(ROOT, "starters", starter, "package.json"),
+          "utf8",
+        ),
+      ) as Manifest
+      const cudoc = Object.entries(manifest.dependencies ?? {}).filter(
+        ([name]) => names.has(name),
+      )
+      expect(cudoc.length, starter).toBeGreaterThan(0)
+      for (const [name, range] of cudoc)
+        expect(range, `starters/${starter} ${name}`).toBe(`^${version}`)
+    }
+  })
 })

@@ -6,7 +6,8 @@
  * vocabulary serves `exclude`, `private` and any later option that names
  * documents. The dialect is deliberately small: `*` and `?` within a segment,
  * `**` for any number of segments, and a pattern without `/` matching a file
- * or directory name anywhere. There are no brace sets, character classes or
+ * or directory name anywhere, unless it starts with `./` or `/`, which ties
+ * it to the top. There are no brace sets, character classes or
  * negations, because a mistyped pattern that silently matches nothing is
  * worse than a pattern an author has to spell out.
  */
@@ -24,14 +25,16 @@ const segment = (value: string) =>
 export function globToRegExp(pattern: string): RegExp {
   if (typeof pattern !== "string" || !pattern.trim())
     throw new Error("cudoc: a glob pattern must be a non-empty string")
-  const segments = pattern
-    .replace(/\\/g, "/")
+  const slashed = pattern.replace(/\\/g, "/")
+  // `./index.md` names the file at the top, not every `index.md`.
+  const anchored = /^\.?\//.test(slashed)
+  const segments = slashed
     .replace(/^\.?\//, "")
     .split("/")
     .filter((part) => part !== "" && part !== ".")
   if (!segments.length || segments.includes(".."))
     throw new Error(`cudoc: invalid glob pattern: ${pattern}`)
-  if (segments.length === 1 && segments[0] !== "**")
+  if (segments.length === 1 && segments[0] !== "**" && !anchored)
     return new RegExp(`(?:^|/)${segment(segments[0]!)}$`)
   let source = "^"
   let separator = false

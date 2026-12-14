@@ -111,8 +111,10 @@ export type TreeRender = {
   headings?: number
   /** Names the first level puts first, in order; `...` stands for the rest. */
   order?: string[]
-  /** What one line shows, joined with ` · `. Default `[link, summary]`. */
+  /** What one line shows, joined with `separator`. Default `[link, summary]`. */
   columns?: TableColumn[]
+  /** The text between a line's columns. Default ` · `. */
+  separator?: string
 }
 export type EmbedSpec = {
   sources: string[]
@@ -150,8 +152,93 @@ export type TreeNode = {
   children: TreeNode[]
 }
 
-/** What a cell shows: text, and a link when the column or extractor gives one. */
-export type ExtractedCell = { text: string; url?: string }
+/**
+ * What a cell shows: text, and a link when the column or extractor gives one.
+ * A cell copied from a source table also carries its inline nodes, `nodes`,
+ * when they are only text, code, emphasis, links and breaks, so its
+ * formatting survives; their addresses are still the source document's.
+ */
+export type ExtractedCell = { text: string; url?: string; nodes?: unknown[] }
+
+/** The inline nodes a copied cell may keep: formatting, never a component. */
+const KEPT_CELL_NODES = new Set([
+  "text",
+  "inlineCode",
+  "emphasis",
+  "strong",
+  "delete",
+  "link",
+  "break",
+])
+
+/**
+ * The node each copy made by `copyTracked` was made from. A node an inner
+ * embed already placed on the page is known by identity, so the copy a cell
+ * takes of a row's nodes must still be known as placed.
+ */
+const copiedFrom = new WeakMap<object, object>()
+
+/** A deep copy whose every object remembers the one it was copied from. */
+const copyTracked = <T>(value: T): T => {
+  const copy = structuredClone(value)
+  const link = (from: unknown, to: unknown) => {
+    if (!from || typeof from !== "object") return
+    copiedFrom.set(to as object, from)
+    for (const key of Object.keys(from))
+      link(
+        (from as Record<string, unknown>)[key],
+        (to as Record<string, unknown>)[key],
+      )
+  }
+  link(value, copy)
+  return copy
+}
+
+/**
+ * A link whose fragment a copy renamed to the copy's own id, with the
+ * fragment as its source wrote it. A table that reads the link out of the
+ * copy holds no such id, so it points the link at the source document.
+ */
+const renamedFragments = new WeakMap<
+  object,
+  { route: string; url: string; kept?: boolean }
+>()
+
+/** The renamed fragment `node`, or the node it was copied from, carries. */
+const renamedFragment = (node: object) => {
+  for (
+    let current: object | undefined = node;
+    current;
+    current = copiedFrom.get(current)
+  ) {
+    const found = renamedFragments.get(current)
+    if (found) return found
+  }
+  return undefined
+}
+
+/** Whether `node`, or the node it was copied from, is in `placed`. */
+const isPlaced = (placed: WeakSet<object>, node: object): boolean => {
+  for (
+    let current: object | undefined = node;
+    current;
+    current = copiedFrom.get(current)
+  )
+    if (placed.has(current)) return true
+  return false
+}
+
+/** The cell's inline nodes when every one is formatting, or else nothing. */
+const formattedCell = (cell: DocumentNode): unknown[] | undefined => {
+  let plain = true
+  let formatted = false
+  visitNodes(cell, (node) => {
+    if (node === cell) return
+    if (!KEPT_CELL_NODES.has(node.type)) plain = false
+    else if (node.type !== "text") formatted = true
+  })
+  return plain && formatted ? copyTracked(cell.children) : undefined
+}
 /** One row of an extracted table: the selected section and where it sits. */
 export type EmbedRow = {
   document: StoredDocument
@@ -195,6 +282,7 @@ const TREE_KEYS = [
   "headings",
   "order",
   "columns",
+  "separator",
 ]
 /** The `order` entry that stands for every name the list does not give. */
 const REST = "..."
@@ -296,6 +384,11 @@ const validateTree = (render: Record<string, unknown>) => {
   count("print", 1)
   count("depth", 1)
   count("headings", 0, 5)
+  if (
+    render.separator !== undefined &&
+    (typeof render.separator !== "string" || !render.separator)
+  )
+    throw new Error("cudoc: render.separator must be a non-empty string")
   const order = render.order
   if (order === undefined) return
   if (
@@ -851,7 +944,7 @@ function rebase(
     return ids.has(id) ? `#${prefix}${id}` : url
   }
   visitNodes(tree as unknown as DocumentNode, (node) => {
-    const url = placed.has(node) ? pageUrl : sourceUrl
+    const url = isPlaced(placed, node) ? pageUrl : sourceUrl
     // Every candidate of a responsive image is a path of its own; the width
     // or density after it stays as written.
     const srcSet = (value: string): string =>
@@ -862,14 +955,35 @@ function rebase(
         .join(", ")
     const id = node.data?.hProperties?.id
     if (typeof id === "string") node.data!.hProperties!.id = `${prefix}${id}`
-    if (typeof node.url === "string") node.url = url(node.url)
+    if (typeof node.url === "string") {
+      const written = node.url
+      node.url = url(written)
+      // The first rename names the source; a copy of a copy keeps it. A
+      // fragment naming a component's kept id stays as written, and is noted
+      // too: a table that takes the link without the component needs the
+      // source's address all the same.
+      if (written.startsWith("#") && !renamedFragment(node)) {
+        if (node.url !== written)
+          renamedFragments.set(node, { route: document.route, url: written })
+        else if (kept.has(decodeComponent(written.slice(1))))
+          renamedFragments.set(node, {
+            route: document.route,
+            url: written,
+            kept: true,
+          })
+      }
+    }
     // An image a host made a component of is still an image of the source.
     const image = node.data?.cudocImage
     if (image && typeof image.url === "string")
       node.data!.cudocImage = { ...image, url: url(image.url) }
     // Once per element, however deeply the copy was nested: an inner embed
     // already moved it from its own source to `destination`.
-    if (destination && Array.isArray(node.attributes) && !placed.has(node)) {
+    if (
+      destination &&
+      Array.isArray(node.attributes) &&
+      !isPlaced(placed, node)
+    ) {
       directories ??= {
         from: fileDirectory(library, document),
         to: fileDirectory(library, destination),
@@ -1089,6 +1203,10 @@ export function extractCell(
       `expected column ${value.column} of row ${value.row} in table ${index} of ${where}, found ${tableRow.children?.length ?? 0} cells`,
     )
   const text = nodeText(cell).trim()
+  // A column with a `link` writes its own link, even where the row has none
+  // to give, so the cell's formatting and links stay behind.
+  const nodes = spec.link ? undefined : formattedCell(cell)
+  if (text && nodes) return { cell: { text, nodes } }
   return text
     ? finish(text)
     : finish(
@@ -1103,21 +1221,37 @@ export function buildEmbedTable(
   columns: TableColumn[],
   rows: EmbedRow[],
   context: EmbedContext,
+  /** Moves a copied cell's addresses from its source document to the page. */
+  relocate?: (cell: Root, document: StoredDocument) => void,
 ): Root {
+  const copied = (value: ExtractedCell, document: StoredDocument) => {
+    if (!value.nodes) return value
+    const cell = {
+      type: "root",
+      children: [{ type: "paragraph", children: value.nodes }],
+    } as unknown as Root
+    relocate?.(cell, document)
+    return {
+      ...value,
+      nodes: (cell.children[0] as unknown as { children: unknown[] }).children,
+    }
+  }
   const cell = (
     value: ExtractedCell,
     style?: string,
   ): Record<string, unknown> => ({
     type: "tableCell",
-    children: value.url
-      ? [
-          {
-            type: "link",
-            url: value.url,
-            children: [{ type: "text", value: value.text }],
-          },
-        ]
-      : [{ type: "text", value: value.text }],
+    children: value.nodes
+      ? value.nodes
+      : value.url
+        ? [
+            {
+              type: "link",
+              url: value.url,
+              children: [{ type: "text", value: value.text }],
+            },
+          ]
+        : [{ type: "text", value: value.text }],
     ...(style ? { data: { hProperties: { style } } } : {}),
   })
   return {
@@ -1140,7 +1274,12 @@ export function buildEmbedTable(
           ...rows.map((row) => ({
             type: "tableRow",
             children: columns.map((column) =>
-              cell(extractCell(library, column, row, context).cell),
+              cell(
+                copied(
+                  extractCell(library, column, row, context).cell,
+                  row.document,
+                ),
+              ),
             ),
           })),
         ],
@@ -1467,7 +1606,7 @@ export function buildEmbedTree(nodes: TreeNode[], render: TreeRender): Root {
       type: "paragraph",
       children: (shown.length ? shown : [{ text: node.title }]).flatMap(
         (cell: ExtractedCell, index) => [
-          ...(index ? [text(" · ")] : []),
+          ...(index ? [text(render.separator ?? " · ")] : []),
           cell.url
             ? { type: "link", url: cell.url, children: [text(cell.text)] }
             : text(cell.text),
@@ -1578,6 +1717,27 @@ export function resolveEmbed(
       placed.add(node)
     })
     return root
+  }
+  /**
+   * A deep copy in which a node is placed when its original is placed now,
+   * so a row read from it before the section is rebased keeps the inner
+   * copies' page addresses, and its own nodes still read as source.
+   */
+  const copyPlaced = <T extends object>(value: T): T => {
+    const copy = structuredClone(value)
+    const mark = (from: unknown, to: unknown) => {
+      if (!from || typeof from !== "object") return
+      if (placed.has(from)) placed.add(to as object)
+      const renamed = renamedFragments.get(from)
+      if (renamed) renamedFragments.set(to as object, renamed)
+      for (const key of Object.keys(from))
+        mark(
+          (from as Record<string, unknown>)[key],
+          (to as Record<string, unknown>)[key],
+        )
+    }
+    mark(value, copy)
+    return copy
   }
   // A component's string `id` stays as written wherever it lands, so a
   // copy's heading ids are chosen around those on the page as well.
@@ -1804,7 +1964,7 @@ export function resolveEmbed(
             buildEmbedRow(
               document,
               selectedSection.anchorId,
-              structuredClone(section),
+              copyPlaced(section),
             ),
           )
           let prefix: string
@@ -1827,7 +1987,49 @@ export function resolveEmbed(
     if (spec.render && spec.render !== "section") {
       const columns = spec.render.columns ?? DEFAULT_TABLE_COLUMNS
       if (usesExtractor(columns)) dependencies.add("*")
-      return place(buildEmbedTable(library, columns, rows, context))
+      return place(
+        buildEmbedTable(library, columns, rows, context, (cell, document) => {
+          // A fragment an inner copy renamed names an id this table does
+          // not hold; the source document's section is where it points. So
+          // does one naming a component the cell does not carry along.
+          // A link to an id the cell itself holds stays in the cell.
+          const held = new Set<string>()
+          visitNodes(cell as unknown as DocumentNode, (node) => {
+            idsInNode(node).forEach((id) => held.add(id))
+            const id = componentId(node)
+            if (id) held.add(id)
+          })
+          visitNodes(cell as unknown as DocumentNode, (node) => {
+            const renamed = renamedFragment(node)
+            if (
+              renamed &&
+              typeof node.url === "string" &&
+              !(
+                node.url.startsWith("#") &&
+                held.has(decodeComponent(node.url.slice(1)))
+              )
+            ) {
+              node.url = `${renamed.route}${renamed.url}`
+              // A markdown-it host renders the link from its `href`.
+              const attrs = node.data?.hProperties
+              if (typeof attrs?.href === "string") attrs.href = node.url
+              placed.add(node)
+            }
+          })
+          // The cell's ids take a prefix no id on the page has yet, as a
+          // copied section's do.
+          const cellIds: string[] = []
+          visitNodes(cell as unknown as DocumentNode, (node) => {
+            cellIds.push(...idsInNode(node))
+          })
+          let prefix: string
+          do {
+            prefix = `${context.prefix ?? "embed"}-${++occurrence}-`
+          } while (cellIds.some((id) => reserved.has(`${prefix}${id}`)))
+          rebase(cell, document, library, prefix, destination, placed)
+          cellIds.forEach((id) => reserved.add(`${prefix}${id}`))
+        }),
+      )
     }
     return { type: "root", children }
   }

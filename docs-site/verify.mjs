@@ -11,13 +11,15 @@
 // and a link the host left that way is a page the reader cannot open. A
 // demo's link to the documentation site names a page and an id this build
 // has, and each address an earlier site published for a demo sends the
-// reader on to its feature tour.
+// reader on to its feature tour. A site built with the Playground holds its
+// page.
 import fs from "node:fs"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { parse as parseLoose } from "node-html-parser"
 import * as parse5 from "parse5"
 import { DEMOS } from "./demos.mjs"
+import { PLAYGROUND_PAGE } from "./playground/mount.mjs"
 
 /**
  * A page as a browser reads it. A host that minifies its pages leaves out
@@ -30,16 +32,22 @@ const read = (file) =>
 /**
  * The problems in a built site; an empty list is a site that may deploy.
  * `base` is the path the site is served under, from which demo pages spell
- * their links, and `demos` the demos it may hold.
+ * their links, `demos` the demos it may hold, and `playground` whether it
+ * was built with the Playground.
  *
  * @param {string} dir
- * @param {{ version?: string, commit?: string, base?: string, demos?: { name: string, dir: string, tour?: string, moved?: string[] }[] }} [options]
+ * @param {{ version?: string, commit?: string, base?: string, demos?: { name: string, dir: string, tour?: string, moved?: string[] }[], playground?: boolean }} [options]
  */
 export function verifySite(
   dir,
-  { version, commit, base = "/cudoc/", demos = DEMOS } = {},
+  { version, commit, base = "/cudoc/", demos = DEMOS, playground = false } = {},
 ) {
   const problems = []
+  if (
+    playground &&
+    !fs.existsSync(path.join(dir, "playground", PLAYGROUND_PAGE))
+  )
+    problems.push(`playground/${PLAYGROUND_PAGE} is missing`)
   const site = `https://cudoment.github.io${base}`
   const pages = fs
     .readdirSync(dir, { recursive: true })
@@ -172,6 +180,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const { problems, pages, links } = verifySite(dir, {
     version,
     commit,
+    // The deploy sets it when it built the Playground into the site.
+    playground: Boolean(process.env.CUDOC_SITE_PLAYGROUND),
   })
   if (problems.length) {
     console.error(problems.join("\n"))

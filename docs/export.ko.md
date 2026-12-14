@@ -105,6 +105,14 @@ npx cudoc-export build docs --library .cudoc/documents --out-dir shared-html \
   --links host --host-url https://docs.example.com/project/ --asset-dir public
 ```
 
+같은 명령으로 납품 문서도 만듭니다. `--format pdf --format docx --granularity volume`은 게시하는 기본 언어 문서를 묶은 PDF 파일 하나와 Word 파일 하나인 `volume.pdf`와 `volume.docx`를 더하며, 두 파일 모두 표지와 목차가 있습니다. PDF는 `npx cudoc-export install-browser`가 설치하는 브라우저가 필요합니다. → [PDF와 Word](#pdf와-word)
+
+```sh
+npx cudoc-export build docs --library .cudoc/documents --out-dir shared-html \
+  --links host --host-url https://docs.example.com/project/ --asset-dir public \
+  --format pdf --format docx --granularity volume
+```
+
 ## PDF와 Word
 
 같은 수집 문서를 호출 한 번으로 PDF와 Word로도 내보냅니다.

@@ -20,7 +20,11 @@ import {
   type BuildDocumentsOptions,
   type Library,
 } from "./library.js"
-import { collectLibrary, collectLibraryAsync } from "./collect.js"
+import {
+  assertRootExists,
+  collectLibrary,
+  collectLibraryAsync,
+} from "./collect.js"
 import {
   PREPARED_EMBEDS_SCHEMA_VERSION,
   prepareEmbeds,
@@ -155,6 +159,8 @@ export type WatchOptions = {
 export type CollectionWatcher = {
   /** Resolves when the first pass has finished, whether it succeeded or failed. */
   ready: Promise<void>
+  /** Resolves when the first pass itself has finished: true if it succeeded. */
+  first: Promise<boolean>
   /** Stops watching. A pass in progress finishes. */
   close(): void
 }
@@ -202,14 +208,24 @@ export function watchDocuments(
   let pending = false
   let timer: NodeJS.Timeout | undefined
   let closed = false
+  let settleFirst: ((succeeded: boolean) => void) | undefined
+  const first = new Promise<boolean>((resolve) => {
+    settleFirst = resolve
+  })
 
   const pass = async () => {
+    let succeeded = false
     try {
       const result = await collectDocuments(config, state)
       state = { library: result.library, prepared: result.prepared }
+      succeeded = true
       options.onPass?.(result)
     } catch (error) {
       report(error)
+    } finally {
+      // Settled even when a reporter throws, so `first` never waits forever.
+      settleFirst?.(succeeded)
+      settleFirst = undefined
     }
   }
   const run = (): Promise<void> => {
@@ -234,6 +250,8 @@ export function watchDocuments(
       void run()
     }, debounce)
   }
+  // A folder that is not there cannot be watched; say so as collection does.
+  for (const root of roots) assertRootExists(root.dir)
   const watchers = roots.map((root) =>
     // A watcher the system gives up on — too many watched files, a root
     // deleted — emits an error; without a listener that ends the process.
@@ -245,6 +263,7 @@ export function watchDocuments(
   )
   return {
     ready: run(),
+    first,
     close() {
       closed = true
       if (timer) clearTimeout(timer)

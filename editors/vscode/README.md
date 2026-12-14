@@ -16,15 +16,17 @@ The server collects and checks your documentation when the editor opens it, when
 
 The extension starts a server only where all three hold:
 
-| Requirement   | Detail                                                                                                                |
-| ------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Package       | `@cudoment/cudoc` 1.2.0 or later installed in the project, resolvable from the configuration file's folder            |
-| Configuration | A module whose default export is the collector's configuration, `compiler` and `compilerId` included                  |
-| Trust         | The workspace is trusted; in Restricted Mode the extension stays off, because the configuration imports and runs code |
+| Requirement   | Detail                                                                                                                                         |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Package       | `@cudoment/cudoc` 1.2.0 or later installed in the project, resolvable from the configuration file's folder                                     |
+| Configuration | A module whose default export is the collector's configuration, with `compiler` and `compilerId` unless `host` is `markdown`, `html` or `next` |
+| Trust         | The workspace is trusted; in Restricted Mode the extension stays off, because the configuration imports and runs code                          |
+
+A configuration that names neither `host` nor `compiler` starts nothing, because a check-only file reads the same as a plain Markdown site's. On a plain Markdown site, add `host: "markdown"`.
 
 Node.js 22 or later runs the server. A folder without the configuration file gets no server and no notification; any other reason is written to the **cudoc** output channel and shown once as a notification.
 
-The [guide](https://github.com/cudoment/cudoc/blob/main/docs/check.md#in-your-editor) says which configuration to give the server on each host. On Next.js it is the guide's `cudoc.config.mjs`; on Docusaurus, Nextra, VitePress and Eleventy it is a module of its own that holds the collector's whole configuration.
+The [guide](https://github.com/cudoment/cudoc/blob/main/docs/check.md#in-your-editor) says which configuration to give the server on each host. Every host guide's `cudoc.config.mjs` is that configuration.
 
 ## Settings
 

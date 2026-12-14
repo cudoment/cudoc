@@ -220,6 +220,12 @@ export type SiteOptions = DocumentOptions & {
    * script is loaded.
    */
   themeSwitch?: boolean
+  /**
+   * The text between a document's title and the site's in a page title and a
+   * print file's title, and between the author and the time of a review
+   * note. Default ` · `.
+   */
+  separator?: string
 }
 
 /** Something a page needs from outside itself, reported because it was asked to need nothing. */

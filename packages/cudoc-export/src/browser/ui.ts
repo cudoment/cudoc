@@ -986,10 +986,16 @@ export class Ui {
 const bodyOf = (note: Annotation): string =>
   note.body.map((b) => b.value).join("\n")
 
-/** "Name · 2026-09-17 09:12Z": the minute is enough to order a thread. */
+/**
+ * "Name · 2026-09-17 09:12Z": the minute is enough to order a thread. The
+ * text between them is the export's `separator`, which the page carries.
+ */
 const describeAuthor = (note: Annotation): string => {
   const when = `${note.modified.slice(0, 16).replace("T", " ")}Z`
-  return note.creator ? `${note.creator.name} · ${when}` : when
+  const separator =
+    document.querySelector<HTMLElement>("main[data-cudoc-document]")?.dataset
+      .cudocSeparator || " · "
+  return note.creator ? `${note.creator.name}${separator}${when}` : when
 }
 
 /** One line of the quoted text: block boundaries become spaces. */

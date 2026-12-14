@@ -6,7 +6,7 @@
 	"type": "module",
 	"scripts": {
 		"sync": "node ../content/sync.mjs content/handbook --limits limits.md",
-		"collect": "node collect.mjs",
+		"collect": "cudoc collect --config cudoc.config.mjs",
 		"check": "cudoc check --config cudoc.config.mjs",
 		"dev": "npm run sync && npm run collect && eleventy --serve",
 		"build": "npm run sync && npm run collect && npm run check && eleventy"

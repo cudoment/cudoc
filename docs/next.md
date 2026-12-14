@@ -12,6 +12,26 @@ This guide assumes an existing App Router application. Match `@next/mdx` to your
 
 `@next/mdx` is the loader, not a format requirement. The configuration below compiles `.md` and `.mdx` alike, and a project that only ever writes `.md` is a supported setup. → [Choosing `.md` or `.mdx`](./README.md#choosing-md-or-mdx)
 
+## Set it up with `cudoc init`
+
+Run `npx @cudoment/cudoc init` in the site folder to set up the starter. It updates `dev` and `build` when their full values match the recorded Next.js starter. It writes a missing `cudoc.config.mjs` and prints the install command and Next.js configuration to merge. It prints the example page when it can assign a route.
+
+For the default App Router starter from `create-next-app` 16.4.6, init prints the `next.config.ts` merge with both caching options and the starter's Tailwind rule. With an unrecorded filename such as `next.config.mts`, init prints manual setup.
+
+Init updates starter scripts only when `next` declares an exact version or a full version prefixed with `^` or `~`. For other version declarations, it preserves both scripts and prints examples for Next.js 15 and 16.
+
+Use `--dry-run` to preview the setup. When init prints the examples or agent instructions for manual setup, follow its placement instructions. → [Automatic setup conditions](./api-reference/node.md#cli)
+
+For automatic placement, init prints an App Router page at `/cudoc-example` that imports `docs/cudoc-example/index.md`.
+
+### Check the first embed
+
+Apply the printed settings and add the example page if init shows one. Run `npm run dev` if init gives an example URL. Open `/cudoc-example`.
+
+When init quotes the example sentence, edit the `Limits` section in `docs/cudoc-example/reference.md`. The same page shows the change.
+
+When init gives no example URL, follow the steps below to check embedding in your site's documents.
+
 ## Step 1 — Install
 
 Install cudoc, its remark adapter, `remark-gfm`, `@next/mdx` and the two packages it needs:
@@ -136,13 +156,13 @@ Then add the scripts to `package.json`:
   "scripts": {
     "collect": "cudoc collect --config cudoc.config.mjs",
     "check": "cudoc check --config cudoc.config.mjs",
-    "dev": "npm run collect && next dev",
+    "dev": "cudoc dev --config cudoc.config.mjs -- next dev",
     "build": "npm run collect && npm run check && next build"
   }
 }
 ```
 
-Collection has to run before Next.js does. While you write, run `cudoc collect --watch --config cudoc.config.mjs` beside `next dev`: it collects again on every change under `docs/`, and the loader rule from the previous step brings the result into pages the dev server has already compiled. → [Collection setup](./embedding.md#set-up-collection)
+Collection has to run before Next.js does. `cudoc dev` collects first, starts `next dev` once that succeeds and collects again on every change under `docs/`. The loader rule from the previous step brings each result into pages the dev server has already compiled. If the first collection fails, `next dev` does not start; a later failure leaves the last good library in place. → [Collection setup](./embedding.md#set-up-collection), [CLI](./api-reference/node.md#cli)
 
 The embed plugin generates no runtime component, and authors write no imports in Markdown. Only the images of step 7 add imports, and the plugin writes them.
 
@@ -186,7 +206,7 @@ export default withMDX({
 
 A relative link to a collected document takes that document's route from the library, `/reference#limits` here, with its query and fragment. A relative image becomes an import, which Turbopack and webpack both serve under `/_next/static/media/`. Links an embed brings in already carry routes, and only their images change. → [Prepared-embed splicing](./api-reference/adapters.md#prepared-embed-splicing)
 
-## Step 8 — Optionally export HTML
+## Step 8 — Optionally export HTML, PDF and Word
 
 Reuse the library you just collected to produce a shareable HTML bundle:
 
@@ -197,6 +217,8 @@ npx cudoc-export build docs --library .cudoc/documents --out-dir shared-html \
 ```
 
 Your Next.js build and its collected data are not modified. → [Export](./export.md)
+
+Add `--format pdf --format docx --granularity volume` to the same command for a bound PDF and Word file of these documents, with a cover and a contents page, to hand over beside the site. PDF also needs `npx cudoc-export install-browser` once. → [Export alongside an existing site](./export.md#export-alongside-an-existing-site)
 
 ---
 
@@ -244,7 +266,7 @@ The first eight rows are the syntax extensions from steps 1–4 and the last fiv
 | `turbopack.rules`        | Add the `*.{md,mdx}` rule beside the starter's `*.css` rule, which runs Tailwind; replacing the object drops Tailwind from every page                                                                                                                                      |
 | Markdown styles          | Tailwind's base styles reset every element, so a page of Markdown shows plain text; wrap it in `@tailwindcss/typography`'s `prose`, as the Next.js MDX guide suggests. It pins `postcss-selector-parser` 6.0.10, which carries an advisory, so pin 6.1.6 under `overrides` |
 | `next build --webpack`   | The starter connects Tailwind for Turbopack only; under webpack add `@tailwindcss/webpack` to Next.js's CSS rules, as the demo's `webpack` function does                                                                                                                   |
-| `cacheComponents`        | A static export (`output: "export"`) cannot hold Cache Components, so turn them off and `partialPrefetching` with them                                                                                                                                                     |
+| `cacheComponents`        | Keep both starter options for a Turbopack server build. For a static export (`output: "export"`), turn off both `cacheComponents` and `partialPrefetching`                                                                                                                 |
 
 ## Next
 

@@ -12,6 +12,26 @@ Next.js App Router 사이트에 cudoc을 설정합니다. Markdown 문법 확장
 
 `@next/mdx`는 로더이지 형식 제한이 아닙니다. 아래 설정은 `.md`와 `.mdx`를 함께 컴파일하며, `.md`만 쓰는 구성도 그대로 지원합니다. → [`.md`와 `.mdx` 선택](./README.ko.md#md와-mdx-선택)
 
+## `cudoc init`으로 설정하기
+
+사이트 폴더에서 `npx @cudoment/cudoc init`을 실행해 스타터를 설정합니다. `dev`와 `build` 값 전체가 기록한 Next.js 스타터 값과 같으면 갱신합니다. `cudoc.config.mjs`가 없으면 쓰고, 설치 명령과 합칠 Next.js 설정을 출력합니다. 경로를 정할 수 있으면 예시 페이지를 출력합니다.
+
+`create-next-app` 16.4.6의 기본 App Router 스타터를 쓰면 병합할 `next.config.ts`를 출력합니다. 이 병합본은 스타터의 두 캐시 옵션과 Tailwind 규칙을 유지합니다. `next.config.mts`처럼 기록하지 않은 파일 이름을 쓰면 수동 설정을 안내합니다.
+
+`next`에 정확한 버전이나 `^` 또는 `~`가 붙은 세 자리 버전을 쓰면 init이 스타터 스크립트를 갱신할 수 있습니다. 그 밖의 표기에서는 두 스크립트를 유지하고 Next.js 15와 16용 예를 출력합니다.
+
+설정 계획은 `--dry-run`으로 확인합니다. Init이 예시나 에이전트 지침을 직접 추가하라고 안내하면 출력한 배치 절차를 따릅니다. → [자동 쓰기 조건](./api-reference/node.ko.md#cli)
+
+자동 배치에서 init은 `/cudoc-example`에 `docs/cudoc-example/index.md`를 가져오는 App Router 페이지의 코드를 출력합니다.
+
+### 첫 임베드 확인
+
+출력한 설정을 적용하고 init이 예시 페이지 코드를 출력하면 추가합니다. Init이 예시 주소를 안내하면 `npm run dev`를 실행합니다. `/cudoc-example`을 엽니다.
+
+Init이 예시 문장을 인용하면 `docs/cudoc-example/reference.md`의 `Limits` 절을 고칩니다. 같은 페이지에서 변경 내용을 확인합니다.
+
+예시 주소가 나오지 않으면 아래 절차에 따라 사이트 문서에서 임베드를 확인합니다.
+
 ## 1단계 — 설치
 
 cudoc, remark 어댑터, `remark-gfm`, `@next/mdx`, 그리고 `@next/mdx`에 필요한 패키지 두 개를 설치합니다.
@@ -136,13 +156,13 @@ export default {
   "scripts": {
     "collect": "cudoc collect --config cudoc.config.mjs",
     "check": "cudoc check --config cudoc.config.mjs",
-    "dev": "npm run collect && next dev",
+    "dev": "cudoc dev --config cudoc.config.mjs -- next dev",
     "build": "npm run collect && npm run check && next build"
   }
 }
 ```
 
-수집은 Next.js보다 먼저 돌아야 합니다. 글을 쓰는 동안에는 `next dev` 옆에서 `cudoc collect --watch --config cudoc.config.mjs`를 실행합니다. `docs/` 아래가 바뀔 때마다 다시 수집하고, 앞 단계의 로더 규칙이 그 결과를 개발 서버가 이미 컴파일한 페이지에도 전달합니다. → [수집 설정](./embedding.ko.md#문서-수집-설정)
+수집은 Next.js보다 먼저 돌아야 합니다. `cudoc dev`는 먼저 수집하고, 성공하면 `next dev`를 시작한 뒤 `docs/` 아래가 바뀔 때마다 다시 수집합니다. 앞 단계의 로더 규칙이 그 결과를 개발 서버가 이미 컴파일한 페이지에도 전달합니다. 첫 수집이 실패하면 `next dev`를 시작하지 않으며, 이후의 실패는 마지막 성공 라이브러리를 그대로 둡니다. → [수집 설정](./embedding.ko.md#문서-수집-설정), [CLI](./api-reference/node.ko.md#cli)
 
 임베드 플러그인은 런타임 컴포넌트를 생성하지 않으며, 작성자가 Markdown에 import를 쓸 일은 없습니다. 7단계의 그림만 import를 더하며, 그 import는 플러그인이 씁니다.
 
@@ -186,7 +206,7 @@ export default withMDX({
 
 수집한 문서로 거는 상대 링크는 라이브러리에 있는 그 문서의 경로(여기서는 `/reference#limits`)가 되며, 쿼리와 프래그먼트는 그대로 남습니다. 상대 경로 그림은 import가 되고, Turbopack과 webpack 모두 이를 `/_next/static/media/` 아래에서 제공합니다. 임베드로 들어온 링크는 이미 경로를 담고 있어 그림만 바뀝니다. → [준비된 임베드 접합](./api-reference/adapters.ko.md#준비된-임베드-접합)
 
-## 8단계 — HTML로도 내보내기 (선택)
+## 8단계 — HTML, PDF, Word로도 내보내기 (선택)
 
 방금 수집한 라이브러리를 재사용해 전달용 HTML 묶음을 만듭니다.
 
@@ -197,6 +217,8 @@ npx cudoc-export build docs --library .cudoc/documents --out-dir shared-html \
 ```
 
 Next.js 빌드 결과와 수집 데이터는 변경되지 않습니다. → [내보내기](./export.ko.md)
+
+같은 명령에 `--format pdf --format docx --granularity volume`을 더하면, 사이트와 함께 넘길 수 있도록 이 문서들을 표지와 목차가 있는 PDF 파일 하나와 Word 파일 하나로 묶습니다. PDF는 `npx cudoc-export install-browser`도 한 번 실행해야 합니다. → [기존 사이트와 함께 생성](./export.ko.md#기존-사이트와-함께-생성)
 
 ---
 
@@ -244,7 +266,7 @@ Next.js 빌드 결과와 수집 데이터는 변경되지 않습니다. → [내
 | `turbopack.rules`        | Tailwind를 실행하는 스타터의 `*.css` 규칙 옆에 `*.{md,mdx}` 규칙을 더합니다. 객체를 통째로 바꾸면 모든 페이지에서 Tailwind가 빠집니다                                                                                                                                               |
 | Markdown 스타일          | Tailwind의 기본 스타일이 모든 요소를 초기화해 Markdown 페이지가 평범한 글자로 나옵니다. Next.js MDX 가이드의 권장대로 `@tailwindcss/typography`의 `prose`로 감쌉니다. 이 플러그인은 보안 권고가 있는 `postcss-selector-parser` 6.0.10을 고정하므로 `overrides`로 6.1.6을 고정합니다 |
 | `next build --webpack`   | 스타터는 Turbopack에만 Tailwind를 연결합니다. webpack에서는 데모의 `webpack` 함수처럼 Next.js의 CSS 규칙에 `@tailwindcss/webpack`을 더합니다                                                                                                                                        |
-| `cacheComponents`        | 정적 내보내기(`output: "export"`)는 Cache Components를 담을 수 없으므로, 이를 끄고 `partialPrefetching`도 함께 끕니다                                                                                                                                                               |
+| `cacheComponents`        | Turbopack으로 서버용 빌드를 하면 스타터의 두 옵션을 유지합니다. 정적 내보내기(`output: "export"`)를 쓰면 `cacheComponents`와 `partialPrefetching`을 모두 끕니다                                                                                                                     |
 
 ## 다음으로
 

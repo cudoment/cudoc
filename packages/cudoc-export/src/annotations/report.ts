@@ -355,8 +355,14 @@ const signature = (note: Annotation): string => {
 const bodyText = (note: Annotation): string =>
   note.body.map((b) => b.value).join("\n")
 
-/** The facts-only Markdown report. */
-export function renderMarkdownReport(report: Report): string {
+/**
+ * The facts-only Markdown report. `separator` goes between the facts on a
+ * line. Default ` · `.
+ */
+export function renderMarkdownReport(
+  report: Report,
+  { separator = " · " }: { separator?: string } = {},
+): string {
   const lines: string[] = []
   const { counts } = report
   lines.push("# Review notes", "")
@@ -373,7 +379,7 @@ export function renderMarkdownReport(report: Report): string {
         : undefined,
     ]
       .filter(Boolean)
-      .join(" · "),
+      .join(separator),
     "",
   )
   for (const doc of report.documents) {
@@ -407,7 +413,7 @@ export function renderMarkdownReport(report: Report): string {
         note.cudoc.scope,
         located.match === "not-found" ? undefined : `match: ${located.match}`,
       ].filter(Boolean)
-      lines.push(`### ${facts.join(" · ")}`, "")
+      lines.push(`### ${facts.join(separator)}`, "")
       if (located.sourceLines !== undefined) {
         lines.push(
           located.startLine === located.endLine

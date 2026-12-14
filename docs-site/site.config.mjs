@@ -5,6 +5,7 @@
 import { execFileSync } from "node:child_process"
 import path from "node:path"
 import { demoMounts } from "./demos.mjs"
+import { playgroundMounts } from "./playground/mount.mjs"
 
 const ROOT = path.resolve(import.meta.dirname, "..")
 // Links to source files point at the commit the site was built from: the
@@ -60,5 +61,8 @@ export default {
     // `npm run docs:demos` into the directory CUDOC_SITE_DEMOS names, which
     // the deploy sets. Without it the site has no demos and links to none.
     ...demoMounts(process.env.CUDOC_SITE_DEMOS),
+    // The Playground, bundled by `npm run docs:playground` into the directory
+    // CUDOC_SITE_PLAYGROUND names, which the deploy sets.
+    ...playgroundMounts(process.env.CUDOC_SITE_PLAYGROUND),
   ],
 }

@@ -1,8 +1,9 @@
 /**
  * Runs the extension in a real VS Code twice: once in an untrusted folder,
  * where it must not start, and once in a trusted multi-root workspace with
- * a cudoc site, a folder without a configuration and one whose
- * configuration names no compiler. `npm run test:electron`.
+ * a cudoc site, a folder without a configuration, one whose configuration
+ * names a host that needs a compiler and none, and one whose configuration
+ * only sets up the check, naming neither. `npm run test:electron`.
  *
  * VS Code always enables an extension under development, even in Restricted
  * Mode, so both runs install the packaged `cudoc.vsix` as a user would, and
@@ -34,7 +35,7 @@ const strict = Boolean(process.env.CUDOC_STRICT)
 /** Copies the fixtures and links the repository's package into the folders that need it. */
 function workspace(root: string) {
   fs.cpSync(fixtures, root, { recursive: true })
-  for (const name of ["site", "no-compiler"]) {
+  for (const name of ["site", "no-compiler", "check-only"]) {
     const scope = path.join(root, name, "node_modules/@cudoment")
     fs.mkdirSync(scope, { recursive: true })
     fs.symlinkSync(cudoc, path.join(scope, "cudoc"), "dir")
@@ -43,7 +44,12 @@ function workspace(root: string) {
   fs.writeFileSync(
     file,
     JSON.stringify({
-      folders: [{ path: "site" }, { path: "plain" }, { path: "no-compiler" }],
+      folders: [
+        { path: "site" },
+        { path: "plain" },
+        { path: "no-compiler" },
+        { path: "check-only" },
+      ],
     }),
   )
   return file

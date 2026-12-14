@@ -10,17 +10,27 @@ import { pathToFileURL } from "node:url"
 import { loadLibrary } from "./library.js"
 import { generateDataset } from "./dataset.js"
 import { checkReferences } from "./check.js"
-import { formatCheckResult } from "./report.js"
+import {
+  formatCheckResult,
+  formatGithubAnnotations,
+  selectDocuments,
+} from "./report.js"
 import { collectDocuments, watchDocuments } from "./watch.js"
 import { serveLanguageServer } from "./lsp.js"
+import { runDev } from "./dev.js"
+import { resolveRoots } from "./roots.js"
+import { applyInit, changesSomething, describePlan, planInit } from "./init.js"
+import readline from "node:readline/promises"
 
 export const USAGE =
-  "Usage: cudoc <collect|check|dataset|lsp> --config config.mjs [--watch] [--format text|json] [--strict]"
+  "Usage: cudoc <collect|check|dataset|lsp> --config config.mjs [--watch] [--format text|json|github] [--strict] [--only <glob>] | cudoc dev --config config.mjs -- <command> | cudoc init [--host <host>] [--agents [file]] [--dry-run] [--yes]"
 
 /** Where the command writes: standard output and standard error. */
 export type CommandOutput = {
   out(text: string): void
   error(value: unknown): void
+  /** Asks a yes-or-no question, or is absent where nobody can answer. */
+  confirm?(question: string): Promise<boolean>
 }
 
 /**
@@ -53,6 +63,21 @@ export const describeError = (value: unknown): unknown => {
 const processOutput: CommandOutput = {
   out: (text) => console.log(text),
   error: (value) => console.error(describeError(value)),
+  ...(process.stdin.isTTY && process.stdout.isTTY
+    ? {
+        async confirm(question: string) {
+          const prompt = readline.createInterface({
+            input: process.stdin,
+            output: process.stdout,
+          })
+          try {
+            return /^y(es)?$/i.test((await prompt.question(question)).trim())
+          } finally {
+            prompt.close()
+          }
+        },
+      }
+    : {}),
 }
 
 /**
@@ -62,21 +87,37 @@ const processOutput: CommandOutput = {
 export async function runCommand(
   argv: string[],
   io: CommandOutput = processOutput,
+  /** Where `init` sets a site up; the other commands read paths from their config. */
+  cwd: string = process.cwd(),
 ): Promise<number> {
   try {
-    const [command] = argv
-    const flags = new Set(argv.filter((value) => value.startsWith("--")))
-    const configIndex = argv.indexOf("--config")
-    const formatIndex = argv.indexOf("--format")
-    const format = formatIndex === -1 ? "text" : argv[formatIndex + 1]
+    // Everything after the first `--` belongs to the command `dev` runs and
+    // is passed on unread, its own `--format` or `--config` included.
+    const separator = argv.indexOf("--")
+    const own = separator === -1 ? argv : argv.slice(0, separator)
+    const rest = separator === -1 ? [] : argv.slice(separator + 1)
+    const [command] = own
+    if (command === "init") return await runInit(own.slice(1), rest, io, cwd)
+    const flags = new Set(own.filter((value) => value.startsWith("--")))
+    const configIndex = own.indexOf("--config")
+    const formatIndex = own.indexOf("--format")
+    const format = formatIndex === -1 ? "text" : own[formatIndex + 1]
+    // `--only` may be given more than once; each takes the pattern after it.
+    const only = own.flatMap((value, index) =>
+      value === "--only" ? [own[index + 1] ?? ""] : [],
+    )
     if (
-      !["collect", "check", "dataset", "lsp"].includes(command ?? "") ||
+      !["collect", "check", "dataset", "lsp", "dev"].includes(command ?? "") ||
       configIndex === -1 ||
-      !argv[configIndex + 1] ||
-      (format !== "text" && format !== "json")
+      !own[configIndex + 1] ||
+      !["text", "json", "github"].includes(format ?? "") ||
+      only.some((pattern) => !pattern || pattern.startsWith("--")) ||
+      (only.length > 0 && command !== "check") ||
+      (format === "github" && command !== "check") ||
+      (command === "dev") !== rest.length > 0
     )
       throw new Error(USAGE)
-    const configPath = argv[configIndex + 1]!
+    const configPath = own[configIndex + 1]!
     const config = configPath.endsWith(".json")
       ? JSON.parse(fs.readFileSync(configPath, "utf8"))
       : (await import(pathToFileURL(path.resolve(configPath)).href)).default
@@ -117,17 +158,31 @@ export async function runCommand(
       // The embed policies are judged by what that collection's preparation
       // took; a library published without one is resolved here instead.
       const embeds = path.join(outDir, "embeds.json")
-      const result = checkReferences(
+      const checked = checkReferences(
         library,
         config.check ?? {},
         fs.existsSync(embeds)
           ? JSON.parse(fs.readFileSync(embeds, "utf8"))
           : undefined,
       )
+      // The roots the check read the files from, which `check.sourceRoot`
+      // or `check.roots` set apart from the library's, name the files that
+      // `--only` selects and the annotations point at.
+      const checkOptions = config.check ?? {}
+      const roots =
+        checkOptions.roots !== undefined ||
+        checkOptions.sourceRoot !== undefined
+          ? resolveRoots(checkOptions)
+          : library.roots
+      const result = only.length
+        ? selectDocuments(checked, only, roots)
+        : checked
       io.out(
         format === "json"
           ? JSON.stringify(result, null, 2)
-          : formatCheckResult(result),
+          : format === "github"
+            ? formatGithubAnnotations(result, roots)
+            : formatCheckResult(result),
       )
       const blocking = result.issues.filter(
         (issue) => issue.severity === "error" || flags.has("--strict"),
@@ -137,6 +192,14 @@ export async function runCommand(
     // The check's options do not change what is collected, so they stay out
     // of the library's configuration, as `cudoc lsp` leaves them out too.
     const { check: _check, ...collectConfig } = config
+    if (command === "dev")
+      return await runDev(collectConfig, rest, {
+        onPass: ({ documentCount, compiled, reused, elapsed }) =>
+          io.out(
+            `cudoc dev: ${documentCount} documents, ${compiled.length} compiled, ${reused} reused, ${elapsed} ms`,
+          ),
+        onError: (error) => io.error(error),
+      })
     if (flags.has("--watch")) {
       // The first pass starts from whatever the output directory holds, and
       // every pass reports what it compiled; a failed pass is a message and
@@ -180,4 +243,69 @@ export async function runCommand(
     io.error(error)
     return 1
   }
+}
+
+/** `cudoc init [--host <host>] [--agents [file]] [--dry-run] [--yes]`, in the working directory. */
+async function runInit(
+  args: string[],
+  rest: string[],
+  io: CommandOutput,
+  cwd: string,
+): Promise<number> {
+  const hostIndex = args.indexOf("--host")
+  const host = hostIndex === -1 ? undefined : args[hostIndex + 1]
+  // `--agents` names its file, or takes AGENTS.md when a flag or nothing follows.
+  const agentsIndex = args.indexOf("--agents")
+  const agentsValue = agentsIndex === -1 ? undefined : args[agentsIndex + 1]
+  const agentsNamed = agentsValue !== undefined && !agentsValue.startsWith("--")
+  const options =
+    agentsIndex === -1
+      ? {}
+      : { agents: agentsNamed ? agentsValue : "AGENTS.md" }
+  const known = new Set(["--host", "--agents", "--dry-run", "--yes"])
+  const value = (index: number) =>
+    (hostIndex !== -1 && index === hostIndex + 1) ||
+    (agentsNamed && index === agentsIndex + 1)
+  if (
+    rest.length ||
+    (hostIndex !== -1 && (!host || host.startsWith("--"))) ||
+    args.filter((arg) => arg === "--agents" || arg === "--host").length >
+      new Set(args.filter((arg) => arg === "--agents" || arg === "--host"))
+        .size ||
+    args.some((arg, index) => !known.has(arg) && !value(index))
+  )
+    throw new Error(USAGE)
+  const plan = planInit(cwd, host, options)
+  const conflict = plan.scripts.some((s) => s.action === "conflict")
+  // A plan with a conflict writes nothing, and one with nothing to change
+  // has nothing to ask about.
+  if (args.includes("--dry-run") || conflict || !changesSomething(plan)) {
+    io.out(describePlan(plan, false))
+    if (conflict && !args.includes("--dry-run"))
+      io.error(
+        new Error(
+          "cudoc: init wrote nothing; set the scripts marked above up by hand, or rename them and run it again",
+        ),
+      )
+    return conflict ? 1 : 0
+  }
+  if (!args.includes("--yes")) {
+    if (!io.confirm)
+      throw new Error(
+        "cudoc: init writes the files and package.json scripts it lists; pass --yes to let it, or --dry-run to see what it would do",
+      )
+    io.out(describePlan(plan, false))
+    // Declining leaves the site as it was, as a conflict does, and fails the
+    // same way, so a script that runs init and then the site stops here.
+    if (!(await io.confirm("\nWrite these changes? [y/N] ")))
+      throw new Error(
+        "cudoc: init wrote nothing; run it again and answer y to write the changes above",
+      )
+    applyInit(cwd, plan)
+    io.out("cudoc init: wrote the changes above")
+    return 0
+  }
+  applyInit(cwd, plan)
+  io.out(describePlan(plan, true))
+  return 0
 }

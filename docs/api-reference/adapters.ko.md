@@ -463,6 +463,7 @@ type NavigationDiagnostic = {
 | `siteUrl`        | 선택적 `string`                                                    | 내보낸 사이트를 게시하는 기본 경로 포함 HTTP(S) 절대 URL이며 `hostUrl`과 같은 방식으로 검증하고, `site`가 아닌 `mode`와 함께 지정하면 오류입니다. 페이지마다 그 아래의 주소를 `<link rel="canonical">`로 밝히고, 다른 언어 버전이 있는 문서 페이지는 `<link rel="alternate" hreflang>`로 나열하며(생성된 홈에는 없음), `sitemap.xml`이 모든 페이지를 쓴 순서대로 나열합니다. |
 | `assetDirs`      | `string[]`, `[]`                                                   | 루트 다음 순서대로 탐색할 URL 루트 자산 디렉터리입니다. `library`가 없으면 수집에도 넘기며, 수집은 `imageSizes`를 위해 이 디렉터리에서 이미지 크기를 읽습니다([수집](./node.ko.md#수집)).                                                                                                                                                                                    |
 | `renderOptions`  | 선택적 `RenderOptions`                                             | HTML 컴포넌트 콜백과 코드 강조 재정의입니다. [렌더링](./document.ko.md#컴포넌트와-렌더링)을 참고합니다.                                                                                                                                                                                                                                                                      |
+| `separator`      | `string`, 앞뒤에 공백을 둔 U+00B7                                  | 페이지와 인쇄 파일 제목에서 문서 제목과 사이트 제목 사이, 그리고 검토 메모 머리말에서 작성자와 시각 사이에 넣을 글자이며, 빈 문자열은 오류입니다                                                                                                                                                                                                                             |
 | `themeSwitch`    | `boolean`, `false`                                                 | 머리글에 라이트와 다크 중에서 고르는 메뉴를 더하며, 고르기 전에는 시스템 설정을 보여 주고 선택을 브라우저에 기억합니다. [테마 전환](#테마-전환)을 참고합니다.                                                                                                                                                                                                                |
 
 동기 생성기는 두 입력 경로를 제공합니다.
@@ -797,7 +798,7 @@ raw `html` 노드는 버리며, 버린 사실은 문서마다 한 번씩 `diagno
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `cudoc-export/docx`  | `buildDocx`, `writeDocx`, `bookmarkName`, 그리고 `DocxWriterOptions`, `DocxComponentRenderer`를 포함한 `Docx*` 타입                                                                                                                                                                                                                                                                                                           |
 | `cudoc-export/pdf`   | `openPrinter(page, options?, tokens?)`, `printPdfs(jobs, page, options?, tokens?)`, `runningTemplate(text, title, date, geometry, tokens?)`(`tokens`의 기본값은 `designTokens`이며 러닝 라인의 글자를 정합니다), `browserAvailable`, `launchBrowser`, `pdfPageCount`, `relativeLinks(bytes, links)`, `relativeUrl(from, target)`, `browserInstallCommand`, `BROWSER_CHANNEL`, 그리고 `PdfOptions`, `PrintJob`, `Printer` 타입 |
-| `cudoc-export/print` | `writePrintOutputs`, `printStylesheet`, `fillVolumePageNumbers`, `resolveVolumeOptions`, `volumeId`, `printFileName`, `PRINT_STYLESHEET`, `DEFAULT_VOLUME_NAME`, `VOLUME_FILE`, 그리고 `PrintableDocument`, `PrintOutputOptions`, `VolumeOptions`, `ResolvedVolumeOptions`, `AssetMark`, `CopiedAsset` 타입                                                                                                                   |
+| `cudoc-export/print` | `writePrintOutputs`, `printStylesheet`, `fillVolumePageNumbers`, `resolveVolumeOptions`, `volumeId`, `printFileName`, `PRINT_STYLESHEET`, `DEFAULT_VOLUME_NAME`, `VOLUME_FILE`, 그리고 `PrintableDocument`, `PrintOutputOptions`, `VolumeOptions`, `ResolvedVolumeOptions`, `AssetMark`, `CopiedAsset` 타입이며, `PrintOutputOptions.separator`는 선택이고 `SiteOptions.separator`와 같은 기본값을 씁니다                     |
 
 ### Word 양식
 
@@ -960,7 +961,7 @@ type AnnotateOptions = {
 
 블록 안에서 찾으면 `exact`, 그 밖은 `moved`("위치 불확실")입니다. `astHash`가 페이지와 다른 메모는 다른 버전에서 작성된 것으로 표시합니다. 어떤 경우에도 메모의 셀렉터나 해시를 고쳐 쓰지 않습니다.
 
-**`cudoc-export annotations <메모 파일…> [--token 토큰]… [--library <디렉터리>] [--out 파일] [--json]`**([소스](../../packages/cudoc-export/src/annotations/report.ts))은 메모를 Markdown 줄로 되돌립니다. 입력은 `.annotations.json` 파일, `.annotated.html` 사본(JSON 블록은 텍스트로만 읽음), 그리고 `--token`으로 넘긴 공유 토큰(반복 가능, `#cudoc-notes=` 접두어와 그 앞의 주소가 붙어 있어도 됨)입니다. 토큰은 브라우저와 같은 크기 상한으로 해독하고 파일 목록에 `share token`으로 적습니다.
+**`cudoc-export annotations <메모 파일…> [--token 토큰]… [--library <디렉터리>] [--out 파일] [--json] [--separator 글자]`**([소스](../../packages/cudoc-export/src/annotations/report.ts))은 메모를 Markdown 줄로 되돌립니다. 입력은 `.annotations.json` 파일, `.annotated.html` 사본(JSON 블록은 텍스트로만 읽음), 그리고 `--token`으로 넘긴 공유 토큰(반복 가능, `#cudoc-notes=` 접두어와 그 앞의 주소가 붙어 있어도 됨)입니다. 토큰은 브라우저와 같은 크기 상한으로 해독하고 파일 목록에 `share token`으로 적습니다.
 
 문서는 `loadLibrary`가 돌려준 라이브러리에서 id로 찾고, 파일의 문자열을 경로에 이어 붙이는 일은 없습니다.
 
@@ -972,7 +973,7 @@ Markdown 보고서는 사실만 적고 지시문을 담지 않습니다. 저자�
 
 제어 문자와 방향 전환 문자(C0, C1 제어 문자, U+200B–U+200F, U+2028–U+202E, U+2066–U+2069, U+FEFF)는 보고서가 직접 쓰지 않은 글이 나오는 모든 자리에서 `\uXXXX`로 보이게 바꿉니다. 그 자리는 파일과 라이브러리 이름, 문서 id와 경로, 제목과 제목 id, 펜스 안의 글, 서명의 이름과 시각입니다. 탭과 줄바꿈은 펜스 안의 글만 그대로 두므로, 메모에서 온 글이 펜스 밖에서 새 줄을 시작하지 못합니다.
 
-`--json`은 같은 사실을 JSON으로 냅니다. `--library`의 기본값은 `.cudoc/documents`입니다. 종료 코드는 보고서를 만들면 0입니다(인용문 미발견과 버전 변경은 사실이지 오류가 아닙니다). 파일이나 라이브러리가 없거나 잘못되었을 때, 모르는 인자, 값이 없는 플래그, 메모를 하나도 주지 않았을 때는 1입니다.
+`--json`은 같은 사실을 JSON으로 냅니다. `--separator`는 Markdown 보고서의 한 줄에 나열한 사실 사이의 글자이며 기본값은 앞뒤에 공백을 둔 U+00B7입니다. `--library`의 기본값은 `.cudoc/documents`입니다. 종료 코드는 보고서를 만들면 0입니다(인용문 미발견과 버전 변경은 사실이지 오류가 아닙니다). 파일이나 라이브러리가 없거나 잘못되었을 때, 모르는 인자, 값이 없는 플래그, 메모를 하나도 주지 않았을 때는 1입니다.
 
 ### 내보내기 링크와 자산
 
@@ -1026,6 +1027,7 @@ cudoc-export install-browser
 | `--mode`                        | `mode`를 정합니다.                                                                                                    |
 | `--document`(반복 가능)         | 설정의 목록을 대체하는 `documents` 목록을 만듭니다.                                                                   |
 | `--strict`, `--theme-switch`    | 각 옵션을 켭니다.                                                                                                     |
+| `--separator <글자>`            | `separator`를 정합니다.                                                                                               |
 | `--missing-targets warn\|error` | `missingTargets`를 정합니다.                                                                                          |
 | `--annotations`                 | 폐지되었으며, `--mode annotate`를 알리는 메시지와 함께 실패합니다.                                                    |
 | `--format`(반복 가능)           | 그 목록으로 설정의 `formats`를 대체합니다.                                                                            |
@@ -1034,7 +1036,7 @@ cudoc-export install-browser
 | `--asset-dir`(반복 가능)        | 배열로 모아 설정의 `assetDirs`를 대체합니다.                                                                          |
 | `--external-path`(반복 가능)    | 설정의 `externalPaths`를 대체합니다.                                                                                  |
 
-`cudoc-export annotations <메모 파일…> [--token 토큰]… [--library <디렉터리>] [--out 파일] [--json]`은 [주석](#주석)에서 설명하는 리뷰 보고서를 출력하거나 파일로 쓰며, 종료 코드도 그곳에서 설명합니다. `cudoc-export install-browser`는 브라우저 설치기를 실행하고 그 종료 코드로 끝납니다. watch 명령은 없습니다.
+`cudoc-export annotations <메모 파일…> [--token 토큰]… [--library <디렉터리>] [--out 파일] [--json] [--separator 글자]`은 [주석](#주석)에서 설명하는 리뷰 보고서를 출력하거나 파일로 쓰며, 종료 코드도 그곳에서 설명합니다. `cudoc-export install-browser`는 브라우저 설치기를 실행하고 그 종료 코드로 끝납니다. watch 명령은 없습니다.
 
 CLI 기본값은 `docs`, `site`입니다. ESM 설정은 객체를 기본 export하며 JSON과 YAML(`.json`, `.yml`, `.yaml`)도 지원하되, 함수 콜백은 ESM 또는 코드 API가 필요합니다. 명시적인 소스, `--out-dir`, `--library`, `--links`, `--host-url`, `--site-url`, `--granularity`는 설정보다 우선합니다. 설정에 `roots`가 있으면 그대로 쓰되, 명령줄에 소스 루트를 주면 그것이 `roots`를 대체합니다. 상대 경로는 실행 디렉터리 기준입니다.
 

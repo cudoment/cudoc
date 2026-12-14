@@ -34,7 +34,7 @@ For embedding, collect with `createStarlightCompiler`, which renders each page w
 
 Each of `headingAnchor`, `badge`, `tableCellList`, `tableCellSpan`, `tableNote`, `callout`, `link`, `codeMeta` and `tabs` takes `host`, `cudoc`, `both` or `off` independently. Under `host` or `both`, a `:::note[Title]` aside is read as a callout. Authors do not register any cudoc components.
 
-Tested with Starlight 0.43.2 on Astro 7.4.14. → [Supported versions](https://github.com/cudoment/cudoc/tree/main/docs/README.md#supported-versions)
+Tested with Starlight 0.43.2 on Astro 7.5.0. → [Supported versions](https://github.com/cudoment/cudoc/tree/main/docs/README.md#supported-versions)
 
 - [Demo](https://cudoment.github.io/cudoc/demos/starlight/): the official Starlight starter with a Markdown handbook and a feature tour, as Starlight 0.43.2 renders them
 - [Usage guide](https://github.com/cudoment/cudoc/tree/main/docs/starlight.md) | [한국어 가이드](https://github.com/cudoment/cudoc/tree/main/docs/starlight.ko.md)

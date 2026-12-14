@@ -468,6 +468,8 @@ export type PrintOutputOptions = {
   staging: string
   documents: PrintableDocument[]
   title: string
+  /** The text between a document's title and the volume's; U+00B7 with a space on each side when left out. */
+  separator?: string
   order: string[]
   titles: Map<string, string>
   tokens: DesignTokens
@@ -552,6 +554,7 @@ export function writePrintOutputs(options: PrintOutputOptions): string[] {
     staging,
     documents,
     title,
+    separator = " · ",
     order,
     titles,
     tokens,
@@ -585,7 +588,7 @@ export function writePrintOutputs(options: PrintOutputOptions): string[] {
       target,
       shell(
         entry.lang,
-        `${titles.get(entry.doc.id) ?? entry.doc.id} · ${title}`,
+        `${titles.get(entry.doc.id) ?? entry.doc.id}${separator}${title}`,
         article(entry.doc.id, toHtml(tree)),
         "cudoc-print",
         assetLink(PRINT_STYLESHEET, entry.doc),

@@ -6,16 +6,23 @@
 
 import assert from "node:assert/strict"
 import fs from "node:fs"
+import { createRequire } from "node:module"
 import os from "node:os"
 import path from "node:path"
 import { after, describe, it } from "node:test"
+import { pathToFileURL } from "node:url"
 import {
   compareVersions,
   findConfig,
   MINIMUM_VERSION,
   probeConfig,
   resolveServer,
+  startsWithoutCompiler,
 } from "../../src/server"
+
+const extensionRoot = path.resolve(__dirname, "../../..")
+const repository = path.resolve(extensionRoot, "../..")
+const strict = Boolean(process.env.CUDOC_STRICT)
 
 const made: string[] = []
 after(() => {
@@ -138,12 +145,40 @@ describe("the configuration probe", () => {
     )
   })
 
-  it("refuses a configuration that names no compiler, and says why", async () => {
-    const result = await probe("export default { check: {} }\n")
+  it("accepts a configuration without a compiler whose host collects without one", async () => {
+    // The Next.js guide's configuration, and a plain Markdown site's.
+    for (const text of [
+      'export default { sourceRoot: "docs", outDir: ".cudoc/documents", host: "next", syntax: {}, check: { assetDirs: ["public"] } }\n',
+      'export default { sourceRoot: "docs", host: "markdown", check: { ignore: ["unused-asset"] } }\n',
+    ])
+      assert.deepEqual(await probe(text), { ok: true }, text)
+  })
+
+  it("refuses a configuration that names neither host nor compiler, and says how to name one", async () => {
+    // A check-only file, as a site whose own script collects gives
+    // `cudoc check`, reads the same as a plain Markdown site's without host.
+    for (const text of [
+      'export default { sourceRoot: "docs", outDir: ".cudoc/documents", check: { assetDirs: ["static"] } }\n',
+      'export default { sourceRoot: "docs", host: "", check: {} }\n',
+    ]) {
+      const result = await probe(text)
+      assert.equal(result.ok, false, text)
+      assert.equal(
+        !result.ok ? result.reason : "",
+        'cudoc.config.mjs names neither host nor compiler: add host: "markdown" if the site is plain Markdown, or the compiler and compilerId the site collects with, as each host guide\'s cudoc.config.mjs has them',
+        text,
+      )
+    }
+  })
+
+  it("refuses a configuration without a compiler whose host needs one, and says why", async () => {
+    const result = await probe(
+      'export default { host: "docusaurus", check: {} }\n',
+    )
     assert.equal(result.ok, false)
     assert.match(
       !result.ok ? result.reason : "",
-      /cudoc\.config\.mjs names no compiler: the language server collects with the site's compiler/,
+      /cudoc\.config\.mjs names no compiler, and its host docusaurus collects only with the site's compiler: give cudoc\.configPath a module/,
     )
   })
 
@@ -176,5 +211,84 @@ describe("the configuration probe", () => {
       !result.ok ? result.reason : "",
       /cannot be run.*cudoc\.nodePath/,
     )
+  })
+})
+
+describe("a configuration without a compiler", () => {
+  /** Every value of the core's `Host` type, read from its source. */
+  const hosts = () => {
+    const source = fs.readFileSync(
+      path.join(repository, "packages/cudoc/src/document.ts"),
+      "utf8",
+    )
+    const union = source.match(/export type Host =([^]*?)\nexport /)?.[1]
+    const names = [...(union ?? "").matchAll(/"([^"]+)"/g)].map(
+      (match) => match[1]!,
+    )
+    assert.ok(names.includes("markdown"), "no Host type in document.ts")
+    return names
+  }
+
+  /**
+   * Where the extension answers differently from the collector, on purpose.
+   * Every value not listed has to get the collector's answer, and a listed
+   * one fails once the collector's answer changes.
+   */
+  const differences: {
+    hosts: unknown[]
+    collector: boolean
+    extension: boolean
+    why: string
+  }[] = [
+    {
+      hosts: [undefined, null, ""],
+      collector: true,
+      extension: false,
+      why: "a file without host may be a check-only file beside a site that collects with its own compiler",
+    },
+  ]
+
+  it("is judged as the collector judges it, for no host and every host, but for the listed difference", async (t) => {
+    // The probe cannot import this check, so it is held here to the answer
+    // of the collector this repository builds, the one `cudoc lsp` runs.
+    let watch: string
+    try {
+      watch = createRequire(path.join(repository, "package.json")).resolve(
+        "@cudoment/cudoc/node/watch",
+      )
+    } catch {
+      const message =
+        "@cudoment/cudoc is not built: run npm run build at the repository root first"
+      if (strict) assert.fail(`${message}; CUDOC_STRICT is set, so this fails`)
+      t.skip(message)
+      return
+    }
+    const { collectDocuments } = await import(pathToFileURL(watch).href)
+    const dir = folder({ "docs/.gitkeep": "" })
+    for (const host of [undefined, null, "", ...hosts()]) {
+      let collected = true
+      try {
+        await collectDocuments({
+          sourceRoot: path.join(dir, "docs"),
+          outDir: path.join(dir, "out"),
+          ...(host === undefined ? {} : { host }),
+        })
+      } catch (error) {
+        if (!/requires its host compiler/.test(String(error))) throw error
+        collected = false
+      }
+      const name = `host ${JSON.stringify(host)}`
+      const difference = differences.find((entry) => entry.hosts.includes(host))
+      if (!difference) {
+        assert.equal(startsWithoutCompiler(host), collected, name)
+        continue
+      }
+      assert.equal(
+        collected,
+        difference.collector,
+        `${name}: the collector's answer changed, so the listed difference (${difference.why}) is out of date`,
+      )
+      assert.equal(startsWithoutCompiler(host), difference.extension, name)
+    }
   })
 })

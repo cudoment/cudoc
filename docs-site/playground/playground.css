@@ -1,0 +1,148 @@
+:root {
+  color-scheme: light dark;
+  --text: #1f2933;
+  --muted: #52606d;
+  --surface: #ffffff;
+  --wash: #f1f5f9;
+  --line: #cbd2d9;
+  --accent: #1d4ed8;
+  --danger: #b91c1c;
+  --warn: #92400e;
+  font:
+    16px/1.5 system-ui,
+    sans-serif;
+  color: var(--text);
+  background: var(--surface);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --text: #e4e7eb;
+    --muted: #9aa5b1;
+    --surface: #111827;
+    --wash: #1b2336;
+    --line: #3e4c59;
+    --accent: #7cb0fb;
+    --danger: #fca5a5;
+    --warn: #fbbf24;
+  }
+}
+body {
+  margin: 0;
+}
+header,
+main {
+  padding: 0 1.25rem;
+}
+header h1 {
+  font-size: 1.5rem;
+  margin: 1rem 0 0.25rem;
+}
+header p {
+  margin: 0.25rem 0;
+  color: var(--muted);
+}
+a {
+  color: var(--accent);
+}
+main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1.25rem;
+  padding-bottom: 1.5rem;
+}
+@media (max-width: 52rem) {
+  main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+h2 {
+  font-size: 1.1rem;
+  margin: 1rem 0 0.5rem;
+}
+.inputs {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+label {
+  font-weight: 600;
+  margin-top: 0.5rem;
+}
+select,
+textarea,
+button {
+  font: inherit;
+  color: inherit;
+}
+select {
+  max-width: 16rem;
+  padding: 0.25rem;
+}
+textarea {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  padding: 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--wash);
+  resize: vertical;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+[role="tablist"] {
+  display: flex;
+  gap: 0.25rem;
+  border-bottom: 1px solid var(--line);
+}
+[role="tab"] {
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: 4px 4px 0 0;
+  background: none;
+  padding: 0.35rem 0.8rem;
+  cursor: pointer;
+}
+[role="tab"][aria-selected="true"] {
+  border-color: var(--line);
+  background: var(--wash);
+  font-weight: 600;
+}
+[role="tabpanel"] {
+  padding-top: 0.75rem;
+}
+iframe {
+  width: 100%;
+  height: 32rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #fff;
+}
+pre {
+  margin: 0;
+  max-height: 32rem;
+  overflow: auto;
+  padding: 0.75rem;
+  background: var(--wash);
+  border-radius: 4px;
+  font-size: 0.8rem;
+}
+#diagnostics {
+  padding-left: 1.25rem;
+}
+#diagnostics .error,
+.failure {
+  color: var(--danger);
+}
+#diagnostics .warning {
+  color: var(--warn);
+}
+.failure {
+  font-weight: 600;
+}
+.status {
+  color: var(--muted);
+  font-size: 0.875rem;
+}

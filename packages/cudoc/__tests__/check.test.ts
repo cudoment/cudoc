@@ -948,16 +948,25 @@ describe("components a source file imports for itself", () => {
       fs.mkdirSync(path.join(root, "docs"), { recursive: true })
       fs.writeFileSync(path.join(root, "docs", name), content)
     }
-    const message = (host: "next" | "html") =>
+    const message = (host: "next" | "docs" | "html") =>
       checkReferences(
         buildDocuments({
           sourceRoot: path.join(root, "docs"),
           outDir: path.join(root, `.cudoc-${host}`),
           host,
+          // The docs profile is an MDX site that collects with its compiler.
+          ...(host === "docs"
+            ? {
+                compilerId: "standalone-docs",
+                compiler: (source: string, context: { options: object }) =>
+                  compileDocument(source, { ...context.options, host }),
+              }
+            : {}),
         }),
       ).issues.find((issue) => issue.code === "unportable-embed-component")!
         .message
     expect(message("next")).toContain("The host renders them")
+    expect(message("docs")).toContain("The host renders them")
     expect(message("html")).toContain("Neither this host")
   })
 })

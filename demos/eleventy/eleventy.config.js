@@ -11,7 +11,7 @@ import pluginFilters from "./_config/filters.js";
 
 /** @param {import("@11ty/eleventy").UserConfig} eleventyConfig */
 export default async function(eleventyConfig) {
-	// cudoc: the renderer from markdown.mjs, with the library collect.mjs
+	// cudoc: the renderer from markdown.mjs, with the library `cudoc collect`
 	// wrote, and the cudoc stylesheet at /cudoc.css.
 	eleventyConfig.setLibrary(
 		"md",

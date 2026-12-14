@@ -380,6 +380,21 @@ suite("review notes in the browser", () => {
       window.cudocAnnotations.create("Second item", "Signed.")!,
     )
     expect(note.creator).toEqual({ type: "Person", name: "Reviewer One" })
+    // The header joins the name and the time with the export's separator,
+    // which the page carries, ` · ` by default.
+    const who = () =>
+      page.evaluate(
+        () =>
+          [...document.querySelectorAll(".cudoc-ann-who")].at(-1)!.textContent,
+      )
+    expect(await who()).toMatch(/^Reviewer One · \d{4}-\d\d-\d\d \d\d:\d\dZ$/)
+    await page.evaluate(() => {
+      document
+        .querySelector("main")!
+        .setAttribute("data-cudoc-separator", " / ")
+      window.cudocAnnotations.create("Second item", "Again.")
+    })
+    expect(await who()).toMatch(/^Reviewer One \/ \d{4}-/)
     expect(
       await page.evaluate(
         () =>

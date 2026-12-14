@@ -1548,7 +1548,8 @@ ${root.outerHTML}`;
   var bodyOf = (note) => note.body.map((b) => b.value).join("\n");
   var describeAuthor = (note) => {
     const when = `${note.modified.slice(0, 16).replace("T", " ")}Z`;
-    return note.creator ? `${note.creator.name} \xB7 ${when}` : when;
+    const separator = document.querySelector("main[data-cudoc-document]")?.dataset.cudocSeparator || " \xB7 ";
+    return note.creator ? `${note.creator.name}${separator}${when}` : when;
   };
   var excerpt = (raw) => {
     const text2 = raw.replace(/\s+/g, " ").trim();

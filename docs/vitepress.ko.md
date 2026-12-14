@@ -8,6 +8,20 @@ VitePress 사이트에 cudoc을 설정합니다. Markdown 문법 확장을 먼�
 
 단계는 순서대로 따릅니다. 1–3단계는 Markdown 문법 확장을 켜고, 4–6단계는 한 문서가 다른 문서를 재사용하게 하는 문서 임베드를 더하며, 7단계는 선택 사항입니다.
 
+## `cudoc init`으로 설정하기
+
+사이트 폴더에서 `npx @cudoment/cudoc init`을 실행해 스타터를 설정합니다. 기록한 VitePress 스타터에서는 빠진 `dev`와 `build`를 추가합니다. `cudoc.config.mjs`와 `markdown.mjs` 가운데 없는 파일을 씁니다. 설치 명령과 합칠 설정, 테마 코드를 출력합니다.
+
+설정 계획은 `--dry-run`으로 확인합니다. Init이 예시나 에이전트 지침을 직접 추가하라고 안내하면 출력한 배치 절차를 따릅니다. → [자동 쓰기 조건](./api-reference/node.ko.md#cli)
+
+### 첫 임베드 확인
+
+출력한 설정을 적용합니다. Init이 예시 주소를 안내하면 `npm run dev`를 실행합니다. `/cudoc-example/`을 엽니다.
+
+Init이 예시 문장을 인용하면 `docs/cudoc-example/reference.md`의 `Limits` 절을 고칩니다. 서버를 재시작해 변경 내용을 확인합니다.
+
+예시 주소가 나오지 않으면 아래 절차에 따라 사이트 문서에서 임베드를 확인합니다.
+
 ## 1단계 — 설치
 
 코어 패키지와 VitePress 어댑터를 설치합니다.
@@ -96,15 +110,7 @@ export default {
 }
 ```
 
-사이트 루트에 `collect.mjs`를 만듭니다. [`collectDocuments`](./api-reference/node.ko.md#감시)는 라이브러리와 준비된 임베드를 함께 출력하므로, 실행이 실패하면 이전 두 결과가 그대로 남습니다.
-
-```js
-// collect.mjs
-import { collectDocuments } from "@cudoment/cudoc/node/watch"
-import config from "./cudoc.config.mjs"
-
-await collectDocuments(config)
-```
+`cudoc collect --config cudoc.config.mjs`가 이 컴파일러를 실행합니다. 라이브러리와 준비된 임베드를 함께 출력하므로, 실행이 실패하면 이전 두 결과가 그대로 남습니다.
 
 ## 5단계 — 렌더러에 라이브러리 연결
 
@@ -130,7 +136,7 @@ export default defineConfig({
 ```json
 {
   "scripts": {
-    "collect": "node collect.mjs",
+    "collect": "cudoc collect --config cudoc.config.mjs",
     "check": "cudoc check --config cudoc.config.mjs",
     "dev": "npm run collect && vitepress dev docs",
     "build": "npm run collect && npm run check && vitepress build docs"
@@ -138,13 +144,13 @@ export default defineConfig({
 }
 ```
 
-이 스크립트는 `vitepress init`이 만드는 `docs:dev`와 `docs:build` 스크립트를 대신합니다. 그 스크립트는 수집 없이 VitePress를 시작하므로, 첫 실행이 `.cudoc/documents/manifest.json`의 `ENOENT`로 멈춥니다. 수집기는 실행할 때마다 `.cudoc/`를 다시 쓰므로 이 폴더를 `.gitignore`에 추가합니다.
+사이트는 `vitepress init`이 만드는 `docs:dev`, `docs:build`가 아니라 이 스크립트로 실행합니다. 그 두 스크립트는 수집 없이 VitePress를 시작하므로, 첫 실행이 `.cudoc/documents/manifest.json`의 `ENOENT`로 멈춥니다. 수집기는 실행할 때마다 `.cudoc/`를 다시 쓰므로 이 폴더를 `.gitignore`에 추가합니다.
 
-`cudoc check`는 `collect` 다음에 같은 설정으로 실행합니다. 수집기가 게시한 라이브러리를 읽기만 하고 수집은 하지 않습니다. `cudoc lsp`와 VS Code 확장도 이 설정을 읽고, 저장할 때마다 수집합니다.
+`cudoc check`는 `collect` 다음에 같은 설정으로 실행합니다. `collect`가 게시한 라이브러리를 읽기만 하고 수집은 하지 않습니다. `cudoc lsp`와 VS Code 확장도 이 설정을 읽고, 저장할 때마다 수집합니다.
 
-원본 문서를 고친 뒤에는 수집을 다시 실행하고 **개발 서버도 재시작**해야 합니다. 수집기의 설정으로 호출한 [`watchDocuments`](./api-reference/node.ko.md#감시)는 변경마다 수집하며, `compiler`를 포함해 수집기의 설정 전체를 담은 설정 파일을 주면 `cudoc collect --watch`도 그렇게 합니다. 재시작이 필요한 이유는 플러그인이 설정을 평가할 때 불러온 라이브러리를 계속 들고 있어서, 다시 불러오기 전까지는 원문이 오래되었다고 보고하기 때문입니다. → [참조 검사](./check.ko.md)
+원본 문서를 고친 뒤에는 수집을 다시 실행하고 **개발 서버도 재시작**해야 합니다. `cudoc collect --config cudoc.config.mjs --watch`는 변경마다 수집합니다. 재시작이 필요한 이유는 플러그인이 설정을 평가할 때 불러온 라이브러리를 계속 들고 있어서, 다시 불러오기 전까지는 원문이 오래되었다고 보고하기 때문입니다. → [참조 검사](./check.ko.md)
 
-## 7단계 — HTML로도 내보내기 (선택)
+## 7단계 — HTML, PDF, Word로도 내보내기 (선택)
 
 `cudoc-export`를 설치하고 수집된 라이브러리를 HTML로 내보냅니다.
 
@@ -155,6 +161,8 @@ npx cudoc-export build docs --library .cudoc/documents --out-dir shared-html \
 ```
 
 VitePress 빌드 결과와 수집 데이터는 변경되지 않습니다. → [내보내기](./export.ko.md)
+
+같은 명령에 `--format pdf --format docx --granularity volume`을 더하면, 사이트와 함께 넘길 수 있도록 이 문서들을 표지와 목차가 있는 PDF 파일 하나와 Word 파일 하나로 묶습니다. PDF는 `npx cudoc-export install-browser`도 한 번 실행해야 합니다. → [기존 사이트와 함께 생성](./export.ko.md#기존-사이트와-함께-생성)
 
 ---
 

@@ -10,6 +10,8 @@ examples/*/.cudoc/
 examples/*/.docusaurus/
 examples/*/build/
 examples/*/_site/
+examples/rag/chunks*.json
+examples/rag/llamaindex/.venv/
 
 # Synced from examples/fixtures/showcase.mdx
 examples/next-mdx/docs/showcase.mdx

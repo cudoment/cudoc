@@ -105,6 +105,14 @@ npx cudoc-export build docs --library .cudoc/documents --out-dir shared-html \
   --links host --host-url https://docs.example.com/project/ --asset-dir public
 ```
 
+The same command makes the deliverable. `--format pdf --format docx --granularity volume` adds one bound PDF and one Word file of the published documents in the default language, `volume.pdf` and `volume.docx`, each with a cover and a contents page. PDF needs the browser that `npx cudoc-export install-browser` installs. → [PDF and Word](#pdf-and-word)
+
+```sh
+npx cudoc-export build docs --library .cudoc/documents --out-dir shared-html \
+  --links host --host-url https://docs.example.com/project/ --asset-dir public \
+  --format pdf --format docx --granularity volume
+```
+
 ## PDF and Word
 
 The same collected documents export as PDF and as Word from one call:

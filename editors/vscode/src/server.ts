@@ -1,8 +1,8 @@
 /**
  * Finding what runs the language server for a workspace folder: its
  * configuration file, the `@cudoment/cudoc` installed beside it, and
- * whether that configuration names a compiler. Nothing here imports
- * `vscode`, so the unit tests run it in plain Node.js.
+ * whether the collector can compile with that configuration. Nothing here
+ * imports `vscode`, so the unit tests run it in plain Node.js.
  */
 
 import { spawn } from "node:child_process"
@@ -92,11 +92,44 @@ export function resolveServer(
   }
 }
 
+/** The hosts the collector compiles without a `compiler`. */
+export const HOSTS_WITHOUT_COMPILER: readonly string[] = [
+  "markdown",
+  "html",
+  "next",
+]
+
+/**
+ * Whether the extension starts a configuration that names no `compiler`:
+ * only when its `host` is one of `HOSTS_WITHOUT_COMPILER`.
+ *
+ * The collector, in `@cudoment/cudoc` 1.2.0 and later, also compiles a
+ * configuration without a `host`, as plain Markdown. Such a file may as well
+ * be a check-only file beside a site whose own script collects with the
+ * site's compiler, and nothing in the file tells the two apart. Started on a
+ * check-only file, the server logs a refusal on every pass and shows no
+ * diagnostic, or, before the site's first collection, writes a plain Markdown
+ * library where the site reads its own. So the extension asks for the `host`.
+ *
+ * The extension runs beside whichever release a project installs, so it
+ * cannot import the collector's check; its unit test holds this answer to
+ * the collector's for every host, that one difference listed.
+ */
+export function startsWithoutCompiler(host: unknown): boolean {
+  return typeof host === "string" && HOSTS_WITHOUT_COMPILER.includes(host)
+}
+
+/** What the probe reads from a configuration's default export. */
+type ProbeResult =
+  | { ok: true; host: string | null; compiler: boolean }
+  | { ok: false; reason: string }
+
 /**
  * Imports the configuration module in a Node.js process of its own and
- * says whether its default export names a `compiler`. The module may print,
- * so the answer follows a marker line, and the process exits after it,
- * whatever the module left running.
+ * reports what its default export names: the `host`, as text or `null`, and
+ * whether `compiler` is a function. `probeConfig` judges that report. The
+ * module may print, so the report follows a marker line, and the process
+ * exits after it, whatever the module left running.
  */
 const PROBE = `
 const marker = "\\ncudoc-probe:"
@@ -106,9 +139,11 @@ try {
   result =
     !config || typeof config !== "object"
       ? { ok: false, reason: "has no default export object" }
-      : typeof config.compiler !== "function"
-        ? { ok: false, reason: "names no compiler" }
-        : { ok: true }
+      : {
+          ok: true,
+          host: config.host ? String(config.host) : null,
+          compiler: typeof config.compiler === "function",
+        }
 } catch (error) {
   result = { ok: false, reason: "cannot be imported: " + (error && error.message ? error.message : String(error)) }
 }
@@ -117,7 +152,8 @@ process.stdout.write(marker + JSON.stringify(result) + "\\n", () => process.exit
 
 /**
  * Runs the probe with `node` from the configuration's folder. Resolves with
- * a reason when the configuration cannot run the language server.
+ * a reason when the configuration cannot run the language server: it cannot
+ * be imported, or it names no compiler and no host that collects without one.
  */
 export function probeConfig(
   node: string,
@@ -167,18 +203,18 @@ export function probeConfig(
         })
       const result = JSON.parse(
         line.slice("cudoc-probe:".length),
-      ) as Found<object>
-      settle(
-        result.ok
-          ? result
-          : {
-              ok: false,
-              reason:
-                result.reason === "names no compiler"
-                  ? `${name} names no compiler: the language server collects with the site's compiler, so give cudoc.configPath a module whose default export has compiler and compilerId, as the guide's "In your editor" section shows`
-                  : `${name} ${result.reason}`,
-            },
-      )
+      ) as ProbeResult
+      if (!result.ok)
+        return settle({ ok: false, reason: `${name} ${result.reason}` })
+      if (result.compiler || startsWithoutCompiler(result.host))
+        return settle({ ok: true })
+      settle({
+        ok: false,
+        reason:
+          result.host === null
+            ? `${name} names neither host nor compiler: add host: "markdown" if the site is plain Markdown, or the compiler and compilerId the site collects with, as each host guide's cudoc.config.mjs has them`
+            : `${name} names no compiler, and its host ${result.host} collects only with the site's compiler: give cudoc.configPath a module whose default export has compiler and compilerId, as the guide's "In your editor" section shows`,
+      })
     })
   })
 }

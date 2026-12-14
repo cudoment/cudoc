@@ -8,6 +8,22 @@ Set up cudoc in a Docusaurus site: the Markdown extensions first, then document 
 
 Follow the steps in order. Steps 1–3 enable the Markdown extensions; steps 4–6 add document embedding, which lets one document reuse another; step 7 is optional.
 
+## Set it up with `cudoc init`
+
+Run `npx @cudoment/cudoc init` in the site folder to set up the starter. It updates `start` and `build` when their full values match the recorded Docusaurus starter. It writes a missing `cudoc.config.mjs` and prints the install command, the pins and the host configuration and stylesheet code to merge.
+
+Init disables MDX 1 compatibility in the collection template for the recorded classic starter configuration or the printed merge with its `future.v4` flag kept. If init cannot confirm the compatibility settings, it keeps the host file and asks you to match collection settings to the site.
+
+Use `--dry-run` to preview the setup. When init prints the examples or agent instructions for manual setup, follow its placement instructions. → [Automatic setup conditions](./api-reference/node.md#cli)
+
+### Check the first embed
+
+Apply the printed settings. Run `npm run start` if init gives an example URL. Open `/docs/cudoc-example/`.
+
+When init quotes the example sentence, edit the `Limits` section in `docs/cudoc-example/reference.md`. The same page shows the change.
+
+When init gives no example URL, follow the steps below to check embedding in your site's documents.
+
 ## Step 1 — Install
 
 Install cudoc, its remark adapter and the Docusaurus adapter:
@@ -236,17 +252,9 @@ export default {
 }
 ```
 
-Set `sourceRoot`, `outDir` and `routeBase` to match your site. Create `collect.mjs` in your site root; [`collectDocuments`](./api-reference/node.md#watching) writes the library and the prepared embeds together, and a failed run leaves the previous pair in place:
+Set `sourceRoot`, `outDir` and `routeBase` to match your site. `cudoc collect --config cudoc.config.mjs` runs this compiler. It writes the library and the prepared embeds together, and a failed run leaves the previous pair in place.
 
-```js
-// collect.mjs
-import { collectDocuments } from "@cudoment/cudoc/node/watch"
-import config from "./cudoc.config.mjs"
-
-await collectDocuments(config)
-```
-
-**Collection and rendering must agree**: the same syntax options, the same native Markdown settings. The site and the compiler both take `documentOptions` from this one module, so the syntax options agree by construction; keep the compiler's `markdownConfig` in step with the site's `markdown` settings. → [Compiler capture](./api-reference/adapters.md#compiler-capture)
+**Collection and rendering must agree**: the same syntax options, the same native Markdown settings. The site and the compiler both take `documentOptions` from this one module, so the syntax options agree by construction; keep the compiler's `markdownConfig` in step with the site's `markdown` settings. The official starter's `future: { v4: true }` turns every `mdx1Compat` option off, so on such a site set all three to `false`. → [Compiler capture](./api-reference/adapters.md#compiler-capture)
 
 Your static directories are named in four places, so that an image written as `@site/static/img/logo.png` is checked and exported as `/img/logo.png`:
 
@@ -264,21 +272,21 @@ Add the scripts to `package.json`:
 ```json
 {
   "scripts": {
-    "collect": "node collect.mjs",
+    "collect": "cudoc collect --config cudoc.config.mjs",
     "check": "cudoc check --config cudoc.config.mjs",
-    "start": "npm run collect && docusaurus start",
+    "start": "cudoc dev --config cudoc.config.mjs -- docusaurus start",
     "build": "npm run collect && npm run check && docusaurus build"
   }
 }
 ```
 
-`cudoc check` reads the library the collector published and collects nothing, so it runs after `collect`, with the same configuration. `cudoc lsp` and the VS Code extension read it too, and collect as you save. → [Reference checking](./check.md)
+`cudoc check` reads the library `collect` published and collects nothing, so it runs after `collect`, with the same configuration. `cudoc lsp` and the VS Code extension read it too, and collect as you save. → [Reference checking](./check.md)
 
-Collection has to run before the site does. To collect again as you write, call [`watchDocuments`](./api-reference/node.md#watching) from `@cudoment/cudoc/node/watch` with the same options instead of `collectDocuments`. The embed plugin inserts the prepared content automatically.
+`start` runs `cudoc dev`, which collects, starts Docusaurus once the first collection succeeds and collects again on every change. The library loader brings each pass into the pages the dev server has compiled, so a page that embeds a changed section shows it without a restart. → [CLI](./api-reference/node.md#cli)
 
 `cudoc check` reports every broken link, anchor, image and embed in one pass and exits non-zero, so a broken reference stops the build before the site is generated. → [Reference checking](./check.md)
 
-## Step 7 — Optionally export HTML
+## Step 7 — Optionally export HTML, PDF and Word
 
 Reuse the library you just collected to produce a shareable HTML bundle:
 
@@ -289,6 +297,8 @@ npx cudoc-export build docs --library .cudoc/documents --out-dir shared-html \
 ```
 
 Your Docusaurus build and its collected data are not modified. → [Export](./export.md)
+
+Add `--format pdf --format docx --granularity volume` to the same command for a bound PDF and Word file of these documents, with a cover and a contents page, to hand over beside the site. PDF also needs `npx cudoc-export install-browser` once. → [Export alongside an existing site](./export.md#export-alongside-an-existing-site)
 
 ---
 

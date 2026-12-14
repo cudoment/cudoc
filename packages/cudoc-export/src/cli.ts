@@ -24,10 +24,10 @@ cudoc-export build [sourceRoot] [--out-dir site] [--config config.mjs|.json|.yml
   [--host-url https://example.com/] [--site-url https://example.com/]
   [--asset-dir directory]
   [--external-path /prefix] [--paper A4|Letter] [--landscape]
-  [--theme-switch]
+  [--theme-switch] [--separator text]
 
 cudoc-export annotations [notes.json|page.annotated.html]... [--token token]...
-  [--library directory] [--out report.md] [--json]
+  [--library directory] [--out report.md] [--json] [--separator text]
 
 cudoc-export install-browser`
 
@@ -46,6 +46,7 @@ const VALUE_FLAGS = [
   "--mode",
   "--document",
   "--missing-targets",
+  "--separator",
 ]
 const BOOLEAN_FLAGS = ["--landscape", "--theme-switch", "--strict"]
 
@@ -141,6 +142,7 @@ try {
           }
         : {}),
       ...(flags.has("--theme-switch") ? { themeSwitch: true } : {}),
+      ...(options["--separator"] ? { separator: options["--separator"] } : {}),
       ...(Object.keys(page).length ? { page } : {}),
     })
     // What a format left out goes to stderr, so a script reading the JSON

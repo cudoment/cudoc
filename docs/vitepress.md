@@ -8,6 +8,20 @@ Set up cudoc in a VitePress site: the Markdown extensions first, then document e
 
 Follow the steps in order. Steps 1–3 enable the Markdown extensions; steps 4–6 add document embedding, which lets one document reuse another; step 7 is optional.
 
+## Set it up with `cudoc init`
+
+Run `npx @cudoment/cudoc init` in the site folder to set up the starter. For the recorded VitePress starter, it adds missing `dev` and `build` scripts. It writes a missing `cudoc.config.mjs` or `markdown.mjs` and prints the install command and the configuration and theme code to merge.
+
+Use `--dry-run` to preview the setup. When init prints the examples or agent instructions for manual setup, follow its placement instructions. → [Automatic setup conditions](./api-reference/node.md#cli)
+
+### Check the first embed
+
+Apply the printed settings. Run `npm run dev` if init gives an example URL. Open `/cudoc-example/`.
+
+When init quotes the example sentence, edit the `Limits` section in `docs/cudoc-example/reference.md`. Restart the server to see the change.
+
+When init gives no example URL, follow the steps below to check embedding in your site's documents.
+
 ## Step 1 — Install
 
 Install the core package and the VitePress adapter:
@@ -96,15 +110,7 @@ export default {
 }
 ```
 
-Create `collect.mjs` in your site root. [`collectDocuments`](./api-reference/node.md#watching) writes the library and the prepared embeds together, and a failed run leaves the previous pair in place:
-
-```js
-// collect.mjs
-import { collectDocuments } from "@cudoment/cudoc/node/watch"
-import config from "./cudoc.config.mjs"
-
-await collectDocuments(config)
-```
+`cudoc collect --config cudoc.config.mjs` runs this compiler. It writes the library and the prepared embeds together, and a failed run leaves the previous pair in place.
 
 ## Step 5 — Load the library into the renderer
 
@@ -130,7 +136,7 @@ Add the scripts to `package.json`:
 ```json
 {
   "scripts": {
-    "collect": "node collect.mjs",
+    "collect": "cudoc collect --config cudoc.config.mjs",
     "check": "cudoc check --config cudoc.config.mjs",
     "dev": "npm run collect && vitepress dev docs",
     "build": "npm run collect && npm run check && vitepress build docs"
@@ -138,13 +144,13 @@ Add the scripts to `package.json`:
 }
 ```
 
-These replace the `docs:dev` and `docs:build` scripts that `vitepress init` writes. Those start VitePress without collecting, so a first run stops with `ENOENT` on `.cudoc/documents/manifest.json`. Every collection rewrites `.cudoc/`, so add it to `.gitignore`.
+Run the site with these, not with the `docs:dev` and `docs:build` scripts that `vitepress init` writes. Those start VitePress without collecting, so a first run of them stops with `ENOENT` on `.cudoc/documents/manifest.json`. Every collection rewrites `.cudoc/`, so add it to `.gitignore`.
 
-`cudoc check` runs after `collect` with the same configuration: it reads the library the collector published and collects nothing. `cudoc lsp` and the VS Code extension read it too, and collect as you save.
+`cudoc check` runs after `collect` with the same configuration: it reads the library `collect` published and collects nothing. `cudoc lsp` and the VS Code extension read it too, and collect as you save.
 
-After editing a source document, run collection again **and restart the dev server**. [`watchDocuments`](./api-reference/node.md#watching) called with the collector's configuration collects on every change, and so does `cudoc collect --watch` given a configuration file that holds the collector's whole configuration, `compiler` included. The restart is needed because the plugin holds the library it loaded when the configuration was evaluated, and reports a stale source until it is reloaded. → [Reference checking](./check.md)
+After editing a source document, run collection again **and restart the dev server**. `cudoc collect --config cudoc.config.mjs --watch` collects on every change. The restart is needed because the plugin holds the library it loaded when the configuration was evaluated, and reports a stale source until it is reloaded. → [Reference checking](./check.md)
 
-## Step 7 — Optionally export HTML
+## Step 7 — Optionally export HTML, PDF and Word
 
 Install `cudoc-export` and export the collected library as HTML:
 
@@ -155,6 +161,8 @@ npx cudoc-export build docs --library .cudoc/documents --out-dir shared-html \
 ```
 
 Your VitePress build and its collected data are not modified. → [Export](./export.md)
+
+Add `--format pdf --format docx --granularity volume` to the same command for a bound PDF and Word file of these documents, with a cover and a contents page, to hand over beside the site. PDF also needs `npx cudoc-export install-browser` once. → [Export alongside an existing site](./export.md#export-alongside-an-existing-site)
 
 ---
 

@@ -16,10 +16,10 @@ It resolves through the same code the build uses, so a reference the check accep
 
 Run the check between collection and the site build. It reads the library the last collection published and collects nothing, so its configuration only says where that library is and where the documents live: `outDir` (default `.cudoc/documents`), and `sourceRoot` or `roots`, which locate images and other files on disk. Without them a link that names neither a collected document nor a file is not reported either.
 
-With `cudoc collect` that is the configuration collection already reads. A host that collects with a `collect.mjs` script of its own gives the check a configuration naming the same directories:
+Every host guide collects with `cudoc collect`, so the check reads the configuration collection already reads. A site that collects with a script of its own gives the check a configuration naming the same directories:
 
 ```js
-// cudoc.config.mjs, read by `cudoc check`; collect.mjs writes the library
+// cudoc.config.mjs, read by `cudoc check`; the site's own script collects
 export default {
   sourceRoot: "docs",
   outDir: ".cudoc/documents",
@@ -293,7 +293,7 @@ guide.md
         this embed copies <Chart> out of widget. Neither this host nor standalone HTML export can render them. Keep embedded sections to Markdown, or pass a renderer for each name.
 ```
 
-It inspects what the embed would actually copy, not the whole source document. A `select` or `includeChildren: false` that leaves the component out keeps the warning quiet, so does a `replace` rule that rewrites the component into prose, and a `render: { type: table }` embed is skipped entirely, because only heading text travels. The check reads the copy that collection built with your site's own compiler, so Docusaurus MDX with a `{#id}` heading or an HTML comment is judged as the site renders it.
+It inspects what the embed would actually copy, not the whole source document. A `select` or `includeChildren: false` that leaves the component out keeps the warning quiet, so does a `replace` rule that rewrites the component into prose, and a `render: { type: table }` embed is skipped entirely, because a table copies text and formatting alone. The check reads the copy that collection built with your site's own compiler, so Docusaurus MDX with a `{#id}` heading or an HTML comment is judged as the site renders it.
 
 An MDX comment, `{/* … */}`, is no component, and every renderer draws nothing for it.
 
@@ -381,12 +381,117 @@ Here a draft may be embedded only into another draft, and an archived page into 
 
 A severity set in `severity` is the one the command line, `--strict` and the language server see.
 
-The command line adds two flags:
+The command line adds four flags:
 
-| Flag            | Effect                                     |
-| --------------- | ------------------------------------------ |
-| `--format json` | Prints the full result for CI or an editor |
-| `--strict`      | Warnings exit `1` as well                  |
+| Flag              | Effect                                                                                   |
+| ----------------- | ---------------------------------------------------------------------------------------- |
+| `--format json`   | Prints the full result for CI or an editor                                               |
+| `--strict`        | Warnings exit `1` as well                                                                |
+| `--format github` | Writes GitHub Actions annotations; → [In GitHub Actions](#in-github-actions)             |
+| `--only <glob>`   | Reports only the documents whose file matches; → [In GitHub Actions](#in-github-actions) |
+
+## In GitHub Actions
+
+`--format github` writes each issue as a GitHub Actions annotation, so a pull request shows it on the line it is about. Collect first, then check, in one job:
+
+```yaml
+# .github/workflows/docs.yml
+name: docs
+on: [pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npx cudoc collect --config cudoc.config.mjs
+      - run: npx cudoc check --config cudoc.config.mjs --format github
+```
+
+Each annotation names the file from the repository root, `GITHUB_WORKSPACE`, and the line and columns of the reference. A guide with two broken links prints this, then the usual last line:
+
+```
+::error file=docs/guide.md,line=3,col=14,endLine=3,endColumn=32,title=cudoc missing-anchor::reference has no anchor #limit. Did you mean: reference.md#limits
+::error file=docs/guide.md,line=3,col=46,endLine=3,endColumn=54,title=cudoc missing-document::no document or file for setup.md
+2 errors in 1 of 2 documents
+```
+
+An issue without a position annotates the whole file, and `unused-asset` annotates the unused file itself. The exit code is the same as with the other formats.
+
+`--only <glob>` narrows the report to the documents whose file or folder matches, from the working directory, as `exclude` matches, so `--only drafts` chooses what `drafts` holds. Give it more than once for several patterns. Every reference is still resolved against the whole library, so a chosen page that links to another one is checked as usual. The output and the exit code count only the chosen documents' issues, `unused-asset` is left out, and the summary's document and reference counts stay the whole library's.
+
+A step that checks only what a pull request changed passes each changed file as one `--only`, a file at the top as `./name.md`, since `name.md` alone matches that name in every folder. A pattern cannot climb out of the working directory and a document outside it is never chosen, so run the check from a folder that holds every root to choose a document in a root such as `../shared`.
+
+## For coding agents
+
+A coding agent fixes references reliably when it collects before every check. The check reads the library the last collection published, so checking again without collecting reports the old state. `--format json` prints the full result, and each issue carries:
+
+| Field                    | Meaning                                                                        |
+| ------------------------ | ------------------------------------------------------------------------------ |
+| `code`, `severity`       | What is wrong, and whether it fails the run                                    |
+| `sourcePath`, `position` | The document's library path, and the line and column range of the reference    |
+| `reference`              | The reference as written in the source                                         |
+| `message`                | The explanation the text format prints                                         |
+| `suggestions`            | Replacements for `reference` that fix the issue, nearest first, when any exist |
+| `available`              | The anchors or names the target really has                                     |
+
+`cudoc init --agents` adds reference-checking instructions to the site root's `AGENTS.md` when automatic setup is available. Name a different Markdown file with `--agents CLAUDE.md`.
+
+Add the printed instructions by hand when init sends them to manual setup. A kept setup file with different contents also sends the instructions to manual setup. → [Automatic setup conditions](./api-reference/node.md#cli)
+
+To add the instructions by hand, copy the block below into a Markdown file outside the folders your site collects, publishes or replaces. Check that those folders have no symbolic links that lead to the file. Use your package manager and your site's script names in place of the `npm` commands as needed.
+
+```md
+## Checking documentation references
+
+- After editing documents, run `npm run collect`, then `npm run --silent check -- --format json`, whose output is the JSON alone.
+- When collection fails, fix the error it names first. A missing embed source or section stops it, and a check then reads the previous library.
+- Always collect again before checking again; the check reads the last collection.
+- `sourcePath` is the document's path in the library. Under `roots` in `cudoc.config.mjs`, drop the `base` of the root it starts with and join the rest to that root's `dir`; under `sourceRoot`, join it to that folder, and `check.roots` or `check.sourceRoot` take their place when set. An `unused-asset` issue names its file from the working directory.
+- For each issue with a `position`, open that file there and fix `reference`. `suggestions` and `available` name targets that exist, not the one the author meant: open the target, compare each candidate's heading and text with the sentence around `reference`, and ask the author when it stays unclear.
+- An `unused-asset` issue has no `position`: link the file it names from a document, or delete the file.
+- Repeat until a check of every document, without `--only`, exits 0. Do not silence a code in `check.ignore` to make it pass.
+```
+
+### One pass, from a broken anchor to exit 0
+
+This record follows the block on a site of two documents, run as written. `docs/api/guide.md` links the retry limit with `../limits.md#limit`, an anchor that does not exist, and `docs/limits.md` has the sections `#limits` (requests per second) and `#limit-retries` (retries after a 429). `npm run --silent check -- --format json` prints this and exits 1:
+
+```json
+{
+  "issues": [
+    {
+      "code": "missing-anchor",
+      "severity": "error",
+      "message": "limits has no anchor #limit",
+      "reference": "../limits.md#limit",
+      "available": ["top", "limits", "limit-retries"],
+      "suggestions": ["../limits.md#limits"],
+      "documentId": "api/guide",
+      "sourcePath": "api/guide.md",
+      "position": {
+        "start": {
+          "line": 3,
+          "column": 63,
+          "offset": 80
+        },
+        "end": {
+          "line": 3,
+          "column": 81,
+          "offset": 98
+        }
+      }
+    }
+  ],
+  "documentCount": 2,
+  "checkedReferences": 1
+}
+```
+
+The first suggestion, `#limits`, is the nearest id by spelling, and it is the request limit. The agent opens `docs/limits.md`, which the root and `sourcePath` give, and finds that the heading "Retries after a 429" matches the sentence about retrying. It writes `../limits.md#limit-retries`, runs `npm run collect` again, and the check prints `"issues": []` and exits 0.
 
 ## Programmatic use
 
@@ -420,13 +525,13 @@ When the editor connects, and after every save, it collects the library incremen
 
 An editor that watches files for the server, as VS Code does, also starts a pass when a file changes on disk, as a checkout changes it. A file the server writes itself, in `outDir`, starts none.
 
-Give it the configuration the site collects with, compiler included. Every host guide's `cudoc.config.mjs` is that configuration: its default export is the collector's whole configuration, `compiler` and `compilerId` included, with the `check` options beside them.
+Give it the configuration the site collects with, compiler included. Every host guide's `cudoc.config.mjs` is that configuration: its default export is the collector's whole configuration, with the `check` options beside it. It names `compiler` and `compilerId` on every host but Next.js, whose `host: "next"` collects without them.
 
 The server writes the library to `outDir` as collection always does, so a site's build reads what the editor last checked. Given a check-only file, whose compiler differs from the one the library was collected with, it collects nothing and logs an error naming both, rather than replace the library the site reads. The refusal needs that library in `outDir`: in a fresh clone, or after `.cudoc` is deleted, the server collects with the file it is given, so build the site once first.
 
 ### In VS Code
 
-The cudoc extension, `cudoment.cudoc` on the Visual Studio Marketplace and Open VSX, runs this server for you. Install it from the Extensions view or with `code --install-extension cudoment.cudoc`; it has no server of its own.
+The cudoc extension, `cudoment.cudoc`, runs this server for you; it has no server of its own. Its package, `cudoc-<version>.vsix`, is attached to each `vscode-v<version>` [release](https://github.com/cudoment/cudoc/releases). Install it with **Extensions: Install from VSIX…** or `code --install-extension cudoc-1.3.0.vsix`, and in Cursor the same way.
 
 It starts one server for each workspace folder that holds the configuration file, from that file's folder, with the `@cudoment/cudoc` the project installs. That package has to be 1.2.0 or later, and Node.js 22 or later runs it. Two settings say where to look:
 
@@ -435,7 +540,9 @@ It starts one server for each workspace folder that holds the configuration file
 | `cudoc.configPath` | `cudoc.config.mjs` | The configuration module, relative to the workspace folder |
 | `cudoc.nodePath`   | `node`             | The Node.js executable that runs the server                |
 
-The extension stays off in Restricted Mode, because the configuration imports and runs the site's compiler; trust the workspace to start it. It also stays off when the configuration's default export has no `compiler`, as in a check-only file. Point `cudoc.configPath` at the module the previous paragraphs describe instead. A folder without the file is left alone, and any other reason is written to the **cudoc** output channel and shown once as a notification.
+The extension stays off in Restricted Mode, because the configuration imports and runs the site's compiler; trust the workspace to start it. A folder without the file is left alone, and any other reason is written to the **cudoc** output channel and shown once as a notification.
+
+Without a `compiler` in the configuration's default export, the extension starts only when `host` is `markdown`, `html` or `next`. Nothing in a file that names neither tells a plain Markdown site's configuration from a check-only file like the one in [Add it to your build](#add-it-to-your-build), so it starts nothing. Add `host: "markdown"` on a plain Markdown site. On any other site, give the file the `compiler` and `compilerId` the site collects with, as the host guides do.
 
 The Command Palette has three cudoc commands:
 

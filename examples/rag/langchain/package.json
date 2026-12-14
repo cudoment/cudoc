@@ -1,0 +1,12 @@
+{
+  "name": "cudoc-example-rag-langchain",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node query.mjs"
+  },
+  "dependencies": {
+    "@langchain/classic": "1.0.63",
+    "@langchain/core": "1.5.2"
+  }
+}

@@ -158,8 +158,8 @@ const STANDALONE_COMPILER = "cudoc-markdown-v1"
  * Throws when the library in `outDir` was collected with another compiler or
  * for another host than the configuration names. A pass writes the library
  * the site's build reads, and a configuration that only sets up the check,
- * as some guides' `cudoc.config.mjs` does, would replace the host's library
- * with one the plain Markdown compiler made.
+ * as a site that collects with a script of its own may keep, would replace
+ * the host's library with one the plain Markdown compiler made.
  */
 const refuseOtherCompiler = (config: CollectConfig) => {
   const outDir = config.outDir ?? ".cudoc/documents"

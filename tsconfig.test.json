@@ -26,6 +26,8 @@
   "include": [
     "packages/*/__tests__/**/*.ts",
     "packages/*/__tests__/**/*.tsx",
-    "tests/**/*.ts"
+    "tests/**/*.ts",
+    // The documentation site's Playground, which no package project compiles.
+    "docs-site/playground/**/*.ts"
   ]
 }

@@ -8,6 +8,22 @@ Eleventy 사이트에 cudoc을 설정합니다. Markdown 문법 확장을 먼저
 
 단계는 순서대로 따릅니다. 1–4단계는 Markdown 문법 확장을 켜고, 5–7단계는 한 문서가 다른 문서를 재사용하게 하는 문서 임베드를 더하며, 8단계는 선택 사항입니다.
 
+## `cudoc init`으로 설정하기
+
+사이트 폴더에서 `npx @cudoment/cudoc init`을 실행해 스타터를 설정합니다. `dev`가 없으면 추가하고, `build` 값 전체가 기록한 Eleventy 스타터 값과 같으면 갱신합니다. `cudoc.config.mjs`와 `markdown.mjs` 가운데 없는 파일을 씁니다. 설치 명령과 합칠 Eleventy 설정을 출력합니다.
+
+Init은 인식한 `eleventy-base-blog` 스타터의 입력 폴더와 수집 루트를 `content`로 유지합니다. 기존 홈페이지를 보존하는 병합본을 출력하고, 이름이 비어 있으면 `content/cudoc-example/`에 예시를 씁니다.
+
+설정 계획은 `--dry-run`으로 확인합니다. 빈 사이트 가이드의 `eleventy.config.mjs`를 쓰면 init은 예시와 요청받은 에이전트 지침을 수동 배치용으로 출력합니다. 출력한 배치 절차를 따릅니다. → [자동 쓰기 조건](./api-reference/node.ko.md#cli)
+
+### 첫 임베드 확인
+
+출력한 설정을 적용합니다. Init이 예시 주소를 안내하면 `npm run dev`를 실행합니다. `/cudoc-example/`을 엽니다.
+
+Init이 예시 문장을 인용하면 `content/cudoc-example/reference.md`의 `Limits` 절을 고칩니다. 서버를 재시작해 변경 내용을 확인합니다.
+
+예시 주소가 나오지 않으면 아래 절차에 따라 사이트 문서에서 임베드를 확인합니다.
+
 ## 1단계 — 설치
 
 코어 패키지, Eleventy 어댑터, 그리고 markdown-it 플러그인 세 개를 설치합니다.
@@ -44,7 +60,7 @@ export const createRenderer = (library) =>
 
 ## 3단계 — 설정 파일에 연결
 
-Eleventy 설정 파일(여기서는 `eleventy.config.mjs`)에 아래를 병합하고, 사이트의 플러그인, 필터, 다른 설정은 그대로 둡니다. `dir.input`은 수집기가 수집할 디렉터리이며, 여기서는 `docs`입니다.
+빈 사이트는 아래 내용으로 `eleventy.config.mjs`를 만듭니다. 이 설정은 `docs`에서 Markdown을 읽습니다.
 
 ```js
 // eleventy.config.mjs
@@ -68,7 +84,9 @@ export default function (eleventyConfig) {
 >
 > `anchor.permalink.linkInsideHeader()`는 퍼머링크를 제목 **안쪽에** 넣고, cudoc은 그 기본 클래스 `header-anchor`로 퍼머링크를 제목 글자와 구별합니다. 제목을 감싸는 형태의 퍼머링크는 제목 글자 전체를 링크 안에 넣어 버려서, cudoc의 `(#id)` 앵커가 제목의 일부로 남지 못합니다.
 
-**사이트에 이미 있는 설정 파일에 병합합니다.** Eleventy는 `.eleventy.js`, `eleventy.config.js`, `eleventy.config.mjs`, `eleventy.config.cjs` 가운데 처음 찾은 파일 하나만 읽으며, `eleventy-base-blog`는 `eleventy.config.js`를 씁니다. 그 파일의 `export const config` 객체는 함수가 반환한 값보다 우선합니다. 따라서 파일에 이 객체가 있으면 `markdownTemplateEngine: false`와 `dir`을 그 객체에 둡니다.
+기존 사이트는 설정 파일을 유지합니다. 파일 맨 위에 import를 추가하고 설정 함수 첫머리에 두 호출을 넣습니다. 기존 플러그인과 필터는 유지합니다. `config` 객체를 내보내면 그 객체에 `markdownTemplateEngine: false`를 설정하고, 없으면 반환 객체에 설정합니다. 기존 `dir` 설정은 유지합니다.
+
+`eleventy-base-blog`는 `eleventy.config.js`를 편집하고, 이 파일이 내보내는 `config`의 `dir.input: "content"`를 유지합니다. `content/index.njk`를 홈페이지로 유지합니다. 이름이 비어 있으면 `content/cudoc-example/`에 Markdown 예시를 둡니다.
 
 ## 4단계 — 레이아웃에서 스타일시트 연결
 
@@ -118,19 +136,13 @@ export default {
 }
 ```
 
-사이트 루트에 `collect.mjs`를 만듭니다. [`collectDocuments`](./api-reference/node.ko.md#감시)는 라이브러리와 준비된 임베드를 함께 출력하므로, 실행이 실패하면 이전 두 결과가 그대로 남습니다.
+`sourceRoot`를 사이트의 `dir.input`에 맞춥니다. `eleventy-base-blog`는 `"content"`를 씁니다. 고정 스타터의 두 페이지는 JavaScript front matter를 씁니다. `exclude: ["./about.md", "blog/fifthpost.md"]`를 추가해 수집에서만 제외합니다.
 
-```js
-// collect.mjs
-import { collectDocuments } from "@cudoment/cudoc/node/watch"
-import config from "./cudoc.config.mjs"
-
-await collectDocuments(config)
-```
+`cudoc collect --config cudoc.config.mjs`가 이 컴파일러를 실행합니다. 라이브러리와 준비된 임베드를 함께 출력하므로, 실행이 실패하면 이전 두 결과가 그대로 남습니다.
 
 ## 6단계 — 렌더러에 라이브러리 연결
 
-`eleventy.config.mjs`에서 `loadLibrary(".cudoc/documents")`를 `createRenderer()`에 넘기고, 사이트의 다른 설정은 그대로 둡니다.
+렌더러에서 수집한 라이브러리를 불러옵니다. 빈 사이트는 3단계의 `eleventy.config.mjs` 전체를 아래 파일로 바꿉니다.
 
 ```js
 // eleventy.config.mjs
@@ -152,6 +164,8 @@ export default function (eleventyConfig) {
 }
 ```
 
+기존 사이트는 3단계에서 편집한 파일에 `loadLibrary` import를 추가합니다. 기존 `setLibrary` 호출 안에서 `createRenderer()`에 `loadLibrary(".cudoc/documents")`를 넘깁니다.
+
 **수집과 렌더링은 모든 Markdown 옵션에서 일치해야 합니다.** 둘 다 `markdown.mjs`에서 나오므로 구조적으로 일치하게 되어 있습니다. 그 구조를 유지하고, 관련 설정이 바뀌면 `compilerId`를 바꿉니다.
 
 ## 7단계 — 빌드 전마다 수집 실행
@@ -161,7 +175,7 @@ export default function (eleventyConfig) {
 ```json
 {
   "scripts": {
-    "collect": "node collect.mjs",
+    "collect": "cudoc collect --config cudoc.config.mjs",
     "check": "cudoc check --config cudoc.config.mjs",
     "dev": "npm run collect && eleventy --serve",
     "build": "npm run collect && npm run check && eleventy"
@@ -169,17 +183,17 @@ export default function (eleventyConfig) {
 }
 ```
 
-이 스크립트는 사이트가 Eleventy를 시작하던 스크립트를 대신합니다. `eleventy-base-blog`의 `build`, `start`와 나머지 스크립트는 수집 없이 Eleventy를 실행하므로, 첫 실행이 `.cudoc/documents/manifest.json`의 `ENOENT`로 멈춥니다. 수집기는 실행할 때마다 `.cudoc/`를 다시 쓰므로 이 폴더를 `.gitignore`에 추가합니다.
+사이트는 전에 Eleventy를 시작하던 스크립트가 아니라 이 스크립트로 실행합니다. `eleventy-base-blog`의 `start`와 나머지 스크립트는 수집 없이 Eleventy를 실행하므로, 그 스크립트의 첫 실행이 `.cudoc/documents/manifest.json`의 `ENOENT`로 멈춥니다. 수집기는 실행할 때마다 `.cudoc/`를 다시 쓰므로 이 폴더를 `.gitignore`에 추가합니다.
 
-`cudoc check`는 `collect` 다음에 같은 설정으로 실행합니다. 수집기가 게시한 라이브러리를 읽기만 하고 수집은 하지 않습니다. `cudoc lsp`와 VS Code 확장도 이 설정을 읽고, 저장할 때마다 수집합니다.
+`cudoc check`는 `collect` 다음에 같은 설정으로 실행합니다. `collect`가 게시한 라이브러리를 읽기만 하고 수집은 하지 않습니다. `cudoc lsp`와 VS Code 확장도 이 설정을 읽고, 저장할 때마다 수집합니다.
 
-`/img/logo.png` 같은 루트 기준 이미지는 `docs` 아래에서 찾습니다. passthrough가 그 밖의 디렉터리에서 이미지를 복사한다면 `cudoc.config.mjs`의 `check: { assetDirs: [...] }`에, 8단계에서는 `--asset-dir`로 그 디렉터리를 적습니다.
+`/img/logo.png` 같은 루트 기준 이미지는 수집 루트 아래에서 찾습니다. passthrough가 그 밖의 디렉터리에서 이미지를 복사한다면 `cudoc.config.mjs`의 `check: { assetDirs: [...] }`에, 8단계에서는 `--asset-dir`로 그 디렉터리를 적습니다.
 
-원본 문서를 고친 뒤에는 수집을 다시 실행하고 **개발 서버도 재시작**해야 합니다. 수집기의 설정으로 호출한 [`watchDocuments`](./api-reference/node.ko.md#감시)는 변경마다 수집하며, `compiler`를 포함해 수집기의 설정 전체를 담은 설정 파일을 주면 `cudoc collect --watch`도 그렇게 합니다. 재시작이 필요한 이유는 플러그인이 설정을 평가할 때 불러온 라이브러리를 계속 들고 있어서, 다시 불러오기 전까지는 원문이 오래되었다고 보고하기 때문입니다. → [참조 검사](./check.ko.md)
+원본 문서를 고친 뒤에는 수집을 다시 실행하고 **개발 서버도 재시작**해야 합니다. `cudoc collect --config cudoc.config.mjs --watch`는 변경마다 수집합니다. 재시작이 필요한 이유는 플러그인이 설정을 평가할 때 불러온 라이브러리를 계속 들고 있어서, 다시 불러오기 전까지는 원문이 오래되었다고 보고하기 때문입니다. → [참조 검사](./check.ko.md)
 
 frontmatter는 변경으로 치지 않습니다. Eleventy는 frontmatter를 뺀 페이지를 렌더러에 넘기며, frontmatter 뒤의 본문이 수집한 내용과 같으면 최신 상태로 봅니다.
 
-## 8단계 — HTML로도 내보내기 (선택)
+## 8단계 — HTML, PDF, Word로도 내보내기 (선택)
 
 `cudoc-export`를 설치하고 수집된 라이브러리를 HTML로 내보냅니다.
 
@@ -189,7 +203,11 @@ npx cudoc-export build docs --library .cudoc/documents --out-dir shared-html \
   --links host --host-url https://docs.example.com/project/
 ```
 
+입력 인자로 수집 루트를 지정합니다. `eleventy-base-blog`는 `content`를 씁니다.
+
 Eleventy 빌드 결과와 수집 데이터는 변경되지 않습니다. → [내보내기](./export.ko.md)
+
+같은 명령에 `--format pdf --format docx --granularity volume`을 더하면, 사이트와 함께 넘길 수 있도록 이 문서들을 표지와 목차가 있는 PDF 파일 하나와 Word 파일 하나로 묶습니다. PDF는 `npx cudoc-export install-browser`도 한 번 실행해야 합니다. → [기존 사이트와 함께 생성](./export.ko.md#기존-사이트와-함께-생성)
 
 ---
 

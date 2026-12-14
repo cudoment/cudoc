@@ -123,6 +123,8 @@ writer's dispatch order shows up on the host that triggers it.
 In the built tier, `built/paginated-export.test.ts` exports the five host
 libraries to print HTML and Word under all three link policies, and checks the
 PDF's page arithmetic on one host when the browser is installed.
+`built/rag-hosts.test.ts` runs the RAG example's `chunk.mjs` on each host's
+library, as `docs/rag.md` "Chunk your own documents" has a site do.
 
 `packages/cudoc-export/__tests__/annotations-browser.test.ts` drives the
 review-note runtime over `file://` in the browser the PDF printer installs, and
@@ -151,6 +153,14 @@ Eleventy example's markdown-it with the containers it registers. It runs fixed
 pages and a seeded run of pages mixing tables with containers, raw HTML,
 components and `[[toc]]`, so a host rule the checker leaves out shows up as a
 table placed elsewhere.
+
+Three suites there hold what a new reader tries first. `integration/rag.test.ts`
+runs `examples/rag` and its three tutorials with the network blocked, and needs
+them installed (`npm ci` in each, `uv sync --locked` for LlamaIndex).
+`integration/playground.test.ts` holds the Playground's computation to the Node
+collection and drives its page in a browser, after `npm run docs:playground`.
+`integration/agent-loop.test.ts` holds the coding-agent instructions in
+`docs/check.md` to what their commands do.
 
 Two suites also guard against the table drifting from what ships: `embedding`
 asserts its row count matches the embed blocks in the fixture, and `check`
@@ -192,13 +202,16 @@ tests.
 
 ## Checks that run outside the runner
 
-Five checks cannot run inside vitest: two rewrite a fixture every example
+Seven checks cannot run inside vitest: two rewrite a fixture every example
 shares, and the third packs and installs every package. The fourth follows every
-host guide in a new project from those packed packages, and the fifth rebuilds
-the committed export samples and compares them with the committed copies. They
+host guide in a new project from those packed packages, and the fifth sets each
+host's starter up with `cudoc init` and runs its development loop. The sixth
+builds the StackBlitz starters from the packed packages, and
+the seventh rebuilds the committed export samples and compares them with the
+committed copies. They
 live in [`scripts/`](./scripts/README.md) and run in sequence.
 
 ```sh
-npm run test:scripts   # the five above
-npm run test:all       # npm test, then the five above
+npm run test:scripts   # the seven above
+npm run test:all       # npm test, then the seven above
 ```

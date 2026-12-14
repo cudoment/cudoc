@@ -8,6 +8,22 @@ Set up cudoc in an Eleventy site: the Markdown extensions first, then document e
 
 Follow the steps in order. Steps 1–4 enable the Markdown extensions; steps 5–7 add document embedding, which lets one document reuse another; step 8 is optional.
 
+## Set it up with `cudoc init`
+
+Run `npx @cudoment/cudoc init` in the site folder to set up the starter. It adds a missing `dev` and updates `build` when its full value matches the recorded Eleventy starter. It writes a missing `cudoc.config.mjs` or `markdown.mjs` and prints the install command and the Eleventy configuration to merge.
+
+For the recognized `eleventy-base-blog` starter, init keeps `content` as the input and collection root. Its printed merge preserves the existing homepage and places the examples under `content/cudoc-example/` when the name is free.
+
+Use `--dry-run` to preview the setup. With the blank-site guide's `eleventy.config.mjs`, init prints the examples and any requested agent instructions for manual placement. Follow the printed instructions. → [Automatic setup conditions](./api-reference/node.md#cli)
+
+### Check the first embed
+
+Apply the printed settings. Run `npm run dev` if init gives an example URL. Open `/cudoc-example/`.
+
+When init quotes the example sentence, edit the `Limits` section in `content/cudoc-example/reference.md`. Restart the server to see the change.
+
+When init gives no example URL, follow the steps below to check embedding in your site's documents.
+
 ## Step 1 — Install
 
 Install the core package, the Eleventy adapter and three markdown-it plugins:
@@ -44,7 +60,7 @@ Native syntax comes from the plugins **you** register. `callout: "host"` has not
 
 ## Step 3 — Wire it into the config
 
-Merge this into your Eleventy configuration, `eleventy.config.mjs` here, keeping your site's plugins, filters and other settings. `dir.input` is the directory the collector will collect, `docs` here:
+Use the complete `eleventy.config.mjs` below for a blank site. It reads Markdown from `docs`:
 
 ```js
 // eleventy.config.mjs
@@ -68,7 +84,9 @@ export default function (eleventyConfig) {
 >
 > `anchor.permalink.linkInsideHeader()` puts the permalink **inside** the heading, and cudoc tells the permalink from the heading's text by its default class `header-anchor`. A permalink that wraps the heading puts the heading's own text inside a link, where cudoc's `(#id)` anchors are no longer part of it.
 
-**Merge into the file your site already has.** Eleventy reads only the first of `.eleventy.js`, `eleventy.config.js`, `eleventy.config.mjs` and `eleventy.config.cjs` it finds, and `eleventy-base-blog` uses `eleventy.config.js`. An `export const config` object in that file overrides what the function returns. So when the file has one, set `markdownTemplateEngine: false` and `dir` in that object.
+For an existing site, keep its configuration file. Add the import at the top of the file and the two calls at the start of the configuration function. Keep the existing plugins and filters. Set `markdownTemplateEngine: false` on the exported `config` object if it exists, or in the returned object otherwise. Keep the existing `dir` settings.
+
+For `eleventy-base-blog`, edit `eleventy.config.js` and keep `dir.input: "content"` in its exported `config`. Keep `content/index.njk` as the homepage. Put any example Markdown under `content/cudoc-example/` if the name is available.
 
 ## Step 4 — Link the stylesheet from your layout
 
@@ -118,19 +136,13 @@ export default {
 }
 ```
 
-Create `collect.mjs` in your site root. [`collectDocuments`](./api-reference/node.md#watching) writes the library and the prepared embeds together, and a failed run leaves the previous pair in place:
+Set `sourceRoot` to your site's `dir.input`. Use `"content"` for `eleventy-base-blog`. Two pages in the pinned starter use JavaScript front matter. Add `exclude: ["./about.md", "blog/fifthpost.md"]` to leave these pages to Eleventy.
 
-```js
-// collect.mjs
-import { collectDocuments } from "@cudoment/cudoc/node/watch"
-import config from "./cudoc.config.mjs"
-
-await collectDocuments(config)
-```
+`cudoc collect --config cudoc.config.mjs` runs this compiler. It writes the library and the prepared embeds together, and a failed run leaves the previous pair in place.
 
 ## Step 6 — Load the library into the renderer
 
-Pass `loadLibrary(".cudoc/documents")` into `createRenderer()` in `eleventy.config.mjs`, keeping your site's other settings:
+Load the collected library in the renderer. For a blank site, replace the full `eleventy.config.mjs` from step 3 with this file:
 
 ```js
 // eleventy.config.mjs
@@ -152,6 +164,8 @@ export default function (eleventyConfig) {
 }
 ```
 
+For an existing site, add the `loadLibrary` import to the file you edited in step 3. Pass `loadLibrary(".cudoc/documents")` to `createRenderer()` in the existing `setLibrary` call.
+
 **Collection and rendering must agree** on every Markdown option. Both come from `markdown.mjs`, so they agree by construction: keep it that way, and change `compilerId` when relevant settings change.
 
 ## Step 7 — Collect before every build
@@ -161,7 +175,7 @@ Add the scripts to `package.json`:
 ```json
 {
   "scripts": {
-    "collect": "node collect.mjs",
+    "collect": "cudoc collect --config cudoc.config.mjs",
     "check": "cudoc check --config cudoc.config.mjs",
     "dev": "npm run collect && eleventy --serve",
     "build": "npm run collect && npm run check && eleventy"
@@ -169,17 +183,17 @@ Add the scripts to `package.json`:
 }
 ```
 
-These replace the scripts your site starts Eleventy with. `eleventy-base-blog`'s `build`, `start` and the others run it without collecting, so a first run stops with `ENOENT` on `.cudoc/documents/manifest.json`. Every collection rewrites `.cudoc/`, so add it to `.gitignore`.
+Run the site with these, not with the scripts it started Eleventy with before. `eleventy-base-blog`'s `start` and the others run it without collecting, so a first run of them stops with `ENOENT` on `.cudoc/documents/manifest.json`. Every collection rewrites `.cudoc/`, so add it to `.gitignore`.
 
-`cudoc check` runs after `collect` with the same configuration: it reads the library the collector published and collects nothing. `cudoc lsp` and the VS Code extension read it too, and collect as you save.
+`cudoc check` runs after `collect` with the same configuration: it reads the library `collect` published and collects nothing. `cudoc lsp` and the VS Code extension read it too, and collect as you save.
 
-Root-relative images, such as `/img/logo.png`, are looked up under `docs`. If your passthrough copies them from a directory outside it, name that directory in `check: { assetDirs: [...] }` in `cudoc.config.mjs` and with `--asset-dir` in step 8.
+Root-relative images, such as `/img/logo.png`, are looked up under the collection root. If your passthrough copies them from a directory outside it, name that directory in `check: { assetDirs: [...] }` in `cudoc.config.mjs` and with `--asset-dir` in step 8.
 
-After editing a source document, run collection again **and restart the dev server**. [`watchDocuments`](./api-reference/node.md#watching) called with the collector's configuration collects on every change, and so does `cudoc collect --watch` given a configuration file that holds the collector's whole configuration, `compiler` included. The restart is needed because the plugin holds the library it loaded when the configuration was evaluated, and reports a stale source until it is reloaded. → [Reference checking](./check.md)
+After editing a source document, run collection again **and restart the dev server**. `cudoc collect --config cudoc.config.mjs --watch` collects on every change. The restart is needed because the plugin holds the library it loaded when the configuration was evaluated, and reports a stale source until it is reloaded. → [Reference checking](./check.md)
 
 Front matter does not count as a change: Eleventy hands the renderer the page without it, and a page whose text after the front matter is what was collected is current.
 
-## Step 8 — Optionally export HTML
+## Step 8 — Optionally export HTML, PDF and Word
 
 Install `cudoc-export` and export the collected library as HTML:
 
@@ -189,7 +203,11 @@ npx cudoc-export build docs --library .cudoc/documents --out-dir shared-html \
   --links host --host-url https://docs.example.com/project/
 ```
 
+Use your collection root as the input argument. Use `content` for `eleventy-base-blog`.
+
 Your Eleventy build and its collected data are not modified. → [Export](./export.md)
+
+Add `--format pdf --format docx --granularity volume` to the same command for a bound PDF and Word file of these documents, with a cover and a contents page, to hand over beside the site. PDF also needs `npx cudoc-export install-browser` once. → [Export alongside an existing site](./export.md#export-alongside-an-existing-site)
 
 ---
 

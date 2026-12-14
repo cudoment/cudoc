@@ -116,6 +116,49 @@ async function watchCheck(cwd) {
   }
 }
 
+/**
+ * `docs/rag.md` "Chunk your own documents": the RAG example's `chunk.mjs`,
+ * copied into a project that installed only `@cudoment/cudoc`, chunks that
+ * project's documents with the installed commands.
+ */
+function chunkCheck(workspace) {
+  const cwd = path.join(workspace, "own-chunks")
+  fs.mkdirSync(path.join(cwd, "docs"), { recursive: true })
+  fs.copyFileSync(
+    path.join(ROOT, "examples/rag/chunk.mjs"),
+    path.join(cwd, "chunk.mjs"),
+  )
+  for (const file of ["guide.md", "reference.md"])
+    fs.copyFileSync(
+      path.join(ROOT, "examples/rag/docs", file),
+      path.join(cwd, "docs", file),
+    )
+  fs.writeFileSync(
+    path.join(cwd, "cudoc.config.mjs"),
+    'export default { sourceRoot: "docs", outDir: ".cudoc/documents", host: "markdown", syntax: {} }\n',
+  )
+  fs.writeFileSync(
+    path.join(cwd, "dataset.config.mjs"),
+    'export default { inputDir: ".cudoc/documents/documents", outDir: ".cudoc/dataset" }\n',
+  )
+  const cudoc = path.join(workspace, "node_modules/.bin/cudoc")
+  run(cudoc, ["collect", "--config", "cudoc.config.mjs"], cwd)
+  run(cudoc, ["dataset", "--config", "dataset.config.mjs"], cwd)
+  run("node", ["chunk.mjs"], cwd)
+  const chunks = JSON.parse(
+    fs.readFileSync(path.join(cwd, "chunks.json"), "utf8"),
+  )
+  const holding = chunks
+    .filter((chunk) => chunk.text.includes("sixty requests a minute"))
+    .map((chunk) => chunk.id)
+  if (JSON.stringify(holding) !== '["reference#limits"]')
+    throw new Error(`chunks holding the limit: ${JSON.stringify(holding)}`)
+  const guide = chunks.find((chunk) => chunk.id === "guide")
+  if (!guide?.embeds?.includes("reference#limits"))
+    throw new Error(`the guide's embeds: ${JSON.stringify(guide)}`)
+  console.log("chunk.mjs on an installed @cudoment/cudoc verified")
+}
+
 const workspace = fs.mkdtempSync(path.join(os.tmpdir(), "cudoc-pack-"))
 console.log(`verifying packed installs in ${workspace}`)
 
@@ -216,6 +259,7 @@ console.log("standalone Markdown collection, rendering, prepared embeds and refe
   )
   process.stdout.write(run("node", ["portable-check.mjs"], workspace))
   await watchCheck(workspace)
+  chunkCheck(workspace)
 
   run(
     "npm",
