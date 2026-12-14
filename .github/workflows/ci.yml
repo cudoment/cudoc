@@ -86,7 +86,9 @@ jobs:
       # `cudoc init` on each host's starter, then its development loop, read
       # in a browser, since some hosts draw a development page on the client.
       # The job skips browser downloads for the guides; this step needs one.
-      - run: npx cudoc-export install-browser
+      # It runs the built CLI by path: `npm ci` ran before the build made
+      # dist/cli.js, so no `cudoc-export` bin was linked for `npx` to find.
+      - run: node packages/cudoc-export/dist/cli.js install-browser
         env:
           CUDOC_SKIP_BROWSER_DOWNLOAD: "0"
       - run: node tests/scripts/dev-consumers.mjs
