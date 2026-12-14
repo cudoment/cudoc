@@ -1276,9 +1276,13 @@ export function checkReferences(
 
   // Where a copied component can render at all: an MDX host compiles the
   // spliced nodes with its own component mapping, a Markdown host cannot.
-  const mdxHost = ["next", "docusaurus", "nextra", "starlight"].includes(
-    library.options.host ?? "",
-  )
+  const mdxHost = [
+    "next",
+    "docusaurus",
+    "nextra",
+    "starlight",
+    "docs",
+  ].includes(library.options.host ?? "")
 
   const anchorsById = new Map<string, Anchor[]>(
     library.documents.map((doc) => [doc.id, collectAnchors(doc.tree)]),

@@ -5,8 +5,8 @@
  * the guides describe them. An example imports repository fixtures, carries
  * files no guide mentions and links the packages from the workspace, so a
  * guide can skip a step, import a file it never shows or leave a package out
- * of its install line while every example still builds. This check reads
- * nothing but the guide. It starts from the smallest site the guide assumes
+ * of its install line while every example still builds. This check takes its
+ * setup steps from the guide. It starts from the site the guide assumes
  * the reader already has, runs the guide's install lines with cudoc's own
  * packages replaced by packed tarballs, writes the files the guide shows,
  * runs the build its scripts define and the export it ends with, and then
@@ -18,7 +18,7 @@
  * What it takes from a guide:
  * - every `npm install` line of a `sh` block, in order; any other command in
  *   such a block runs after the build;
- * - a code block whose first line is a comment naming a file, `// collect.mjs`
+ * - a code block whose first line is a comment naming a file, `// markdown.mjs`
  *   or `/* src/css/custom.css *\/`: that file, written as the block shows it,
  *   or put at the top of the site's existing file when the comment ends with
  *   "— add at the top". A later block for the same file replaces an earlier
@@ -42,7 +42,10 @@
  * followed, and its commands run in the order it gives them. The host
  * packages the starting site and the install lines name install at the
  * versions the matching example's lockfile records, which are the releases
- * the support table names. Pass names to run only those:
+ * the support table names. The one exception is the Next.js starting site:
+ * it is create-next-app's, which depends on packages the example does not
+ * install, so its dependencies come from the `demos/next` lockfile, the demo
+ * made from that starter. Pass names to run only those:
  * `node tests/scripts/guide-consumers.mjs vitepress export`. Set
  * `CUDOC_KEEP_GUIDE_SITES=1` to keep the sites for a look afterwards.
  *
@@ -65,6 +68,11 @@ import os from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { readGuide } from "./guide-steps.mjs"
+import {
+  mergeNextStarterConfig,
+  NEXT_STARTER_BUILD_FILES,
+  NEXT_STARTER_DEPENDENCIES,
+} from "../fixtures/init-starters.mjs"
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const PACKAGES_DIR = path.join(ROOT, "packages")
@@ -96,15 +104,6 @@ const LOGO = Buffer.from(
   "base64",
 )
 
-const NEXT_LAYOUT = `export default function RootLayout({ children }) {
-  return (
-    <html lang="en">
-      <body>{children}</body>
-    </html>
-  )
-}
-`
-
 /**
  * The site each guide starts from: what a reader has before step 1, and
  * where the host writes the page that embeds the reference.
@@ -114,13 +113,13 @@ const HOSTS = {
     guide: "docs/next.md",
     example: "next-mdx",
     content: "docs",
-    dependencies: ["next", "react", "react-dom"],
+    dependencies: NEXT_STARTER_DEPENDENCIES,
     files: {
-      "app/layout.jsx": NEXT_LAYOUT,
-      "app/page.jsx":
-        'import Page from "../docs/index.md"\nexport default Page\n',
-      "app/reference/limits/page.jsx":
-        'import Page from "../../../docs/reference/limits.md"\nexport default Page\n',
+      ...NEXT_STARTER_BUILD_FILES,
+      "src/app/page.jsx":
+        'import Page from "../../docs/index.md"\nexport default Page\n',
+      "src/app/reference/limits/page.jsx":
+        'import Page from "../../../../docs/reference/limits.md"\nexport default Page\n',
     },
     logo: "public/img/logo.png",
     build: ["next", "build"],
@@ -356,13 +355,10 @@ const importedPackages = (source) =>
       (name) => !name.startsWith("node:") && !builtinModules.includes(name),
     )
 
-/** The version each package resolved to in an example's lockfile. */
-function lockedVersions(example) {
+/** The version each package resolved to in a site's lockfile. */
+function lockedVersions(site) {
   const lock = JSON.parse(
-    fs.readFileSync(
-      path.join(ROOT, "examples", example, "package-lock.json"),
-      "utf8",
-    ),
+    fs.readFileSync(path.join(ROOT, site, "package-lock.json"), "utf8"),
   )
   return (name) => lock.packages[`node_modules/${name}`]?.version
 }
@@ -399,7 +395,13 @@ function followGuide(name, host, tarballs, workspace, latest, pins = {}) {
     : ENV
   const site = path.join(workspace, name)
   fs.mkdirSync(site)
-  const version = latest ? (spec) => pins[spec] : lockedVersions(host.example)
+  const version = latest
+    ? (spec) => pins[spec]
+    : lockedVersions(`examples/${host.example}`)
+  // The lockfile the starting site's dependencies come from without --latest.
+  const starterLock =
+    name === "next" ? "demos/next" : `examples/${host.example}`
+  const starterVersion = latest ? version : lockedVersions(starterLock)
   const pinned = (spec) => {
     if (tarballs[spec]) return tarballs[spec]
     const locked = version(spec)
@@ -449,11 +451,9 @@ function followGuide(name, host, tarballs, workspace, latest, pins = {}) {
       ? {}
       : Object.fromEntries(
           host.dependencies.map((dependency) => {
-            const locked = version(dependency)
+            const locked = starterVersion(dependency)
             if (!locked)
-              throw new Error(
-                `examples/${host.example} does not lock ${dependency}`,
-              )
+              throw new Error(`${starterLock} does not lock ${dependency}`)
             return [dependency, locked]
           }),
         ),
@@ -512,7 +512,20 @@ function followGuide(name, host, tarballs, workspace, latest, pins = {}) {
   // A guide without a build script is a list of commands to run as given.
   const direct = Boolean(host.section)
   const afterBuild = []
-  for (const step of readGuide(path.join(ROOT, host.guide), host.section)) {
+  for (const original of readGuide(path.join(ROOT, host.guide), host.section)) {
+    // Follow the guide's default create-next-app adaptations at each step.
+    const step =
+      name !== "next" || original.kind !== "file"
+        ? original
+        : original.file === "next.config.mjs"
+          ? {
+              ...original,
+              file: "next.config.ts",
+              content: mergeNextStarterConfig(original.content),
+            }
+          : original.file === "app/layout.jsx"
+            ? { ...original, file: "src/app/layout.tsx" }
+            : original
     if (step.kind === "command") {
       const [tool, verb, ...args] = step.command.split(/\s+/)
       if (tool === "npm" && verb === "install") {
@@ -565,7 +578,8 @@ function followGuide(name, host, tarballs, workspace, latest, pins = {}) {
       scripts.push(step.content)
     } else {
       write(step.file, step.content)
-      if (/\.(?:[cm]?js|jsx|css)$/.test(step.file)) scripts.push(step.content)
+      if (/\.(?:[cm]?js|jsx|ts|css)$/.test(step.file))
+        scripts.push(step.content)
     }
   }
   const declared = new Set(Object.keys(readManifest().dependencies ?? {}))

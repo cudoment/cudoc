@@ -1,14 +1,26 @@
 {
   "name": "@cudoment/cudoc",
-  "version": "1.2.0",
-  "description": "Document ASTs for documentation sites: Markdown compilation and syntax normalization, cross-document embedding, reference checking, datasets and the cudoc CLI.",
+  "version": "1.3.0",
+  "description": "Write each fact once in Markdown and reuse its source section: cross-document embedding, reference checking with JSON output for coding agents, section-addressed datasets for retrieval, syntax extensions and the cudoc CLI.",
   "keywords": [
     "cudoc",
-    "mdast",
-    "mdx",
+    "documentation",
     "markdown",
+    "mdx",
+    "mdast",
     "ast",
-    "documentation"
+    "single-source",
+    "embedding",
+    "docs-as-code",
+    "rag",
+    "retrieval",
+    "coding-agents",
+    "docusaurus",
+    "vitepress",
+    "nextra",
+    "nextjs",
+    "eleventy",
+    "starlight"
   ],
   "homepage": "https://github.com/cudoment/cudoc#readme",
   "bugs": {

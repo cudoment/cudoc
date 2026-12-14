@@ -88,6 +88,103 @@ const build = (
   })
 }
 
+describe("cells copied from a source table", () => {
+  const FORMATTED = [
+    "# Guide",
+    "",
+    "## Charge (#charge)",
+    "",
+    "| Method | URL | Limit | Widget |",
+    "| --- | --- | --- | --- |",
+    "| `POST` | **[/v1/charges](../limits.md#charge)** | 10 | <b>x</b> |",
+    "",
+  ].join("\n")
+  const spec = (link = "") =>
+    parseEmbedSpec(
+      [
+        "sources: [../api/guide.md]",
+        "select:",
+        "  depth: 2",
+        "render:",
+        "  type: table",
+        "  columns:",
+        `    - { header: Method, value: { row: 1, column: 0 }${link} }`,
+        "    - { header: URL, value: { row: 1, column: 1 } }",
+        "    - { header: Limit, value: { row: 1, column: 2 } }",
+        "    - { header: Widget, value: { row: 1, column: 3 } }",
+        "",
+      ].join("\n"),
+    )
+  const files = {
+    "api/guide.md": FORMATTED,
+    "limits.md": "# Limits\n\n## Charge (#charge)\n",
+    "pages/index.md": "# Index\n",
+  }
+
+  it("keeps the cell's code, emphasis and links, with links read from the source document", () => {
+    const resolved = resolveEmbed(build(undefined, files), spec(), {
+      documentId: "pages/index",
+    })
+    const cells = walk(resolved as unknown as DocumentNode).filter(
+      (n) => n.type === "tableCell",
+    )
+    const row = cells.slice(4)
+    expect(row[0]!.children!.map((n) => n.type)).toEqual(["inlineCode"])
+    expect(row[0]!.children![0]!.value).toBe("POST")
+    expect(row[1]!.children!.map((n) => n.type)).toEqual(["strong"])
+    // `../limits.md` from `api/guide` is the document `limits`, whatever
+    // directory the page holding the table sits in.
+    expect(walk(row[1]!).find((n) => n.type === "link")?.url).toBe(
+      "/limits#charge",
+    )
+    // Plain text stays one text node, and a cell holding anything but
+    // formatting, here raw HTML, stays its text as before: a table copies no
+    // markup.
+    expect(row[2]!.children).toEqual([{ type: "text", value: "10" }])
+    expect(row[3]!.children).toEqual([{ type: "text", value: "<b>x</b>" }])
+  })
+
+  it("stays text when the column links the cell itself", () => {
+    const resolved = resolveEmbed(
+      build(undefined, files),
+      spec(", link: section"),
+      { documentId: "pages/index" },
+    )
+    const cells = walk(resolved as unknown as DocumentNode).filter(
+      (n) => n.type === "tableCell",
+    )
+    expect(cells[4]!.children).toEqual([
+      {
+        type: "link",
+        url: "/api/guide#charge",
+        children: [{ type: "text", value: "POST" }],
+      },
+    ])
+  })
+
+  it("stays text when the column links to a parent the row does not have", () => {
+    const top = [
+      "## Charge (#charge)",
+      "",
+      "| Method |",
+      "| --- |",
+      "| [`POST`](#old) |",
+      "",
+    ].join("\n")
+    const resolved = resolveEmbed(
+      build(undefined, { ...files, "api/top.md": top }),
+      parseEmbedSpec(
+        "sources: [../api/top.md]\nselect:\n  depth: 2\nrender:\n  type: table\n  columns:\n    - { header: Method, value: { row: 1, column: 0 }, link: parent }\n",
+      ),
+      { documentId: "pages/index" },
+    )
+    const cells = walk(resolved as unknown as DocumentNode).filter(
+      (n) => n.type === "tableCell",
+    )
+    expect(cells[1]!.children).toEqual([{ type: "text", value: "POST" }])
+  })
+})
+
 describe("column definitions", () => {
   it("keeps the shorthand columns and their headers", () => {
     const library = build()
@@ -218,6 +315,158 @@ describe("column definitions", () => {
     expect(() =>
       build({ reference: { version: "", extract: () => "x" } }),
     ).toThrow(/needs a version string/)
+  })
+
+  it("reads a cell an inner embed copied in once, as read from its own source", () => {
+    // The outer section holds the inner one through an embed, whose link
+    // already points from the page; reading the row must not move it again.
+    const library = build(undefined, {
+      "index.md": "# Index\n",
+      "nested/deeper/inner.md":
+        "# Inner\n\n## Track (#track)\n\n| Asset |\n| --- |\n| [Track](../../../assets/logo.png) |\n",
+      "mid/outer.md":
+        "# Outer\n\n## Track (#track)\n\n```cudoc-embed\nsources: [../nested/deeper/inner.md#track]\n```\n",
+    })
+    const cell = (source: string) =>
+      rowsOf(
+        resolveEmbed(
+          library,
+          parseEmbedSpec(
+            `sources: [${source}]\nrender:\n  type: table\n  columns:\n    - { header: Asset, value: { row: 1, column: 0 } }\n`,
+          ),
+          { documentId: "index" },
+        ),
+      )[1]![0]!.url
+    expect(cell("nested/deeper/inner.md#track")).toBe("../assets/logo.png")
+    expect(cell("mid/outer.md#track")).toBe("../assets/logo.png")
+  })
+
+  it("points a cell's link to its own section at the source, however the cell was reached", () => {
+    // An inner copy renames `#track` to its own id, which a table does not
+    // hold; the link goes to the source section either way.
+    const library = build(undefined, {
+      "index.md": "# Index\n",
+      "inner.md":
+        "# Inner\n\n## Track (#track)\n\n| Link |\n| --- |\n| [Track](#track) |\n",
+      "outer.md":
+        "# Outer\n\n## Track (#track)\n\n```cudoc-embed\nsources: [inner.md#track]\n```\n",
+      "far.md":
+        "# Far\n\n## Track (#track)\n\n```cudoc-embed\nsources: [outer.md#track]\n```\n",
+    })
+    const cell = (source: string) =>
+      rowsOf(
+        resolveEmbed(
+          library,
+          parseEmbedSpec(
+            `sources: [${source}]\nrender:\n  type: table\n  columns:\n    - { header: Link, value: { row: 1, column: 0 } }\n`,
+          ),
+          { documentId: "index" },
+        ),
+      )[1]![0]!.url
+    expect(cell("inner.md#track")).toBe("/inner#track")
+    expect(cell("outer.md#track")).toBe("/inner#track")
+    expect(cell("far.md#track")).toBe("/inner#track")
+  })
+
+  it("points a cell's link to a component the source keeps, however the cell was reached", () => {
+    // A copy keeps a component's own id, so the fragment stays as written;
+    // a table that takes the cell without the component still needs the
+    // source document's address.
+    const library = build(undefined, {
+      "index.mdx": "# Index\n",
+      "inner.mdx":
+        '# Inner\n\n## Panel (#panel)\n\n<Panel id="demo" />\n\n| Link |\n| --- |\n| [Open](#demo) |\n',
+      "outer.mdx":
+        "# Outer\n\n## Panel (#panel)\n\n```cudoc-embed\nsources: [inner.mdx#panel]\n```\n",
+    })
+    const cell = (source: string) =>
+      rowsOf(
+        resolveEmbed(
+          library,
+          parseEmbedSpec(
+            `sources: [${source}]\nrender:\n  type: table\n  columns:\n    - { header: Link, value: { row: 1, column: 0 } }\n`,
+          ),
+          { documentId: "index" },
+        ),
+      )[1]![0]!.url
+    expect(cell("inner.mdx#panel")).toBe("/inner#demo")
+    expect(cell("outer.mdx#panel")).toBe("/inner#demo")
+  })
+
+  it("keeps a cell's link to an id in the same cell, however the cell was reached", () => {
+    const library = build(undefined, {
+      "index.mdx": "# Index\n",
+      "inner.mdx":
+        '# Inner\n\n## Table (#table)\n\n| Cell |\n| --- |\n| <span id="target">x</span> [jump](#target) |\n',
+      "outer.mdx":
+        "# Outer\n\n## Table (#table)\n\n```cudoc-embed\nsources: [inner.mdx#table]\n```\n",
+    })
+    for (const source of ["inner.mdx#table", "outer.mdx#table"]) {
+      const table = resolveEmbed(
+        library,
+        parseEmbedSpec(
+          `sources: [${source}]\nrender:\n  type: table\n  columns:\n    - { header: Cell, value: { row: 1, column: 0 } }\n`,
+        ),
+        { documentId: "index" },
+      )
+      const text = JSON.stringify(table)
+      const id = /"id":"([^"]*)"/.exec(text)?.[1]
+      const url = /"url":"([^"]*)"/.exec(text)?.[1]
+      expect(id, source).toBeTruthy()
+      expect(url, source).toBe(`#${id}`)
+    }
+  })
+
+  it("gives a copied cell's ids a prefix no id on the page has", () => {
+    // Every other prefix is taken on the page: the section the rows are read
+    // from takes a free one, and the next, which the cell would take, is not.
+    const pageIds = Array.from(
+      { length: 15 },
+      (_, n) => `embed-${2 * n + 2}-target`,
+    )
+    const library = build(undefined, {
+      "index.mdx": `# Index\n\n${pageIds.map((id, n) => `## Heading ${n} (#${id})\n`).join("\n")}`,
+      "inner.mdx":
+        '# Inner\n\n## Table (#table)\n\n| Cell |\n| --- |\n| <span id="target">x</span> |\n',
+    })
+    const table = resolveEmbed(
+      library,
+      parseEmbedSpec(
+        "sources: [inner.mdx#table]\nrender:\n  type: table\n  columns:\n    - { header: Cell, value: { row: 1, column: 0 } }\n",
+      ),
+      { documentId: "index" },
+    )
+    const ids = [...JSON.stringify(table).matchAll(/"id":"([^"]*)"/g)].map(
+      (match) => match[1],
+    )
+    expect(ids).toHaveLength(1)
+    expect(pageIds).not.toContain(ids[0])
+  })
+
+  it("moves a cell link's href with its url, as a markdown-it host renders the href", () => {
+    const library = build(undefined, {
+      "index.md": "# Index\n",
+      "inner.md":
+        "# Inner\n\n## Track (#track)\n\n| Link |\n| --- |\n| [Track](#track) |\n",
+      "outer.md":
+        "# Outer\n\n## Track (#track)\n\n```cudoc-embed\nsources: [inner.md#track]\n```\n",
+    })
+    // What a markdown-it host stores: the address in `href` as well.
+    for (const document of library.documents)
+      for (const node of walk(document.tree as unknown as DocumentNode))
+        if (node.type === "link" && typeof node.url === "string")
+          node.data = { ...node.data, hProperties: { href: node.url } }
+    const link = walk(
+      resolveEmbed(
+        library,
+        parseEmbedSpec(
+          "sources: [outer.md#track]\nrender:\n  type: table\n  columns:\n    - { header: Link, value: { row: 1, column: 0 } }\n",
+        ),
+        { documentId: "index" },
+      ) as unknown as DocumentNode,
+    ).find((n) => n.type === "link")!
+    expect(link.url).toBe("/inner#track")
+    expect(link.data?.hProperties?.href).toBe("/inner#track")
   })
 
   it("keeps a table's links through a copy, whatever the routes", () => {

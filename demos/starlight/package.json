@@ -4,9 +4,9 @@
   "version": "0.0.1",
   "scripts": {
     "sync": "node sync.mjs",
-    "collect": "node collect.mjs",
+    "collect": "cudoc collect --config cudoc.config.mjs",
     "check": "cudoc check --config cudoc.config.mjs",
-    "dev": "npm run sync && npm run collect && astro dev",
+    "dev": "npm run sync && cudoc dev --config cudoc.config.mjs -- astro dev",
     "start": "npm run dev",
     "build": "npm run sync && npm run collect && npm run check && astro build",
     "preview": "astro preview",
@@ -16,7 +16,7 @@
     "@astrojs/markdown-remark": "7.3.10",
     "@astrojs/starlight": "0.43.2",
     "@cudoment/cudoc": "file:../../packages/cudoc",
-    "astro": "7.4.14",
+    "astro": "7.5.0",
     "cudoc-starlight": "file:../../packages/cudoc-starlight",
     "sharp": "^0.35.3"
   }

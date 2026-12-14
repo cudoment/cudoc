@@ -105,6 +105,14 @@ npx cudoc-export build docs --library .cudoc/documents --out-dir shared-html \
   --links host --host-url https://docs.example.com/project/ --asset-dir public
 ```
 
+The same command makes the deliverable. `--format pdf --format docx --granularity volume` adds one bound PDF and one Word file of the published documents in the default language, `volume.pdf` and `volume.docx`, each with a cover and a contents page. PDF needs the browser that `npx cudoc-export install-browser` installs. → [PDF and Word](#pdf-and-word)
+
+```sh
+npx cudoc-export build docs --library .cudoc/documents --out-dir shared-html \
+  --links host --host-url https://docs.example.com/project/ --asset-dir public \
+  --format pdf --format docx --granularity volume
+```
+
 ## PDF and Word
 
 The same collected documents export as PDF and as Word from one call:
@@ -550,7 +558,7 @@ export default {
 }
 ```
 
-Run the build again to update the output. Keep `outDir` separate from source, library and asset directories, and use an output directory owned by cudoc. A build that fails leaves the previous output as it was, and a successful one replaces it whole, so no file from an earlier mode or an earlier page is left behind.
+Run the build again to update the output. Keep `outDir` separate from source, library and asset directories, and use an output directory owned by cudoc. A build that fails leaves the previous output as it was, and a successful one replaces everything in it, so no file from an earlier mode or an earlier page is left behind.
 
 Without `library`, the generated document library is a separate output, by default `.cudoc/documents` under the output directory's parent (`site` → `.cudoc/documents`). With `library`, that input stays unchanged.
 

@@ -427,6 +427,18 @@ describe("what a line says", () => {
     )
   })
 
+  it("joins a line's columns with the block's own separator", () => {
+    const library = build({
+      "index.md": page("Home"),
+      "api.md":
+        "# API\n\n## Charge (#charge)\n\n| Method | URL |\n| --- | --- |\n| POST | /v1/charges |\n",
+    })
+    const yaml =
+      'sources: [api.md]\nrender:\n  type: tree\n  headings: 1\n  separator: " | "\n  columns:\n    - title\n    - { value: { row: 1, column: 0 } }\n'
+    expect(html(library, yaml)).toContain("Charge | POST")
+    expect(html(library, yaml)).not.toContain(" · ")
+  })
+
   it("hands an extractor the node with its children done, so it can total them", () => {
     const open = (library: Library, id: string) =>
       (
@@ -635,6 +647,14 @@ describe("the specification", () => {
     [
       "render:\n  type: tree\nreplace:\n  - { find: a, replace: b }\n",
       "replace does not apply to a tree",
+    ],
+    [
+      'render:\n  type: tree\n  separator: ""\n',
+      "render.separator must be a non-empty string",
+    ],
+    [
+      "render:\n  type: tree\n  separator: 2\n",
+      "render.separator must be a non-empty string",
     ],
     [
       "render:\n  type: graph\n",

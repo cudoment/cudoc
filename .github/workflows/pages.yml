@@ -107,6 +107,14 @@ jobs:
           done
           npm run docs:demos
           echo "CUDOC_SITE_DEMOS=$PWD/.cudoc/docs-demos" >> "$GITHUB_ENV"
+      - name: Build the Playground
+        run: |
+          if ! node -e 'process.exit(require("./package.json").scripts["docs:playground"] ? 0 : 1)'; then
+            echo "${{ steps.release.outputs.version }} has no Playground"
+            exit 0
+          fi
+          npm run docs:playground
+          echo "CUDOC_SITE_PLAYGROUND=$PWD/.cudoc/playground" >> "$GITHUB_ENV"
       # The site reads the commit it describes from the checkout above.
       - run: npm run docs:site
       # The directory checked here is the one uploaded.

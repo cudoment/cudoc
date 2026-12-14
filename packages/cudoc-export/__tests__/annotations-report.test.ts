@@ -381,6 +381,15 @@ describe("renderJsonReport and the command", () => {
     const markdown = fs.readFileSync(out, "utf8")
     expect(markdown).toContain("Files: notes.json, index.annotated.html")
     expect(markdown).toContain("### Line 3 · Home (#home)")
+    const slashed = runAnnotationsCommand([
+      jsonFile,
+      "--library",
+      libraryDir,
+      "--separator",
+      " / ",
+    ])
+    expect(slashed.output).toContain("### Line 3 / Home (#home)")
+    expect(slashed.output).not.toContain(" · ")
 
     const json = runAnnotationsCommand([
       jsonFile,

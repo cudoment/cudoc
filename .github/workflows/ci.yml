@@ -83,6 +83,17 @@ jobs:
       # reader of each guide wires up, from the packed packages. The host
       # versions come from the example lockfiles, so nothing else installs.
       - run: node tests/scripts/guide-consumers.mjs
+      # `cudoc init` on each host's starter, then its development loop, read
+      # in a browser, since some hosts draw a development page on the client.
+      # The job skips browser downloads for the guides; this step needs one.
+      # It runs the built CLI by path: `npm ci` ran before the build made
+      # dist/cli.js, so no `cudoc-export` bin was linked for `npx` to find.
+      - run: node packages/cudoc-export/dist/cli.js install-browser
+        env:
+          CUDOC_SKIP_BROWSER_DOWNLOAD: "0"
+      - run: node tests/scripts/dev-consumers.mjs
+      # The starters made to open in StackBlitz, built from the packed packages.
+      - run: node tests/scripts/starter-consumers.mjs
 
   extension:
     name: VS Code extension
@@ -139,6 +150,8 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             examples/*/package-lock.json
+            examples/rag/langchain/package-lock.json
+            examples/rag/mcp/package-lock.json
       # The browser cudoc-export prints PDFs with, cached across runs.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -167,6 +180,22 @@ jobs:
         working-directory: examples/starlight
       - run: npm ci
         working-directory: examples/export
+      # The retrieval example and the three tutorials that read its chunks;
+      # the LlamaIndex one is Python, locked by uv.
+      - run: npm ci
+        working-directory: examples/rag
+      - run: npm ci
+        working-directory: examples/rag/langchain
+      - run: npm ci
+        working-directory: examples/rag/mcp
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: examples/rag/llamaindex/uv.lock
+      - run: uv sync --locked
+        working-directory: examples/rag/llamaindex
+      # The Playground's browser cases read its built bundle.
+      - run: npm run docs:playground
 
       # Compiles the shared fixtures with each example's own compiler. It needs
       # the installs above but no site build, so it runs before them and fails
@@ -191,6 +220,12 @@ jobs:
         working-directory: examples/starlight
       - run: npm run build
         working-directory: examples/export
+      # The retrieval example's own scripts, as its readers run them; the
+      # first runs build too, so the two reach all three entry points.
+      - run: npm run build:expand
+        working-directory: examples/rag
+      - run: npm run build:copied
+        working-directory: examples/rag
       # Every assertion on a built site: the portable page on all seven hosts,
       # the library export under each link policy, and the MDX showcase across
       # the three MDX hosts.
@@ -253,5 +288,6 @@ jobs:
       - name: The host demos must build for the documentation site
         run: |
           npm run docs:demos
-          CUDOC_SITE_DEMOS="$PWD/.cudoc/docs-demos" npm run docs:site
-          node docs-site/verify.mjs .cudoc/docs-site
+          npm run docs:playground
+          CUDOC_SITE_DEMOS="$PWD/.cudoc/docs-demos" CUDOC_SITE_PLAYGROUND="$PWD/.cudoc/playground" npm run docs:site
+          CUDOC_SITE_PLAYGROUND="$PWD/.cudoc/playground" node docs-site/verify.mjs .cudoc/docs-site

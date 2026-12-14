@@ -105,6 +105,14 @@ npx cudoc-export build docs --library .cudoc/documents --out-dir shared-html \
   --links host --host-url https://docs.example.com/project/ --asset-dir public
 ```
 
+같은 명령으로 납품 문서도 만듭니다. `--format pdf --format docx --granularity volume`은 게시하는 기본 언어 문서를 묶은 PDF 파일 하나와 Word 파일 하나인 `volume.pdf`와 `volume.docx`를 더하며, 두 파일 모두 표지와 목차가 있습니다. PDF는 `npx cudoc-export install-browser`가 설치하는 브라우저가 필요합니다. → [PDF와 Word](#pdf와-word)
+
+```sh
+npx cudoc-export build docs --library .cudoc/documents --out-dir shared-html \
+  --links host --host-url https://docs.example.com/project/ --asset-dir public \
+  --format pdf --format docx --granularity volume
+```
+
 ## PDF와 Word
 
 같은 수집 문서를 호출 한 번으로 PDF와 Word로도 내보냅니다.
@@ -548,7 +556,7 @@ export default {
 }
 ```
 
-출력을 갱신하려면 다시 빌드합니다. `outDir`는 소스, 라이브러리, 자산 디렉터리와 분리하고 cudoc 전용 출력 디렉터리를 씁니다. 빌드가 실패하면 이전 출력을 그대로 두고, 성공하면 출력 전체를 교체하므로 이전 모드나 이전 페이지의 파일이 남지 않습니다.
+출력을 갱신하려면 다시 빌드합니다. `outDir`는 소스, 라이브러리, 자산 디렉터리와 분리하고 cudoc 전용 출력 디렉터리를 씁니다. 빌드가 실패하면 이전 출력을 그대로 두고, 성공하면 출력의 내용을 모두 교체하므로 이전 모드나 이전 페이지의 파일이 남지 않습니다.
 
 `library`를 생략하면 문서 라이브러리를 별도로 출력하며 기본 경로는 출력 디렉터리의 부모 아래 `.cudoc/documents`입니다(`site` → `.cudoc/documents`). `library`를 지정하면 그 입력은 변경하지 않습니다.
 

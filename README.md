@@ -6,21 +6,24 @@
 [![Node.js](https://img.shields.io/node/v/@cudoment/cudoc?logo=nodedotjs&logoColor=white)](./docs/README.md#supported-versions)
 [![License](https://img.shields.io/npm/l/@cudoment/cudoc)](./LICENSE)
 [![Hosts](https://img.shields.io/badge/hosts-Next.js%2C%20Docusaurus%2C%20Nextra%2C%20VitePress%2C%20Eleventy%2C%20Starlight-blue)](#pick-your-site-generator)
-[![Export](https://img.shields.io/badge/export-HTML%20%C2%B7%20PDF%20%C2%B7%20Word-blue)](./docs/export.md)
+[![Export](https://img.shields.io/badge/export-HTML%2C%20PDF%2C%20Word-blue)](./docs/export.md)
 
 **English** | [한국어](./README.ko.md)
 
-**Write a fact once. Reuse it everywhere. Keep one source of truth across every document, every site and every index.**
+**Write each fact once in Markdown. Reuse its source section wherever readers need it.**
 
-cudoc adds three features to the Markdown documentation and the site generator you already use:
+cudoc adds syntax extensions, document embedding and export to the Markdown documentation and the site generator you already use. Authors keep writing Markdown, with no component to import, and every reader below gets the same source:
 
-- **Syntax extensions** let a page say what plain Markdown cannot, such as lists inside table cells, titled callouts and tabs.
-- **Document embedding** brings another document, or a section of it, into a page at build time, so each fact is written once.
-- **Export** writes the same documents as an HTML site, single HTML pages, PDF and Word.
+| Reader                                 | The problem                                                                                                     | What cudoc gives it                                                                                                      | Start                                                                        |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| A team building a retrieval index      | A copied sentence becomes several chunks, and a pasted copy can tie with or outrank the page that owns the fact | A dataset where an embed stays a pointer to its source section, and an example that splits it into one chunk per section | [Retrieval tutorials](./docs/rag.md)                                         |
+| A team whose docs a coding agent edits | A renamed heading breaks links and embeds in pages the agent never opened                                       | Every broken reference in one JSON run after each collection, with a checklist for `AGENTS.md`                           | [For coding agents](./docs/check.md#for-coding-agents)                       |
+| A team that hands over Word and PDF    | The site is edited, and the deliverable is edited again by hand                                                 | A bound PDF and an editable Word file from the collection the site already uses                                          | [One source, a site and a deliverable](#one-source-a-site-and-a-deliverable) |
 
-Authors keep writing ordinary Markdown, with no component to import. Your documentation now has two readers: the people who open it, and the machines that read it far more often, such as retrieval pipelines, agents and models. cudoc serves both from one source.
+**Start where you are:**
 
-**Set it up:** [Next.js](./docs/next.md) | [Docusaurus](./docs/docusaurus.md) | [Nextra](./docs/nextra.md) | [VitePress](./docs/vitepress.md) | [Eleventy](./docs/eleventy.md) | [Starlight](./docs/starlight.md) | [no generator yet](./docs/export-quickstart.md) | [what each host asks of you](#pick-your-site-generator)
+- **Try it in the browser.** Edit an embed or a merged cell in the [Playground](https://cudoment.github.io/cudoc/playground/) and see the page and its AST follow.
+- **Add it to your site.** Run `npx @cudoment/cudoc init` in your site folder to detect the host and apply the recorded starter setup. It prints the remaining changes for you to make. [Next.js](./docs/next.md) | [Docusaurus](./docs/docusaurus.md) | [Nextra](./docs/nextra.md) | [VitePress](./docs/vitepress.md) | [Eleventy](./docs/eleventy.md) | [Starlight](./docs/starlight.md) | [no generator yet](./docs/export-quickstart.md)
 
 **This README is also a [website](https://cudoment.github.io/cudoc/index.html)**, built by `cudoc-export` from this file and `docs/` with no static site generator: cudoc's documentation, exported by cudoc.
 
@@ -39,6 +42,80 @@ sources: [reference.md#limits]
 ````
 
 At build time cudoc pulls the real content in. Readers see a complete page, and authors maintain one paragraph.
+
+---
+
+## The second reader: your retrieval pipeline
+
+Duplicated documentation now **poisons your retrieval index** as well as costing you maintenance. Over duplicated docs, a RAG pipeline turns the eleven near-identical copies into chunks: a query retrieves several of them, spends the context window repeating one sentence, and dilutes the relevance score of the chunk that actually answers the question. When a fact is updated in one page and not the others, stale copies compete with the fresh one, and the model has no way to tell which is current.
+
+The [retrieval example](./docs/rag.md#copies-against-embeds) measures it on two documents. Pasted into a second page, one section ties with its source in a search, and one sentence fills two of the three results.
+
+Single-sourcing fixes that at the root. cudoc then gives the machine side four more things:
+
+- **Resolved output, not a pointer.** Embeds are expanded at build time, so the HTML a crawler or retriever reads is whole. Authors maintain a reference, and machines receive the full text.
+- **Chunks by meaning, not by character count.** `cudoc dataset` exports compiled documents as AST JSON with a manifest, keeping heading hierarchy, anchors and section boundaries, so a chunk can be a section rather than a window that lands mid-sentence. One config line drops `code` blocks or internal-only components from what you index. → [AST datasets](./docs/dataset.md)
+- **A corpus that holds each shared fact once.** An embed stays the `cudoc-embed` block that names its source, so a fact shared through embeds is indexed once, at the document that owns it; the dataset does not look for duplicates, so text copied by hand stays copied. Every section is addressable as `document#anchor`, so a tool can answer "what is the rate limit?" with one section and cite the anchor it came from. → [Retrieval tutorials](./docs/rag.md)
+- **Source a model can read.** Authors never import or register a component, so the `.md` file a model ingests is the same text a person reads: no JSX to strip, no runtime state that only exists after a render.
+
+---
+
+## The third reader: a coding agent
+
+An agent that edits documents needs to know what it broke, in a form it can read. After a collection succeeds, `cudoc check --config cudoc.config.mjs --format json` reports every broken link, anchor, image and embed in one run, each with its file and line. A collection that fails, such as on an embed whose source is gone, names its error first, and a check would then read the previous library. → [Reference checking](./docs/check.md)
+
+On eligible sites, `npx @cudoment/cudoc init --agents` writes the steps into `AGENTS.md` at the site root. Use `--agents CLAUDE.md` to name a different top-level Markdown file. Add the steps by hand when init cannot confirm the collection and publishing paths. → [For coding agents](./docs/check.md#for-coding-agents)
+
+A recorded run goes from a wrong suggestion to a check that exits 0. `cudoc lsp` runs the same check in an editor on every save and offers likely corrections as quick fixes. → [Recorded run](./docs/check.md#one-pass-from-a-broken-anchor-to-exit-0)
+
+---
+
+## One source, a site and a deliverable
+
+A team that hands over Word and PDF files keeps writing Markdown, and the deliverable comes out of the same build as the site. `cudoc-export` turns the collected documents into HTML, PDF and Word with one set of design tokens. The paginated files share a cover, a contents page, running headers and page numbers, and each embed is resolved as on the site.
+
+| You hand over         | It comes from                                                                            |
+| --------------------- | ---------------------------------------------------------------------------------------- |
+| A website             | [The handbook as a site](./examples/export/showcase-output/index.html), in two languages |
+| A bound PDF           | [The same handbook as a PDF](./examples/export/showcase-output/northlight-handbook.pdf)  |
+| An editable Word file | [The same handbook as Word](./examples/export/showcase-output/northlight-handbook.docx)  |
+
+With no site generator, two commands start from an empty folder, and a third adds PDF and Word. With a site, the export reads the library the site's own collection wrote. → [Export quickstart](./docs/export-quickstart.md), [Export alongside an existing site](./docs/export.md#export-alongside-an-existing-site)
+
+---
+
+## Pick your site generator
+
+Each guide is a numbered walkthrough (install, configure, wire up collection, build). Every step is a copy-pasteable command or file, so you can work through one yourself or hand it to a coding agent and have it set the project up for you.
+
+| Your site            | Guide                                              | Demo                                                                      | Install                                         |
+| -------------------- | -------------------------------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------- |
+| **Next.js**          | [Set up Next.js →](./docs/next.md)                 | [Built by Next.js](https://cudoment.github.io/cudoc/demos/next/)          | `@cudoment/cudoc cudoc-remark`                  |
+| **Docusaurus**       | [Set up Docusaurus →](./docs/docusaurus.md)        | [Built by Docusaurus](https://cudoment.github.io/cudoc/demos/docusaurus/) | `@cudoment/cudoc cudoc-remark cudoc-docusaurus` |
+| **Nextra**           | [Set up Nextra →](./docs/nextra.md)                | [Built by Nextra](https://cudoment.github.io/cudoc/demos/nextra/)         | `@cudoment/cudoc cudoc-remark cudoc-nextra`     |
+| **VitePress**        | [Set up VitePress →](./docs/vitepress.md)          | [Built by VitePress](https://cudoment.github.io/cudoc/demos/vitepress/)   | `@cudoment/cudoc cudoc-vitepress`               |
+| **Eleventy**         | [Set up Eleventy →](./docs/eleventy.md)            | [Built by Eleventy](https://cudoment.github.io/cudoc/demos/eleventy/)     | `@cudoment/cudoc cudoc-eleventy`                |
+| **Starlight**        | [Set up Starlight →](./docs/starlight.md)          | [Built by Starlight](https://cudoment.github.io/cudoc/demos/starlight/)   | `@cudoment/cudoc cudoc-starlight`               |
+| **No generator yet** | [Export quickstart →](./docs/export-quickstart.md) | [This README as a site](https://cudoment.github.io/cudoc/index.html)      | `@cudoment/cudoc cudoc-export`                  |
+
+The core package is `@cudoment/cudoc`, scoped because the name `cudoc` was already taken on npm. Adapters and the exporter keep their existing `cudoc-*` names, and `init` prints the install command for your host.
+
+Run `npx @cudoment/cudoc init` in a site folder to set up its starter. It writes missing guide files and updates development and build scripts that match the recorded starter values. For custom scripts, it prints complete examples to adapt.
+
+It writes new examples to `cudoc-example/` under the collection root. It prints the example documents for manual placement when `cudoc.config.mjs` differs from the generated file. Use `--dry-run` to see the install command, host configuration and planned writes. → [CLI](./docs/api-reference/node.md#cli)
+
+Each host demo is a site that host built with cudoc, and [Host demos](./docs/README.md#host-demos) says what each one shows. With no generator yet, the last row starts from an empty directory: two commands and two documents give you a complete site. → [Export quickstart](./docs/export-quickstart.md)
+
+The install column lists cudoc's own packages, and a guide's first step installs anything else its host needs. Every package is ESM and needs Node.js 22 or later. [Supported versions](./docs/README.md#supported-versions) lists the host releases every change is tested against, and gives the details of what each host asks of your setup:
+
+- **Docusaurus.** Collection runs Docusaurus's own MDX processor from `@docusaurus/mdx-loader/lib/processor.js`, an internal module rather than a public API, so re-check it when you upgrade Docusaurus.
+- **Nextra.** The site builds and serves with webpack rather than Turbopack, which cannot carry the plugin functions the adapter hands Nextra; on Next.js 16 that takes `--webpack`. Nextra 4.6.1, the release npm installs today, builds nothing beside zod 4.4 or later with or without cudoc, so the guide has you stay on 4.6.0; pinning zod below 4.4 also builds 4.6.1.
+- **VitePress and Eleventy.** The plugin holds the library it loaded at startup, so restart the development server after collecting again.
+- **VitePress.** VitePress 1 runs Vite 5, whose development server has published advisories no Vite 5 release fixes; they do not reach the built site.
+
+Every host takes `.md`, and the three MDX hosts also take `.mdx`, decided per file by its extension. Every cudoc feature works in both; only on Nextra are a code title and named tab components drawn differently in `.md`. → [Choosing `.md` or `.mdx`](./docs/README.md#choosing-md-or-mdx)
+
+HTML, PDF and Word export works beside every host, reusing the same collected documents, so it is not a seventh choice you make instead of the others. → [One source, a site and a deliverable](#one-source-a-site-and-a-deliverable)
 
 ---
 
@@ -87,50 +164,6 @@ cudoc's resolved output is the actual content, so every destination receives the
 
 ---
 
-## The second reader: your retrieval pipeline
-
-Duplicated documentation now **poisons your retrieval index** as well as costing you maintenance. Over duplicated docs, a RAG pipeline turns the eleven near-identical copies into chunks: a query retrieves several of them, spends the context window repeating one sentence, and dilutes the relevance score of the chunk that actually answers the question. When a fact is updated in one page and not the others, stale copies compete with the fresh one, and the model has no way to tell which is current.
-
-Single-sourcing fixes that at the root. cudoc then gives the machine side four more things:
-
-- **Resolved output, not a pointer.** Embeds are expanded at build time, so the HTML a crawler or retriever reads is whole. Authors maintain a reference, and machines receive the full text.
-- **Chunks by meaning, not by character count.** `cudoc dataset` exports compiled documents as AST JSON with a manifest, keeping heading hierarchy, anchors and section boundaries, so a chunk can be a section rather than a window that lands mid-sentence. One config line drops `code` blocks or internal-only components from what you index. → [AST datasets](./docs/dataset.md)
-- **A corpus that holds each shared fact once.** The dataset keeps each document as collected: an embed stays the `cudoc-embed` block that names its source, not a second copy of the text, so a fact shared through embeds is indexed once, at the document that owns it. Every section is addressable as `document#anchor`, so a tool can answer "what is the rate limit?" with one section and cite the anchor it came from. The dataset filters; it does not look for duplicates, so text copied by hand stays copied.
-- **Source a model can read.** Authors never import or register a component, so the `.md` file a model ingests is the same text a person reads: no JSX to strip, no runtime state that only exists after a render.
-
-When an agent writes the docs, `cudoc check --format json` hands back every broken link, anchor, image and embed in one machine-readable pass, so the loop closes without a human reading a build log. `cudoc lsp` runs the same check in an editor, on every save, with the likely corrections as quick fixes. → [Reference checking](./docs/check.md)
-
----
-
-## Pick your site generator
-
-Each guide is a numbered walkthrough (install, configure, wire up collection, build). Every step is a copy-pasteable command or file, so you can work through one yourself or hand it to a coding agent and have it set the project up for you.
-
-| Your site            | Guide                                              | Demo                                                                      | Install                                         |
-| -------------------- | -------------------------------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------- |
-| **Next.js**          | [Set up Next.js →](./docs/next.md)                 | [Built by Next.js](https://cudoment.github.io/cudoc/demos/next/)          | `@cudoment/cudoc cudoc-remark`                  |
-| **Docusaurus**       | [Set up Docusaurus →](./docs/docusaurus.md)        | [Built by Docusaurus](https://cudoment.github.io/cudoc/demos/docusaurus/) | `@cudoment/cudoc cudoc-remark cudoc-docusaurus` |
-| **Nextra**           | [Set up Nextra →](./docs/nextra.md)                | [Built by Nextra](https://cudoment.github.io/cudoc/demos/nextra/)         | `@cudoment/cudoc cudoc-remark cudoc-nextra`     |
-| **VitePress**        | [Set up VitePress →](./docs/vitepress.md)          | [Built by VitePress](https://cudoment.github.io/cudoc/demos/vitepress/)   | `@cudoment/cudoc cudoc-vitepress`               |
-| **Eleventy**         | [Set up Eleventy →](./docs/eleventy.md)            | [Built by Eleventy](https://cudoment.github.io/cudoc/demos/eleventy/)     | `@cudoment/cudoc cudoc-eleventy`                |
-| **Starlight**        | [Set up Starlight →](./docs/starlight.md)          | [Built by Starlight](https://cudoment.github.io/cudoc/demos/starlight/)   | `@cudoment/cudoc cudoc-starlight`               |
-| **No generator yet** | [Export quickstart →](./docs/export-quickstart.md) | [This README as a site](https://cudoment.github.io/cudoc/index.html)      | `@cudoment/cudoc cudoc-export`                  |
-
-Each host demo is a site that host built with cudoc, and [Host demos](./docs/README.md#host-demos) says what each one shows. With no generator yet, the last row starts from an empty directory: two commands and two documents give you a complete site. → [Export quickstart](./docs/export-quickstart.md)
-
-The install column lists cudoc's own packages, and a guide's first step installs anything else its host needs. Every package is ESM and needs Node.js 22 or later. [Supported versions](./docs/README.md#supported-versions) lists the host releases every change is tested against, and gives the details of what each host asks of your setup:
-
-- **Docusaurus.** Collection runs Docusaurus's own MDX processor from `@docusaurus/mdx-loader/lib/processor.js`, an internal module rather than a public API, so re-check it when you upgrade Docusaurus.
-- **Nextra.** The site builds and serves with webpack rather than Turbopack, which cannot carry the plugin functions the adapter hands Nextra; on Next.js 16 that takes `--webpack`. Nextra 4.6.1, the release npm installs today, builds nothing beside zod 4.4 or later with or without cudoc, so the guide has you stay on 4.6.0; pinning zod below 4.4 also builds 4.6.1.
-- **VitePress and Eleventy.** The plugin holds the library it loaded at startup, so restart the development server after collecting again.
-- **VitePress.** VitePress 1 runs Vite 5, whose development server has published advisories no Vite 5 release fixes; they do not reach the built site.
-
-Every host takes `.md`, and the three MDX hosts also take `.mdx`, decided per file by its extension. Every cudoc feature works in both; only on Nextra are a code title and named tab components drawn differently in `.md`. → [Choosing `.md` or `.mdx`](./docs/README.md#choosing-md-or-mdx)
-
-HTML, PDF and Word export is an **extra output** available from every host, reusing the same collected documents, rather than a seventh choice you make instead of the others. → [Export alongside an existing site](./docs/export.md#export-alongside-an-existing-site)
-
----
-
 ## What you get
 
 A site takes up the three features in this order: syntax extensions within the pages you have, document embedding between those pages, and export of the same documents to other formats.
@@ -169,7 +202,7 @@ The source document never changes. → [Document embedding](./docs/embedding.md)
 
 ### Edit the source, and every copy follows while you write
 
-`cudoc collect --watch` beside your dev server collects a saved document again in the time it takes to compile that one file. Only the documents whose text changed are compiled, only the embeds that read one of them are resolved again, and everything else is reused.
+`cudoc collect --watch` beside your dev server collects a saved document again in the time it takes to compile that one file. On Next.js, Docusaurus, Nextra and Starlight, `cudoc dev` runs it and the dev server as one command. Only the documents whose text changed are compiled, only the embeds that read one of them are resolved again, and everything else is reused.
 
 ```sh
 cudoc collect --watch --config cudoc.config.mjs
@@ -220,7 +253,7 @@ npm run build
 npm test
 ```
 
-`npm test` runs three tiers: package unit tests, the shared fixtures compiled by each example's real compiler, and assertions on built example sites. A tier whose prerequisite is missing skips with the command that satisfies it, and `CUDOC_STRICT=1` turns any skip into a failure. See [`tests/README.md`](./tests/README.md).
+`npm test` runs four tiers: package unit tests, the shared fixtures compiled by each example's real compiler, assertions on built example sites, and the host demos in a browser. A tier whose prerequisite is missing skips with the command that satisfies it, and `CUDOC_STRICT=1` turns any skip into a failure. See [`tests/README.md`](./tests/README.md).
 
 Host examples install separately with their own lockfiles. Update the affected guide and API reference in the same change as any API or workflow change. [CONTRIBUTING.md](./CONTRIBUTING.md) covers reporting a problem, making a change and writing a page.
 

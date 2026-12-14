@@ -20,7 +20,9 @@ import { fileURLToPath } from "node:url"
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 
 // The examples under examples/ and the host demos under demos/ link the
-// packages the same way, from two levels down.
+// packages the same way, from two levels down. The install units one level
+// deeper, the retrieval tutorials under examples/rag/, link none and are left
+// to their own lockfiles.
 const examples = ["examples", "demos"]
   .map((parent) => path.join(ROOT, parent))
   .filter((parent) => fs.existsSync(parent))

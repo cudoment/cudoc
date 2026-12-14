@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "sync": "node ../content/sync.mjs docs/handbook",
-    "collect": "node collect.mjs",
+    "collect": "cudoc collect --config cudoc.config.mjs",
     "check": "cudoc check --config cudoc.config.mjs",
     "dev": "npm run sync && npm run collect && vitepress dev docs",
     "build": "npm run sync && npm run collect && npm run check && vitepress build docs"

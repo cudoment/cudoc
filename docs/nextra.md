@@ -8,6 +8,22 @@ Set up cudoc in a Nextra site: the Markdown extensions first, then document embe
 
 Follow the steps in order. Steps 1–3 enable the Markdown extensions; steps 4–6 add document embedding, which lets one document reuse another; step 7 is optional.
 
+## Set it up with `cudoc init`
+
+Run `npx @cudoment/cudoc init` in the site folder to set up the starter. It updates `dev` and `build` when their full values match the recorded Nextra starter. It writes a missing `cudoc.config.mjs` and prints the install command, the pins and the host configuration and layout code to merge.
+
+Init selects the bundler command only when `next` declares an exact version or a full version prefixed with `^` or `~`. For other declarations, it preserves both scripts and prints the commands for Next.js 15 and 16. Next.js 16 needs `--webpack` in both Nextra commands.
+
+Use `--dry-run` to preview the setup. When init prints the examples or agent instructions for manual setup, follow its placement instructions. → [Automatic setup conditions](./api-reference/node.md#cli)
+
+### Check the first embed
+
+Apply the printed settings. Run `npm run dev` if init gives an example URL. The official docs starter serves `/docs/cudoc-example`. A site that serves `content/` at the root uses `/cudoc-example`.
+
+When init quotes the example sentence, edit the `Limits` section in `src/content/cudoc-example/reference.md` on the official starter or `content/cudoc-example/reference.md` on a root site. The same page shows the change.
+
+When init gives no example URL, follow the steps below to check embedding in your site's documents.
+
 ## Step 1 — Install
 
 Install cudoc, its remark adapter and the Nextra adapter:
@@ -161,15 +177,7 @@ export default {
 }
 ```
 
-Create `collect.mjs` in your site root. [`collectDocuments`](./api-reference/node.md#watching) writes the library and the prepared embeds together, and a failed run leaves the previous pair in place:
-
-```js
-// collect.mjs
-import { collectDocuments } from "@cudoment/cudoc/node/watch"
-import config from "./cudoc.config.mjs"
-
-await collectDocuments(config)
-```
+`cudoc collect --config cudoc.config.mjs` runs this compiler. It writes the library and the prepared embeds together, and a failed run leaves the previous pair in place.
 
 **Collection and rendering must agree.** Match `sourceRoot`, syntax settings, native compiler options and routes to your content configuration, and change `compilerId` when the relevant settings or dependency versions change. The site and the compiler both take `documentOptions` from this one module, so the syntax options agree by construction.
 
@@ -180,23 +188,23 @@ Add the scripts to `package.json`:
 ```json
 {
   "scripts": {
-    "collect": "node collect.mjs",
+    "collect": "cudoc collect --config cudoc.config.mjs",
     "check": "cudoc check --config cudoc.config.mjs",
-    "dev": "npm run collect && next dev",
+    "dev": "cudoc dev --config cudoc.config.mjs -- next dev",
     "build": "npm run collect && npm run check && next build"
   }
 }
 ```
 
-These are the Next.js 15 commands. On Next.js 16 write `next dev --webpack` and `next build --webpack`, as step 2 says.
+These are the Next.js 15 commands. On Next.js 16 write `next dev --webpack` after `--` and `next build --webpack`, as step 2 says.
 
-`cudoc check` runs after `collect` with the same configuration: it reads the library the collector published and collects nothing. `cudoc lsp` and the VS Code extension read it too, and collect as you save.
+`cudoc check` runs after `collect` with the same configuration: it reads the library `collect` published and collects nothing. `cudoc lsp` and the VS Code extension read it too, and collect as you save.
 
-Collection has to run before Nextra does. To collect again as you write, call [`watchDocuments`](./api-reference/node.md#watching) from `@cudoment/cudoc/node/watch` with the same options instead of `collectDocuments`; the loader rule brings each pass into pages the dev server has already compiled.
+`dev` runs `cudoc dev`, which collects, starts Next.js once the first collection succeeds and collects again on every change. The loader rule brings each pass into pages the dev server has already compiled, so they show it without a restart. → [CLI](./api-reference/node.md#cli)
 
 `cudoc check` reports every broken link, anchor, image and embed in one pass, and exits non-zero, so a broken reference stops the build before the site is generated. → [Reference checking](./check.md)
 
-## Step 7 — Optionally export HTML
+## Step 7 — Optionally export HTML, PDF and Word
 
 Install `cudoc-export` and export the collected library as HTML:
 
@@ -207,6 +215,8 @@ npx cudoc-export build content --library .cudoc/documents --out-dir shared-html 
 ```
 
 The source directory is `content`, not `docs`. Your Nextra build and its collected data are not modified. → [Export](./export.md)
+
+Add `--format pdf --format docx --granularity volume` to the same command for a bound PDF and Word file of these documents, with a cover and a contents page, to hand over beside the site. PDF also needs `npx cudoc-export install-browser` once. → [Export alongside an existing site](./export.md#export-alongside-an-existing-site)
 
 ---
 

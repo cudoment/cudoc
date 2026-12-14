@@ -158,8 +158,8 @@ const STANDALONE_COMPILER = "cudoc-markdown-v1"
  * Throws when the library in `outDir` was collected with another compiler or
  * for another host than the configuration names. A pass writes the library
  * the site's build reads, and a configuration that only sets up the check,
- * as some guides' `cudoc.config.mjs` does, would replace the host's library
- * with one the plain Markdown compiler made.
+ * as a site that collects with a script of its own may keep, would replace
+ * the host's library with one the plain Markdown compiler made.
  */
 const refuseOtherCompiler = (config: CollectConfig) => {
   const outDir = config.outDir ?? ".cudoc/documents"
@@ -200,9 +200,10 @@ export function serveLanguageServer(
   /** The files given diagnostics by the last pass, to clear the ones fixed. */
   let published = new Set<string>()
   /**
-   * Where a pass writes: the library in `outDir` and the lock, staging and
-   * backup directories beside it, all named after it. A change there is the
-   * server's own and starts no pass.
+   * Where a pass writes: the library in `outDir` and the lock and the
+   * staging, backup and committed directories beside it, all named after it,
+   * so one prefix covers them. A change there is the server's own and starts
+   * no pass.
    */
   const written = (() => {
     const outDir = path.resolve(collectConfig.outDir ?? ".cudoc/documents")

@@ -16,10 +16,10 @@ cudoc check --config cudoc.config.mjs
 
 검사는 수집과 사이트 빌드 사이에 둡니다. 마지막 수집이 출력한 라이브러리를 읽을 뿐 수집은 하지 않으므로, 설정에는 그 라이브러리와 문서가 어디 있는지만 적습니다. `outDir`(기본 `.cudoc/documents`), 그리고 이미지 같은 파일을 디스크에서 찾을 `sourceRoot` 또는 `roots`입니다. 이 값이 없으면 수집된 문서도 파일도 가리키지 않는 링크도 보고하지 않습니다.
 
-`cudoc collect`를 쓴다면 수집이 이미 읽는 설정 파일이 그대로 쓰입니다. 자체 `collect.mjs` 스크립트로 수집하는 호스트는 같은 디렉터리를 적은 설정을 검사에 줍니다.
+모든 호스트 가이드는 `cudoc collect`로 수집하므로, 검사는 수집이 이미 읽는 설정 파일을 그대로 읽습니다. 자체 스크립트로 수집하는 사이트는 같은 디렉터리를 적은 설정을 검사에 줍니다.
 
 ```js
-// cudoc.config.mjs: `cudoc check`가 읽고, 라이브러리는 collect.mjs가 씀
+// cudoc.config.mjs: `cudoc check`가 읽고, 수집은 사이트의 스크립트가 함
 export default {
   sourceRoot: "docs",
   outDir: ".cudoc/documents",
@@ -293,7 +293,7 @@ guide.md
         this embed copies <Chart> out of widget. Neither this host nor standalone HTML export can render them. Keep embedded sections to Markdown, or pass a renderer for each name.
 ```
 
-검사 대상은 소스 문서 전체가 아니라 임베드가 실제로 복사하게 될 범위입니다. `select`나 `includeChildren: false`로 그 컴포넌트가 빠지거나 `replace` 규칙이 그 컴포넌트를 글로 바꾸면 경고도 울리지 않고, `render: { type: table }` 임베드는 제목 글자만 이동하므로 아예 건너뜁니다. 검사는 수집이 사이트 자체의 컴파일러로 만든 사본을 읽으므로, `{#id}` 제목이나 HTML 주석이 든 Docusaurus MDX도 사이트가 렌더링하는 대로 판정합니다.
+검사 대상은 소스 문서 전체가 아니라 임베드가 실제로 복사하게 될 범위입니다. `select`나 `includeChildren: false`로 그 컴포넌트가 빠지거나 `replace` 규칙이 그 컴포넌트를 글로 바꾸면 경고도 울리지 않고, `render: { type: table }` 임베드는 글자와 서식만 옮기므로 아예 건너뜁니다. 검사는 수집이 사이트 자체의 컴파일러로 만든 사본을 읽으므로, `{#id}` 제목이나 HTML 주석이 든 Docusaurus MDX도 사이트가 렌더링하는 대로 판정합니다.
 
 MDX 주석 `{/* … */}`은 컴포넌트가 아니며, 어느 렌더러도 그 자리에 아무것도 그리지 않습니다.
 
@@ -381,12 +381,117 @@ check: {
 
 `severity`로 정한 심각도는 명령줄, `--strict`, 언어 서버가 모두 그대로 봅니다.
 
-명령줄에는 플래그 두 개가 더 있습니다.
+명령줄에는 플래그 네 개가 더 있습니다.
 
-| 플래그          | 효과                                |
-| --------------- | ----------------------------------- |
-| `--format json` | CI나 에디터를 위해 전체 결과를 출력 |
-| `--strict`      | 경고도 `1`로 종료                   |
+| 플래그            | 효과                                                                        |
+| ----------------- | --------------------------------------------------------------------------- |
+| `--format json`   | CI나 에디터를 위해 전체 결과를 출력                                         |
+| `--strict`        | 경고도 `1`로 종료                                                           |
+| `--format github` | GitHub Actions 주석을 출력. → [GitHub Actions에서](#github-actions에서)     |
+| `--only <glob>`   | 파일이 패턴에 맞는 문서만 보고. → [GitHub Actions에서](#github-actions에서) |
+
+## GitHub Actions에서
+
+`--format github`는 문제마다 GitHub Actions 주석을 써서, 풀 리퀘스트가 해당 줄에 문제를 보여 주게 합니다. 한 작업 안에서 먼저 수집하고 검사합니다.
+
+```yaml
+# .github/workflows/docs.yml
+name: docs
+on: [pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npx cudoc collect --config cudoc.config.mjs
+      - run: npx cudoc check --config cudoc.config.mjs --format github
+```
+
+주석은 저장소 루트(`GITHUB_WORKSPACE`) 기준의 파일과 참조의 줄, 열을 적습니다. 깨진 링크가 두 개인 가이드는 다음을 출력하고, 평소의 마지막 줄을 덧붙입니다.
+
+```
+::error file=docs/guide.md,line=3,col=14,endLine=3,endColumn=32,title=cudoc missing-anchor::reference has no anchor #limit. Did you mean: reference.md#limits
+::error file=docs/guide.md,line=3,col=46,endLine=3,endColumn=54,title=cudoc missing-document::no document or file for setup.md
+2 errors in 1 of 2 documents
+```
+
+위치가 없는 문제는 파일 전체에 주석을 달고, `unused-asset`은 쓰이지 않는 파일 자체에 주석을 답니다. 종료 코드는 다른 형식과 같습니다.
+
+`--only <glob>`은 작업 디렉터리 기준 파일이나 폴더 경로가 패턴에 맞는 문서로 보고를 좁히며, `exclude`처럼 맞추므로 `--only drafts`는 `drafts` 안의 문서를 고릅니다. 패턴이 여럿이면 여러 번 줍니다. 참조는 여전히 라이브러리 전체로 해석하므로, 고른 페이지가 다른 페이지를 가리켜도 평소처럼 검사합니다. 출력과 종료 코드는 고른 문서의 문제만 세고 `unused-asset`은 빼며, 요약의 문서 수와 참조 수는 라이브러리 전체 값을 유지합니다.
+
+풀 리퀘스트가 바꾼 파일만 검사하는 작업은 바뀐 파일마다 `--only`를 하나씩 넘기며, `name.md`만 쓰면 모든 폴더의 같은 이름에 맞으므로 맨 위의 파일은 `./name.md`로 넘깁니다. 패턴은 작업 디렉터리 밖을 가리킬 수 없고 그 밖의 문서는 고르지 않으므로, `../shared` 같은 루트의 문서를 고르려면 모든 루트를 담은 폴더에서 검사를 실행합니다.
+
+## 코딩 에이전트에게
+
+코딩 에이전트는 검사할 때마다 먼저 수집해야 참조를 정확히 고칩니다. 검사는 마지막 수집이 출력한 라이브러리를 읽으므로, 수집하지 않고 다시 검사하면 이전 상태를 보고합니다. `--format json`은 결과 전체를 출력하며, 문제마다 다음 필드가 있습니다.
+
+| 필드                     | 뜻                                                      |
+| ------------------------ | ------------------------------------------------------- |
+| `code`, `severity`       | 무엇이 잘못되었는지와 실행을 실패시키는지               |
+| `sourcePath`, `position` | 문서의 라이브러리 경로와 참조의 줄, 열 범위             |
+| `reference`              | 원문에 쓴 그대로의 참조                                 |
+| `message`                | 텍스트 형식이 출력하는 설명                             |
+| `suggestions`            | 있으면 `reference`를 바꿔 문제를 고칠 값, 가까운 것부터 |
+| `available`              | 대상이 실제로 가진 앵커나 이름                          |
+
+`cudoc init --agents`는 자동으로 설정할 수 있을 때 사이트 최상위의 `AGENTS.md`에 참조 검사 지침을 추가합니다. 다른 Markdown 파일은 `--agents CLAUDE.md`처럼 지정합니다.
+
+Init이 수동 추가를 안내하면 출력한 지침을 직접 추가합니다. 기존 설정 파일의 내용이 템플릿과 다르면 지침을 직접 추가합니다. → [자동 쓰기 조건](./api-reference/node.ko.md#cli)
+
+지침을 직접 추가하려면 사이트가 수집하거나 게시하거나 덮어쓰는 폴더 밖의 Markdown 파일에 아래 블록을 복사합니다. 해당 폴더에 그 파일로 이어지는 심볼릭 링크가 없는지 확인합니다. 필요하면 `npm` 명령을 사이트의 패키지 관리자와 스크립트 이름에 맞게 바꿉니다.
+
+```md
+## Checking documentation references
+
+- After editing documents, run `npm run collect`, then `npm run --silent check -- --format json`, whose output is the JSON alone.
+- When collection fails, fix the error it names first. A missing embed source or section stops it, and a check then reads the previous library.
+- Always collect again before checking again; the check reads the last collection.
+- `sourcePath` is the document's path in the library. Under `roots` in `cudoc.config.mjs`, drop the `base` of the root it starts with and join the rest to that root's `dir`; under `sourceRoot`, join it to that folder, and `check.roots` or `check.sourceRoot` take their place when set. An `unused-asset` issue names its file from the working directory.
+- For each issue with a `position`, open that file there and fix `reference`. `suggestions` and `available` name targets that exist, not the one the author meant: open the target, compare each candidate's heading and text with the sentence around `reference`, and ask the author when it stays unclear.
+- An `unused-asset` issue has no `position`: link the file it names from a document, or delete the file.
+- Repeat until a check of every document, without `--only`, exits 0. Do not silence a code in `check.ignore` to make it pass.
+```
+
+### 깨진 앵커에서 종료 코드 0까지
+
+이 기록은 문서 두 개인 사이트에서 블록을 적힌 대로 따릅니다. `docs/api/guide.md`는 재시도 한도를 없는 앵커인 `../limits.md#limit`로 링크하고, `docs/limits.md`에는 `#limits`(초당 요청)와 `#limit-retries`(429 뒤 재시도) 절이 있습니다. `npm run --silent check -- --format json`은 다음을 출력하고 1로 끝납니다.
+
+```json
+{
+  "issues": [
+    {
+      "code": "missing-anchor",
+      "severity": "error",
+      "message": "limits has no anchor #limit",
+      "reference": "../limits.md#limit",
+      "available": ["top", "limits", "limit-retries"],
+      "suggestions": ["../limits.md#limits"],
+      "documentId": "api/guide",
+      "sourcePath": "api/guide.md",
+      "position": {
+        "start": {
+          "line": 3,
+          "column": 63,
+          "offset": 80
+        },
+        "end": {
+          "line": 3,
+          "column": 81,
+          "offset": 98
+        }
+      }
+    }
+  ],
+  "documentCount": 2,
+  "checkedReferences": 1
+}
+```
+
+첫 제안인 `#limits`는 철자가 가장 가까운 id이고, 요청 한도 절입니다. 에이전트는 루트와 `sourcePath`로 찾은 `docs/limits.md`를 열고, 재시도 문장에 맞는 제목이 "Retries after a 429"임을 확인합니다. `../limits.md#limit-retries`로 고치고 `npm run collect`를 다시 실행하면, 검사는 `"issues": []`를 출력하고 0으로 끝납니다.
 
 ## 프로그래밍 방식
 
@@ -420,13 +525,13 @@ cudoc lsp --config cudoc.config.mjs
 
 VS Code처럼 서버 대신 파일을 감시하는 편집기에서는 체크아웃처럼 디스크의 파일이 바뀔 때에도 회차를 실행합니다. 서버가 `outDir`에 직접 쓰는 파일로는 회차를 실행하지 않습니다.
 
-설정으로는 사이트가 수집할 때 쓰는 설정을 컴파일러까지 그대로 넘깁니다. 모든 호스트 가이드의 `cudoc.config.mjs`가 그 설정입니다. 기본 export는 `compiler`와 `compilerId`를 포함한 수집기의 설정 전체이며, 그 옆에 `check` 옵션을 둡니다.
+설정으로는 사이트가 수집할 때 쓰는 설정을 컴파일러까지 그대로 넘깁니다. 모든 호스트 가이드의 `cudoc.config.mjs`가 그 설정입니다. 기본 export는 수집기의 설정 전체이며, 그 옆에 `check` 옵션을 둡니다. Next.js를 뺀 모든 호스트에서 `compiler`와 `compilerId`를 적고, Next.js는 `host: "next"`가 둘 없이 수집합니다.
 
 서버는 수집이 늘 그렇듯 `outDir`에 라이브러리를 쓰므로, 사이트 빌드는 편집기가 마지막으로 검사한 라이브러리를 읽습니다. 검사만 설정한 파일을 넘기면 그 컴파일러가 라이브러리를 수집한 컴파일러와 다르므로, 서버는 사이트가 읽는 라이브러리를 바꾸지 않고 아무것도 수집하지 않은 채 두 컴파일러를 밝힌 오류를 기록합니다. 이 거부는 `outDir`에 그 라이브러리가 있어야 동작합니다. 새로 클론했거나 `.cudoc`을 지운 뒤에는 서버가 받은 파일로 수집하므로, 사이트를 먼저 한 번 빌드합니다.
 
 ### VS Code에서
 
-cudoc 확장 프로그램은 이 서버를 대신 실행하며, Visual Studio Marketplace와 Open VSX에서 이름은 `cudoment.cudoc`입니다. 확장 보기에서 설치하거나 `code --install-extension cudoment.cudoc`로 설치합니다. 확장 프로그램에는 서버가 들어 있지 않습니다.
+cudoc 확장 프로그램 `cudoment.cudoc`은 이 서버를 대신 실행하며, 서버를 따로 담고 있지 않습니다. 패키지 `cudoc-<version>.vsix`는 `vscode-v<version>` [릴리스](https://github.com/cudoment/cudoc/releases)마다 붙어 있습니다. **Extensions: Install from VSIX…** 명령이나 `code --install-extension cudoc-1.3.0.vsix`로 설치하며, Cursor에서도 같은 방법으로 설치합니다.
 
 설정 파일이 있는 작업 영역 폴더마다 서버를 하나씩, 그 파일의 폴더에서 프로젝트가 설치한 `@cudoment/cudoc`로 실행합니다. 이 패키지는 1.2.0 이상이어야 하며, 서버는 Node.js 22 이상으로 실행합니다. 찾을 위치는 두 설정이 정합니다.
 
@@ -435,7 +540,9 @@ cudoc 확장 프로그램은 이 서버를 대신 실행하며, Visual Studio Ma
 | `cudoc.configPath` | `cudoc.config.mjs` | 작업 영역 폴더 기준의 설정 모듈입니다   |
 | `cudoc.nodePath`   | `node`             | 서버를 실행하는 Node.js 실행 파일입니다 |
 
-설정이 사이트의 컴파일러를 가져와 실행하므로, 제한 모드에서는 확장 프로그램이 동작하지 않습니다. 작업 영역을 신뢰해야 시작합니다. 설정의 기본 export에 `compiler`가 없을 때도 시작하지 않습니다. 검사만 설정한 파일이 그런 경우이므로, `cudoc.configPath`가 앞 문단의 모듈을 가리키게 합니다. 설정 파일이 없는 폴더는 그대로 두며, 그 밖의 이유는 **cudoc** 출력 채널에 쓰고 알림으로 한 번 보여 줍니다.
+설정이 사이트의 컴파일러를 가져와 실행하므로, 제한 모드에서는 확장 프로그램이 동작하지 않습니다. 작업 영역을 신뢰해야 시작합니다. 설정 파일이 없는 폴더는 그대로 두며, 그 밖의 이유는 **cudoc** 출력 채널에 쓰고 알림으로 한 번 보여 줍니다.
+
+설정의 기본 export에 `compiler`가 없으면 확장 프로그램은 `host`가 `markdown`, `html`, `next`일 때만 시작합니다. `host`와 `compiler`를 모두 적지 않은 파일로는 일반 Markdown 사이트의 설정과 [빌드에 넣기](#빌드에-넣기)의 검사 전용 설정을 구분할 수 없으므로 시작하지 않습니다. 일반 Markdown 사이트라면 `host: "markdown"`을 적습니다. 그 밖의 사이트라면 호스트 가이드처럼 사이트가 수집할 때 쓰는 `compiler`와 `compilerId`를 파일에 넣습니다.
 
 명령 팔레트에는 cudoc 명령이 세 가지 있습니다.
 

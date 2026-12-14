@@ -8,6 +8,10 @@ ESM, Node.js 22+
 npm install @cudoment/cudoc
 ```
 
+Run `npx @cudoment/cudoc init` in a Next.js, Docusaurus, Nextra, VitePress, Eleventy or Starlight site to set up the recorded starter. Init updates exact starter scripts and prints examples for custom scripts.
+
+`--agents` adds reference-checking instructions to a Markdown file directly in the site root. Follow the printed manual setup steps when init cannot place the example documents and instructions automatically. → [CLI](https://github.com/cudoment/cudoc/tree/main/docs/api-reference/node.md#cli)
+
 ```js
 import { compileDocument } from "@cudoment/cudoc/markdown"
 import { renderDocument } from "@cudoment/cudoc/render"

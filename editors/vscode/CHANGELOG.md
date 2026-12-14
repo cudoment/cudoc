@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.0
+
+Released with `@cudoment/cudoc` 1.3.0.
+
+- Starts with a configuration that names no `compiler` when its `host` is `markdown`, `html` or `next`, the hosts the collector compiles without one, so the Next.js guide's `cudoc.config.mjs` runs the language server.
+- A configuration that names neither `host` nor `compiler` still starts nothing, because a check-only file reads the same as a plain Markdown site's. Its notification now says to add `host: "markdown"` on a plain Markdown site, or the `compiler` and `compilerId` the site collects with.
+- A configuration without a compiler whose host needs one is refused with that host's name.
+
 ## 1.2.0
 
 The first release: a client for `cudoc lsp` from `@cudoment/cudoc` 1.2.0 or later.

@@ -34,7 +34,7 @@ globMatcher(patterns: readonly string[] | undefined, option: string): (libraryPa
 문법은 작으며 패턴은 라이브러리 경로에 대조합니다.
 
 - `*`와 `?`는 한 구간 안에서, `**`는 여러 구간에 걸쳐 맞습니다.
-- `/`가 없는 패턴은 어디에 있든 그 이름의 파일이나 디렉터리에 맞습니다.
+- `/`가 없는 패턴은 어디에 있든 그 이름의 파일이나 디렉터리에 맞고, `./`나 `/`로 시작하는 패턴은 맨 위에서만 맞습니다.
 - 끝의 `/**`는 그 디렉터리 자체에도 맞으므로 제외된 디렉터리에는 들어가지 않고 그 안의 symlink도 보지 않습니다.
 - 중괄호 집합, 문자 클래스, 부정은 없으며, 빈 패턴이나 `..`이 든 패턴은 오류입니다.
 
@@ -67,6 +67,8 @@ globMatcher(patterns: readonly string[] | undefined, option: string): (libraryPa
 
 문서의 **라이브러리 경로**는 루트의 기준 경로 뒤에 그 루트 디렉터리 기준 POSIX 경로를 이은 값이고, ID는 라이브러리 경로에서 확장자를 뗀 값입니다. `{ dir: "content", base: "docs" }`로 수집한 `content/ko/guide.md`는 `docs/ko/guide.md`와 `docs/ko/guide`가 됩니다. `sourceRoot`를 쓰면 기준 경로가 비어 있으므로 ID는 그 디렉터리 아래의 파일 경로입니다. `StoredDocument.sourcePath`가 라이브러리 경로입니다.
 
+모든 참조가 첫 `#`을 앵커의 시작으로 읽으므로 ID에는 `#`이 들어갈 수 없습니다. 수집은 컴파일 전에 ID 전체를 검사하며, 파일이나 폴더 이름에 `#`이 있으면 그 파일을 작업 디렉터리 기준으로 알리는 `cudoc: document id <id> contains "#"` 오류로 실패합니다. 기준 경로에도 `#`은 들어갈 수 없고, 루트 디렉터리 자체의 경로는 ID에 들어가지 않습니다. 파일이나 폴더 이름을 바꾸거나 `exclude`로 빼야 합니다. 이름은 퍼센트 디코딩하지 않으므로 `guide%23limits.md`는 문서 `guide%23limits`입니다.
+
 문서를 이름 짓는 모든 것, 즉 링크, 임베드 `sources`, 검사기, 내보내기, `exclude`, `private` 패턴이 라이브러리 경로를 좌표계로 씁니다. 루트 상대 링크 `/terms/token.md`는 어느 디렉터리에서 읽었든 문서 `terms/token`을 가리키고, 상대 링크도 라이브러리 좌표에서 해석됩니다. 즉 기준 경로가 디렉터리 이름과 같을 때에만 한 루트에서 다른 루트로 건너가고, 그렇지 않으면 누락으로 보고됩니다.
 
 `documentIdOf`와 `libraryPathOf`는 파일을 그 좌표로 옮기며 파일을 담는 가장 안쪽 루트를 씁니다. 루트 디렉터리와 파일은 실제 경로로 풀어서 비교하므로, symlink로 설정한 루트 아래 파일을 호스트가 실제 경로로 알려 주어도(반대의 경우도) 같은 문서를 찾고, 링크로 설정한 중첩 루트도 자기 파일을 그대로 가집니다.
@@ -89,7 +91,7 @@ type DocumentCompiler = (
 
 `filePath`는 절대 경로이며 `options.format`은 파일별로 결정합니다. export가 위치를 제거하기 전의 위치 정보가 있는 트리를 반환해야 합니다. 수집기는 반환된 진단을 `<library path>:<line>: <code>: <message>` 형식으로 stderr에 출력하므로, 기준 경로가 있는 루트의 파일에는 그 기준 경로가 보입니다. 원문 범위를 저장하고 export 검증, 버전 표기를 거칩니다.
 
-모든 문서의 컴파일이 끝나기 전에는 아무것도 쓰지 않으며, 그다음 라이브러리를 [`publishDirectory`](#저장) 한 번으로 출력하므로 컴파일되지 않는 문서가 있으면 이전 라이브러리가 그대로 남습니다. 출력은 디렉터리 전체를 교체하므로 앞선 준비가 쓴 `embeds.json`은 남지 않습니다. `prepareEmbeds`가 다시 쓰고, [`collectDocuments`](#감시)는 둘을 함께 출력합니다. 비동기 수집기는 출력 전에 각 파일을 컴파일하고 치환을 위해 비동기 컴파일러를 보관합니다.
+모든 문서의 컴파일이 끝나기 전에는 아무것도 쓰지 않으며, 그다음 라이브러리를 [`publishDirectory`](#저장) 한 번으로 출력하므로 컴파일되지 않는 문서가 있으면 이전 라이브러리가 그대로 남습니다. 출력은 디렉터리의 항목을 모두 교체하므로 앞선 준비가 쓴 `embeds.json`은 남지 않습니다. `prepareEmbeds`가 다시 쓰고, [`collectDocuments`](#감시)는 둘을 함께 출력합니다. 비동기 수집기는 출력 전에 각 파일을 컴파일하고 치환을 위해 비동기 컴파일러를 보관합니다.
 
 `previous`를 주면 설정 해시가 같고 라이브러리 경로가 같고 원문의 해시가 저장된 해시와 같은 문서를 그 라이브러리에서 트리, 스냅샷, frontmatter, `private`, `imports`까지 그대로 가져옵니다. 나머지는 평소처럼 컴파일하고, 디스크에서 사라진 문서는 빠지며, 출력 디렉터리는 어느 경우에나 완전합니다. 재사용한 문서의 진단은 다시 출력하지 않습니다. 결과에는 양쪽 문서 id를 담은 `incremental: { compiled, reused }`가 붙습니다.
 
@@ -209,6 +211,7 @@ type TreeRender = {
   headings?: number // 0–5, 기본값 0
   order?: string[]
   columns?: TableColumn[] // 기본값 DEFAULT_TREE_COLUMNS, ["link", "summary"]
+  separator?: string // 기본값: 앞뒤에 공백을 둔 U+00B7
 }
 type EmbedSpec = {
   sources: string[]
@@ -223,7 +226,7 @@ type EmbedRow = {
   parent?: { title: string; anchorId?: string }
   url: string
 }
-type ExtractedCell = { text: string; url?: string }
+type ExtractedCell = { text: string; url?: string; nodes?: unknown[] }
 type TableExtractor = {
   version: string
   extract(
@@ -258,7 +261,7 @@ buildEmbedRow(document: StoredDocument, anchorId: string | undefined, tree: Root
 extractCell(library: Library, column: TableColumn, row: EmbedRow, context: EmbedContext, node?: TreeNode): {
   cell: ExtractedCell; problem?: string
 }
-buildEmbedTable(library: Library, columns: TableColumn[], rows: EmbedRow[], context: EmbedContext): Root
+buildEmbedTable(library: Library, columns: TableColumn[], rows: EmbedRow[], context: EmbedContext, relocate?: (cell: Root, document: StoredDocument) => void): Root
 resolveTree(library: Library, spec: EmbedSpec, context: EmbedContext): TreeNode[]
 resolveTreeSource(library: Library, reference: string, from: string, page?: string): TreeSource
 buildEmbedTree(nodes: TreeNode[], render: TreeRender): Root
@@ -278,7 +281,7 @@ namesTreeNode(entry: string, node: Pick<TreeNode, "name" | "title">): boolean
 - `link`는 `section`, `parent`, `document` 중 하나입니다.
 - `minWidth`는 숫자 뒤에 `px`, `rem`, `em`, `ch`, `%` 가운데 한 단위를 붙인 CSS 길이입니다.
 
-`render`는 `section`이거나 `type`이 `table` 또는 `tree`인 매핑이며, 그 밖의 값은 `cudoc: render must be "section" or a mapping with type: table or type: tree` 오류입니다. 표에는 `type`과 `columns` 외의 키를, 트리에는 `type`, `open`, `print`, `depth`, `headings`, `order`, `columns` 외의 키를 쓸 수 없습니다. 트리는 절의 본문을 복사하지 않으므로 `select`나 `replace`를 쓰면 오류입니다.
+`render`는 `section`이거나 `type`이 `table` 또는 `tree`인 매핑이며, 그 밖의 값은 `cudoc: render must be "section" or a mapping with type: table or type: tree` 오류입니다. 표에는 `type`과 `columns` 외의 키를, 트리에는 `type`, `open`, `print`, `depth`, `headings`, `order`, `columns`, `separator` 외의 키를 쓸 수 없습니다. 트리는 절의 본문을 복사하지 않으므로 `select`나 `replace`를 쓰면 오류입니다.
 
 트리의 열은 표의 열과 같이 검증하고, 나머지 키는 다음과 같이 검증합니다.
 
@@ -288,6 +291,7 @@ namesTreeNode(entry: string, node: Pick<TreeNode, "name" | "title">): boolean
 | `print`, `depth` | 1 이상의 정수                                                                           |
 | `headings`       | 0부터 5까지의 정수                                                                      |
 | `order`          | 비어 있지 않은 문자열의 목록. NFC 기준으로 같은 이름을 두 번 쓸 수 없고 `...`는 한 번만 |
+| `separator`      | 비어 있지 않은 문자열                                                                   |
 
 표 출력은 선택된 절마다 `buildEmbedRow`로 `EmbedRow` 하나를 만들며, id를 재기준화하기 전에 읽으므로 셀의 링크가 복사본이 아닌 원본 문서를 가리킵니다. `section.title`은 사본의 최상위 첫 제목(깊이와 무관)의 보이는 글자이며, 제목이 없으면 front matter `title`, 그다음 문서 id입니다. `parent`는 원본 트리에서 그 절 위에 있는 가장 가까운 더 얕은 제목이고, `url`은 문서 경로에 앵커를 붙인 값입니다.
 
@@ -304,6 +308,10 @@ namesTreeNode(entry: string, node: Pick<TreeNode, "name" | "title">): boolean
 열의 `link`는 절의 `url`, 상위 제목의 주소(앵커가 있으면 앵커, 없으면 문서 경로), 문서 경로로 해석되며 추출기가 돌려준 `url`은 열의 `link`보다 우선합니다. 이 주소는 표나 트리가 얼마나 깊이 중첩되든 임베드가 놓일 페이지(`context.documentId`)에서 쓸 주소로 적습니다. 이를 감싸는 사본은 사본 안의 id를 가리키는, 조각만 있는 주소만 그 id의 새 이름으로 바꿉니다.
 
 값이 없으면(문단 없음, 상위 제목 없음, 표, 행, 셀 부족, 추출기가 `undefined`나 `""`를 반환) `cell.text`는 `""`이고 `problem`이 무엇을 기대했고 절에 무엇이 있는지 적습니다. `buildEmbedTable`은 `minWidth`를 지정한 열의 머리 셀에 `data.hProperties.style`로 `min-width: <minWidth>`를 쓰고 `EmbedRow`마다 행 하나를 씁니다. 라이브러리에 없는 추출기를 부르는 `{ extractor }` 열은 예외를 던집니다.
+
+셀 좌표 매핑은 열에 `link`가 없고 셀에 서식이 있으면 셀의 인라인 노드 사본을 `nodes`로도 돌려줍니다. 서식이 있다는 것은 노드가 모두 텍스트, 인라인 코드, 강조, 굵게, 취소선, 인라인 링크, 줄바꿈이고 그 가운데 하나는 텍스트가 아니라는 뜻입니다. `buildEmbedTable`은 `relocate`가 그 링크를 행의 문서 기준에서 페이지 기준으로 옮긴 뒤, 글자 대신 그 노드를 씁니다. 복사한 절의 링크를 옮기는 방식과 같으며, `resolveEmbed`는 자기 함수를 넘깁니다. 그 밖의 셀은 일반 텍스트로 남으므로 표는 컴포넌트, HTML, 그림을 옮기지 않습니다.
+
+`nodes`를 쓰는 것은 표뿐이며, 추출기가 돌려준 `nodes`는 버리고, 다시 계산하지 않은 `nodes`를 담을 수 있는 트리 줄의 `cells`는 글자로 보입니다.
 
 추출기는 `BuildDocumentsOptions.extractors`, 즉 이름에서 `{ version, extract }`로 가는 맵에서 옵니다. `version`은 비어 있지 않은 문자열이어야 하며 이름순으로 정렬한 `{ 이름: version }`으로 설정 해시에 들어가므로, 추출기가 바뀌면 컴파일러가 바뀔 때처럼 다시 수집합니다.
 
@@ -334,7 +342,7 @@ namesTreeNode(entry: string, node: Pick<TreeNode, "name" | "title">): boolean
 
 `buildEmbedTree`는 `spread: false`인 순서 없는 `list`를 쓰며, 여기에 `data.cudoc.kind: "tree"`와 `className: ["cudoc-tree"]` `hProperties`를, `print`가 있으면 `data-cudoc-print`도 붙입니다. 아래에 다른 줄이 있는 줄은 `hName: "details"`인 `blockquote`를 담은 `listItem`이며, 단계가 `open` 이하이면 `hProperties.open: true`가 붙고, 그 자식은 `hName: "summary"`인 `paragraph`로 쓴 줄과 중첩된 `list`입니다. 아래 줄이 없는 줄은 `className: ["cudoc-tree-leaf"]`인 `listItem`이 그 줄을 `paragraph`로 담습니다.
 
-줄은 비어 있지 않은 칸을 `·`로 이은 것이며, `url`이 있는 칸은 `link`이고, 모든 칸이 비어 있으면 제목만 씁니다. 페이지 단위 출력이 트리를 알아보는 값은 `@cudoment/cudoc/paged`가 내보냅니다. `TREE_KIND`, `TREE_CLASS`, `TREE_PRINT_ATTRIBUTE`, `isTree(node)`, 그리고 인쇄 깊이나 `Infinity`를 돌려주는 `treePrintDepth(value)`입니다.
+줄은 비어 있지 않은 칸을 `render.separator`(정하지 않으면 앞뒤에 공백을 둔 U+00B7)로 이은 것이며, `url`이 있는 칸은 `link`이고, 모든 칸이 비어 있으면 제목만 씁니다. 페이지 단위 출력이 트리를 알아보는 값은 `@cudoment/cudoc/paged`가 내보냅니다. `TREE_KIND`, `TREE_CLASS`, `TREE_PRINT_ATTRIBUTE`, `isTree(node)`, 그리고 인쇄 깊이나 `Infinity`를 돌려주는 `treePrintDepth(value)`입니다.
 
 참조는 `context.documentId`의 상대 경로이며 `/`로 시작하면 문서 루트 기준입니다. `.md`/`.mdx`와 `#anchor`를 지원하며, 앵커는 퍼센트 인코딩을 풀어 읽고 이스케이프가 아닌 `%`가 있으면 `cudoc: embed source has a malformed percent-escape: <참조>` 오류입니다. URL, 역슬래시 경로, 루트 이탈, 없는 문서는 오류입니다. 문서는 문서 목록마다 한 번 만드는 색인으로 찾으므로, 큰 라이브러리의 블록을 모두 해석해도 참조마다 목록을 훑지 않습니다. 앵커와 선택 조건이 모두 없으면 문서 전체를 사용합니다.
 
@@ -403,7 +411,7 @@ const lines = resolveTree(
 )
 const outline = (nodes, indent = "") =>
   nodes.flatMap((node) => [
-    `${indent}- [[${node.name}]] · ${node.cells[0].text}`,
+    `${indent}- [[${node.name}]]: ${node.cells[0].text}`,
     ...outline(node.children, `${indent}\t`),
   ])
 console.log(outline(lines).join("\n"))
@@ -436,7 +444,7 @@ type PreparedTarget = { outDir: string; documentId: string; source: string }
 
 `provenance`는 라이브러리 자체의 컴파일러로 블록을 해석하면서 가져온 내용을 기록하며, [참조 검사](#참조-검사)는 이 기록으로 임베드 정책을 판정합니다. `fences`는 실행된 펜스를 페이지 자체의 펜스부터 모두 나열합니다. 중첩된 펜스에는 그 펜스가 쓰인 `document`, 상위 펜스 `parent`, 규칙 `rules`가 있고, 그 펜스를 담은 사본이 글자를 바꿨으면 `rewritten: true`가 붙습니다. `takes`는 펜스마다 페이지에 들인 것을 나열합니다. 항목마다 `document`, `anchor`, `render`, `reference`와, 규칙마다 찾은 것이 있는지를 담은 `matched`가 있습니다.
 
-복사한 글로 페이지에 놓이는 항목에는 `copy`도 있으며, `replace`를 적용한 뒤 그 안의 펜스를 펼치기 전에 읽습니다. 여기에는 선택한 제목이 놓인 탭 `tab`(`document#tab-n` 또는 `null`), 탭 묶음 전체를 담으면 `tabs`, 이식 가능한 렌더러가 그리지 못하는 `components`, 남아 있는 절 `sections`가 있습니다. 이전 준비에서 그대로 가져온 블록은 기록도 그대로 둡니다.
+복사한 글로 페이지에 놓이는 항목에는 `copy`도 있으며, `replace`를 적용한 뒤 그 안의 펜스를 펼치기 전에 읽습니다. 여기에는 선택한 제목이 놓인 탭 `tab`(`document#tab-n` 또는 `null`), 탭 묶음 전체를 담으면 `tabs`, 이식 가능한 렌더러가 그리지 못하는 `components`, 남아 있는 절 `sections`가 있습니다. `sections`는 `document#id` 형식이며, 수집한 트리에서 id가 있는 제목만 담습니다. 이전 준비에서 그대로 가져온 블록은 기록도 그대로 둡니다.
 
 `readPreparedEmbeds`는 스키마, manifest 설정, 현재 문서 소스 해시, manifest 문서 해시를 검사합니다. 없거나 오래된 데이터는 재수집을 안내하는 오류이며, 이전 버전이 쓴 파일도 오래된 데이터입니다. 반환된 객체는 호출 사이에 공유되므로, 블록을 자기 트리에 넣기 전에 복사합니다.
 
@@ -444,7 +452,9 @@ type PreparedTarget = { outDir: string; documentId: string; source: string }
 
 `expandPreparedEmbeds`는 모든 호스트 통합이 수행하는 접합입니다. `tree`의 `cudoc-embed` 펜스를 문서 순서대로 각 펜스의 준비된 블록 복사본의 자식으로 바꾸고, 제자리에서 수정한 같은 트리를 반환합니다. remark 임베드 플러그인, markdown-it 어댑터, `cudoc-export`의 `library` 모드가 모두 이 함수로 접합합니다.
 
-각 블록은 최상위 노드에 `data.cudoc.embedded = { render }`를 표시합니다. `render`는 블록 펜스에 따라 `"section"`, `"table"`, `"tree"` 가운데 하나이며, 노드의 기존 `data.cudoc` 옆에 합칩니다. 복사본 안에 중첩된 블록이 끼운 노드는 그 블록의 표시를 유지하므로, 복사한 절 안의 표는 표로 읽힙니다. 그 밖에 블록 안 더 깊은 노드와 페이지 자체의 노드에는 표시가 없습니다. 이 표시를 그리는 렌더러는 없습니다. → [의미 AST](./document.ko.md#의미-ast)
+각 블록은 최상위 노드에 `data.cudoc.embedded = { render }`를 표시합니다. `render`는 블록 펜스에 따라 `"section"`, `"table"`, `"tree"` 가운데 하나이며, 노드의 기존 `data.cudoc` 옆에 합칩니다.
+
+복사본 안에 중첩된 블록이 끼운 노드는 그 블록의 표시를 유지하므로, 복사한 절 안의 표는 표로 읽힙니다. 그 밖에 블록 안 더 깊은 노드와 페이지 자체의 노드에는 표시가 없습니다. 이 표시를 그리는 렌더러는 없습니다. → [의미 AST](./document.ko.md#의미-ast)
 
 `readExpandedDocument`는 `outDir` 라이브러리의 `documents/<id>.json`을 읽고, `sources/<id>.json`의 원문을 대상의 `source`로 삼아 `expandPreparedEmbeds`로 준비된 블록을 끼웁니다. 그래서 오래된 `embeds.json`은 호스트 빌드에서처럼 오류를 던집니다. 비공개 문서도 다른 문서처럼 읽고, manifest에 없는 id는 `cudoc: missing document <id> in <outDir>` 오류입니다. 새 트리를 반환합니다.
 
@@ -459,7 +469,7 @@ type PreparedTarget = { outDir: string; documentId: string; source: string }
 
 `dependencies`에 `"*"`가 있는 블록은 항상 다시 해석합니다. 기록되는 파일은 어느 경우에나 완전하며 절약되는 것은 작업량입니다.
 
-`buildDocuments` 다음에 `prepareEmbeds`를 부르면 라이브러리, 그다음 `embeds.json` 순서로 두 번 출력합니다. 그 사이에 준비가 실패하면 준비된 임베드가 없는 라이브러리가 남고, 준비가 성공할 때까지 호스트 빌드가 재수집을 요구합니다. `cudoc collect`가 실행하는 [`collectDocuments`](#감시)는 라이브러리 자체의 출력이 쓰는 임시 디렉터리에 준비하므로, 라이브러리와 `embeds.json`이 함께 교체되거나 둘 다 그대로 남습니다.
+`buildDocuments` 다음에 `prepareEmbeds`를 부르면 라이브러리, 그다음 `embeds.json` 순서로 두 번 출력합니다. 그 사이에 준비가 실패하면 준비된 임베드가 없는 라이브러리가 남고, 준비가 성공할 때까지 호스트 빌드가 재수집을 요구합니다. `cudoc collect`가 실행하는 [`collectDocuments`](#감시)는 라이브러리 자체의 출력이 쓰는 임시 디렉터리에 준비하므로, 실패한 회차는 라이브러리와 `embeds.json`을 둘 다 그대로 둡니다. 교체 도중 강제로 종료된 회차는 다음 회차가 복구할 때까지 둘을 섞인 상태로 남깁니다. → [저장](#저장)
 
 ## 감시
 
@@ -480,7 +490,7 @@ previousCollection(outDir?: string): CollectionState
 watchDocuments(config: CollectConfig, options?: {
   debounce?: number; reuseOutput?: boolean
   onPass?(pass: CollectionPass): void; onError?(error: unknown): void
-}): { ready: Promise<void>; close(): void }
+}): { ready: Promise<void>; first: Promise<boolean>; close(): void }
 ```
 
 `collectDocuments`는 CLI `collect`가 하는 일의 한 회차입니다. 설정에 `compiler`가 있으면 비동기 수집기로(반환값은 promise여도 값이어도 됩니다), 없으면 동기 수집기로 라이브러리를 컴파일하고 임베드를 해석한 뒤, 둘을 [`publishDirectory`](#저장) 트랜잭션 한 번으로 `outDir`에 출력합니다. 두 단계에 `previous.library`와 `previous.prepared`를 넘겨 바뀌지 않은 문서와 영향 없는 블록을 재사용합니다. 모든 임베드가 해석되기 전에는 아무것도 쓰지 않으므로, 실패한 회차는 이전 라이브러리와 그 `embeds.json`을 서로 맞는 상태 그대로 남깁니다.
@@ -491,9 +501,11 @@ watchDocuments(config: CollectConfig, options?: {
 
 디렉터리나 더는 없는 항목이 바뀌어도 회차를 시작하는데, 문서가 든 디렉터리의 이름이 바뀌었거나 옮겨졌거나 삭제되었을 수 있기 때문입니다. 항목은 이름으로 판단하지 않고 디스크에서 확인하므로 `v1.5/`도 해당합니다. 수집이 읽지 않는 숨김 항목과 `node_modules` 아래의 변경은 무시합니다.
 
-실패한 회차(컴파일되지 않는 문서, 원본이 없는 임베드)는 `onError`로 가고, 마지막 성공 회차의 상태를 다음 회차에 그대로 쓰며, 출력 디렉터리에는 그 회차의 라이브러리와 임베드가 남고, 감시는 계속됩니다. 운영체제가 감시할 파일 수를 더 허용하지 않거나 루트가 삭제되는 등 파일 감시기 자체가 내는 오류도 프로세스를 끝내지 않고 `onError`로 갑니다. `onError`가 없으면 오류를 stderr에 출력합니다.
+실패한 회차(컴파일되지 않는 문서, 원본이 없는 임베드)는 `onError`로 가고, 마지막 성공 회차의 상태를 다음 회차에 그대로 쓰며, 출력 디렉터리에는 그 회차의 라이브러리와 임베드가 남고, 감시는 계속됩니다. 운영체제가 감시할 파일 수를 더 허용하지 않거나 루트가 삭제되는 등 파일 감시기 자체가 내는 오류도 프로세스를 끝내지 않고 `onError`로 갑니다. `onError`가 없으면 오류를 stderr에 출력합니다. 루트 폴더가 없으면 호출 자체가 `cudoc: no documents folder <dir>`로 던지며, 아무것도 감시하지 않습니다.
 
-`ready`는 첫 회차가 성공하든 실패하든 끝나고, 그 회차 도중의 변경이 예약한 회차까지 끝나면 확정됩니다. 다만 이것이 변경이 이미 보고되고 있다는 뜻은 아닙니다. macOS에서는 재귀 감시가 호출 직후 잠시 뒤에 시작되므로, 첫 회차가 파일을 읽은 뒤 그 사이에 바뀐 파일은 변경이 보고되지 않을 수 있으며, 그러면 다음 변경이 시작하는 회차에서 수집됩니다. `close()`는 감시를 멈추며 진행 중인 회차는 끝까지 실행합니다.
+`ready`는 첫 회차가 성공하든 실패하든 끝나고, 그 회차 도중의 변경이 예약한 회차까지 끝나면 확정됩니다. 다만 이것이 변경이 이미 보고되고 있다는 뜻은 아닙니다. macOS에서는 재귀 감시가 호출 직후 잠시 뒤에 시작되므로, 첫 회차가 파일을 읽은 뒤 그 사이에 바뀐 파일은 변경이 보고되지 않을 수 있으며, 그러면 다음 변경이 시작하는 회차에서 수집됩니다.
+
+`first`는 첫 회차 하나가 끝나면 확정되며, 성공했으면 `true`입니다. `cudoc dev`는 이 회차가 성공했을 때만 명령을 시작합니다. `close()`는 감시를 멈추며 진행 중인 회차는 끝까지 실행합니다.
 
 ## 참조 검사
 
@@ -700,6 +712,12 @@ markdown-it은 이스케이프 여부와 관계없이 머리 행에 `|`가 있�
 
 `formatCheckResult(result: CheckResult): string`은 문서별로 묶어 `줄:열` 접두어와 함께 출력하며, 각 문서의 항목은 위치 순서로 정렬하고 위치가 없는 항목을 맨 앞에 둡니다. `available`은 최대 네 개까지 보이고 나머지는 개수로 요약합니다. 앵커는 `#id`로, `unmatched-tree-order`의 이름은 큰따옴표로 감싸서 보이며, `suggestions`는 `did you mean:` 줄에 보입니다. 마지막 줄은 오류와 경고의 수, 그리고 그것이 있는 문서의 수를 세며, 사용하지 않는 파일은 `1 warning in 0 of 1 documents and 1 file`처럼 따로 셉니다.
 
+`issueFile(issue, roots?, base = process.cwd())`는 문제가 가리키는 파일을 `base` 기준의 슬래시 경로로 돌려줍니다. 문서는 `roots`가 있으면 [`sourceFileOf`](#수집)로 찾은 파일, 없으면 라이브러리 경로이고, `unused-asset`은 `sourcePath`가 작업 디렉터리 기준으로 가리키는 파일입니다. 두 경로를 비교하기 전에 각 경로의 링크를 따라갑니다.
+
+`selectDocuments(result, patterns, roots?, base?)`는 `issueFile`이나 그 폴더가 `patterns` 가운데 하나에 맞는 문제만 남긴 결과를 돌려주며, 맞추는 방식은 `exclude`와 같고, 링크로 이어진 루트를 거쳐 루트가 적은 대로 쓴 경로도 맞춥니다. 문서가 없거나 파일이 `base` 밖에 있는 문제는 빼고 `documentCount`와 `checkedReferences`는 그대로 둡니다. 비었거나 절대 경로이거나 `..`처럼 문법이 거부하는 패턴은 `--only`를 밝힌 예외를 던집니다.
+
+`formatGithubAnnotations(result, roots?, base = GITHUB_WORKSPACE || process.cwd())`는 문제마다 GitHub Actions 워크플로 명령 `::error`나 `::warning`을 한 줄씩 씁니다. 속성은 `issueFile`의 `file`, 위치가 있으면 `line`, `col`, `endLine`, `endColumn`, 그리고 `cudoc <code>` 형태의 `title`입니다. 제안이 있으면 메시지 끝에 `. Did you mean: …`을 붙입니다. 메시지에서는 `%`, CR, LF를, 속성에서는 `:`와 `,`도 이스케이프합니다. 마지막 줄은 `formatCheckResult`의 마지막 줄입니다.
+
 임베드 원본은 해석기가 직접 호출하는 `resolveDocumentReference`로 해석하므로, 검사기가 통과시킨 원본은 빌드도 찾습니다. 이 함수가 거부하는 것(없는 문서, URL, 역슬래시 경로, 루트를 벗어나는 경로, 앵커의 잘못된 퍼센트 이스케이프)은 해석기의 메시지를 담은 `missing-embed-source`입니다. 대상에 없는 앵커를 가리키는 원본과 어떤 절에도 맞지 않는 선택은 `missing-embed-anchor`이며, 해석기도 두 경우 모두 실패합니다.
 
 트리 임베드의 원본은 해석기와 같이 `resolveTreeSource`로 읽습니다. 이 함수가 거부하는 원본은, 아래에 문서가 없는 폴더를 포함해 그 메시지를 담은 `missing-embed-source`이고, 앵커가 대상의 어느 제목 id와도 맞지 않는 문서 원본은 그 id들을 `available`로 담은 `missing-embed-anchor`입니다. 라이브러리에 없는 추출기를 부르는 열은 추출기 이름 위치의 `invalid-embed-spec`입니다. 폴더 원본은 임베드하는 문서를 `page`로 주고 읽으므로, 공개 페이지라면 모두 빠질 문서만 가진 폴더도 `missing-embed-source`입니다.
@@ -724,7 +742,7 @@ markdown-it은 이스케이프 여부와 관계없이 머리 행에 `|`가 있�
 
 `empty-embed-cell`은 표 출력이 수행하는 추출을 `buildEmbedRow`와 `extractCell`로 똑같이 수행하되, 매핑으로 쓴 모든 열을 선택된 모든 절에 대고 돌려서 값이 없는 셀마다 열 번호와 머리 글자, 행의 절, 추출기의 `problem` 글자를 보고합니다. 축약형 열은 보고하지 않습니다. 표로 시작하는 절의 `summary`가 비는 것은 정상이기 때문입니다. 등록되지 않은 추출기를 부르는 `{ extractor }` 열은 검사를 중단하는 대신 행마다 `invalid-embed-spec`으로 보고합니다.
 
-`unportable-embed-component`는 블록의 기록이 사본마다 적은 `components`를 읽습니다. 기록은 [`embedSections`](../../packages/cudoc/src/node/embed-sections.ts)가 적용하는 선택을 거쳐 `replace`를 적용한 사본을 담습니다. 그래서 `includeChildren: false`와 `select`가 복사 범위를 좁히는 만큼 읽는 범위도 좁혀지고, 표는 제목 글자만 이동하므로 읽지 않습니다. 블록 안에 중첩된 임베드가 만든 사본도 읽으며, 원본 문서와 참조마다 한 번씩 펜스 위치에 보고합니다.
+`unportable-embed-component`는 블록의 기록이 사본마다 적은 `components`를 읽습니다. 기록은 [`embedSections`](../../packages/cudoc/src/node/embed-sections.ts)가 적용하는 선택을 거쳐 `replace`를 적용한 사본을 담습니다. 그래서 `includeChildren: false`와 `select`가 복사 범위를 좁히는 만큼 읽는 범위도 좁혀지고, 표는 글자와 서식만 옮기므로 읽지 않습니다. 블록 안에 중첩된 임베드가 만든 사본도 읽으며, 원본 문서와 참조마다 한 번씩 펜스 위치에 보고합니다.
 
 보고 대상은 타입이 `mdx`로 시작하거나 `Directive`로 끝나는 노드이며, [`documentToHast`](../../packages/cudoc/src/render.ts)가 거부하지 않고 버리는 `mdxjsEsm`, `yaml`, `isCommentExpression`이 받아들이는 표현식은 제외합니다. `select.anchors`가 존재하지 않는 절이나 앵커가 있는 원본의 절 밖을 가리키면 `embedSections`가 예외를 던지는데, 빌드도 같은 오류를 내기 때문에 삼키지 않고 `missing-embed-anchor`로 보고합니다.
 
@@ -734,7 +752,7 @@ markdown-it은 이스케이프 여부와 관계없이 머리 행에 `|`가 있�
 
 그 때문에, 또는 해석기가 규칙이나 스냅숏이나 반복된 절 id를 거부해서 사본을 만들 수 없는 절은, 수집된 그대로 읽지 않고 위 두 가지 검사에서 뺍니다. 규칙이 바로 그 검사가 찾는 내용을 바꿨을 수 있기 때문이며, 해석기가 거부하는 경우는 빌드가 스스로 실패합니다.
 
-`unportable-embed-component`의 문구는 라이브러리의 호스트에 따라 다릅니다. `next`, `docusaurus`, `nextra`에서는 호스트가 접합된 자리에서 복사본을 렌더링하고 독립 내보내기만 렌더러가 필요하다고 말하고, 그 밖의 호스트에서는 둘 다 렌더링할 수 없다고 말합니다.
+`unportable-embed-component`의 문구는 라이브러리의 호스트에 따라 다릅니다. `next`, `docusaurus`, `nextra`, `starlight`, `docs`에서는 호스트가 접합된 자리에서 복사본을 렌더링하고 독립 내보내기만 렌더러가 필요하다고 말하고, 그 밖의 호스트에서는 둘 다 렌더링할 수 없다고 말합니다.
 
 `imported-embed-component`는 복사되는 컴포넌트 이름(`.` 앞부분)을 복사본이 거쳐 온 문서들과 페이지의 `imports`에 대조합니다. 페이지 자체의 펜스라면 거쳐 온 문서는 원본 문서입니다. 그 안에 중첩된 임베드가 만든 사본이라면 원본 문서와, 그 사본을 페이지까지 옮긴 펜스가 있는 문서들입니다. 그 가운데 한 문서가 자기 파일에서 import하고 페이지는 import하지 않는 이름은 오류인데, 내보내기가 `mdxjsEsm`을 버려 사본이 그 이름의 바인딩이 없는 모듈에 놓이기 때문입니다. 블록의 펜스 위치에 `unportable-embed-component` 뒤에 보고합니다.
 
@@ -786,30 +804,36 @@ markdown-it은 이스케이프 여부와 관계없이 머리 행에 `|`가 있�
 
 ## 저장
 
-`publishDirectory`는 생성한 출력 디렉터리를 통째로 교체하므로, 읽는 쪽이 절반만 쓰인 디렉터리를 보는 일이 없습니다. 소스, import: [storage.ts](../../packages/cudoc/src/node/storage.ts), `@cudoment/cudoc/node/storage`.
+`publishDirectory`는 생성한 출력 디렉터리를 그대로 두고 그 안의 항목을 모두 교체하며, 강제로 종료된 빌드가 남긴 것은 다음 게시가 바로잡습니다. 소스, import: [storage.ts](../../packages/cudoc/src/node/storage.ts), `@cudoment/cudoc/node/storage`.
 
-| 함수                                              | 동작                                                                                                                                                                                    |
-| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `hash(value)`                                     | 문자열의 SHA-256 hex                                                                                                                                                                    |
-| `posix(value)`                                    | 플랫폼 경로 구분자를 `/`로 변환                                                                                                                                                         |
-| `contained(root, target)`                         | 루트 자체를 포함한 경로 포함 여부                                                                                                                                                       |
-| `realPath(target)`                                | 존재하는 조상의 실제 경로에 없는 부분을 연결                                                                                                                                            |
-| `safePath(root, relative)`                        | 포함된 하위 경로로 해석; 이탈, 루트 자체 거부                                                                                                                                           |
-| `sourceFiles(root, extensions?, { exclude? })`    | 정렬된 재귀 절대 경로; 기본 `.md`, `.mdx`; 숨김 항목, node_modules 제외; 디렉터리에 들어가거나 파일을 넣기 전에 `exclude(상대 POSIX 경로)`에 물음; 실제로 만난 소스 트리 symlink는 거부 |
-| `writeJson(file, value)`                          | 부모 디렉터리 생성 후 compact JSON 작성; 자체 트랜잭션 없음                                                                                                                             |
-| `publishDirectory(inputRoots, outputRoot, build)` | 잠금, 임시 생성 후 소유한 출력 디렉터리 교체. `inputRoots`는 디렉터리 하나 또는 목록이며 어느 것도 출력과 겹칠 수 없음. `build`가 프로미스를 반환하면 이 함수도 프로미스를 반환         |
+| 함수                                              | 동작                                                                                                                                                                                                              |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hash(value)`                                     | 문자열의 SHA-256 hex                                                                                                                                                                                              |
+| `posix(value)`                                    | 플랫폼 경로 구분자를 `/`로 변환                                                                                                                                                                                   |
+| `contained(root, target)`                         | 루트 자체를 포함한 경로 포함 여부                                                                                                                                                                                 |
+| `realPath(target)`                                | 존재하는 조상의 실제 경로에 없는 부분을 연결                                                                                                                                                                      |
+| `safePath(root, relative)`                        | 포함된 하위 경로로 해석; 이탈, 루트 자체 거부                                                                                                                                                                     |
+| `sourceFiles(root, extensions?, { exclude? })`    | 정렬된 재귀 절대 경로; 기본 `.md`, `.mdx`; 숨김 항목, node_modules 제외; 디렉터리에 들어가거나 파일을 넣기 전에 `exclude(상대 POSIX 경로)`에 물음; 실제로 만난 소스 트리 symlink는 거부                           |
+| `writeJson(file, value)`                          | 부모 디렉터리 생성 후 compact JSON 작성; 자체 트랜잭션 없음                                                                                                                                                       |
+| `publishDirectory(inputRoots, outputRoot, build)` | 잠금, 임시 생성 후 소유한 출력 디렉터리의 항목을 교체하고 디렉터리 자체는 유지. `inputRoots`는 디렉터리 하나 또는 목록이며 어느 것도 출력과 겹칠 수 없음. `build`가 프로미스를 반환하면 이 함수도 프로미스를 반환 |
 
 입출력 중첩과 symlink 출력을 거부합니다. **기존 출력은 빈 디렉터리도 `.cudoc-output`에 `cudoc\n`을 갖고 있어야 합니다.** 처음에는 존재하지 않는 출력 경로를 사용합니다. 콜백에는 임시 경로를 전달하며, 임시 디렉터리를 만들지 못하면 잠금을 다시 풉니다.
+
+Linux의 파일 감시는 경로가 아니라 디렉터리 자체를 따라가서 바뀐 디렉터리를 놓치므로, 교체는 출력 디렉터리 자체를 유지합니다. 먼저 출력 옆에 백업 `<output>.previous-<uuid>`를 두며, 백업에는 소유 표시와 함께 이전 항목과 새 항목의 이름을 적은 기록이 있습니다. 이전 항목을 하나씩 백업으로 옮기고 그 자리에 새 항목을 옮기며, 디렉터리를 호스트가 감시하는 최상위 파일보다 먼저 옮깁니다. 백업의 이름을 완료 디렉터리 `<output>.committed-<uuid>`로 바꾸면 교체가 끝나고, 그다음 최상위 파일의 시각을 모두 현재로 바꾸고 이전 항목을 삭제합니다. 첫 게시는 임시 디렉터리의 이름을 바꿔 제자리에 둡니다.
 
 잠금 `<output>.lock`은 쓰는 프로세스의 id를 담으며, id를 먼저 적은 파일을 링크로 들여놓기 때문에 비어 있는 상태로 읽히는 일이 없습니다. 잠금을 가진 프로세스가 아직 실행 중이면 `cudoc: <output> is being written by process <pid>; wait for it to finish` 오류입니다.
 
 그 밖의 잠금은 강제로 종료된 빌드가 남겼습니다. 이 잠금은 이름을 바꿔서 가져오고, 다른 무엇보다 먼저 잠금을 다시 잡습니다. 옮겨 온 파일에 실행 중인 프로세스의 id가 있으면 되돌려 놓고 그 빌드를 보고하며, 오래된 잠금을 다른 프로세스가 먼저 가져갔으면 잠금을 다시 시도합니다. 강제로 종료된 빌드가 남긴 것은 잠금을 쥔 프로세스가 복구합니다. 실행 중인 빌드의 디렉터리는 그 빌드가 잠금을 쥐고 있는 동안에만 존재하기 때문이며, 종료된 id를 읽고 나서 잠금의 이름을 바꾸기까지의 짧은 순간만이 세 번째 프로세스가 끼어들 수 있는 유일한 틈입니다.
 
-복구는 게시 과정이 붙이는 이름, 즉 백업의 `<output>.previous-<uuid>`와 임시 디렉터리의 `<output>.cudoc-staging-` 뒤 영문자나 숫자 여섯 개만 살피고, 그중에서도 `.cudoc-output`의 내용이 정확히 `cudoc\n`인 실제 디렉터리만 다룹니다. 기존 출력이 통과해야 하는 검사와 같은 기준입니다. 이런 백업은 출력 자체가 없으면 제자리로 옮기고 있으면 삭제하며, 이런 임시 디렉터리는 삭제합니다. 다른 이름의 디렉터리, 소유 표시의 내용이 다른 디렉터리와 심볼릭 링크는 그대로 둡니다.
+복구는 게시 과정이 붙이는 이름, 즉 백업, 완료 디렉터리, 그리고 임시 디렉터리의 `<output>.cudoc-staging-` 뒤 영문자나 숫자 여섯 개만 살핍니다. 그중에서도 `.cudoc-output`의 내용이 정확히 `cudoc\n`인 실제 디렉터리만 다루며, 기존 출력이 통과해야 하는 검사와 같은 기준입니다. 다른 이름의 디렉터리, 소유 표시의 내용이 다른 디렉터리와 심볼릭 링크는 그대로 둡니다.
+
+백업이 남아 있으면 완료되지 않은 교체이므로 복구가 그 백업으로 이전 출력을 되살립니다. 기록을 보고 출력에 들어온 새 항목을 삭제한 다음, 이전 항목을 모두 되돌리고 최상위 파일의 시각을 현재로 바꾼 뒤 백업을 삭제합니다. 완료 디렉터리와 임시 디렉터리는 삭제만 하며, 출력이 더는 없는 백업과 복원이 백업을 지우다 멈춰 기록 없이 남은 백업도 삭제만 합니다. 복구가 실행되기 전까지 교체 도중 종료된 출력에는 새 항목과 이전 항목이 섞여 있으며, 교체가 진행되는 동안에도 모든 출력이 잠시 이렇게 보입니다. 복구가 끝나면 이전 출력 전체나 새 출력 전체가 남습니다.
+
+복구는 믿을 수 없는 백업을 거부합니다. 기록을 해석할 수 없거나 기록이 평범한 항목 이름이 아닌 것을 가리키거나, 저장한 항목이 실제 디렉터리가 아니면 그 게시가 실패하며, 백업을 지울 때까지 이후의 게시도 모두 실패합니다.
 
 소유한 디렉터리는 소유 표시를 마지막에 지우므로, 삭제가 중간에 멈춰도 남은 디렉터리를 다음 복구가 마저 지웁니다. 옮기거나 지울 수 없는 잔여물이 있으면 게시가 실패하고 잠금을 풉니다. 복구하지 않는 잔여물은 두 가지입니다. 소유 표시를 쓰기 전에 강제로 종료된 빌드의 임시 디렉터리, 그리고 잠금을 잡는 도중에 종료된 빌드가 남긴 잠금용 임시 파일 `<output>.lock.<pid>-<uuid>`와 `<output>.lock.stale-<pid>-<uuid>`입니다. 이것들에는 출력 내용이 없으므로 지워도 됩니다.
 
-콜백은 동기와 비동기 어느 쪽이든 됩니다. `publishDirectory`는 `build`가 반환한 값을 확인해서, thenable이면 그것이 완료될 때까지 교체를 미루고 자신도 프로미스를 반환하며, 그 밖의 값이면 즉시 교체하고 아무것도 반환하지 않습니다. 오버로드 시그니처는 편의를 위한 것이며 실제 판단은 이 런타임 검사가 합니다. 생성 실패 시 기존 출력을 유지하고 최종 rename 실패 시 복원합니다.
+콜백은 동기와 비동기 어느 쪽이든 됩니다. `publishDirectory`는 `build`가 반환한 값을 확인해서, thenable이면 그것이 완료될 때까지 교체를 미루고 자신도 프로미스를 반환하며, 그 밖의 값이면 즉시 교체하고 아무것도 반환하지 않습니다. 오버로드 시그니처는 편의를 위한 것이며 실제 판단은 이 런타임 검사가 합니다. 생성 실패 시 기존 출력을 유지하고, 교체 도중 항목을 옮기지 못하면 기존 출력을 복원하며, 그 복원마저 실패하면 다음 게시가 마저 복원합니다.
 
 잠금은 트랜잭션 전체에 걸쳐 유지하므로, 비동기 생성이 진행되는 동안 같은 출력으로 발행을 다시 시도하면 실패합니다. 생성 도중 프로세스가 강제로 종료되면 같은 출력으로 다음 발행이 이를 복구할 때까지 잠금 파일과 임시 디렉터리가 남는데, 비동기 생성은 그 구간을 길게 만들 뿐 새로운 실패 방식을 더하지는 않습니다. 이 도우미는 생성물 보호용이며 임의 컴파일러, 렌더러 콜백을 격리하는 sandbox가 아닙니다.
 
@@ -827,22 +851,124 @@ markdown-it은 이스케이프 여부와 관계없이 머리 행에 `|`가 있�
 
 ## CLI
 
-`cudoc` 명령은 설정 파일 하나로 수집, 검사, 데이터셋 생성, 언어 서버를 실행합니다. 소스: [cli.ts](../../packages/cudoc/src/node/cli.ts)이며, [command.ts](../../packages/cudoc/src/node/command.ts)를 실행합니다.
+`cudoc` 명령은 설정 파일 하나로 수집, 검사, 데이터셋 생성, 언어 서버, 개발 루프를 실행하며, `init`은 새 사이트에 그 설정 파일을 씁니다. 소스: [cli.ts](../../packages/cudoc/src/node/cli.ts)이며, [command.ts](../../packages/cudoc/src/node/command.ts)를 실행합니다.
 
 ```sh
 cudoc collect --config cudoc.config.mjs [--watch]
-cudoc check --config cudoc.config.mjs [--format text|json] [--strict]
+cudoc check --config cudoc.config.mjs [--format text|json|github] [--strict] [--only <glob>]...
 cudoc dataset --config dataset.config.json
 cudoc lsp --config cudoc.config.mjs
+cudoc dev --config cudoc.config.mjs -- <command> [arguments]
+cudoc init [--host <host>] [--agents [file]] [--dry-run] [--yes]
 ```
 
-위 네 명령과 `--config <path>` 인자 형태만 지원합니다. 다른 명령, 값이 빠진 `--config`, `text`나 `json`이 아닌 `--format`은 `Usage: cudoc <collect|check|dataset|lsp> --config config.mjs [--watch] [--format text|json] [--strict]`를 출력하고 종료 코드 1로 끝나며, 그 밖의 인자는 무시합니다. ESM은 설정 객체를 기본 export하고 `.json`은 직접 파싱합니다. 설정 안의 경로는 설정 파일 위치가 아닌 명령 실행 디렉터리 기준입니다.
+위 여섯 명령만 지원하고 `init`이 아닌 명령은 `--config <path>` 인자 형태를 쓰며, 첫 `--` 뒤의 인자는 모두 `dev`가 실행할 명령이라 cudoc의 인자로 읽지 않습니다. 다음 경우에는 `Usage: cudoc <collect|check|dataset|lsp> --config config.mjs [--watch] [--format text|json|github] [--strict] [--only <glob>] | cudoc dev --config config.mjs -- <command> | cudoc init [--host <host>] [--agents [file]] [--dry-run] [--yes]`를 출력하고 종료 코드 1로 끝납니다.
+
+- 다른 명령, 값이 빠진 `--config`
+- `text`, `json`, `github`가 아닌 `--format`, 패턴이 없는 `--only`
+- `check`가 아닌 명령의 `--format github`나 `--only`
+- 명령이 없는 `dev`, `dev`가 아닌 명령 뒤의 `--` 명령
+- `init`에서 `--host <host>`, `--agents [file]`, `--dry-run`, `--yes`가 아닌 인자, 값이 없는 `--host`, 두 번 쓴 `--host`나 `--agents`, `--` 뒤의 인자
+
+다른 명령은 그 밖의 인자를 무시하며, `dev`는 `--watch`, `--strict`, `--format json`도 무시합니다.
+
+ESM은 설정 객체를 기본 export하고 `.json`은 직접 파싱합니다. 설정 안의 경로는 설정 파일 위치가 아닌 명령 실행 디렉터리 기준입니다.
 
 오류는 stderr에 출력하며 종료 코드를 1로 설정합니다. 사용법 줄과 메시지가 `cudoc:`이나 `cudoc-vitepress:`처럼 패키지 접두어와 콜론으로 시작하는 오류는 메시지와, 감싼 원인마다 `caused by:` 한 줄을 출력하고, 그 밖의 오류는 스택과 함께 출력합니다.
 
 `collect`는 [`collectDocuments`](#감시) 한 회차를 실행합니다. 수집과 준비를 `outDir`에 함께 출력하므로, 실패한 실행은 이전 라이브러리와 그 `embeds.json`을 그대로 남기고, 준비할 수 없는 임베드는 한 메시지에 함께 나열됩니다([`prepareEmbeds`](#준비된-임베드) 참고). 컴파일러는 동기, 비동기 모두 가능합니다. 성공하면 `{ documentCount, outDir }`를 JSON으로 출력하며, `--watch`가 없으면 항상 전체 빌드입니다. 설정의 `check` 키는 수집에 넘기지 않으므로, 언어 서버에서처럼 라이브러리의 설정 해시를 바꾸지 않습니다.
 
+없는 루트 폴더가 있으면 `collect`는 아무것도 컴파일하기 전에 작업 디렉터리 기준 이름과 함께 `cudoc: no documents folder <dir>`로 실패합니다. `#`이 든 문서 ID도 같은 시점에 그 파일을 알리며 실패합니다. → [수집](#수집)
+
 `collect --watch`는 같은 설정으로 [`watchDocuments`](#감시)를 실행하고 종료하지 않습니다. 첫 회차는 `outDir`에 이미 있는 것에서 이어 가고, 회차마다 JSON 한 줄(`documentCount`, 컴파일한 id 목록 `compiled`, `reused`, `blocks`, `reusedBlocks`, `outDir`, `elapsed`)을 출력하며, 실패한 회차는 오류를 출력하고 마지막 성공 출력을 그대로 둡니다.
+
+`dev`는 `collect --watch`처럼 [`watchDocuments`](#감시)를 실행하고 회차마다 `cudoc dev: <n> documents, <n> compiled, <n> reused, <n> ms`를 출력합니다. 첫 회차가 성공하면 터미널의 입출력과 주어진 인자 그대로 명령을 한 번 실행합니다. Windows에서는 명령줄이 `cmd.exe`를 거치므로 `next` 같은 `.cmd`를 찾지만 인자를 다시 해석합니다. 그래서 공백이나 셸 문자가 든 인자는 따옴표로 감싸야 합니다.
+
+첫 회차가 실패하면 오류를 출력하고 아무것도 실행하지 않은 채 종료 코드 1로 끝납니다. 이후 실패한 회차는 오류를 출력하고, 명령은 마지막 성공 라이브러리로 계속 동작합니다.
+
+셸이나 `npm run`은 자신이 시작한 서버에 신호를 넘기지 않으므로, SIGINT와 SIGTERM은 명령과 그 아래의 모든 프로세스에 전달합니다. 그래서 터미널이 명령에도 보내는 Ctrl-C는 명령에 두 번 닿습니다. Windows에서는 `cmd.exe`에만 닿습니다. 명령이 끝나면 `dev`는 감시기를 닫고 명령의 종료 코드로 끝나며, 신호로 끝났으면 128에 신호 번호를 더한 코드로 끝납니다. 소스: [dev.ts](../../packages/cudoc/src/node/dev.ts).
+
+`init`은 작업 디렉터리의 사이트를 설정합니다. `--host`가 없으면 의존성에서 `@astrojs/starlight` → `nextra` → `@docusaurus/core` → `vitepress` → `@11ty/eleventy` → `next` 순으로 찾습니다. 호스트가 없으면 플래그와 내보내기 시작 가이드를 안내합니다. 패키지 관리자는 `packageManager`를 우선합니다. 그다음 pnpm, Yarn과 Bun의 잠금 파일을 찾고 없으면 npm을 씁니다.
+
+`package.json`은 JSON 객체여야 합니다. `scripts`, `dependencies`, `devDependencies`는 생략하거나 값이 문자열인 객체로 둡니다. `packageManager`와 `type`은 생략하거나 문자열로 둡니다. 형식이 다르면 init은 필드를 알려 주고 쓰기 전에 중단합니다.
+
+`init`은 호스트별 계획을 출력합니다. 어댑터를 설치하기 전에도 `--dry-run`으로 쓰기 없이 계획을 확인합니다. 계획을 세울 때 사이트 코드를 실행하지 않습니다.
+
+| 부분        | `init`이 계획하는 일                                                                                                                                                |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 패키지      | 빠진 가이드 패키지의 설치 명령과, 고정된 Next.js 버전에 맞춘 `@next/mdx`                                                                                            |
+| 고정 버전   | Docusaurus와 Nextra에 적용할 고정 버전, npm과 Bun의 `overrides`, Yarn의 `resolutions`, pnpm 11 전의 `package.json` 또는 그 이후 `pnpm-workspace.yaml`의 `overrides` |
+| 파일        | 빠진 `cudoc.config.mjs`, VitePress와 Eleventy의 공용 `markdown.mjs`, Starlight의 `src/styles/tables.css`                                                            |
+| 예시 문서   | `Limits` 절을 담은 `reference.md`와 그 절을 임베드하는 `index.md`                                                                                                   |
+| 스크립트    | `collect`, `check`와 호스트의 개발 및 빌드 스크립트                                                                                                                 |
+| 호스트 설정 | 합치거나 맨 위에 추가할 코드, 새 파일로 저장하거나 사이트에 맞춰 적용할 코드                                                                                        |
+
+Init은 아래 조건을 모두 충족할 때 예시 두 파일과 요청받은 에이전트 지침을 자동으로 씁니다.
+
+| 항목      | 조건                                                                                                                                    |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| 호스트    | 설정 파일의 이름과 내용이 기록한 공식 스타터나 병합본과 일치합니다. Starlight는 확인한 콘텐츠 로더도 필요합니다.                        |
+| 스크립트  | 개발과 빌드 스크립트가 유지, 변경, 추가 중 하나로 판정됩니다. VitePress는 기록한 `docs:*` 스크립트 세 개도 필요합니다.                  |
+| 설정 파일 | 계획에 있는 파일은 새로 만들 수 있거나 기존 내용이 템플릿과 정확히 일치합니다. 수집 루트와 템플릿의 `outDir`은 서로 겹치지 않습니다.    |
+| 경로      | Init은 설정 파일과 수집 루트, 예시를 쓸 경로, 요청받은 지침 파일, 템플릿의 `outDir`에서 각 경로 구성 요소가 심볼릭 링크인지 확인합니다. |
+| 배치      | 예시를 둘 자리가 비었거나 두 파일이 이미 그 자리에 있습니다. Next.js는 App Router의 루트 레이아웃과 예시 페이지 경로도 필요합니다.      |
+
+Init은 수집 루트가 없거나 비어 있어도 그 아래 `cudoc-example/`에 새 예시를 씁니다. 그 안에 `index.md`와 `reference.md`가 모두 있으면 예시로 인식하고 두 파일을 그대로 둡니다.
+
+Init은 사이트 전체의 파일과 폴더 이름을 `cudoc-example`과 비교합니다. 대괄호와 괄호, 앞의 숫자와 구분자(`01-`, `1_`, `01.`) 및 마지막 확장자를 제거합니다. 소문자로 바꾸고 연속한 공백, 밑줄, 마침표를 하이픈 하나로 합칩니다. 예시 폴더 안에서는 파일 두 개와 경로가 겹치는 Markdown 파일이나 Eleventy 템플릿을 확인합니다. 디렉터리 URL에서는 `reference/index.md`도 예시의 참조 문서와 같은 경로를 씁니다.
+
+`node_modules`와 `.git`은 모든 깊이에서 건너뜁니다. 템플릿의 `outDir`도 건너뜁니다. 사이트 기준 `.next`, `build`, `dist`, `_site`를 탐색하지 않습니다. `.docusaurus`, `.astro`, `docs/.vitepress/dist`, `docs/.vitepress/cache`도 건너뜁니다.
+
+심볼릭 링크는 이름만 확인합니다. 요청한 에이전트 파일 이름도 예시 이름과 비교합니다. 순회 항목이 10,000개를 넘거나 디렉터리를 읽을 수 없으면 예시를 직접 배치하도록 안내합니다.
+
+배치에 실패하면 경로를 지정하지 않고 예시의 이름과 본문을 출력합니다. 첫 임베드 주소를 생략하고, 요청받은 지침은 직접 추가할 수 있도록 출력합니다. 조건에 맞는 다른 설정은 계속 씁니다. → [직접 추가할 지침](../check.ko.md#코딩-에이전트에게)
+
+설정 파일 후보가 여럿이면 init은 수동 설정을 안내하고 사이트가 쓰는 파일을 확인하라고 알립니다.
+
+Next.js는 `create-next-app` 16.4.6이 App Router 기본값으로 생성한 `next.config.ts` 원문과 init이 출력한 병합본을 인식합니다. 병합본은 `cacheComponents: true`, `partialPrefetching: true`, Tailwind용 Turbopack 규칙을 유지합니다. JavaScript 스타터는 `next.config.mjs`를 씁니다.
+
+Eleventy는 기록한 `eleventy-base-blog` 설정과 출력한 병합본에서 `content`를 수집합니다. 병합본은 `dir.input`과 기존 홈페이지를 유지하고 Markdown 렌더러와 스타일시트를 추가합니다. JavaScript front matter를 쓰는 스타터 페이지 두 개는 수집에서 제외합니다. 일반 출력 설정은 `docs`를 사용합니다.
+
+Starlight는 `src/content.config.ts`에서 확인한 로더 설정을 씁니다. 스타터의 로더가 `src/content/config.ts`에만 있으면 수동 배치를 안내합니다.
+
+VitePress는 기록한 `docs:dev`, `docs:build`, `docs:preview` 원문과 확인 가능한 `docs/.vitepress/` 설정이 필요합니다. VitePress 1.6.4 기본 테마 설정과 출력한 Markdown 설정을 합친 파일, 출력한 설정 자체를 인식합니다. 생성한 제목과 설명은 달라도 됩니다. 스크립트 값은 각각 `vitepress dev docs`, `vitepress build docs`, `vitepress preview docs`입니다. 경로를 확인할 수 없으면 사이트에 맞춰 적용할 파일과 스크립트 변경 예를 출력합니다.
+
+Nextra의 공식 문서 스타터와 확인한 병합본은 `src/content`를 `/docs`에서 제공합니다. `content` 폴더가 없으면 `src/content`가 아직 없어도 init은 이 설정을 인식합니다. 병합본은 `contentDirBasePath: "/docs"`를 유지합니다. 자동으로 설정하려면 해당 경로 아래에 `[[...mdxPath]]` 페이지가 있어야 합니다.
+
+Docusaurus는 `create-docusaurus` 3.10.2의 classic JavaScript와 TypeScript 설정에서 `mdx1Compat` 옵션 세 개를 모두 끕니다. 확인한 병합본의 첫 속성이 `future: { v4: true }`나 `future: { v4: true, faster: false }`이면 옵션을 끕니다. 호스트 설정이 없거나 기록한 파일 이름에서 플래그 없이 출력한 설정과 일치하면 수집 템플릿의 기본값을 씁니다. 그 밖의 기존 설정은 보존하고 수집 설정을 직접 맞추라고 안내합니다.
+
+`init`은 호스트와 스크립트 이름별로 기존 값 전체를 비교합니다. 생성할 값과 정확히 같으면 유지하고, 아래 표에 기록한 스타터 값이면 바꿉니다. 표에 없으면 추가한다고 적힌 스크립트는 해당 이름이 없을 때만 씁니다. 그 밖의 값이 있거나 스타터에서 제공하는 항목이 빠졌으면 스크립트를 유지하고 직접 적용할 가이드 예를 출력합니다.
+
+| 호스트     | 개발 스크립트와 스타터 값    | 빌드 스크립트와 스타터 값      |
+| ---------- | ---------------------------- | ------------------------------ |
+| Next.js    | `dev`는 `next dev`           | `build`는 `next build`         |
+| Nextra     | `dev`는 `next --turbopack`   | `build`는 `next build`         |
+| Docusaurus | `start`는 `docusaurus start` | `build`는 `docusaurus build`   |
+| VitePress  | `dev`가 없으면 추가          | `build`가 없으면 추가          |
+| Eleventy   | `dev`가 없으면 추가          | `build`는 `npx @11ty/eleventy` |
+| Starlight  | `dev`는 `astro dev`          | `build`는 `astro build`        |
+
+생성한 스크립트는 호스트 빌드 전에 패키지 관리자의 `run`으로 `collect`와 `check`를 실행합니다. VitePress와 Eleventy는 개발 서버 명령 전에 `collect`를 실행합니다. 나머지 호스트의 서버는 `cudoc dev --config cudoc.config.mjs --`로 실행합니다. Nextra의 생성 명령은 `next dev`와 `next build`를 쓰며, Next.js 16 이상에서는 두 명령에 `--webpack`을 붙입니다.
+
+Next.js와 Nextra는 `next` 버전 표기가 `x.y.z`, `^x.y.z`, `~x.y.z` 중 하나일 때 스크립트를 자동으로 선택합니다. 그 밖의 표기에서는 두 스크립트를 유지하고 15와 16용 예를 출력합니다.
+
+Init은 호스트의 기본 포트로 예시 주소를 안내합니다. 두 파일이 템플릿과 같으면 예시 문장을 인용하고 수정 내용을 페이지에서 확인하는 방법을 안내합니다. 한 파일이라도 다르면 페이지 주소와 파일 경로를 안내합니다. 나중에 `cudoc init --agents`를 실행해도 지침을 쓸 수 있습니다.
+
+Next.js에서 init은 `/cudoc-example`에 예시의 `index.md`를 가져오는 App Router 페이지를 출력합니다. Init은 `src/app`보다 `app`을 먼저 확인하고, 새 `app`은 `pages` 옆에 둡니다.
+
+예시 경로의 폴더에 출력과 일치하는 `page.jsx` 하나만 있으면 그 페이지를 재사용합니다. 같은 예시 이름을 다른 곳에서 쓰거나 경로 폴더에 다른 내용이 있으면 수동 배치를 안내합니다.
+
+`collect`와 `check` 값이 생성할 값과 다르면 충돌입니다. `init`은 계획을 출력하고, `--dry-run`에서도 쓰기 전에 종료 코드 1로 끝납니다. `--yes`가 없으면 터미널에서 쓰기 전에 묻고, 물을 수 없으면 실패합니다. 대소문자와 관계없이 `y`나 `yes`가 아닌 답에는 충돌처럼 아무것도 쓰지 않고, `cudoc: init wrote nothing`을 출력하며 종료 코드 1로 끝납니다.
+
+Init은 첫 쓰기 직전에 같은 작업 폴더와 옵션으로 계획을 다시 만듭니다. 명시한 `--host`를 유지하고, 생략했으면 호스트를 다시 감지합니다. 실제 경로를 포함한 새 계획 전체가 처음 계획과 같을 때만 씁니다. 계획을 다시 만들 수 없거나 두 계획이 다르면 아무것도 쓰지 않고 재실행을 안내합니다.
+
+`--agents`의 기본 파일은 `AGENTS.md`입니다. 사이트 최상위에 바로 놓인 Markdown 파일을 지정합니다. Init이 쓰거나 호스트가 읽는 파일과 겹치면 거부합니다.
+
+Init은 코드 펜스 밖에 지침 제목이 있는 파일을 유지합니다. 나머지는 지침을 새로 쓰거나 덧붙이되, 닫히지 않은 코드 펜스 안에 지침을 덧붙여야 하면 멈춥니다.
+
+지침은 사이트의 패키지 관리자를 씁니다. `npm run --silent check -- --format json`, `pnpm --silent run check --format json`, `yarn --silent run check --format json`, `bun run --silent check --format json`은 모두 JSON만 출력합니다. `--agents`가 없으면 지침 링크를 출력하고 `AGENTS.md`를 자동 쓰기 조건에 넣지 않습니다. 조건을 충족하고 `AGENTS.md`가 같은 이름 검사와 경로 검사를 통과하면 플래그를 안내하고, 통과하지 못하면 쓸 수 없는 이유를 알립니다.
+
+`init`이 만든 결과를 바꾸지 않고 다시 실행하면 쓰기 없이 끝납니다. 매니페스트를 쓸 때는 들여쓰기, 줄바꿈 문자와 BOM을 유지합니다. 기존 파일은 통째로 바꾸고, 쓰기가 중간에 실패하면 앞서 쓴 내용을 되돌립니다. → [init.ts](../../packages/cudoc/src/node/init.ts)
 
 `check`는 마지막 수집이 `outDir`(기본 `.cudoc/documents`)에 출력한 라이브러리를 `loadLibrary`로 읽고, 같은 설정 파일의 선택적 `check` 키로 [참조 검사](#참조-검사)를 실행합니다. 이 키는 [`CheckOptions`](#참조-검사)의 모든 필드를 받습니다. 수집하거나 쓰는 것이 없으므로 컴파일러가 필요하지 않습니다. 수집기가 별도 스크립트인 호스트는 같은 `outDir`를 가리키는 설정을 `check`에 줍니다.
 
@@ -850,7 +976,7 @@ cudoc lsp --config cudoc.config.mjs
 
 설정 최상위의 `roots` 또는 `sourceRoot`는 `loadLibrary`에 전달되므로 라이브러리를 수집할 때의 기준 경로와 같아야 합니다. 이 값은 문서가 디스크의 어디에 있는지 알려 주며, 최상위에도 `check` 아래에도 없으면 경로는 수집된 문서에 대해서만 확인합니다. 파일이 없는 이미지와, 문서도 파일도 가리키지 않는 링크는 보고하지 않습니다. 수집된 라이브러리가 없으면 `cudoc: no collected library in <outDir>; collect documents before checking them` 오류입니다.
 
-기본값인 `--format text`는 `formatCheckResult`가 렌더링한 결과를, `--format json`은 결과 전체를 출력합니다. 오류가 하나라도 보고되면, 또는 `--strict`를 주었을 때 무엇이든 보고되면 종료 코드가 1입니다.
+기본값인 `--format text`는 `formatCheckResult`가 렌더링한 결과를, `--format json`은 결과 전체를, `--format github`는 `formatGithubAnnotations`가 쓴 내용을 출력합니다. `--only <glob>`마다 패턴이 하나씩 더해지며, 결과는 출력하기 전에 그 패턴으로 `selectDocuments`를 거칩니다. `selectDocuments`와 `--format github`는 검사가 파일을 읽은 루트로 문서의 파일을 찾으며, `check.sourceRoot`나 `check.roots`를 정했으면 그 루트를 씁니다. 출력한 문제 가운데 오류가 하나라도 있으면, 또는 `--strict`를 주었을 때 무엇이든 있으면 종료 코드가 1입니다.
 
 `lsp`는 설정으로 표준 입출력에서 [언어 서버](#언어-서버)를 실행하고, 편집기가 종료되면 프로세스가 끝나도록 표준 입력을 닫은 뒤 서버가 반환한 코드로 종료합니다. `dataset`은 설정을 그대로 `generateDataset`에 넘기므로, 그 안의 `library`가 scope와 비공개 문서를 읽어 올 수집 라이브러리를 가리키며, JSON 요약을 출력합니다. 내보내기 CLI는 [어댑터](./adapters.ko.md#내보내기)에 설명합니다.
 
@@ -871,7 +997,7 @@ serveLanguageServer(
 | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `initialize`                                    | `textDocumentSync` `{ openClose: true, change: 1, save: { includeText: false } }`와 `codeActionProvider` `{ codeActionKinds: ["quickfix"] }`를 담은 `capabilities`, 그리고 `serverInfo` `{ name: "cudoc", version }`으로 응답합니다. 클라이언트의 `capabilities.workspace.didChangeWatchedFiles.dynamicRegistration`이 true인지 기록합니다                                                                                                |
 | `initialized`, `textDocument/didSave`           | 클라이언트가 동적 등록을 지원하면 `initialized`에서 먼저 `client/registerCapability` 요청으로 `workspace/didChangeWatchedFiles`를 감시자 `**/*`와 함께 등록합니다. 둘 다 회차를 실행합니다. `previousCollection(outDir)`에서 시작해 `check`를 뺀 설정으로 `collectDocuments`를 실행하고 `checkReferences(library, config.check, prepared)`를 실행합니다. 회차는 한 번에 하나만 실행하며, 실행 중의 저장은 끝난 뒤 한 회차를 더 요청합니다 |
-| `workspace/didChangeWatchedFiles`               | 바뀐 파일 중 `outDir`, 그 이름을 딴 잠금, 준비, 백업 디렉터리, `.git`, `node_modules` 밖의 파일이 있으면 회차를 실행합니다. 체크아웃이나 다른 도구가 쓴 파일도 저장 없이 이렇게 검사에 반영됩니다                                                                                                                                                                                                                                         |
+| `workspace/didChangeWatchedFiles`               | 바뀐 파일 중 `outDir`, 그 이름을 딴 잠금, 준비, 백업, 완료 디렉터리, `.git`, `node_modules` 밖의 파일이 있으면 회차를 실행합니다. 체크아웃이나 다른 도구가 쓴 파일도 저장 없이 이렇게 검사에 반영됩니다                                                                                                                                                                                                                                   |
 | `textDocument/didOpen`, `didChange`, `didClose` | 열린 문서마다 편집기의 글(전체 동기화)을 보관하며, 코드 액션이 이를 읽습니다                                                                                                                                                                                                                                                                                                                                                              |
 | `textDocument/codeAction`                       | 제안을 가진 진단마다 제안 하나당 `quickfix` 하나를 만들고 첫 번째를 우선으로 표시합니다. 진단 범위 안에서 처음 나오는 `reference`를 제안으로 바꿉니다                                                                                                                                                                                                                                                                                     |
 | `cudoc/counterpart`                             | `{ textDocument: { uri } }`에 `{ language, uri }[]`로 응답합니다. `check.translations`의 언어들이 짝짓는 문서 중 존재하는 것입니다. `translations`가 없거나 어느 언어에도 속하지 않는 문서면 `[]`입니다                                                                                                                                                                                                                                   |

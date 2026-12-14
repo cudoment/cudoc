@@ -202,10 +202,35 @@ function nestedRootEntry(
   }
 }
 
+/** A path as a message names it: from the working directory when inside it. */
+const shownPath = (target: string): string => {
+  const relative = posix(path.relative(process.cwd(), target))
+  return relative.startsWith("..") ? target : relative || "."
+}
+
+/**
+ * Fails, naming the folder, when a documents folder does not exist: what a
+ * site set up before its first page meets, which would otherwise surface
+ * as a file system error with a stack.
+ */
+export function assertRootExists(dir: string): void {
+  if (fs.existsSync(dir)) return
+  // Named as the configuration names it from the site's folder.
+  throw new Error(
+    `cudoc: no documents folder ${shownPath(dir)}; create it and write the documents there, or point sourceRoot or roots at the folder that holds them`,
+  )
+}
+
 /**
  * Every document the options name, in root order and then path order, with
  * the identity it will have in the library. Collisions are caught here so
  * both builders report the same thing.
+ *
+ * This is also where a document id gets its one rule: it holds no `#`. An
+ * embed source and every key built as `<document>#<anchor>` read the first
+ * `#` as the start of the anchor, so a document whose id had one could not
+ * be embedded and would make those keys ambiguous. The whole id is checked, its root's base and folders
+ * included; the root's own directory is not part of it.
  */
 function listSources(
   roots: ResolvedRoot[],
@@ -216,6 +241,7 @@ function listSources(
   const entries: SourceEntry[] = []
   const ids = new Map<string, string>()
   for (const root of roots) {
+    assertRootExists(root.dir)
     // A root nested in this one is walked on its own, and owns its files.
     const nested = nestedRootEntry(roots, root)
     const files = sourceFiles(root.dir, undefined, {
@@ -225,6 +251,10 @@ function listSources(
     for (const file of files) {
       const sourcePath = libraryPath(root, posix(path.relative(root.dir, file)))
       const id = sourcePath.replace(/\.mdx?$/i, "")
+      if (id.includes("#"))
+        throw new Error(
+          `cudoc: document id ${id} contains "#", which starts an anchor in every reference: ${shownPath(file)}; rename the file or its folder, or leave it out with exclude`,
+        )
       const previous = ids.get(id.toLowerCase())
       if (previous !== undefined)
         throw new Error(
@@ -327,27 +357,46 @@ function snapshotSource(
   return { text, hash: hash(text), format, sections }
 }
 
+/** A compile diagnostic as collection reports it, with the document's library path. */
+export type CollectDiagnostic = CompiledDocument["diagnostics"][number] & {
+  sourcePath: string
+}
+
+/** How a collection reports, beside the options that shape the library. */
+export type CollectReporting = {
+  /**
+   * Receives each compile diagnostic instead of stderr. It is not one of the
+   * options, which enter the configuration hash and the manifest.
+   */
+  onDiagnostic?: (diagnostic: CollectDiagnostic) => void
+}
+
 /**
  * Compiles every document the options name, without writing anything. The
- * returned `write` puts the library's files into a directory.
+ * returned `write` puts the library's files into a directory. Compile
+ * diagnostics go to stderr as `<library path>:<line>: <code>: <message>`, or
+ * to `onDiagnostic` when it is given.
  */
-export function collectLibrary({
-  sourceRoot,
-  roots: givenRoots,
-  exclude,
-  private: privatePatterns,
-  extractors,
-  outDir = ".cudoc/documents",
-  compiler,
-  compilerId,
-  routeBase = "/",
-  routeSuffix = "",
-  routes = {},
-  previous,
-  imageSizes = false,
-  assetDirs = [],
-  ...options
-}: BuildDocumentsOptions): Collection {
+export function collectLibrary(
+  {
+    sourceRoot,
+    roots: givenRoots,
+    exclude,
+    private: privatePatterns,
+    extractors,
+    outDir = ".cudoc/documents",
+    compiler,
+    compilerId,
+    routeBase = "/",
+    routeSuffix = "",
+    routes = {},
+    previous,
+    imageSizes = false,
+    assetDirs = [],
+    ...options
+  }: BuildDocumentsOptions,
+  { onDiagnostic }: CollectReporting = {},
+): Collection {
   if (
     options.host &&
     !["markdown", "html", "next"].includes(options.host) &&
@@ -395,9 +444,11 @@ export function collectLibrary({
       ? compiler(text, { id, filePath, options: config })
       : compileDocument(text, config)
     for (const diagnostic of compiled.diagnostics)
-      process.stderr.write(
-        `${sourcePath}:${diagnostic.position?.start.line ?? 1}: ${diagnostic.code}: ${diagnostic.message}\n`,
-      )
+      if (onDiagnostic) onDiagnostic({ ...diagnostic, sourcePath })
+      else
+        process.stderr.write(
+          `${sourcePath}:${diagnostic.position?.start.line ?? 1}: ${diagnostic.code}: ${diagnostic.message}\n`,
+        )
     const source = snapshotSource(text, compiled.tree, format)
     const tree = buildExportedAst(
       compiled.tree,

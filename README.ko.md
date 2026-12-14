@@ -6,21 +6,24 @@
 [![Node.js](https://img.shields.io/node/v/@cudoment/cudoc?logo=nodedotjs&logoColor=white)](./docs/README.ko.md#지원-버전)
 [![License](https://img.shields.io/npm/l/@cudoment/cudoc)](./LICENSE)
 [![Hosts](https://img.shields.io/badge/hosts-Next.js%2C%20Docusaurus%2C%20Nextra%2C%20VitePress%2C%20Eleventy%2C%20Starlight-blue)](#사이트-생성기-고르기)
-[![Export](https://img.shields.io/badge/export-HTML%20%C2%B7%20PDF%20%C2%B7%20Word-blue)](./docs/export.ko.md)
+[![Export](https://img.shields.io/badge/export-HTML%2C%20PDF%2C%20Word-blue)](./docs/export.ko.md)
 
 [English](./README.md) | **한국어**
 
-**한 번 쓴 사실을 어디서나 재사용합니다. 모든 문서, 사이트, 인덱스가 원본 하나를 공유합니다.**
+**Markdown에 사실을 한 번만 쓰고, 독자가 필요한 곳마다 원본의 그 절을 가져다 씁니다.**
 
-cudoc은 지금 있는 Markdown 문서와 사용 중인 사이트 생성기에 세 기능을 더합니다.
+cudoc은 지금 있는 Markdown 문서와 사용 중인 사이트 생성기에 문법 확장, 문서 임베드, 내보내기를 더합니다. 작성자는 컴포넌트를 임포트하지 않고 평소처럼 Markdown을 쓰며, 아래 독자 모두가 같은 원본을 받습니다.
 
-- **문법 확장**은 표 셀 안의 목록, 제목을 붙인 콜아웃, 탭처럼 기본 Markdown에 없는 표현을 쓸 수 있게 합니다.
-- **문서 임베드**는 빌드할 때 다른 문서나 그 문서의 절을 페이지로 가져오므로, 같은 사실을 한 번만 쓰면 됩니다.
-- **내보내기**는 같은 문서를 HTML 사이트, 단일 HTML 페이지, PDF, Word로 만듭니다.
+| 독자                             | 겪는 문제                                                                                                    | cudoc이 주는 것                                                                         | 시작                                                              |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| 검색 인덱스를 만드는 팀          | 복사한 문장이 청크 여러 개가 되고, 붙여 넣은 사본이 사실을 가진 페이지와 동점이 되거나 앞에 나올 수 있습니다 | 임베드가 원본 절을 가리키는 표시로 남는 데이터셋과, 이를 절마다 청크 하나로 나누는 예제 | [검색 튜토리얼](./docs/rag.ko.md)                                 |
+| 코딩 에이전트가 문서를 고치는 팀 | 제목 하나를 바꾸면 에이전트가 열지 않은 페이지의 링크와 임베드가 깨집니다                                    | 수집할 때마다 깨진 참조를 모두 담는 JSON과 `AGENTS.md`에 쓸 검사 절차                   | [코딩 에이전트에게](./docs/check.ko.md#코딩-에이전트에게)         |
+| Word와 PDF를 납품하는 팀         | 사이트를 고친 뒤 납품 문서를 손으로 다시 고칩니다                                                            | 사이트가 이미 쓰는 수집 결과에서 나오는 PDF 묶음과 편집 가능한 Word 파일                | [원본 하나로 사이트와 납품 문서](#원본-하나로-사이트와-납품-문서) |
 
-작성자는 컴포넌트를 임포트하지 않고 평소처럼 Markdown을 씁니다. 이제 문서에는 독자가 둘입니다. 하나는 문서를 여는 사람이고, 다른 하나는 그보다 훨씬 자주 문서를 읽는 검색 파이프라인, 에이전트, 모델 같은 기계입니다. cudoc은 원본 하나로 두 독자 모두에게 같은 문서를 제공합니다.
+**지금 있는 자리에서 시작하기:**
 
-**설정 가이드:** [Next.js](./docs/next.ko.md) | [Docusaurus](./docs/docusaurus.ko.md) | [Nextra](./docs/nextra.ko.md) | [VitePress](./docs/vitepress.ko.md) | [Eleventy](./docs/eleventy.ko.md) | [Starlight](./docs/starlight.ko.md) | [아직 생성기가 없음](./docs/export-quickstart.ko.md) | [호스트마다 필요한 조건](#사이트-생성기-고르기)
+- **브라우저에서 바로 해 보기.** [Playground](https://cudoment.github.io/cudoc/playground/)에서 임베드나 병합 셀을 고치면 페이지와 AST가 함께 바뀝니다.
+- **내 사이트에 넣기.** 사이트 폴더에서 `npx @cudoment/cudoc init`을 실행하면 호스트를 찾고 기록한 스타터 설정을 적용합니다. 나머지 할 일은 출력합니다. [Next.js](./docs/next.ko.md) | [Docusaurus](./docs/docusaurus.ko.md) | [Nextra](./docs/nextra.ko.md) | [VitePress](./docs/vitepress.ko.md) | [Eleventy](./docs/eleventy.ko.md) | [Starlight](./docs/starlight.ko.md) | [아직 생성기가 없음](./docs/export-quickstart.ko.md)
 
 **이 README는 [웹사이트](https://cudoment.github.io/cudoc/index.ko.html)로도 읽을 수 있습니다.** 정적 사이트 생성기 없이 `cudoc-export`가 이 파일과 `docs/`로 만든 사이트이며, cudoc의 문서를 cudoc이 직접 내보냈습니다.
 
@@ -39,6 +42,80 @@ sources: [reference.md#limits]
 ````
 
 빌드할 때 cudoc이 실제 내용을 끌어옵니다. 독자는 완성된 페이지를 읽고, 작성자는 문단 하나만 관리합니다.
+
+---
+
+## 두 번째 독자: 검색 파이프라인
+
+중복된 문서는 유지보수 비용에 더해 이제 **검색 인덱스까지 망가뜨립니다.** 중복된 문서 위에 RAG 파이프라인을 올리면 거의 똑같은 사본 열한 개가 전부 청크가 됩니다. 질의 하나가 그중 여러 개를 끌어와 같은 문장을 반복하느라 컨텍스트를 쓰고, 정작 답이 들어 있는 청크의 관련도 점수는 그만큼 묻힙니다. 한 페이지만 고치고 나머지를 두면 낡은 사본이 최신 내용과 나란히 경쟁하는데, 모델에게는 어느 쪽이 지금 맞는 값인지 가릴 방법이 없습니다.
+
+[검색 예제](./docs/rag.ko.md#복사본과-임베드-비교)는 문서 두 개로 이를 잽니다. 한 절을 다른 페이지에 붙여 넣으면 그 사본이 검색에서 원본과 동점이 되고, 한 문장이 결과 세 자리 가운데 두 자리를 차지합니다.
+
+원본을 하나로 모으면 이 문제는 뿌리부터 사라집니다. 그 위에 cudoc은 기계 독자에게 네 가지를 더 제공합니다.
+
+- **가리키는 대신 펼쳐서 내보냅니다.** 임베드는 빌드할 때 펼쳐지므로 크롤러나 검색기가 읽는 HTML은 빠진 곳 없는 문서입니다. 작성자는 참조만 관리하고 기계는 전문을 받습니다.
+- **글자 수가 아니라 의미로 자릅니다.** `cudoc dataset`은 컴파일한 문서를 AST JSON과 매니페스트로 내보내면서 제목 계층, 앵커, 절 경계를 그대로 살리므로, 문장 중간에서 끊기는 고정 길이 창 대신 절 하나를 청크로 삼을 수 있습니다. 설정 한 줄이면 `code` 블록이나 내부용 컴포넌트를 인덱스에서 뺄 수 있습니다. → [AST 데이터셋](./docs/dataset.ko.md)
+- **공유한 사실이 한 번씩만 들어 있는 말뭉치가 나옵니다.** 임베드는 원본을 가리키는 `cudoc-embed` 블록으로 남아 공유한 사실이 원본 문서에서 한 번만 색인되지만, 데이터셋이 중복을 찾아 없애지는 않으므로 손으로 복사한 글은 그대로 남습니다. 모든 절이 `문서#앵커`로 주소를 가지므로 "요청 한도가 얼마죠?"라는 질문에 페이지 하나가 아니라 절 하나로 답하고 그 앵커를 출처로 돌려줄 수 있습니다. → [검색 튜토리얼](./docs/rag.ko.md)
+- **모델이 그대로 읽을 수 있는 원본을 남깁니다.** 작성자가 컴포넌트를 import하거나 등록하는 일이 없으므로, 모델이 읽어 들이는 `.md` 파일은 사람이 읽는 그 글과 똑같습니다. 걷어낼 JSX도, 렌더링해야만 생기는 런타임 상태도 없습니다.
+
+---
+
+## 세 번째 독자: 코딩 에이전트
+
+문서를 고치는 에이전트는 자기가 무엇을 깨뜨렸는지 읽을 수 있는 형태로 알아야 합니다. 수집이 성공한 뒤 `cudoc check --config cudoc.config.mjs --format json`은 깨진 링크, 앵커, 이미지, 임베드를 한 번에 보고하며, 문제마다 파일과 줄을 담습니다. 원본이 사라진 임베드처럼 수집이 실패하면 그 오류가 먼저 나오며, 그때 검사는 이전 라이브러리를 읽습니다. → [참조 검사](./docs/check.ko.md)
+
+지원하는 사이트에서 `npx @cudoment/cudoc init --agents`는 최상위의 `AGENTS.md`에 참조 검사 절차를 씁니다. 다른 최상위 Markdown 파일은 `--agents CLAUDE.md`처럼 지정합니다. Init이 수집 경로와 게시 경로를 확인할 수 없으면 지침을 직접 추가합니다. → [코딩 에이전트에게](./docs/check.ko.md#코딩-에이전트에게)
+
+실행 기록은 틀린 첫 제안을 고쳐 종료 코드 0으로 검사를 마치는 과정을 보여 줍니다. `cudoc lsp`는 같은 검사를 편집기에서 저장할 때마다 실행하고, 수정안을 빠른 수정으로 제공합니다. → [실행 기록](./docs/check.ko.md#깨진-앵커에서-종료-코드-0까지)
+
+---
+
+## 원본 하나로 사이트와 납품 문서
+
+Word와 PDF로 납품하는 팀도 Markdown으로 계속 쓰고, 납품 문서는 사이트와 같은 빌드에서 나옵니다. `cudoc-export`는 수집한 문서를 디자인 토큰 한 벌로 HTML, PDF, Word로 만듭니다. 쪽을 나누는 두 형식은 표지, 목차, 머리글, 쪽 번호를 함께 쓰고, 임베드는 사이트에서와 똑같이 해석합니다.
+
+| 납품물                 | 결과물                                                                                |
+| ---------------------- | ------------------------------------------------------------------------------------- |
+| 웹사이트               | [사이트로 만든 핸드북](./examples/export/showcase-output/index.html), 두 언어         |
+| 묶음 PDF               | [PDF로 만든 같은 핸드북](./examples/export/showcase-output/northlight-handbook.pdf)   |
+| 고칠 수 있는 Word 파일 | [Word로 만든 같은 핸드북](./examples/export/showcase-output/northlight-handbook.docx) |
+
+사이트 생성기가 없다면 빈 폴더에서 명령 두 개로 시작하고, 세 번째 명령으로 PDF와 Word를 더합니다. 사이트가 있다면 내보내기는 사이트의 수집이 쓴 라이브러리를 읽습니다. → [내보내기 시작하기](./docs/export-quickstart.ko.md), [기존 사이트와 함께 생성](./docs/export.ko.md#기존-사이트와-함께-생성)
+
+---
+
+## 사이트 생성기 고르기
+
+각 가이드는 설치, 설정, 수집 연결, 빌드 순으로 번호를 매긴 절차입니다. 모든 단계가 그대로 복사해 사용할 수 있는 명령이나 파일이라, 직접 따라 해도 되고 코딩 에이전트에게 그대로 넘겨 설정을 맡겨도 됩니다.
+
+| 사이트 생성기          | 가이드                                                | 데모                                                                           | 설치                                            |
+| ---------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------- |
+| **Next.js**            | [Next.js 설정 →](./docs/next.ko.md)                   | [Next.js가 빌드한 데모](https://cudoment.github.io/cudoc/demos/next/)          | `@cudoment/cudoc cudoc-remark`                  |
+| **Docusaurus**         | [Docusaurus 설정 →](./docs/docusaurus.ko.md)          | [Docusaurus가 빌드한 데모](https://cudoment.github.io/cudoc/demos/docusaurus/) | `@cudoment/cudoc cudoc-remark cudoc-docusaurus` |
+| **Nextra**             | [Nextra 설정 →](./docs/nextra.ko.md)                  | [Nextra가 빌드한 데모](https://cudoment.github.io/cudoc/demos/nextra/)         | `@cudoment/cudoc cudoc-remark cudoc-nextra`     |
+| **VitePress**          | [VitePress 설정 →](./docs/vitepress.ko.md)            | [VitePress가 빌드한 데모](https://cudoment.github.io/cudoc/demos/vitepress/)   | `@cudoment/cudoc cudoc-vitepress`               |
+| **Eleventy**           | [Eleventy 설정 →](./docs/eleventy.ko.md)              | [Eleventy가 빌드한 데모](https://cudoment.github.io/cudoc/demos/eleventy/)     | `@cudoment/cudoc cudoc-eleventy`                |
+| **Starlight**          | [Starlight 설정 →](./docs/starlight.ko.md)            | [Starlight가 빌드한 데모](https://cudoment.github.io/cudoc/demos/starlight/)   | `@cudoment/cudoc cudoc-starlight`               |
+| **아직 생성기가 없음** | [내보내기 시작하기 →](./docs/export-quickstart.ko.md) | [사이트로 본 이 README](https://cudoment.github.io/cudoc/index.ko.html)        | `@cudoment/cudoc cudoc-export`                  |
+
+핵심 패키지는 `@cudoment/cudoc`입니다. npm에 `cudoc`이라는 이름이 이미 있어 이 패키지만 스코프를 가집니다. 어댑터와 내보내기 도구는 기존 `cudoc-*` 이름을 유지하며, `init`은 호스트에 맞는 설치 명령을 출력합니다.
+
+사이트 폴더에서 `npx @cudoment/cudoc init`을 실행해 스타터를 설정합니다. 빠진 가이드 파일을 쓰고, 개발 및 빌드 스크립트가 기록한 스타터 값과 같으면 갱신합니다. 사용자 스크립트는 적용할 예를 출력합니다.
+
+새 예시는 수집 루트 아래 `cudoc-example/`에 씁니다. `cudoc.config.mjs`가 생성할 파일과 다르면 직접 배치할 예시 문서를 출력합니다. `--dry-run`으로 설치 명령과 호스트 설정, 쓸 파일을 확인합니다. → [CLI](./docs/api-reference/node.ko.md#cli)
+
+호스트별 데모는 각 호스트가 cudoc으로 빌드한 사이트이며, 데모마다 무엇을 보여 주는지는 [호스트별 데모](./docs/README.ko.md#호스트별-데모)에 있습니다. 아직 생성기가 없다면 마지막 줄이 빈 디렉터리에서 시작하는 길입니다. 명령 두 번과 문서 두 개면 사이트 하나가 나옵니다. → [내보내기 시작하기](./docs/export-quickstart.ko.md)
+
+설치 열에는 cudoc 패키지만 적었고, 호스트에 따로 필요한 패키지는 각 가이드의 1단계에서 함께 설치합니다. 모든 패키지는 ESM이며 Node.js 22 이상이 필요합니다. 모든 변경을 어떤 호스트 버전으로 검증하는지와 호스트마다 필요한 조건의 자세한 내용은 [지원 버전](./docs/README.ko.md#지원-버전)에 있습니다.
+
+- **Docusaurus.** 수집은 Docusaurus 자체의 MDX 프로세서를 `@docusaurus/mdx-loader/lib/processor.js`에서 불러 실행합니다. 이 모듈은 공개 API가 아닌 내부 모듈이므로 Docusaurus를 올릴 때 다시 확인해야 합니다.
+- **Nextra.** 어댑터가 Nextra에 넘기는 플러그인 함수를 Turbopack이 전달하지 못하므로, 사이트는 Turbopack 대신 webpack으로 빌드하고 실행하며 Next.js 16에서는 `--webpack`을 지정해야 합니다. 지금 npm이 설치하는 Nextra 4.6.1은 cudoc 사용 여부와 관계없이 zod 4.4 이상과 함께 쓰면 아무것도 빌드하지 못합니다. 그래서 가이드는 4.6.0 유지를 권하며, zod를 4.4 미만으로 고정해도 4.6.1이 빌드됩니다.
+- **VitePress와 Eleventy.** 플러그인은 시작할 때 불러온 라이브러리를 계속 쓰므로, 다시 수집한 뒤에는 개발 서버를 다시 시작해야 합니다.
+- **VitePress.** VitePress 1은 Vite 5를 쓰는데, Vite 5 개발 서버에는 어느 Vite 5 릴리스로도 고쳐지지 않은 보안 권고가 공개되어 있습니다. 빌드한 사이트에는 해당하지 않습니다.
+
+모든 호스트가 `.md`를 받고, MDX 계열 세 호스트는 `.mdx`도 받으며 어느 쪽인지는 파일 확장자로 파일마다 갈립니다. cudoc의 기능은 두 형식에서 모두 동작하고, 다만 Nextra의 `.md` 페이지에서만 코드 제목과 이름을 지정한 탭 컴포넌트를 다르게 그립니다. → [`.md`와 `.mdx` 선택](./docs/README.ko.md#md와-mdx-선택)
+
+HTML, PDF, Word 내보내기는 어느 호스트 옆에서든 같은 수집 결과를 재사용하므로, 위 여섯 가지 대신 고르는 일곱 번째 선택지가 아닙니다. → [원본 하나로 사이트와 납품 문서](#원본-하나로-사이트와-납품-문서)
 
 ---
 
@@ -87,50 +164,6 @@ cudoc이 해석해 놓은 결과는 실제 내용이므로, 어느 도착지든 
 
 ---
 
-## 두 번째 독자: 검색 파이프라인
-
-중복된 문서는 유지보수 비용에 더해 이제 **검색 인덱스까지 망가뜨립니다.** 중복된 문서 위에 RAG 파이프라인을 올리면 거의 똑같은 사본 열한 개가 전부 청크가 됩니다. 질의 하나가 그중 여러 개를 끌어와 같은 문장을 반복하느라 컨텍스트를 쓰고, 정작 답이 들어 있는 청크의 관련도 점수는 그만큼 묻힙니다. 한 페이지만 고치고 나머지를 두면 낡은 사본이 최신 내용과 나란히 경쟁하는데, 모델에게는 어느 쪽이 지금 맞는 값인지 가릴 방법이 없습니다.
-
-원본을 하나로 모으면 이 문제는 뿌리부터 사라집니다. 그 위에 cudoc은 기계 독자에게 네 가지를 더 제공합니다.
-
-- **가리키는 대신 펼쳐서 내보냅니다.** 임베드는 빌드할 때 펼쳐지므로 크롤러나 검색기가 읽는 HTML은 빠진 곳 없는 문서입니다. 작성자는 참조만 관리하고 기계는 전문을 받습니다.
-- **글자 수가 아니라 의미로 자릅니다.** `cudoc dataset`은 컴파일한 문서를 AST JSON과 매니페스트로 내보내면서 제목 계층, 앵커, 절 경계를 그대로 살리므로, 문장 중간에서 끊기는 고정 길이 창 대신 절 하나를 청크로 삼을 수 있습니다. 설정 한 줄이면 `code` 블록이나 내부용 컴포넌트를 인덱스에서 뺄 수 있습니다. → [AST 데이터셋](./docs/dataset.ko.md)
-- **공유한 사실이 한 번씩만 들어 있는 말뭉치가 나옵니다.** 데이터셋은 수집한 그대로의 문서를 담으므로 임베드는 사본 없이 원본을 가리키는 `cudoc-embed` 블록으로 남고, 임베드로 공유한 사실은 그 사실을 가진 문서에서 한 번만 색인됩니다. 모든 절이 `문서#앵커`로 주소를 가지므로 "요청 한도가 얼마죠?"라는 질문에 페이지 하나가 아니라 절 하나로 답하고 그 앵커를 출처로 돌려줄 수 있습니다. 데이터셋은 노드를 걸러 낼 뿐 중복을 찾아 없애지는 않으므로, 손으로 복사해 둔 글은 복사된 채로 남습니다.
-- **모델이 그대로 읽을 수 있는 원본을 남깁니다.** 작성자가 컴포넌트를 import하거나 등록하는 일이 없으므로, 모델이 읽어 들이는 `.md` 파일은 사람이 읽는 그 글과 똑같습니다. 걷어낼 JSX도, 렌더링해야만 생기는 런타임 상태도 없습니다.
-
-에이전트가 문서를 쓰게 한다면 `cudoc check --format json`이 깨진 링크, 앵커, 이미지, 임베드를 한 번에, 기계가 읽는 형태로 돌려주므로 사람이 빌드 로그를 들여다보지 않아도 고치는 순환이 닫힙니다. `cudoc lsp`는 같은 검사를 편집기에서 저장할 때마다 실행하고, 그럴듯한 수정안을 빠른 수정으로 제공합니다. → [참조 검사](./docs/check.ko.md)
-
----
-
-## 사이트 생성기 고르기
-
-각 가이드는 설치, 설정, 수집 연결, 빌드 순으로 번호를 매긴 절차입니다. 모든 단계가 그대로 복사해 사용할 수 있는 명령이나 파일이라, 직접 따라 해도 되고 코딩 에이전트에게 그대로 넘겨 설정을 맡겨도 됩니다.
-
-| 사이트 생성기          | 가이드                                                | 데모                                                                           | 설치                                            |
-| ---------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------- |
-| **Next.js**            | [Next.js 설정 →](./docs/next.ko.md)                   | [Next.js가 빌드한 데모](https://cudoment.github.io/cudoc/demos/next/)          | `@cudoment/cudoc cudoc-remark`                  |
-| **Docusaurus**         | [Docusaurus 설정 →](./docs/docusaurus.ko.md)          | [Docusaurus가 빌드한 데모](https://cudoment.github.io/cudoc/demos/docusaurus/) | `@cudoment/cudoc cudoc-remark cudoc-docusaurus` |
-| **Nextra**             | [Nextra 설정 →](./docs/nextra.ko.md)                  | [Nextra가 빌드한 데모](https://cudoment.github.io/cudoc/demos/nextra/)         | `@cudoment/cudoc cudoc-remark cudoc-nextra`     |
-| **VitePress**          | [VitePress 설정 →](./docs/vitepress.ko.md)            | [VitePress가 빌드한 데모](https://cudoment.github.io/cudoc/demos/vitepress/)   | `@cudoment/cudoc cudoc-vitepress`               |
-| **Eleventy**           | [Eleventy 설정 →](./docs/eleventy.ko.md)              | [Eleventy가 빌드한 데모](https://cudoment.github.io/cudoc/demos/eleventy/)     | `@cudoment/cudoc cudoc-eleventy`                |
-| **Starlight**          | [Starlight 설정 →](./docs/starlight.ko.md)            | [Starlight가 빌드한 데모](https://cudoment.github.io/cudoc/demos/starlight/)   | `@cudoment/cudoc cudoc-starlight`               |
-| **아직 생성기가 없음** | [내보내기 시작하기 →](./docs/export-quickstart.ko.md) | [사이트로 본 이 README](https://cudoment.github.io/cudoc/index.ko.html)        | `@cudoment/cudoc cudoc-export`                  |
-
-호스트별 데모는 각 호스트가 cudoc으로 빌드한 사이트이며, 데모마다 무엇을 보여 주는지는 [호스트별 데모](./docs/README.ko.md#호스트별-데모)에 있습니다. 아직 생성기가 없다면 마지막 줄이 빈 디렉터리에서 시작하는 길입니다. 명령 두 번과 문서 두 개면 사이트 하나가 나옵니다. → [내보내기 시작하기](./docs/export-quickstart.ko.md)
-
-설치 열에는 cudoc 패키지만 적었고, 호스트에 따로 필요한 패키지는 각 가이드의 1단계에서 함께 설치합니다. 모든 패키지는 ESM이며 Node.js 22 이상이 필요합니다. 모든 변경을 어떤 호스트 버전으로 검증하는지와 호스트마다 필요한 조건의 자세한 내용은 [지원 버전](./docs/README.ko.md#지원-버전)에 있습니다.
-
-- **Docusaurus.** 수집은 Docusaurus 자체의 MDX 프로세서를 `@docusaurus/mdx-loader/lib/processor.js`에서 불러 실행합니다. 이 모듈은 공개 API가 아닌 내부 모듈이므로 Docusaurus를 올릴 때 다시 확인해야 합니다.
-- **Nextra.** 어댑터가 Nextra에 넘기는 플러그인 함수를 Turbopack이 전달하지 못하므로, 사이트는 Turbopack 대신 webpack으로 빌드하고 실행하며 Next.js 16에서는 `--webpack`을 지정해야 합니다. 지금 npm이 설치하는 Nextra 4.6.1은 cudoc 사용 여부와 관계없이 zod 4.4 이상과 함께 쓰면 아무것도 빌드하지 못합니다. 그래서 가이드는 4.6.0 유지를 권하며, zod를 4.4 미만으로 고정해도 4.6.1이 빌드됩니다.
-- **VitePress와 Eleventy.** 플러그인은 시작할 때 불러온 라이브러리를 계속 쓰므로, 다시 수집한 뒤에는 개발 서버를 다시 시작해야 합니다.
-- **VitePress.** VitePress 1은 Vite 5를 쓰는데, Vite 5 개발 서버에는 어느 Vite 5 릴리스로도 고쳐지지 않은 보안 권고가 공개되어 있습니다. 빌드한 사이트에는 해당하지 않습니다.
-
-모든 호스트가 `.md`를 받고, MDX 계열 세 호스트는 `.mdx`도 받으며 어느 쪽인지는 파일 확장자로 파일마다 갈립니다. cudoc의 기능은 두 형식에서 모두 동작하고, 다만 Nextra의 `.md` 페이지에서만 코드 제목과 이름을 지정한 탭 컴포넌트를 다르게 그립니다. → [`.md`와 `.mdx` 선택](./docs/README.ko.md#md와-mdx-선택)
-
-HTML, PDF, Word 내보내기는 어느 호스트에서든 같은 수집 결과를 재사용해 **추가로** 만드는 출력이며, 위 여섯 가지 대신 고르는 일곱 번째 선택지가 아닙니다. → [기존 사이트와 함께 생성](./docs/export.ko.md#기존-사이트와-함께-생성)
-
----
-
 ## 무엇을 얻게 되나
 
 사이트는 세 기능을 문법 확장, 문서 임베드, 내보내기 순서로 들입니다. 문법 확장은 지금 있는 페이지 안에서, 문서 임베드는 페이지 사이에서 동작하고, 내보내기는 같은 문서를 다른 형식으로 만듭니다.
@@ -169,7 +202,7 @@ HTML, PDF, Word 내보내기는 어느 호스트에서든 같은 수집 결과�
 
 ### 원본을 고치면 글을 쓰는 동안 모든 사본이 따라옵니다
 
-개발 서버 옆에서 실행해 둔 `cudoc collect --watch`는 저장한 문서를 그 파일 하나를 컴파일하는 시간 안에 다시 수집합니다. 원문이 바뀐 문서만 컴파일하고, 그 문서를 읽는 임베드만 다시 해석하며, 나머지는 재사용합니다.
+개발 서버 옆에서 실행해 둔 `cudoc collect --watch`는 저장한 문서를 그 파일 하나를 컴파일하는 시간 안에 다시 수집합니다. Next.js, Docusaurus, Nextra, Starlight에서는 `cudoc dev`가 이 수집과 개발 서버를 한 명령으로 실행합니다. 원문이 바뀐 문서만 컴파일하고, 그 문서를 읽는 임베드만 다시 해석하며, 나머지는 재사용합니다.
 
 ```sh
 cudoc collect --watch --config cudoc.config.mjs
@@ -220,7 +253,7 @@ npm run build
 npm test
 ```
 
-`npm test`는 세 계층을 돌립니다. 패키지 단위 테스트, 각 예제의 실제 컴파일러로 공유 픽스처를 통과시키는 통합 검사, 그리고 빌드된 예제 사이트를 직접 읽는 검사입니다. 전제를 갖추지 못한 계층은 실패하는 대신 그 전제를 만드는 명령과 함께 건너뛰며, `CUDOC_STRICT=1`을 설정하면 건너뛴 사례가 하나라도 있을 때 실패합니다. 자세한 내용은 [`tests/README.md`](./tests/README.md)를 참고합니다.
+`npm test`는 네 계층을 돌립니다. 패키지 단위 테스트, 각 예제의 실제 컴파일러로 공유 픽스처를 통과시키는 통합 검사, 빌드된 예제 사이트를 직접 읽는 검사, 호스트 데모를 브라우저로 여는 검사입니다. 전제를 갖추지 못한 계층은 실패하는 대신 그 전제를 만드는 명령과 함께 건너뛰며, `CUDOC_STRICT=1`을 설정하면 건너뛴 사례가 하나라도 있을 때 실패합니다. 자세한 내용은 [`tests/README.md`](./tests/README.md)를 참고합니다.
 
 호스트 예제는 자체 lockfile로 따로 설치합니다. API나 사용 흐름을 바꿀 때는 해당 가이드와 API 레퍼런스도 같은 변경 안에서 함께 고쳐야 합니다. 문제 보고, 변경 방법, 문서 작성 규칙은 [CONTRIBUTING.ko.md](./CONTRIBUTING.ko.md)에 있습니다.
 

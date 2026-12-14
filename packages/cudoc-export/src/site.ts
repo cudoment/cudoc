@@ -277,6 +277,7 @@ const SITE_KEYS = {
   assetDirs: true,
   renderOptions: true,
   themeSwitch: true,
+  separator: true,
 } satisfies Record<keyof SiteOptions, true>
 
 /** The keys only `buildExport` passes, never a caller of `buildSite`. */
@@ -363,6 +364,7 @@ export function stageSite(
     assetDirs = [],
     renderOptions,
     themeSwitch = false,
+    separator = " · ",
     ...options
   } = input
   let libraryDir =
@@ -434,6 +436,8 @@ export function stageSite(
     throw new Error('cudoc-export: missingTargets must be "warn" or "error"')
   if (typeof themeSwitch !== "boolean")
     throw new Error("cudoc-export: themeSwitch must be true or false")
+  if (typeof separator !== "string" || !separator)
+    throw new Error("cudoc-export: separator must be a non-empty string")
   if (!isRecord(standaloneOptions))
     throw new Error(
       "cudoc-export: standalone is { maxAssetBytes, maxPageBytes }",
@@ -1605,13 +1609,13 @@ export function stageSite(
         // A caller's script finds the document by its id; the version pins
         // and the storage key are the review runtime's alone.
         const mainAttributes = annotations
-          ? ` data-cudoc-document="${escapeHtml(doc.id)}" data-cudoc-ast-hash="${metadata.astHash}" data-cudoc-source-hash="${metadata.sourceHash}" data-cudoc-site="${escapeHtml(site)}" data-cudoc-generator="${escapeHtml(generator)}"${inboxAttribute}`
+          ? ` data-cudoc-document="${escapeHtml(doc.id)}" data-cudoc-ast-hash="${metadata.astHash}" data-cudoc-source-hash="${metadata.sourceHash}" data-cudoc-site="${escapeHtml(site)}" data-cudoc-generator="${escapeHtml(generator)}" data-cudoc-separator="${escapeHtml(separator)}"${inboxAttribute}`
           : consumerScripts.length
             ? ` data-cudoc-document="${escapeHtml(doc.id)}"`
             : ""
         const pageHtml = renderShell({
           lang,
-          title: `${titles.get(doc.id)!} · ${title}`,
+          title: `${titles.get(doc.id)!}${separator}${title}`,
           head: head(file, {
             description: documentDescription(doc.tree, doc.frontmatter),
             alternates: alternates(doc),
@@ -1702,6 +1706,7 @@ export function stageSite(
           staging,
           documents: printable,
           title,
+          separator,
           order: plan.volume,
           titles,
           tokens: resolvedTokens,

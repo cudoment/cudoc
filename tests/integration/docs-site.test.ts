@@ -25,6 +25,7 @@ import {
   isHostDemo,
   movedPage,
 } from "../../docs-site/demos.mjs"
+import { playgroundMounts } from "../../docs-site/playground/mount.mjs"
 
 let temporary: string
 let outDir: string
@@ -460,6 +461,69 @@ describe("the host demos", () => {
             url,
           ).toBeTruthy()
       }
+    }
+  })
+})
+
+/**
+ * The Playground the site publishes under playground/ when the deploy has
+ * bundled it. tests/integration/playground.test.ts checks the page itself;
+ * what is checked here is how the site receives it.
+ */
+describe("the Playground", () => {
+  /** The folders the site configuration mounts, read with `value` set. */
+  const mountedWith = (value: string) =>
+    execFileSync(
+      "node",
+      [
+        "--input-type=module",
+        "-e",
+        'const { default: config } = await import("./docs-site/site.config.mjs"); console.log(JSON.stringify(config.mounts.map((mount) => mount.to)))',
+      ],
+      {
+        cwd: ROOT,
+        encoding: "utf8",
+        env: { ...process.env, CUDOC_SITE_PLAYGROUND: value },
+        stdio: ["ignore", "pipe", "pipe"],
+      },
+    )
+
+  it("mounts nothing when CUDOC_SITE_PLAYGROUND is unset, and the deploy check asks for nothing", () => {
+    expect(playgroundMounts(undefined)).toEqual([])
+    expect(JSON.parse(mountedWith(""))).not.toContain("playground")
+    expect(fs.existsSync(path.join(outDir, "playground"))).toBe(
+      Boolean(process.env.CUDOC_SITE_PLAYGROUND),
+    )
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cudoc-no-playground-"))
+    try {
+      expect(verifySite(dir).problems).toEqual([])
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it("refuses a CUDOC_SITE_PLAYGROUND without index.html, and so does the deploy check", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cudoc-playground-"))
+    try {
+      expect(() => playgroundMounts(dir)).toThrow(
+        "holds no built Playground; run npm run docs:playground",
+      )
+      expect(() => mountedWith(dir)).toThrow(/holds no built Playground/)
+      expect(verifySite(dir, { playground: true }).problems).toEqual([
+        "playground/index.html is missing",
+      ])
+      fs.writeFileSync(path.join(dir, "index.html"), "<p>Playground</p>")
+      expect(playgroundMounts(dir)).toEqual([{ from: dir, to: "playground" }])
+      expect(JSON.parse(mountedWith(dir))).toContain("playground")
+      const site = path.join(dir, "site")
+      fs.mkdirSync(path.join(site, "playground"), { recursive: true })
+      fs.copyFileSync(
+        path.join(dir, "index.html"),
+        path.join(site, "playground/index.html"),
+      )
+      expect(verifySite(site, { playground: true }).problems).toEqual([])
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
     }
   })
 })

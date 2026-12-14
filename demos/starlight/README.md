@@ -18,7 +18,7 @@ npm run build    # sync, collect, check, then dist/
 
 ## Where it comes from
 
-The starter is the `starlight` template of `create-astro` 5.3.3, made with `npm create astro@5.3.3 -- starlight --template starlight --no-git --yes`, on Astro 7.4.14 and Starlight 0.43.2. Astro and Starlight are MIT licensed, © 2021 Fred K. Schott and © 2023 Astro contributors.
+The starter is the `starlight` template of `create-astro` 5.3.3, made with `npm create astro@5.3.3 -- starlight --template starlight --no-git --yes`, on Astro 7.4.14 and Starlight 0.43.2, and moved to Astro 7.5.0 since. Astro and Starlight are MIT licensed, © 2021 Fred K. Schott and © 2023 Astro contributors.
 
 These files differ from the starter:
 
@@ -26,7 +26,7 @@ These files differ from the starter:
 | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `package.json`                       | The guide's scripts and packages, Astro and Starlight at the releases `examples/starlight` locks, and `sync`, which copies the shared documents in                                                                   |
 | `astro.config.mjs`                   | The guide's `unified()` processor, integration and stylesheets; the demo's title, `base`, GitHub link, sidebar and route middleware                                                                                  |
-| `cudoc.config.mjs`, `collect.mjs`    | Added from the guide. The options add `demos/content/options.mjs` to the guide's syntax settings, and `routeBase` follows `base`                                                                                     |
+| `cudoc.config.mjs`                   | Added from the guide. The options add `demos/content/options.mjs` to the guide's syntax settings, and `routeBase` follows `base`                                                                                     |
 | `src/styles/tables.css`              | Added from the guide: side lines for a cell merged across rows                                                                                                                                                       |
 | `sync.mjs`                           | Runs `demos/content/sync.mjs` into `src/content/docs/handbook/`, beside the starter's home page, and gives a copied page without a `title` one from its `#` heading                                                  |
 | `src/routeData.ts`                   | Route middleware: the notice every demo shows, which `astro.config.mjs` builds, in Starlight's banner on every page, and the site's `base` in front of the home page's hero links, which Starlight prints as written |

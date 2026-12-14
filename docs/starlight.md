@@ -4,9 +4,25 @@
 
 Set up cudoc in a Starlight site: the Markdown extensions first, then document embedding, and an optional HTML export at the end.
 
-**See it first:** the [Starlight demo](https://cudoment.github.io/cudoc/demos/starlight/) is the official Starlight starter with this guide's setup, built by Starlight 0.43.2 on Astro 7.4.14, with [its source](../demos/starlight/astro.config.mjs) beside it. → [Host demos](./README.md#host-demos)
+**See it first:** the [Starlight demo](https://cudoment.github.io/cudoc/demos/starlight/) is the official Starlight starter with this guide's setup, built by Starlight 0.43.2 on Astro 7.5.0, with [its source](../demos/starlight/astro.config.mjs) beside it. → [Host demos](./README.md#host-demos)
 
 Follow the steps in order. Steps 1–4 enable the Markdown extensions; steps 5–6 add document embedding, which lets one document reuse another; step 7 is optional.
+
+## Set it up with `cudoc init`
+
+Run `npx @cudoment/cudoc init` in the site folder to set up the starter. It updates `dev` and `build` when their full values match the recorded Starlight starter. It writes a missing `cudoc.config.mjs` or `src/styles/tables.css` and prints the install command and the Astro configuration to merge.
+
+Automatic placement requires the starter or guide loader configuration in `src/content.config.ts`. If the loader exists only at the old `src/content/config.ts` path, init prints manual placement instructions and omits the first-embed URL.
+
+Use `--dry-run` to preview the setup. When init prints the examples or agent instructions for manual setup, follow its placement instructions. An entry such as `cudoc example.md` in the site can reserve the example name. → [Automatic setup conditions](./api-reference/node.md#cli)
+
+### Check the first embed
+
+Apply the printed settings. Run `npm run dev` if init gives an example URL. Open `/cudoc-example/`.
+
+When init quotes the example sentence, edit the `Limits` section in `src/content/docs/cudoc-example/reference.md`. The same page shows the change.
+
+When init gives no example URL, follow the steps below to check embedding in your site's documents.
 
 ## Step 1 — Install
 
@@ -91,15 +107,7 @@ Starlight draws a line under each table row only, so a cell merged across rows h
 
 ## Step 5 — Add the collector
 
-Create `collect.mjs` in your site root. [`collectDocuments`](./api-reference/node.md#watching) reads the configuration from step 2 and writes the library and the prepared embeds together; a failed run leaves the previous pair in place.
-
-```js
-// collect.mjs
-import { collectDocuments } from "@cudoment/cudoc/node/watch"
-import config from "./cudoc.config.mjs"
-
-await collectDocuments(config)
-```
+`cudoc collect --config cudoc.config.mjs` collects with the configuration from step 2. It writes the library and the prepared embeds together, and a failed run leaves the previous pair in place.
 
 The compiler renders each page with Astro's own `unified()` renderers for `.md` and `.mdx`. A site that gives its `unified()` `remarkPlugins`, `gfm` or `smartypants` passes the same values to `createStarlightCompiler`, since each changes what collection keeps. → [Starlight adapter](./api-reference/adapters.md#starlight)
 
@@ -110,19 +118,19 @@ Add the scripts to `package.json`:
 ```json
 {
   "scripts": {
-    "collect": "node collect.mjs",
+    "collect": "cudoc collect --config cudoc.config.mjs",
     "check": "cudoc check --config cudoc.config.mjs",
-    "dev": "npm run collect && astro dev",
+    "dev": "cudoc dev --config cudoc.config.mjs -- astro dev",
     "build": "npm run collect && npm run check && astro build"
   }
 }
 ```
 
-`cudoc check` reads the library the collector published, and `check.assetDirs` names `public`, where Starlight serves root-relative images from. → [Reference checking](./check.md)
+`cudoc check` reads the library `collect` published, and `check.assetDirs` names `public`, where Starlight serves root-relative images from. → [Reference checking](./check.md)
 
-After editing a source document, run collection again. The integration watches the library's files, so the development server restarts and every page that embeds the document shows the new text.
+`dev` runs `cudoc dev`, which collects, starts Astro once the first collection succeeds and collects again on every change. The integration watches the library's files, so every page that embeds a changed document shows the new text without a restart of your own. → [CLI](./api-reference/node.md#cli)
 
-## Step 7 — Optionally export HTML
+## Step 7 — Optionally export HTML, PDF and Word
 
 Install `cudoc-export` and export the collected library as HTML:
 
@@ -133,6 +141,8 @@ npx cudoc-export build src/content/docs --library .cudoc/documents --out-dir sha
 ```
 
 Your Starlight build and its collected data are not modified. → [Export](./export.md)
+
+Add `--format pdf --format docx --granularity volume` to the same command for a bound PDF and Word file of these documents, with a cover and a contents page, to hand over beside the site. PDF also needs `npx cudoc-export install-browser` once. → [Export alongside an existing site](./export.md#export-alongside-an-existing-site)
 
 ---
 
@@ -159,6 +169,8 @@ The syntax rows below work after step 4, and the embedding rows after step 6:
 ## Starlight specifics
 
 **Asides stay Starlight's.** With `callout: "cudoc"`, a `:::note[Title]` aside renders as Starlight renders it. `host` or `both` reads the four aside types as callouts too, so they embed and export like `> [!NOTE]`, and they then render as cudoc callouts.
+
+**A coding agent runs Astro in the background.** Astro 7 starts its development server as a background process when it detects a coding agent, and `astro dev` returns at once. `cudoc dev` then ends with it and stops collecting, so an agent runs `astro dev --ignore-lock` after `--`, which Astro keeps in the foreground.
 
 **cudoc settles every heading id.** Astro slugs headings only after remark and does not record an id a page gave, so a later heading could take the same one. cudoc assigns every id first, with the same slugger, and Starlight's table of contents links to those ids.
 

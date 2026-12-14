@@ -4,12 +4,14 @@
  * streams, so these run it directly with a config file of their own.
  */
 
-import { describe, it, expect, afterEach } from "vitest"
+import { describe, it, expect, afterEach, onTestFinished } from "vitest"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { describeError, runCommand, USAGE } from "../src/node/command.js"
 import { readPreparedEmbeds } from "../src/node/prepare-embeds.js"
+import { runDev } from "../src/node/dev.js"
+import { EventEmitter } from "node:events"
 
 const temporary: string[] = []
 afterEach(() => {
@@ -101,6 +103,27 @@ describe("cudoc collect", () => {
     expect(result.errors).toMatch(/ {2}c\.md, embed 2: .*nope/)
     expect(result.errors).toMatch(/ {2}d\.md, embed 1: .*gone\.md/)
     expect(fs.existsSync(outDir)).toBe(false)
+  })
+
+  it("names a documents folder that does not exist, and what to do", async () => {
+    // A site `cudoc init` has just set up may have no documents yet.
+    const { configFile, docs, outDir } = project(SOURCES)
+    fs.rmSync(docs, { recursive: true })
+    // `cudoc dev` and `--watch` watch the folder before they collect, so
+    // they check it first.
+    for (const args of [
+      ["collect", "--config", configFile],
+      ["collect", "--watch", "--config", configFile],
+      ["dev", "--config", configFile, "--", process.execPath, "-e", ""],
+    ]) {
+      const result = await run(args)
+      expect(result.code).toBe(1)
+      expect(result.errors).toMatch(
+        /cudoc: no documents folder \/.*\/docs; create it and write the documents there, or point sourceRoot or roots at the folder that holds them$/,
+      )
+      expect(result.errors).not.toContain("    at ")
+      expect(fs.existsSync(outDir)).toBe(false)
+    }
   })
 })
 
@@ -276,6 +299,155 @@ describe("cudoc check", () => {
     expect(result.code).toBe(0)
   })
 
+  it("narrows the output and the exit code to the files --only chooses", async () => {
+    const { configFile, root } = project({
+      "a.md": "# A (#a)\n\nSee [b](b.md#nowhere).\n",
+      "b.md": "# B (#b)\n\nSee [a](a.md#a).\n",
+    })
+    // --only chooses only files inside the working directory.
+    const cwd = process.cwd()
+    process.chdir(fs.realpathSync(root))
+    onTestFinished(() => process.chdir(cwd))
+    expect((await run(["collect", "--config", configFile])).code).toBe(0)
+    const all = await run(["check", "--config", configFile, "--format", "json"])
+    expect(all.code).toBe(1)
+    // b.md links into a.md, which resolves against the whole library, and
+    // the error in a.md is not b.md's.
+    const b = await run([
+      "check",
+      "--config",
+      configFile,
+      "--format",
+      "json",
+      "--only",
+      "b.md",
+    ])
+    expect(b.code).toBe(0)
+    expect(JSON.parse(b.out)).toEqual({ ...JSON.parse(all.out), issues: [] })
+    const a = await run([
+      "check",
+      "--config",
+      configFile,
+      "--only",
+      "nothing.md",
+      "--only",
+      "a.md",
+    ])
+    expect(a.code).toBe(1)
+    expect(a.out).toContain("missing-anchor")
+    expect(a.out.split("\n").at(-1)).toBe("1 error in 1 of 2 documents")
+  })
+
+  it("selects and names the files where check.sourceRoot says they are", async () => {
+    // The check may read the files from another folder than the library
+    // names; --only and the annotations go by the folder it read.
+    const { configFile, docs, root } = project({
+      "a.md": "# A (#a)\n\nSee [b](b.md#nowhere).\n",
+      "b.md": "# B (#b)\n",
+    })
+    expect((await run(["collect", "--config", configFile])).code).toBe(0)
+    // The working directory is the real path, which a temporary folder's
+    // name may not be.
+    const site = fs.realpathSync(root)
+    const content = path.join(site, "content")
+    fs.cpSync(docs, content, { recursive: true })
+    const config = JSON.parse(fs.readFileSync(configFile, "utf8"))
+    fs.writeFileSync(
+      configFile,
+      JSON.stringify({ ...config, check: { sourceRoot: content } }),
+    )
+    // --only takes a path from the working directory, the site's folder.
+    const cwd = process.cwd()
+    const saved = process.env.GITHUB_WORKSPACE
+    delete process.env.GITHUB_WORKSPACE
+    process.chdir(site)
+    try {
+      const result = await run([
+        "check",
+        "--config",
+        configFile,
+        "--format",
+        "github",
+        "--only",
+        "content/a.md",
+      ])
+      expect(result.code).toBe(1)
+      expect(result.out).toContain("file=content/a.md")
+    } finally {
+      process.chdir(cwd)
+      if (saved !== undefined) process.env.GITHUB_WORKSPACE = saved
+    }
+  })
+
+  it("writes GitHub annotations with --format github", async () => {
+    const { configFile, root } = project({
+      "a.md": "# A (#a)\n\nSee [b](b.md).\n",
+    })
+    await run(["collect", "--config", configFile])
+    const saved = process.env.GITHUB_WORKSPACE
+    process.env.GITHUB_WORKSPACE = root
+    try {
+      const result = await run([
+        "check",
+        "--config",
+        configFile,
+        "--format",
+        "github",
+      ])
+      expect(result.code).toBe(1)
+      expect(result.out.split("\n")[0]).toMatch(
+        /^::error file=docs\/a\.md,line=3,col=9,endLine=3,endColumn=13,title=cudoc missing-document::no document or file for b\.md\. Did you mean: a\.md$/,
+      )
+    } finally {
+      if (saved === undefined) delete process.env.GITHUB_WORKSPACE
+      else process.env.GITHUB_WORKSPACE = saved
+    }
+  })
+
+  it("prints the annotations docs/check.md shows for a guide with two broken links", async () => {
+    const page = fs.readFileSync(
+      path.join(import.meta.dirname, "../../../docs/check.md"),
+      "utf8",
+    )
+    const from = page.indexOf(
+      "```\n",
+      page.indexOf("A guide with two broken links"),
+    )
+    const shown = page.slice(from + 4, page.indexOf("\n```", from + 4))
+    const { configFile, root } = project({
+      "guide.md":
+        "# Guide (#guide)\n\nSee [limits](reference.md#limit) and [setup](setup.md).\n",
+      "reference.md": "# Reference (#reference)\n\n## Limits (#limits)\n",
+    })
+    await run(["collect", "--config", configFile])
+    const saved = process.env.GITHUB_WORKSPACE
+    process.env.GITHUB_WORKSPACE = root
+    try {
+      const result = await run([
+        "check",
+        "--config",
+        configFile,
+        "--format",
+        "github",
+      ])
+      expect(result.code).toBe(1)
+      expect(result.out.trimEnd()).toBe(shown)
+      // The Korean page shows the same run.
+      const ko = fs.readFileSync(
+        path.join(import.meta.dirname, "../../../docs/check.ko.md"),
+        "utf8",
+      )
+      const koFrom = ko.indexOf(
+        "```\n",
+        ko.indexOf("깨진 링크가 두 개인 가이드"),
+      )
+      expect(ko.slice(koFrom + 4, ko.indexOf("\n```", koFrom + 4))).toBe(shown)
+    } finally {
+      if (saved === undefined) delete process.env.GITHUB_WORKSPACE
+      else process.env.GITHUB_WORKSPACE = saved
+    }
+  })
+
   it("says to collect first when there is no library", async () => {
     const { configFile } = project(SOURCES)
     const result = await run(["check", "--config", configFile])
@@ -346,9 +518,227 @@ describe("usage", () => {
     [["publish", "--config", "x.json"]],
     [["check"]],
     [["check", "--config", "x.json", "--format", "yaml"]],
+    // `dev` needs a command after `--`, and nothing else takes one.
+    [["dev", "--config", "x.json"]],
+    [["dev", "--config", "x.json", "--"]],
+    [["collect", "--config", "x.json", "--", "next", "dev"]],
+    // `--only` takes a pattern and, like `--format github`, belongs to check.
+    [["check", "--config", "x.json", "--only"]],
+    [["check", "--config", "x.json", "--only", "--strict"]],
+    [["collect", "--config", "x.json", "--only", "a.md"]],
+    [["collect", "--config", "x.json", "--format", "github"]],
   ])("rejects %j with the usage line", async (argv) => {
     const result = await run(argv)
     expect(result.code).toBe(1)
     expect(result.errors).toContain(USAGE)
   })
+})
+
+describe("cudoc dev", () => {
+  /** A command that runs `script` in Node with the arguments after it. */
+  const node = (script: string, ...args: string[]) => [
+    process.execPath,
+    "-e",
+    script,
+    ...args,
+  ]
+  const waitFor = async (check: () => boolean) => {
+    for (let i = 0; i < 200 && !check(); i++)
+      await new Promise((resolve) => setTimeout(resolve, 25))
+    expect(check()).toBe(true)
+  }
+
+  it("starts the command once the library exists, hands it its arguments unread and exits with its code", async () => {
+    const { configFile, outDir, root } = project(SOURCES)
+    const seen = path.join(root, "seen.json")
+    const result = await run([
+      "dev",
+      "--config",
+      configFile,
+      "--",
+      ...node(
+        `const fs = require("fs")
+        fs.writeFileSync(process.argv[1], JSON.stringify({
+          args: process.argv.slice(2),
+          library: fs.existsSync(process.argv[2]),
+        }))
+        process.exit(3)`,
+        seen,
+        path.join(outDir, "manifest.json"),
+        "--format",
+        "yaml",
+        "--config",
+      ),
+    ])
+    expect(result.code).toBe(3)
+    expect(result.out).toMatch(
+      /^cudoc dev: 2 documents, 2 compiled, 0 reused, \d+ ms$/,
+    )
+    expect(JSON.parse(fs.readFileSync(seen, "utf8"))).toEqual({
+      args: [
+        path.join(outDir, "manifest.json"),
+        "--format",
+        "yaml",
+        "--config",
+      ],
+      library: true,
+    })
+  })
+
+  it("starts nothing and fails when the first collection fails", async () => {
+    const { configFile, root } = project({
+      "b.md": "# B\n\n```cudoc-embed\nsources: [missing.md]\n```\n",
+    })
+    const started = path.join(root, "started")
+    const result = await run([
+      "dev",
+      "--config",
+      configFile,
+      "--",
+      ...node(`require("fs").writeFileSync(process.argv[1], "")`, started),
+    ])
+    expect(result.code).toBe(1)
+    expect(result.errors).toContain("missing.md")
+    expect(fs.existsSync(started)).toBe(false)
+  })
+
+  it("starts nothing when the first collection fails, even if a change queued another that succeeds", async () => {
+    const { configFile, docs, root } = project({
+      "b.md": "# B\n\n```cudoc-embed\nsources: [missing.md]\n```\n",
+    })
+    const config = JSON.parse(fs.readFileSync(configFile, "utf8"))
+    const started = path.join(root, "started")
+    const errors: unknown[] = []
+    const { compileDocument } = await import("../src/markdown.js")
+    let fixed = false
+    const code = await runDev(
+      {
+        ...config,
+        // The first compile fixes the document and waits past the debounce,
+        // so the change queues a pass behind the first, which still fails.
+        // Should the watch event come late, this is the plain first-failure
+        // case above, which passes the same way.
+        compiler: async (source: string, { options }: { options: object }) => {
+          if (!fixed) {
+            fixed = true
+            await new Promise((resolve) => setTimeout(resolve, 200))
+            fs.writeFileSync(path.join(docs, "b.md"), "# B\n")
+            await new Promise((resolve) => setTimeout(resolve, 600))
+          }
+          return compileDocument(source, options)
+        },
+        compilerId: "test-slow",
+      },
+      node(`require("fs").writeFileSync(process.argv[1], "")`, started),
+      { onError: (error) => errors.push(error) },
+    )
+    expect(code).toBe(1)
+    expect(errors.length).toBeGreaterThan(0)
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(fs.existsSync(started)).toBe(false)
+  })
+
+  it("keeps the command running on the last good library when a later pass fails", async () => {
+    const { configFile, docs, root } = project(SOURCES)
+    const config = JSON.parse(fs.readFileSync(configFile, "utf8"))
+    const ready = path.join(root, "ready")
+    const stop = path.join(root, "stop")
+    const errors: unknown[] = []
+    const passes: number[] = []
+    const code = runDev(
+      config,
+      node(
+        `const fs = require("fs")
+        fs.writeFileSync(process.argv[1], "")
+        setInterval(() => fs.existsSync(process.argv[2]) && process.exit(0), 20)`,
+        ready,
+        stop,
+      ),
+      {
+        onPass: (pass) => passes.push(pass.documentCount),
+        onError: (error) => errors.push(error),
+      },
+    )
+    await waitFor(() => fs.existsSync(ready))
+    const manifest = path.join(config.outDir, "manifest.json")
+    const published = fs.readFileSync(manifest, "utf8")
+    fs.writeFileSync(
+      path.join(docs, "b.md"),
+      "# B\n\n```cudoc-embed\nsources: [a.md#gone]\n```\n",
+    )
+    await waitFor(() => errors.length > 0)
+    // The failed pass left the last good library as it was, and stopped
+    // nothing: the command is still waiting.
+    expect(fs.readFileSync(manifest, "utf8")).toBe(published)
+    expect(passes.length).toBeGreaterThan(0)
+    expect(passes.every((count) => count === 2)).toBe(true)
+    expect(fs.existsSync(stop)).toBe(false)
+    fs.writeFileSync(stop, "")
+    expect(await code).toBe(0)
+  })
+
+  it("passes SIGINT and SIGTERM on to the command and stops listening when it exits", async () => {
+    const { configFile, root } = project(SOURCES)
+    const config = JSON.parse(fs.readFileSync(configFile, "utf8"))
+    const ready = path.join(root, "ready")
+    const got = path.join(root, "got")
+    const signals = new EventEmitter()
+    const code = runDev(
+      config,
+      node(
+        `const fs = require("fs")
+        const got = []
+        for (const signal of ["SIGINT", "SIGTERM"])
+          process.on(signal, () => {
+            got.push(signal)
+            fs.writeFileSync(process.argv[2], got.join(" "))
+            if (signal === "SIGTERM") process.exit(7)
+          })
+        fs.writeFileSync(process.argv[1], "")
+        setInterval(() => {}, 1000)`,
+        ready,
+        got,
+      ),
+      { signals: signals as unknown as NodeJS.Process, onError: () => {} },
+    )
+    await waitFor(() => fs.existsSync(ready))
+    expect(signals.listenerCount("SIGINT")).toBe(1)
+    signals.emit("SIGINT")
+    await waitFor(() => fs.existsSync(got))
+    signals.emit("SIGTERM")
+    expect(await code).toBe(7)
+    expect(fs.readFileSync(got, "utf8")).toBe("SIGINT SIGTERM")
+    expect(signals.listenerCount("SIGINT")).toBe(0)
+    expect(signals.listenerCount("SIGTERM")).toBe(0)
+  })
+
+  it.skipIf(process.platform === "win32")(
+    "passes a signal on to the processes the command started too, which a shell does not",
+    async () => {
+      const { configFile, root } = project(SOURCES)
+      const config = JSON.parse(fs.readFileSync(configFile, "utf8"))
+      const pidFile = path.join(root, "server.pid")
+      const signals = new EventEmitter()
+      // `sh` waits on a server it started and passes no signal on to it.
+      const server = `require("fs").writeFileSync(${JSON.stringify(pidFile)}, String(process.pid)); setInterval(() => {}, 1000)`
+      const code = runDev(
+        config,
+        ["sh", "-c", `"${process.execPath}" -e '${server}' & wait`],
+        { signals: signals as unknown as NodeJS.Process, onError: () => {} },
+      )
+      await waitFor(() => fs.existsSync(pidFile))
+      const pid = Number(fs.readFileSync(pidFile, "utf8"))
+      signals.emit("SIGTERM")
+      await code
+      const alive = () => {
+        try {
+          process.kill(pid, 0)
+          return true
+        } catch {
+          return false
+        }
+      }
+      await waitFor(() => !alive())
+    },
+  )
 })

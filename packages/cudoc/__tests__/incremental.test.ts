@@ -463,6 +463,29 @@ describe("collectDocuments and watchDocuments", () => {
     expect(previousCollection(path.join(outDir, "missing"))).toEqual({})
   })
 
+  it("settles first as failed even when the error reporter throws", async () => {
+    const { docs, outDir } = workspace()
+    // A VitePress library without its compiler fails the first collection.
+    const watcher = watchDocuments(
+      { sourceRoot: docs, outDir, host: "vitepress" },
+      {
+        debounce: 50,
+        onError: () => {
+          throw new Error("reporter failed")
+        },
+      },
+    )
+    try {
+      watcher.ready.catch(() => {})
+      const timeout = new Promise((resolve) =>
+        setTimeout(() => resolve("waiting"), 5000),
+      )
+      expect(await Promise.race([watcher.first, timeout])).toBe(false)
+    } finally {
+      watcher.close()
+    }
+  })
+
   it("collects again after a source under the root changes", async () => {
     const { docs, outDir } = workspace()
     const record = watchRecord(docs)

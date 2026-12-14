@@ -8,6 +8,22 @@ Docusaurus 사이트에 cudoc을 설정합니다. Markdown 문법 확장을 먼�
 
 단계는 순서대로 따릅니다. 1–3단계는 Markdown 문법 확장을 켜고, 4–6단계는 한 문서가 다른 문서를 재사용하게 하는 문서 임베드를 더하며, 7단계는 선택 사항입니다.
 
+## `cudoc init`으로 설정하기
+
+사이트 폴더에서 `npx @cudoment/cudoc init`을 실행해 스타터를 설정합니다. `start`와 `build` 값 전체가 기록한 Docusaurus 스타터 값과 같으면 갱신합니다. `cudoc.config.mjs`가 없으면 씁니다. 설치 명령과 고정 버전, 합칠 호스트 설정과 스타일시트 코드를 출력합니다.
+
+기록한 classic 스타터 설정이나 출력한 병합본에 `future.v4` 플래그를 유지한 설정이면 init이 수집 템플릿의 MDX 1 호환을 끕니다. 호환 설정을 확인할 수 없으면 호스트 설정은 그대로 두고 사이트에 맞게 수집 설정을 조정하라고 안내합니다.
+
+설정 계획은 `--dry-run`으로 확인합니다. Init이 예시나 에이전트 지침을 직접 추가하라고 안내하면 출력한 배치 절차를 따릅니다. → [자동 쓰기 조건](./api-reference/node.ko.md#cli)
+
+### 첫 임베드 확인
+
+출력한 설정을 적용합니다. Init이 예시 주소를 안내하면 `npm run start`를 실행합니다. `/docs/cudoc-example/`을 엽니다.
+
+Init이 예시 문장을 인용하면 `docs/cudoc-example/reference.md`의 `Limits` 절을 고칩니다. 같은 페이지에서 변경 내용을 확인합니다.
+
+예시 주소가 나오지 않으면 아래 절차에 따라 사이트 문서에서 임베드를 확인합니다.
+
 ## 1단계 — 설치
 
 cudoc, remark 어댑터, Docusaurus 어댑터를 설치합니다.
@@ -236,17 +252,9 @@ export default {
 }
 ```
 
-`sourceRoot`, `outDir`, `routeBase`는 사이트에 맞게 설정합니다. 사이트 루트에 `collect.mjs`를 만듭니다. [`collectDocuments`](./api-reference/node.ko.md#감시)는 라이브러리와 준비된 임베드를 함께 출력하므로, 실행이 실패하면 이전 두 결과가 그대로 남습니다.
+`sourceRoot`, `outDir`, `routeBase`는 사이트에 맞게 설정합니다. `cudoc collect --config cudoc.config.mjs`가 이 컴파일러를 실행합니다. 라이브러리와 준비된 임베드를 함께 출력하므로, 실행이 실패하면 이전 두 결과가 그대로 남습니다.
 
-```js
-// collect.mjs
-import { collectDocuments } from "@cudoment/cudoc/node/watch"
-import config from "./cudoc.config.mjs"
-
-await collectDocuments(config)
-```
-
-**수집과 렌더링은 반드시 일치해야 합니다.** 같은 문법 옵션, 같은 네이티브 Markdown 설정을 써야 합니다. 사이트와 컴파일러가 이 모듈 하나에서 `documentOptions`를 가져오므로 문법 옵션은 구조상 일치합니다. 컴파일러의 `markdownConfig`는 사이트의 `markdown` 설정과 맞춰 둡니다. → [컴파일러 캡처](./api-reference/adapters.ko.md#컴파일러-캡처)
+**수집과 렌더링은 같은 문법 옵션과 네이티브 Markdown 설정을 써야 합니다.** 사이트와 컴파일러가 이 모듈 하나에서 `documentOptions`를 가져오므로 문법 옵션은 구조상 일치합니다. 컴파일러의 `markdownConfig`는 사이트의 `markdown` 설정과 맞춰 둡니다. 공식 스타터의 `future: { v4: true }`는 `mdx1Compat` 옵션을 모두 끄므로, 이런 사이트에서는 세 값을 모두 `false`로 둡니다. → [컴파일러 캡처](./api-reference/adapters.ko.md#컴파일러-캡처)
 
 정적 디렉터리는 네 곳에 적으며, 그래야 `@site/static/img/logo.png`로 쓴 이미지를 `/img/logo.png`로 검사하고 내보냅니다.
 
@@ -264,21 +272,21 @@ await collectDocuments(config)
 ```json
 {
   "scripts": {
-    "collect": "node collect.mjs",
+    "collect": "cudoc collect --config cudoc.config.mjs",
     "check": "cudoc check --config cudoc.config.mjs",
-    "start": "npm run collect && docusaurus start",
+    "start": "cudoc dev --config cudoc.config.mjs -- docusaurus start",
     "build": "npm run collect && npm run check && docusaurus build"
   }
 }
 ```
 
-`cudoc check`는 수집기가 게시한 라이브러리를 읽기만 하고 수집은 하지 않으므로 `collect` 다음에 같은 설정으로 실행합니다. `cudoc lsp`와 VS Code 확장도 이 설정을 읽고, 저장할 때마다 수집합니다. → [참조 검사](./check.ko.md)
+`cudoc check`는 `collect`가 게시한 라이브러리를 읽기만 하고 수집은 하지 않으므로 `collect` 다음에 같은 설정으로 실행합니다. `cudoc lsp`와 VS Code 확장도 이 설정을 읽고, 저장할 때마다 수집합니다. → [참조 검사](./check.ko.md)
 
-수집은 사이트보다 먼저 돌아야 합니다. 글을 쓰는 동안 다시 수집하려면 `collectDocuments` 대신 `@cudoment/cudoc/node/watch`의 [`watchDocuments`](./api-reference/node.ko.md#감시)에 같은 옵션을 넘깁니다. 준비된 내용은 임베드 플러그인이 알아서 삽입합니다.
+`start`는 `cudoc dev`를 실행합니다. `cudoc dev`는 수집하고, 첫 수집이 성공하면 Docusaurus를 시작하며, 바뀔 때마다 다시 수집합니다. 라이브러리 로더가 회차마다의 결과를 개발 서버가 컴파일한 페이지에 전달하므로, 바뀐 절을 임베드한 페이지는 재시작 없이 새 내용을 보여 줍니다. → [CLI](./api-reference/node.ko.md#cli)
 
 `cudoc check`는 깨진 링크, 앵커, 이미지, 임베드를 한 번에 전부 보고하고 종료 코드를 0이 아닌 값으로 내므로, 깨진 참조가 있으면 사이트가 생성되기 전에 빌드가 멈춥니다. → [참조 검사](./check.ko.md)
 
-## 7단계 — HTML로도 내보내기 (선택)
+## 7단계 — HTML, PDF, Word로도 내보내기 (선택)
 
 방금 수집한 라이브러리를 재사용해 전달용 HTML 묶음을 만듭니다.
 
@@ -289,6 +297,8 @@ npx cudoc-export build docs --library .cudoc/documents --out-dir shared-html \
 ```
 
 Docusaurus 빌드 결과와 수집 데이터는 변경되지 않습니다. → [내보내기](./export.ko.md)
+
+같은 명령에 `--format pdf --format docx --granularity volume`을 더하면, 사이트와 함께 넘길 수 있도록 이 문서들을 표지와 목차가 있는 PDF 파일 하나와 Word 파일 하나로 묶습니다. PDF는 `npx cudoc-export install-browser`도 한 번 실행해야 합니다. → [기존 사이트와 함께 생성](./export.ko.md#기존-사이트와-함께-생성)
 
 ---
 

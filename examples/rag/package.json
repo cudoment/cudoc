@@ -1,0 +1,13 @@
+{
+  "name": "cudoc-example-rag",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "cudoc collect --config cudoc.config.mjs && cudoc dataset --config dataset.config.mjs && node chunk.mjs",
+    "build:expand": "npm run build && cudoc dataset --config dataset.expand.config.mjs && node chunk.mjs --config dataset.expand.config.mjs --out chunks.expand.json",
+    "build:copied": "cudoc collect --config cudoc.copied.config.mjs && cudoc dataset --config dataset.copied.config.mjs && node chunk.mjs --config dataset.copied.config.mjs --collection cudoc.copied.config.mjs --out chunks.copied.json"
+  },
+  "dependencies": {
+    "@cudoment/cudoc": "file:../../packages/cudoc"
+  }
+}

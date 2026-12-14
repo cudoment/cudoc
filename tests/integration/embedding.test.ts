@@ -137,6 +137,11 @@ const SHAPES: Shape[] = [
       expect(String(link?.url)).toMatch(/#limits$/)
       const parent = walk(cells(rows[2]!)[1]!).find((n) => n.type === "link")
       expect(String(parent?.url)).toMatch(/#authentication$/)
+      // A copied cell keeps its formatting: `read:doc` is code in the source.
+      expect(cells(rows[2]!)[2]!.children?.map((n) => n.type)).toEqual([
+        "inlineCode",
+      ])
+      expect(cells(rows[1]!)[2]!.children?.map((n) => n.type)).toEqual(["text"])
     },
   },
   {

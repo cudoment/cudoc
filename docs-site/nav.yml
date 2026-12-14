@@ -12,6 +12,7 @@ items:
       - docs/export.md
       - docs/check.md
       - docs/dataset.md
+      - docs/rag.md
   - title: { en: Site generators, ko: 사이트 생성기 }
     items:
       - docs/next.md

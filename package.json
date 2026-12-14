@@ -20,7 +20,7 @@
     "test:examples": "vitest run --project integration",
     "test:built": "vitest run --project built",
     "test:demos": "vitest run --project demos",
-    "test:scripts": "node tests/scripts/rebuild-portable.mjs && node tests/scripts/rebuild-mdx.mjs && node tests/scripts/packed-consumers.mjs && node tests/scripts/guide-consumers.mjs && node tests/scripts/export-showcase.mjs",
+    "test:scripts": "node tests/scripts/rebuild-portable.mjs && node tests/scripts/rebuild-mdx.mjs && node tests/scripts/packed-consumers.mjs && node tests/scripts/guide-consumers.mjs && node tests/scripts/dev-consumers.mjs && node tests/scripts/starter-consumers.mjs && node tests/scripts/export-showcase.mjs",
     "test:all": "npm run test && npm run test:scripts",
     "test:watch": "vitest",
     "typecheck": "tsc --build && tsc -p tsconfig.test.json",
@@ -28,7 +28,8 @@
     "format:check": "prettier --check .",
     "lock:examples": "node scripts/refresh-example-locks.mjs",
     "docs:site": "node docs-site/build.mjs",
-    "docs:demos": "node docs-site/demos.mjs"
+    "docs:demos": "node docs-site/demos.mjs",
+    "docs:playground": "node docs-site/playground/build.mjs"
   },
   "devDependencies": {
     "@mdx-js/mdx": "^3.1.1",

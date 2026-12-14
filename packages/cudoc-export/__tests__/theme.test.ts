@@ -204,3 +204,52 @@ describe("buildSite with themeSwitch", () => {
       expect(script, forbidden).not.toContain(forbidden)
   })
 })
+
+describe("buildSite with separator", () => {
+  it("puts it between the document's title and the site's, on the page and in print", () => {
+    const s = site({ separator: " | " })
+    try {
+      s.build()
+      expect(s.read("guide/setup.html")).toContain(
+        "<title>Setup | Demo</title>",
+      )
+      expect(s.read("guide/setup.print.html")).toContain(
+        "<title>Setup | Demo</title>",
+      )
+    } finally {
+      s.cleanup()
+    }
+    const plain = site()
+    try {
+      plain.build()
+      expect(plain.read("guide/setup.html")).toContain(
+        "<title>Setup · Demo</title>",
+      )
+    } finally {
+      plain.cleanup()
+    }
+  })
+
+  it("hands a review page the separator its note headers use", () => {
+    const s = site({ separator: " / ", mode: "annotate" })
+    try {
+      s.build()
+      const main = parse(s.read("index.html")).querySelector("main")!
+      expect(main.getAttribute("data-cudoc-separator")).toBe(" / ")
+    } finally {
+      s.cleanup()
+    }
+  })
+
+  it("rejects an empty separator before writing anything", () => {
+    const s = site({ separator: "" })
+    try {
+      expect(() => s.build()).toThrow(
+        /cudoc-export: separator must be a non-empty string/,
+      )
+      expect(fs.existsSync(s.outDir)).toBe(false)
+    } finally {
+      s.cleanup()
+    }
+  })
+})

@@ -8,7 +8,7 @@
  * the real pipeline shows whether they do.
  */
 
-import { describe, it, expect, afterEach } from "vitest"
+import { describe, it, expect, afterEach, vi } from "vitest"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -28,6 +28,8 @@ import {
   resolveEmbedAsync,
 } from "../src/node/resolve-embed.js"
 import { generateDataset, scopeOf } from "../src/node/dataset.js"
+import { collectLibrary, type CollectDiagnostic } from "../src/node/collect.js"
+import { collectDocuments, previousCollection } from "../src/node/watch.js"
 import { globToRegExp, globMatcher } from "../src/node/glob.js"
 import { isExternalPath, resolveLocalTarget } from "../src/node/local-target.js"
 import { publishDirectory, sourceFiles } from "../src/node/storage.js"
@@ -72,6 +74,9 @@ const roots = (root: string) => [
 describe("glob patterns", () => {
   it.each([
     ["*.tmp", ["a.tmp", "docs/a.tmp"], ["a.tmpx", "docs/tmp"]],
+    // `./` ties a one-segment pattern to the top.
+    ["./index.md", ["index.md"], ["docs/index.md"]],
+    ["/index.md", ["index.md"], ["docs/index.md"]],
     ["**/AGENTS.md", ["AGENTS.md", "docs/en/AGENTS.md"], ["docs/AGENTS.mdx"]],
     ["drafts/**", ["drafts", "drafts/a.md", "drafts/a/b.md"], ["draftsx/a.md"]],
     [
@@ -387,6 +392,52 @@ describe("collection across roots", () => {
     ).toThrow(/collected with bases \["docs", "terms"\]/)
   })
 
+  it("prints compile diagnostics by library path, or hands them to onDiagnostic", () => {
+    const root = workspace({
+      "glossary/ko/table.md":
+        "# Table\n\n| A | >> | C |\n| - | - | - |\n| a | >> | c |\n| ^^ | x | y |\n",
+    })
+    const options = {
+      roots: [{ dir: path.join(root, "glossary"), base: "terms" }],
+      host: "markdown" as const,
+    }
+    const written: string[] = []
+    const spy = vi
+      .spyOn(process.stderr, "write")
+      .mockImplementation((chunk: string | Uint8Array) => {
+        written.push(String(chunk))
+        return true
+      })
+    try {
+      const printed = collectLibrary(options)
+      expect(written).toEqual([
+        expect.stringMatching(/^terms\/ko\/table\.md:5: UNEVEN_CELL_SPAN: /),
+      ])
+      written.length = 0
+      const received: CollectDiagnostic[] = []
+      const handed = collectLibrary(options, {
+        onDiagnostic: (diagnostic) => received.push(diagnostic),
+      })
+      expect(written).toEqual([])
+      expect(received).toEqual([
+        expect.objectContaining({
+          sourcePath: "terms/ko/table.md",
+          code: "UNEVEN_CELL_SPAN",
+          position: expect.objectContaining({
+            start: expect.objectContaining({ line: 5 }),
+          }),
+        }),
+      ])
+      // The callback is not an option: the configuration and the options
+      // the manifest records are the same either way.
+      expect(handed.library.configuration).toBe(printed.library.configuration)
+      expect(handed.library.options).toEqual(printed.library.options)
+      expect(handed.library.options).not.toHaveProperty("onDiagnostic")
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
   it("keeps a single directory as the shorthand and its ids unprefixed", () => {
     const root = workspace({ "docs/a.md": "# A", "docs/sub/b.md": "# B" })
     const outDir = path.join(root, "library")
@@ -448,6 +499,130 @@ describe("collection across roots", () => {
       `terms/ko/token <- ${path.join(root, "glossary/ko/token.md")}`,
     )
     expect(library.documents).toHaveLength(5)
+  })
+})
+
+describe("a # in a document id", () => {
+  /** The error collection gives, naming the file as a path outside the working directory. */
+  const refusal = (file: string, id: string) =>
+    `cudoc: document id ${id} contains "#", which starts an anchor in every reference: ${file}; rename the file or its folder, or leave it out with exclude`
+  // Routes without a `#`, with which 1.2.0 collected these files: the
+  // default route `/guide#limits` fails on its own, and the id must be what
+  // collection refuses.
+  const routes = { "guide#limits": "/limits", "v1#2/guide": "/v1/guide" }
+
+  it("fails on a file name through both builders, before anything compiles or is written", async () => {
+    const root = workspace({
+      "docs/a.md": "# A",
+      "docs/guide#limits.md": "# Limits",
+    })
+    const options = {
+      sourceRoot: path.join(root, "docs"),
+      outDir: path.join(root, "library"),
+      routes,
+    }
+    const message = refusal(
+      path.join(root, "docs/guide#limits.md"),
+      "guide#limits",
+    )
+    expect(() => buildDocuments(options)).toThrow(message)
+    // A host's asynchronous compiler is never asked for a document.
+    const compiled: string[] = []
+    await expect(
+      buildDocumentsAsync({
+        ...options,
+        compilerId: "test",
+        async compiler(source, context) {
+          compiled.push(context.id)
+          return compileDocument(source, context.options)
+        },
+      }),
+    ).rejects.toThrow(message)
+    expect(compiled).toEqual([])
+    expect(fs.existsSync(options.outDir)).toBe(false)
+  })
+
+  it("fails on a folder name, naming the file inside it", () => {
+    const root = workspace({ "docs/v1#2/guide.md": "# Guide" })
+    expect(() =>
+      buildDocuments({
+        sourceRoot: path.join(root, "docs"),
+        outDir: path.join(root, "library"),
+        routes,
+      }),
+    ).toThrow(refusal(path.join(root, "docs/v1#2/guide.md"), "v1#2/guide"))
+  })
+
+  it("covers the root's base and not the root's own directory", () => {
+    const root = workspace({ "site#1/content/guide.md": "# Guide" })
+    const dir = path.join(root, "site#1/content")
+    // The base is the id's leading segment, refused as the roots are read.
+    expect(() =>
+      buildDocuments({
+        roots: [{ dir, base: "docs#v1" }],
+        outDir: path.join(root, "library"),
+      }),
+    ).toThrow("cudoc: invalid root base: docs#v1")
+    // The directory the root names is not part of any id.
+    const library = buildDocuments({
+      roots: [{ dir, base: "docs" }],
+      outDir: path.join(root, "library"),
+    })
+    expect(library.documents.map((doc) => doc.id)).toEqual(["docs/guide"])
+  })
+
+  it("collects the rest once exclude leaves the file and the folder out", () => {
+    const root = workspace({
+      "docs/a.md": "# A",
+      "docs/guide#limits.md": "# Limits",
+      "docs/v1#2/guide.md": "# Guide",
+    })
+    const options = {
+      sourceRoot: path.join(root, "docs"),
+      outDir: path.join(root, "library"),
+      routes,
+    }
+    expect(() => buildDocuments(options)).toThrow(
+      refusal(path.join(root, "docs/guide#limits.md"), "guide#limits"),
+    )
+    const library = buildDocuments({
+      ...options,
+      exclude: ["guide#limits.md", "v1#2/**"],
+    })
+    expect(library.documents.map((doc) => doc.id)).toEqual(["a"])
+  })
+
+  it("leaves the previous library and its prepared embeds in place", async () => {
+    const root = workspace({
+      "docs/a.md": "# A\n\n```cudoc-embed\nsources: [b.md]\n```\n",
+      "docs/b.md": "# B\n\nBody.\n",
+    })
+    const config = {
+      sourceRoot: path.join(root, "docs"),
+      outDir: path.join(root, "library"),
+      host: "markdown" as const,
+      routes,
+    }
+    await collectDocuments(config)
+    const published = () =>
+      Object.fromEntries(
+        ["manifest.json", "pages.json", "embeds.json"].map((name) => [
+          name,
+          fs.readFileSync(path.join(config.outDir, name), "utf8"),
+        ]),
+      )
+    const before = published()
+    fs.writeFileSync(path.join(root, "docs/guide#limits.md"), "# Limits\n")
+    await expect(
+      collectDocuments(config, previousCollection(config.outDir)),
+    ).rejects.toThrow(
+      refusal(path.join(root, "docs/guide#limits.md"), "guide#limits"),
+    )
+    expect(published()).toEqual(before)
+    expect(loadLibrary(config.outDir).documents.map((doc) => doc.id)).toEqual([
+      "a",
+      "b",
+    ])
   })
 })
 

@@ -34,7 +34,7 @@ globMatcher(patterns: readonly string[] | undefined, option: string): (libraryPa
 The dialect is small, and patterns are matched against library paths:
 
 - `*` and `?` match within a segment, and `**` any number of segments.
-- A pattern without `/` matches a file or directory name anywhere.
+- A pattern without `/` matches a file or directory name anywhere, and one that starts with `./` or `/` only at the top.
 - A trailing `/**` also matches the directory itself, so an excluded directory is not entered and a symlink inside it is never seen.
 - There are no brace sets, character classes or negations; an empty pattern or one containing `..` is an error.
 
@@ -67,6 +67,8 @@ Every root scans `.md` and `.mdx` recursively, skipping dot entries and `node_mo
 
 A document's **library path** is its root's base followed by its POSIX path under that root's directory, and its ID is the library path without the extension: `content/ko/guide.md` collected with `{ dir: "content", base: "docs" }` is `docs/ko/guide.md` and `docs/ko/guide`. With `sourceRoot` the base is empty, so an ID is the file's path under that directory. `StoredDocument.sourcePath` is the library path.
 
+An ID holds no `#`, since every reference reads its first `#` as the start of an anchor. Collection checks the whole ID before anything compiles, so a `#` in a file or folder name fails with `cudoc: document id <id> contains "#"`, naming the file from the working directory. A base cannot hold one either, and the root's own directory is not part of the ID. Rename the file or folder, or leave it out with `exclude`. A name is not percent-decoded: `guide%23limits.md` is the document `guide%23limits`.
+
 Library paths are the coordinate system for everything that names documents: links, embed `sources`, the checker, the exporter and `exclude`/`private` patterns. A root-relative link `/terms/token.md` names the document `terms/token` whichever directory it was read from. A relative link resolves in library coordinates too: it crosses from one root into another exactly when the bases mirror the directory names, and otherwise reports as missing.
 
 `documentIdOf` and `libraryPathOf` map a file to that coordinate through the innermost root containing it. They compare the root directories and the file by their real paths. So a host that reports the real path of a file under a root configured through a symbolic link (or the other way round) finds the same document. For the same reason, a nested root reached through a link still owns its files.
@@ -89,7 +91,7 @@ type DocumentCompiler = (
 
 `filePath` is absolute and `options.format` is inferred per file. Return a position-bearing tree before export removes source positions. Collection prints returned diagnostics to stderr as `<library path>:<line>: <code>: <message>`, so a file under a root with a base shows that base. It snapshots source ranges and validates/version-tags the export.
 
-Nothing is written until every document has compiled; the library is then published in one [`publishDirectory`](#storage) step, so a document that fails to compile leaves the previous library as it was. The publication replaces the whole directory, so an `embeds.json` written by an earlier preparation does not survive it: `prepareEmbeds` writes it again, and [`collectDocuments`](#watching) publishes both together. The async builder compiles each file before publishing and retains the async compiler for replacements.
+Nothing is written until every document has compiled; the library is then published by one [`publishDirectory`](#storage) call, so a document that fails to compile leaves the previous library as it was. The publication replaces every entry of the directory, so an `embeds.json` written by an earlier preparation does not survive it: `prepareEmbeds` writes it again, and [`collectDocuments`](#watching) publishes both together. The async builder compiles each file before publishing and retains the async compiler for replacements.
 
 With `previous`, a document is taken from that library as it is (tree, snapshot, front matter, `private`, `imports`) when the configuration hash is the same, its library path is the same and its source text hashes to the stored hash. Everything else compiles as usual, a document that disappeared from disk is dropped, and the published directory is complete either way. A reused document's diagnostics are not printed again. The result carries `incremental: { compiled, reused }` naming the document ids each way.
 
@@ -209,6 +211,7 @@ type TreeRender = {
   headings?: number // 0–5, default 0
   order?: string[]
   columns?: TableColumn[] // default DEFAULT_TREE_COLUMNS, ["link", "summary"]
+  separator?: string // default: U+00B7 with a space on each side
 }
 type EmbedSpec = {
   sources: string[]
@@ -223,7 +226,7 @@ type EmbedRow = {
   parent?: { title: string; anchorId?: string }
   url: string
 }
-type ExtractedCell = { text: string; url?: string }
+type ExtractedCell = { text: string; url?: string; nodes?: unknown[] }
 type TableExtractor = {
   version: string
   extract(
@@ -258,7 +261,7 @@ buildEmbedRow(document: StoredDocument, anchorId: string | undefined, tree: Root
 extractCell(library: Library, column: TableColumn, row: EmbedRow, context: EmbedContext, node?: TreeNode): {
   cell: ExtractedCell; problem?: string
 }
-buildEmbedTable(library: Library, columns: TableColumn[], rows: EmbedRow[], context: EmbedContext): Root
+buildEmbedTable(library: Library, columns: TableColumn[], rows: EmbedRow[], context: EmbedContext, relocate?: (cell: Root, document: StoredDocument) => void): Root
 resolveTree(library: Library, spec: EmbedSpec, context: EmbedContext): TreeNode[]
 resolveTreeSource(library: Library, reference: string, from: string, page?: string): TreeSource
 buildEmbedTree(nodes: TreeNode[], render: TreeRender): Root
@@ -278,7 +281,7 @@ The default render is `section`; default table columns are `DEFAULT_TABLE_COLUMN
 - `link` is one of `section`, `parent`, `document`.
 - `minWidth` is a CSS length matching a number and one of `px`, `rem`, `em`, `ch`, `%`.
 
-`render` is `section` or a mapping whose `type` is `table` or `tree`, anything else failing with `cudoc: render must be "section" or a mapping with type: table or type: tree`. A table accepts no key beyond `type` and `columns`, and a tree none beyond `type`, `open`, `print`, `depth`, `headings`, `order` and `columns`. A tree with `select` or `replace` fails, since it copies no section text.
+`render` is `section` or a mapping whose `type` is `table` or `tree`, anything else failing with `cudoc: render must be "section" or a mapping with type: table or type: tree`. A table accepts no key beyond `type` and `columns`, and a tree none beyond `type`, `open`, `print`, `depth`, `headings`, `order`, `columns` and `separator`. A tree with `select` or `replace` fails, since it copies no section text.
 
 A tree's columns are validated as a table's, and its other keys as follows:
 
@@ -288,6 +291,7 @@ A tree's columns are validated as a table's, and its other keys as follows:
 | `print`, `depth` | Integers of at least 1                                                                 |
 | `headings`       | An integer from 0 to 5                                                                 |
 | `order`          | A list of non-empty strings naming nothing twice in NFC and holding `...` at most once |
+| `separator`      | A non-empty string                                                                     |
 
 A table render produces one `EmbedRow` per selected section through `buildEmbedRow`, read before ids are rebased so a cell's link points into the source document. The row's `section.title` is the visible text of the copy's first top-level heading, whatever its depth, or without one the front matter `title`, then the document id. `parent` is the nearest shallower heading above the section in the source tree, and `url` is the document route plus the anchor.
 
@@ -304,6 +308,10 @@ A table render produces one `EmbedRow` per selected section through `buildEmbedR
 A column's `link` resolves to the section's `url`, the parent heading's address (its anchor when it has one, else the document route) or the document route; an extractor's own `url` takes precedence over the column's `link`. It is written as it should appear on the page the embed lands on, `context.documentId`, however deeply the table or tree is nested. A copy around it changes only a bare fragment that names one of the copy's ids, to that id's new name.
 
 When the value is missing (no paragraph, no heading above, too few tables, rows or cells, an extractor returning `undefined` or `""`), `cell.text` is `""` and `problem` says what was expected and what the section has. `buildEmbedTable` writes the header row with `data.hProperties.style` of `min-width: <minWidth>` on any column that sets it, then one row per `EmbedRow`. An `{ extractor }` column naming an extractor the library does not carry throws.
+
+A cell mapping also returns `nodes`, a copy of the cell's inline nodes, when the column sets no `link` and the cell is formatted. Formatted means every node is text, inline code, emphasis, strong, deleted text, an inline link or a break, and one of them is not text. `buildEmbedTable` writes those nodes in place of the text, after `relocate` moves their links to the page. `resolveEmbed` supplies the same relocation it uses for copied sections. Any other cell stays plain text, so a table copies no component, HTML or image.
+
+Only a table writes `nodes`: an extractor's own `nodes` are dropped, and a tree line, whose `cells` may carry them unrebased, shows the text.
 
 Extractors come from `BuildDocumentsOptions.extractors`, a name-to-`{ version, extract }` map. `version` must be a non-empty string and enters the configuration hash as `{ name: version }` sorted by name, so a changed extractor recollects like a changed compiler.
 
@@ -334,7 +342,7 @@ A tree copies no section text, so nothing in it is expanded or namespaced. A tre
 
 `buildEmbedTree` writes an unordered `list` with `spread: false`, `data.cudoc.kind: "tree"` and `hProperties` of `className: ["cudoc-tree"]`, plus `data-cudoc-print` when `print` is set. A line with lines below it is a `listItem` holding a `blockquote` with `hName: "details"`, and `hProperties.open: true` when its level is at most `open`. The blockquote's children are the line as a `paragraph` with `hName: "summary"` and the nested `list`. A line without is a `listItem` with `className: ["cudoc-tree-leaf"]` holding the line as a `paragraph`.
 
-A line is its non-empty cells joined by `·`, a cell with a `url` as a `link`, or the title alone when every cell is empty. `@cudoment/cudoc/paged` exports what the paginated writers read it by: `TREE_KIND`, `TREE_CLASS`, `TREE_PRINT_ATTRIBUTE`, `isTree(node)` and `treePrintDepth(value)`, the print depth or `Infinity`.
+A line is its non-empty cells joined by `render.separator`, U+00B7 with a space on each side unless set, a cell with a `url` as a `link`, or the title alone when every cell is empty. `@cudoment/cudoc/paged` exports what the paginated writers read it by: `TREE_KIND`, `TREE_CLASS`, `TREE_PRINT_ATTRIBUTE`, `isTree(node)` and `treePrintDepth(value)`, the print depth or `Infinity`.
 
 References resolve relative to `context.documentId`, or from the document root when beginning with `/`. `.md`/`.mdx` and `#anchor` are supported; the anchor is percent-decoded, and a `%` that is not an escape fails with `cudoc: embed source has a malformed percent-escape: <reference>`. URLs, backslash paths, root escapes and missing documents fail. Documents are looked up through an index built once per document list, so resolving every block of a large library does not scan the list for each reference. An anchorless source without a selector uses its whole document.
 
@@ -403,7 +411,7 @@ const lines = resolveTree(
 )
 const outline = (nodes, indent = "") =>
   nodes.flatMap((node) => [
-    `${indent}- [[${node.name}]] · ${node.cells[0].text}`,
+    `${indent}- [[${node.name}]]: ${node.cells[0].text}`,
     ...outline(node.children, `${indent}\t`),
   ])
 console.log(outline(lines).join("\n"))
@@ -436,7 +444,7 @@ A single block that fails is thrown as `cudoc: <sourcePath>, embed <number>: <me
 
 `provenance` records what each block took while the library's own compiler resolved it, and [reference checking](#reference-checking) judges the embed policies by it. `fences` lists every fence that ran, the page's own first, each nested one with the `document` it is written in, its `parent` fence, its `rules` and `rewritten: true` when the copy holding it changed its text. `takes` lists what each fence put on the page: the `document`, `anchor`, `render` and `reference`, and `matched`, whether each rule found something.
 
-A take that stands on the page as copied text also carries `copy`, read after `replace` and before the fences nested in it expand. It holds the `tab` its selected heading stands in, as `document#tab-n` or `null`, `tabs` when it holds a whole group, the `components` no portable renderer draws, and the `sections` it still has. A block taken over from a previous preparation keeps its record.
+A take that stands on the page as copied text also carries `copy`, read after `replace` and before the fences nested in it expand. It holds the `tab` its selected heading stands in, as `document#tab-n` or `null`, `tabs` when it holds a whole group, the `components` no portable renderer draws, and the `sections` it still has. `sections` names each as `document#id` and lists only headings that carry an id in the collected tree. A block taken over from a previous preparation keeps its record.
 
 `readPreparedEmbeds` checks schema, manifest configuration, current document source hash and manifest document hashes. Missing or stale data throws and requests recollection; a file written by an earlier version is stale. The returned object is shared between calls: copy a block before putting it into a tree of your own.
 
@@ -444,7 +452,9 @@ A take that stands on the page as copied text also carries `copy`, read after `r
 
 `expandPreparedEmbeds` is the splice every host integration performs: it replaces each `cudoc-embed` fence in `tree`, in document order, with the children of a copy of its prepared block, and returns the same tree, modified in place. The remark embed plugin, the markdown-it adapter and `cudoc-export`'s `library` mode all splice through it.
 
-Each block marks its top-level nodes with `data.cudoc.embedded = { render }`, where `render` is `"section"`, `"table"` or `"tree"` as the block's fence says, merged beside the node's own `data.cudoc`. A node a block nested in the copy spliced keeps that block's mark, so a table nested in a copied section reads as a table. Other nodes deeper in a block and the page's own nodes carry no mark. Nothing renders it. → [Semantic AST](./document.md#semantic-ast)
+Each block marks its top-level nodes with `data.cudoc.embedded = { render }`, where `render` is `"section"`, `"table"` or `"tree"` as the block's fence says, merged beside the node's own `data.cudoc`.
+
+A node a block nested in the copy spliced keeps that block's mark, so a table nested in a copied section reads as a table. Other nodes deeper in a block and the page's own nodes carry no mark. Nothing renders it. → [Semantic AST](./document.md#semantic-ast)
 
 `readExpandedDocument` reads `documents/<id>.json` from the library in `outDir` and splices its prepared blocks through `expandPreparedEmbeds`, with the source text of `sources/<id>.json` as the target's `source`. A stale `embeds.json` therefore throws as it does for a host build. A private document is read like any other, and an id the manifest lacks throws `cudoc: missing document <id> in <outDir>`. It returns a new tree.
 
@@ -459,7 +469,7 @@ With `previous`, a block is taken from that result unresolved when four things h
 
 A block whose dependencies include `"*"` always resolves again. The written file is complete either way; only the work is saved.
 
-`buildDocuments` followed by `prepareEmbeds` publishes twice, the library and then its `embeds.json`. A preparation that fails in between leaves a library without prepared embeds, and a host build asks for recollection until a preparation succeeds. [`collectDocuments`](#watching), which `cudoc collect` runs, prepares into the staging directory of the library's own publication instead, so the library and `embeds.json` are replaced together or not at all.
+`buildDocuments` followed by `prepareEmbeds` publishes twice, the library and then its `embeds.json`. A preparation that fails in between leaves a library without prepared embeds, and a host build asks for recollection until a preparation succeeds. [`collectDocuments`](#watching), which `cudoc collect` runs, prepares into the staging directory of the library's own publication instead, so a pass that fails replaces neither the library nor `embeds.json`. A pass killed during the commit leaves them mixed until the next pass recovers them. → [Storage](#storage)
 
 ## Watching
 
@@ -480,7 +490,7 @@ previousCollection(outDir?: string): CollectionState
 watchDocuments(config: CollectConfig, options?: {
   debounce?: number; reuseOutput?: boolean
   onPass?(pass: CollectionPass): void; onError?(error: unknown): void
-}): { ready: Promise<void>; close(): void }
+}): { ready: Promise<void>; first: Promise<boolean>; close(): void }
 ```
 
 `collectDocuments` is one pass of what the CLI's `collect` does: compile the library, resolve its embeds, and publish both to `outDir` in one [`publishDirectory`](#storage) transaction. It compiles through the async builder when the config has a `compiler`, which may return a promise or a value. It hands `previous.library` and `previous.prepared` to the two steps so unchanged documents and unaffected blocks are reused. Nothing is written until every embed has resolved, so a pass that fails leaves the previous library and its `embeds.json` in place, still matching each other.
@@ -491,9 +501,11 @@ The pass reports the document ids it compiled (every id on a full pass), how man
 
 A change to a directory, or to an entry that is no longer there, starts a pass too, because it may be a directory renamed, moved or deleted with documents inside. The entry is looked at on disk rather than judged by its name, so `v1.5/` counts. Changes under dot entries and `node_modules`, which collection never reads, are ignored.
 
-A failed pass, a document that does not compile or an embed whose source is missing, goes to `onError`. The state of the last good pass is kept for the next one, the output directory keeps that pass's library and embeds, and watching continues. An error the file watcher itself emits, such as the system refusing more watched files or a root being deleted, goes to `onError` as well rather than ending the process. Without `onError`, errors are printed to stderr.
+A failed pass, a document that does not compile or an embed whose source is missing, goes to `onError`. The state of the last good pass is kept for the next one, the output directory keeps that pass's library and embeds, and watching continues. An error the file watcher itself emits, such as the system refusing more watched files or a root being deleted, goes to `onError` as well rather than ending the process. Without `onError`, errors are printed to stderr. A root folder that does not exist makes the call itself throw `cudoc: no documents folder <dir>`, and nothing is watched.
 
-`ready` settles when the first pass is over, whether it succeeded or failed, and after any pass a change during it queued. It does not say that changes are reported yet. On macOS the recursive watch starts a moment after the call, and a file changed in that moment, after the first pass read it, may go unreported. Such a file is then collected by the pass the next change starts. `close()` stops the watchers, and a pass in progress finishes.
+`ready` settles when the first pass is over, whether it succeeded or failed, and after any pass a change during it queued. It does not say that changes are reported yet. On macOS the recursive watch starts a moment after the call, and a file changed in that moment, after the first pass read it, may go unreported. Such a file is then collected by the pass the next change starts.
+
+`first` settles when the first pass alone is over, with `true` if it succeeded. `cudoc dev` starts its command only when that pass succeeded. `close()` stops the watchers, and a pass in progress finishes.
 
 ## Reference checking
 
@@ -700,6 +712,12 @@ The search passes over text that spells a reference without being it. It prefers
 
 `formatCheckResult(result: CheckResult): string` renders the result grouped by document with `line:column` prefixes, each document's issues ordered by position with unplaced ones first. It shows at most four `available` entries before summarising the rest, anchors as `#id`, the names of an `unmatched-tree-order` in double quotes, and `suggestions` on a `did you mean:` line. Its last line counts the errors and warnings and the documents they are in, with unused files counted apart, as in `1 warning in 0 of 1 documents and 1 file`.
 
+`issueFile(issue, roots?, base = process.cwd())` names the file an issue is about, relative to `base` with forward slashes: a document's file through [`sourceFileOf`](#collection) when `roots` are given, else its library path, and for `unused-asset` the file its `sourcePath` names from the working directory. Links in either path are followed before the two are compared.
+
+`selectDocuments(result, patterns, roots?, base?)` returns the result with only the issues whose `issueFile`, or a folder of it, matches one of `patterns`, matched as `exclude` matches; the path through a linked root as the roots give it matches too. Issues without a document or whose file lies outside `base` are dropped, and `documentCount` and `checkedReferences` are kept. A pattern that is empty, absolute or refused by the dialect, such as one with `..`, throws naming `--only`.
+
+`formatGithubAnnotations(result, roots?, base = GITHUB_WORKSPACE || process.cwd())` writes one GitHub Actions workflow command per issue, `::error` or `::warning`, with `file` from `issueFile`, `line`, `col`, `endLine` and `endColumn` when the issue has a position, and `title` `cudoc <code>`. The message ends with `. Did you mean: …` when there are suggestions. `%`, CR and LF are escaped in the message, and `:` and `,` too in a property. The last line is `formatCheckResult`'s last line.
+
 Embed sources resolve through `resolveDocumentReference`, the function the resolver itself calls, so a source the checker accepts is one the build finds. Whatever it rejects (a missing document, a URL, a backslash path, a path escaping the root, a malformed percent-escape in the anchor) is `missing-embed-source` with the resolver's message. A source whose anchor the target lacks, and a selection that matches no section, are `missing-embed-anchor`, as the resolver fails on both.
 
 A tree embed's sources are read through `resolveTreeSource`, as the resolver reads them. A source it rejects, a folder with no document below it among them, is `missing-embed-source` with its message. A document source whose anchor names none of the target's heading ids is `missing-embed-anchor` with those ids as `available`. A column naming an extractor the library does not carry is `invalid-embed-spec`, placed at the extractor's name. A folder source is read with the embedding document as `page`, so a folder whose documents a public page would all leave out is `missing-embed-source` too.
@@ -724,7 +742,7 @@ A nested fence marked `rewritten` in a block's record runs rules its own documen
 
 `empty-embed-cell` runs the same extraction a table render performs, through `buildEmbedRow` and `extractCell`, over every selected section of every column written as a mapping. It reports each cell whose value is missing with the column's number and header, the row's section and the extractor's `problem` text. Shorthand columns are not reported: `summary` of a section that opens with a table is legitimately blank. An `{ extractor }` column naming an unregistered extractor is reported as `invalid-embed-spec` once per row instead of aborting the check.
 
-`unportable-embed-component` reads the `components` a block's record gives for each copy: the copy as built after `replace`, through the selection [`embedSections`](../../packages/cudoc/src/node/embed-sections.ts) applies. So `includeChildren: false` and `select` narrow what it reads the way they narrow the copy, and a table is never read, because only heading text travels. A copy an embed nested in the block makes is read too, and reported at the fence once per source document and reference.
+`unportable-embed-component` reads the `components` a block's record gives for each copy: the copy as built after `replace`, through the selection [`embedSections`](../../packages/cudoc/src/node/embed-sections.ts) applies. So `includeChildren: false` and `select` narrow what it reads the way they narrow the copy, and a table is never read, because it copies text and formatting alone. A copy an embed nested in the block makes is read too, and reported at the fence once per source document and reference.
 
 A node whose type begins with `mdx` or ends with `Directive` is reported, excluding `mdxjsEsm`, `yaml` and an expression `isCommentExpression` accepts, which [`documentToHast`](../../packages/cudoc/src/render.ts) drops rather than refusing. When `select.anchors` names a section that does not exist, or one outside an anchored source's section, `embedSections` throws and that is reported as `missing-embed-anchor` rather than swallowed, because the build raises the same error.
 
@@ -734,7 +752,7 @@ A library with a synchronous host compiler compiles the copy with it. `cudoc che
 
 A section whose copy cannot be built is left out of those two inspections rather than read as collected, since the rules may have changed exactly what they look for. Its copy cannot be built when the standalone compiler loses or refuses host-only syntax, or when the resolver refuses the rules, the snapshot or a repeated section id, which fails the build on its own.
 
-`unportable-embed-component`'s wording depends on the library's host: for `next`, `docusaurus` and `nextra` it says the host renders the copy where it is spliced in and only standalone export needs a renderer. For every other host it says neither can render it.
+`unportable-embed-component`'s wording depends on the library's host: for `next`, `docusaurus`, `nextra`, `starlight` and `docs` it says the host renders the copy where it is spliced in and only standalone export needs a renderer. For every other host it says neither can render it.
 
 `imported-embed-component` compares the copied components' names (the part before any `.`) against the `imports` of the documents the copy passed through and of the page. For the page's own fence that is the source document. For a copy an embed nested in it makes, it is the source document and each document whose fence carried the copy on toward the page. A name one of them imports in its own file and the page does not is an error, since the export drops `mdxjsEsm` and the copy lands in a module with no binding for it. It is reported at the block's fence, after `unportable-embed-component`.
 
@@ -786,7 +804,7 @@ Output is `documents/<id>.json` plus `manifest.json`, containing schema `"1.0.0"
 
 ## Storage
 
-`publishDirectory` replaces a generated output directory whole, so a reader never finds one half written. Source/import: [storage.ts](../../packages/cudoc/src/node/storage.ts), `@cudoment/cudoc/node/storage`.
+`publishDirectory` replaces every entry of a generated output directory but keeps the directory, and the next publication repairs what a killed build left. Source/import: [storage.ts](../../packages/cudoc/src/node/storage.ts), `@cudoment/cudoc/node/storage`.
 
 | Function                                          | Behavior                                                                                                                                                                                                                   |
 | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -797,19 +815,25 @@ Output is `documents/<id>.json` plus `manifest.json`, containing schema `"1.0.0"
 | `safePath(root, relative)`                        | Resolves a contained descendant; rejects escape and root equality                                                                                                                                                          |
 | `sourceFiles(root, extensions?, { exclude? })`    | Sorted recursive absolute file paths; default `.md`, `.mdx`; skips dot entries and node_modules; asks `exclude(relativePosixPath)` before entering a directory or listing a file; rejects source-tree symlinks it does see |
 | `writeJson(file, value)`                          | Creates parent directories and writes compact JSON; not itself transactional                                                                                                                                               |
-| `publishDirectory(inputRoots, outputRoot, build)` | Locks, stages and replaces an owned output directory; `inputRoots` is one directory or a list, none of which may overlap the output; returns a promise when `build` does                                                   |
+| `publishDirectory(inputRoots, outputRoot, build)` | Locks, stages and replaces the entries of an owned output directory, keeping the directory itself; `inputRoots` is one directory or a list, none of which may overlap the output; returns a promise when `build` does      |
 
 Publication rejects overlapping input/output and a symlink output. **Any existing output, even an empty directory, must already carry `.cudoc-output` with `cudoc\n`.** Start with a nonexistent output directory. The callback receives a staging path; a staging directory that cannot be created releases the lock again.
+
+The commit keeps the output directory, since a Linux file watcher follows the directory, not its path, and loses a replaced one. It first puts a backup, `<output>.previous-<uuid>`, beside the output, holding the marker and a record of the old and new entry names. Each old entry moves into the backup and each new one takes its place, directories before the top-level files a host watches. Renaming the backup to the committed directory, `<output>.committed-<uuid>`, completes the commit; the top-level files are then dated now and the old entries removed. A first publication renames staging into place.
 
 The lock, `<output>.lock`, holds the writing process's id and is linked into place with the id already written, so it is never read empty. A lock whose process is still running fails with `cudoc: <output> is being written by process <pid>; wait for it to finish`.
 
 Any other lock was left by a build that was killed: it is claimed by renaming it, and the lock is taken again before anything else is touched. A process that finds a live id in what it moved puts it back and reports that build instead, and one that finds the stale lock already claimed tries the lock again. What the killed build left is recovered by the process holding the lock, because a running build's own directories exist only while it holds the lock. The moment between reading a dead id and renaming the lock is the one window in which a third writer can still slip in.
 
-Recovery looks only at the names publication gives, `<output>.previous-<uuid>` for a backup and `<output>.cudoc-staging-` followed by six letters or digits for a staging directory. It also looks only at a real directory whose `.cudoc-output` holds exactly `cudoc\n`, the test an existing output has to pass. Such a backup is moved back when the output itself is missing and removed otherwise, and such a staging directory is removed. A directory under any other name, one whose marker says anything else and a symbolic link are left where they are.
+Recovery looks only at the names publication gives: a backup, a committed directory, and `<output>.cudoc-staging-` followed by six letters or digits for a staging directory. It also looks only at a real directory whose `.cudoc-output` holds exactly `cudoc\n`, the test an existing output has to pass. A directory under any other name, one whose marker says anything else and a symbolic link are left where they are.
+
+A backup marks an unfinished commit, and recovery restores the previous output from it. Using the record, it removes the new entries that reached the output, moves every old entry back, dates the top-level files and removes the backup. A committed directory and a staging directory are only removed, and so are a backup whose output no longer exists and one without a record, left by a restore that stopped. Until recovery runs, an output whose commit was killed mixes new and old entries, as any output briefly does mid-commit. Recovery then leaves the whole previous output or the whole new one.
+
+Recovery refuses a backup it cannot trust. A record that does not parse or names anything but a plain entry name, or saved entries that are not a real directory, fail the publication and every later one until the backup is deleted.
 
 An owned directory is removed with its marker last, so a removal that stops partway leaves one the next recovery finishes; a leftover that cannot be moved or removed fails the publication and releases the lock. Two leftovers are not recovered: a staging directory from a build killed before it wrote the marker, and the lock's own temporary files, `<output>.lock.<pid>-<uuid>` and `<output>.lock.stale-<pid>-<uuid>`, from a build killed while it took the lock. They hold nothing of the output and can be deleted.
 
-The callback may be synchronous or asynchronous. `publishDirectory` inspects what `build` returned: a thenable defers the commit until it settles and makes the call itself return a promise, anything else commits immediately and returns nothing. The overload signatures are a convenience; that runtime check is what decides. A failed build leaves the previous output intact, and a failed final rename restores it.
+The callback may be synchronous or asynchronous. `publishDirectory` inspects what `build` returned: a thenable defers the commit until it settles and makes the call itself return a promise, anything else commits immediately and returns nothing. The overload signatures are a convenience; that runtime check is what decides. A failed build leaves the previous output intact, and a move that fails during the commit restores it; if that restore fails too, the next publication finishes it.
 
 The lock is held for the whole transaction, so a concurrent publication to the same output fails while an asynchronous build is still running. A process killed mid-build leaves the lock and the staging directory behind until the next publication to that output recovers them; an asynchronous build widens that window rather than adding a new failure. These helpers protect generated output; they are not a sandbox for arbitrary compiler or renderer callbacks.
 
@@ -827,22 +851,124 @@ Prefer `loadAstFile` for a known server-bundle path. Include required JSON in de
 
 ## CLI
 
-The `cudoc` command runs collection, checking, dataset generation and the language server from one configuration file. Source: [cli.ts](../../packages/cudoc/src/node/cli.ts), which runs [command.ts](../../packages/cudoc/src/node/command.ts).
+The `cudoc` command runs collection, checking, dataset generation, the language server and a development loop from one configuration file, and `init` writes that file for a new site. Source: [cli.ts](../../packages/cudoc/src/node/cli.ts), which runs [command.ts](../../packages/cudoc/src/node/command.ts).
 
 ```sh
 cudoc collect --config cudoc.config.mjs [--watch]
-cudoc check --config cudoc.config.mjs [--format text|json] [--strict]
+cudoc check --config cudoc.config.mjs [--format text|json|github] [--strict] [--only <glob>]...
 cudoc dataset --config dataset.config.json
 cudoc lsp --config cudoc.config.mjs
+cudoc dev --config cudoc.config.mjs -- <command> [arguments]
+cudoc init [--host <host>] [--agents [file]] [--dry-run] [--yes]
 ```
 
-Only these commands and the `--config <path>` argument form are accepted; another command, a missing `--config` value or a `--format` other than `text` or `json` prints `Usage: cudoc <collect|check|dataset|lsp> --config config.mjs [--watch] [--format text|json] [--strict]` and exits 1, and any other argument is ignored. ESM files must default-export a configuration object; `.json` files are parsed directly. Paths inside config resolve from the invoking working directory, not the config's directory.
+Only these commands are accepted, each but `init` with the `--config <path>` argument form, and everything after the first `--` is the command `dev` runs, not read as cudoc's. Each of these prints `Usage: cudoc <collect|check|dataset|lsp> --config config.mjs [--watch] [--format text|json|github] [--strict] [--only <glob>] | cudoc dev --config config.mjs -- <command> | cudoc init [--host <host>] [--agents [file]] [--dry-run] [--yes]` and exits 1:
+
+- another command, or a missing `--config` value
+- a `--format` other than `text`, `json` or `github`, or an `--only` without a pattern
+- `--format github` or `--only` on a command other than `check`
+- `dev` without a command, or a command after `--` on anything but `dev`
+- for `init`, an argument other than `--host <host>`, `--agents [file]`, `--dry-run` and `--yes`, a `--host` without a value, `--host` or `--agents` given twice, or anything after `--`
+
+The other commands ignore any other argument; `dev` also ignores `--watch`, `--strict` and `--format json`.
+
+ESM files must default-export a configuration object; `.json` files are parsed directly. Paths inside config resolve from the invoking working directory, not the config's directory.
 
 Errors go to stderr and set exit code 1. The usage line and an error whose message starts with a package prefix and a colon, such as `cudoc:` or `cudoc-vitepress:`, are printed as their message. A `caused by:` line follows for each cause it wraps, and any other error prints with its stack.
 
 `collect` runs one [`collectDocuments`](#watching) pass: collection and preparation, published to `outDir` together, so a failed run leaves the previous library and its `embeds.json` in place, and embeds that cannot be prepared are listed together in one message (see [`prepareEmbeds`](#prepared-embeds)). A supplied compiler may be sync or async. It prints `{ documentCount, outDir }` as JSON, and without `--watch` it is always a full build. The configuration's `check` key is left out of collection, so it does not change the library's configuration hash, as it does not in the language server.
 
+A root folder that does not exist fails `collect` with `cudoc: no documents folder <dir>`, naming the folder from the working directory, before anything compiles. A document ID that holds `#` fails it at the same point, naming the file. → [Collection](#collection)
+
 `collect --watch` runs [`watchDocuments`](#watching) with the same configuration and keeps running. The first pass continues from what `outDir` already holds, and every pass prints one JSON line (`documentCount`, `compiled`, the ids compiled, `reused`, `blocks`, `reusedBlocks`, `outDir`, `elapsed`). A failed pass prints its error and leaves the last good output in place.
+
+`dev` runs [`watchDocuments`](#watching) like `collect --watch` and prints `cudoc dev: <n> documents, <n> compiled, <n> reused, <n> ms` for each pass. After the first pass succeeds it starts the command once, with the terminal's streams and its arguments as given. On Windows the command line goes through `cmd.exe`, which finds a `.cmd` such as `next` but parses the arguments again, so quote any that hold spaces or shell characters.
+
+When the first pass fails it prints the error, starts nothing and exits 1. A later failed pass prints its error, and the command keeps serving the last good library.
+
+SIGINT and SIGTERM are passed on to the command and every process under it, since a shell or `npm run` passes no signal on to the server it starts. A Ctrl-C, which the terminal sends the command too, therefore reaches it twice. On Windows they reach `cmd.exe` alone. `dev` closes the watcher and exits with the command's exit code when it ends, or 128 plus the signal's number when a signal ended it. Source: [dev.ts](../../packages/cudoc/src/node/dev.ts).
+
+`init` sets up the site in the working directory. Unless `--host` selects one, it tries these dependencies in order: `@astrojs/starlight`, `nextra`, `@docusaurus/core`, `vitepress`, `@11ty/eleventy` and `next`. If none matches, it reports the flag and the export quickstart. It uses `packageManager` first. It then checks for the pnpm, Yarn or Bun lockfile and defaults to npm.
+
+`package.json` must be a JSON object. When present, `scripts`, `dependencies` and `devDependencies` must be objects with string values. The optional `packageManager` and `type` fields must be strings. Init names an invalid field and stops before writing.
+
+`init` prints its plan for each host. Use `--dry-run` to show the plan without writing, even before installing the adapter. Planning executes no site code.
+
+| Part               | What `init` plans                                                                                                                                                                    |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Packages           | The install command for missing guide packages, with `@next/mdx` matching an exact Next.js version                                                                                   |
+| Pins               | The guide's pins for Docusaurus and Nextra, using npm or Bun `overrides`, Yarn `resolutions`, or pnpm overrides in `package.json` before pnpm 11 and `pnpm-workspace.yaml` otherwise |
+| Files              | Missing `cudoc.config.mjs`, the shared `markdown.mjs` on VitePress and Eleventy, or `src/styles/tables.css` on Starlight                                                             |
+| Examples           | Two documents, `reference.md` with a `Limits` section and `index.md` that embeds it                                                                                                  |
+| Scripts            | `collect`, `check` and the host's development and build scripts                                                                                                                      |
+| Host configuration | Code to merge, add at the top, save as a new file or adapt to the site                                                                                                               |
+
+Init writes the example pair and any requested agent instructions only when all of these conditions hold.
+
+| Part       | Condition                                                                                                                                                              |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Host       | The configuration's filename and contents match a recorded official starter or its recognized merge. Starlight also needs the recognized content loader.               |
+| Scripts    | The development and build scripts can be kept, changed or added. VitePress also needs its three recorded `docs:*` scripts.                                             |
+| Init files | Init can create each planned setup file, or the existing file matches its template exactly. The source root and the template's `outDir` must not overlap.              |
+| Paths      | Init checks the planned setup files, source root, example paths, requested instruction file and template `outDir` for symbolic links in every existing path component. |
+| Placement  | The examples have a free destination, or both files already stand there. Next.js also needs an App Router root layout and an example page route.                       |
+
+Init always writes new examples to `cudoc-example/` under the collection root, even when the root is empty or missing. It recognizes an existing pair by `cudoc-example/index.md` and `cudoc-example/reference.md` under that root and keeps both files as written.
+
+Init compares file and directory names throughout the site with `cudoc-example`. It removes brackets, parentheses, a leading number followed by a separator (`01-`, `1_` or `01.`), and the final extension. It lowercases the name and turns each run of whitespace, underscores or periods into one hyphen. Inside the example directory, init checks for both files and Markdown or Eleventy template names that occupy the same routes. With directory URLs, `reference/index.md` also takes the reference route.
+
+It skips `node_modules` and `.git` at every depth, plus the template's `outDir`. It skips the site-relative `.next`, `build`, `dist` and `_site` directories. It also skips `.docusaurus`, `.astro`, `docs/.vitepress/dist` and `docs/.vitepress/cache`.
+
+It checks symbolic links by name and skips their targets. It also compares the requested agent filename with the example name. Init falls back to manual placement if it cannot read a directory or would inspect more than 10,000 entries.
+
+When placement fails, init prints the example names and contents without assigning paths. It omits the first-embed URL and prints any requested agent instructions for manual placement. Other eligible setup writes proceed. → [Instructions to add by hand](../check.md#for-coding-agents)
+
+If init finds several possible configuration files, it prints manual setup and asks you to confirm which file your site uses.
+
+Next.js recognizes the exact `next.config.ts` that `create-next-app` 16.4.6 generates with default App Router options and the merge that init prints for it. The merge keeps `cacheComponents: true`, `partialPrefetching: true` and the Tailwind rule for Turbopack. The JavaScript starter uses `next.config.mjs`.
+
+Eleventy collects from `content` for the recorded `eleventy-base-blog` configuration and the merge it prints. The merge keeps `dir.input` and the existing homepage while adding the Markdown renderer and stylesheet. Collection excludes the two starter pages with JavaScript front matter. The generic printed configuration uses `docs`.
+
+Starlight uses a recognized loader configuration at `src/content.config.ts`. A starter loader found only at `src/content/config.ts` gets manual placement instructions.
+
+VitePress needs the recorded `docs:dev`, `docs:build` and `docs:preview` values and a recognized configuration in `docs/.vitepress/`. Init recognizes the VitePress 1.6.4 default-theme configuration, its merge with the printed Markdown settings and the printed configuration itself. The generated title and description can vary. The scripts have the values `vitepress dev docs`, `vitepress build docs` and `vitepress preview docs`. If init cannot confirm the paths, it prints the files and script changes for you to adapt.
+
+Nextra's official docs starter and its recognized merge use `src/content` under `/docs`. Init recognizes their configurations when `content` is absent, even if `src/content` still needs to be created. The merge keeps `contentDirBasePath: "/docs"`. Automatic setup also needs the expected `[[...mdxPath]]` page under the route prefix.
+
+On Docusaurus, init turns off all three `mdx1Compat` options for the classic JavaScript and TypeScript configurations from `create-docusaurus` 3.10.2. It also turns them off for a recognized merge whose first property is `future: { v4: true }` or `future: { v4: true, faster: false }`. Init uses the template defaults if the host configuration is missing or matches the printed configuration without a future flag at a recorded filename. For other existing configurations, it preserves the host file and tells you to match collection settings by hand.
+
+Init compares the full development and build values by host and script name. It keeps exact matches to its generated values and replaces the recorded starter values below. Where the table says Add if missing, init creates the named script only if the name is free. For other values or missing starter entries, it preserves the script as it is and prints a complete guide example to adapt.
+
+| Host       | Development script and starter value | Build script and starter value |
+| ---------- | ------------------------------------ | ------------------------------ |
+| Next.js    | `dev`: `next dev`                    | `build`: `next build`          |
+| Nextra     | `dev`: `next --turbopack`            | `build`: `next build`          |
+| Docusaurus | `start`: `docusaurus start`          | `build`: `docusaurus build`    |
+| VitePress  | `dev`: Add if missing                | `build`: Add if missing        |
+| Eleventy   | `dev`: Add if missing                | `build`: `npx @11ty/eleventy`  |
+| Starlight  | `dev`: `astro dev`                   | `build`: `astro build`         |
+
+Generated scripts use the detected package manager's `run` to call `collect` and `check` before the host build. For development, VitePress and Eleventy run `collect` before the host command. The other hosts run the server through `cudoc dev --config cudoc.config.mjs --`. For Nextra, the generated commands use `next dev` and `next build`, both with `--webpack` on Next.js 16 or later.
+
+Next.js and Nextra accept a `next` version of the form `x.y.z`, `^x.y.z` or `~x.y.z` for automatic script selection. Other version declarations leave both scripts for manual setup and get examples for 15 and 16.
+
+Init shows the example URL on the host's default port. When both files match their templates, it quotes the example sentence and explains how to see an edit on the page. When either file differs, init shows the page URL and file paths. A later `cudoc init --agents` can still write the instructions.
+
+On Next.js, init prints an App Router page at `/cudoc-example` that imports the example's `index.md`. Init checks `app` before `src/app` and puts a new `app` beside `pages`.
+
+Init reuses the example route folder when it contains only a `page.jsx` matching the printed code. Another use of the example name or different contents in the route folder results in manual placement.
+
+A `collect` or `check` value that differs from the generated value is a conflict. Init prints the plan and exits 1 before any writes, including under `--dry-run`. Without `--yes`, it asks before writing in a terminal and fails if it cannot ask. An answer other than `y` or `yes`, in either letter case, writes nothing and exits 1 with `cudoc: init wrote nothing`, as a conflict does.
+
+Immediately before the first write, init plans again with the same working directory and options. It keeps an explicit `--host` and detects the host again if you omitted it. It writes only if the entire new plan, including resolved paths, matches the first. If planning fails or the plans differ, init writes nothing and asks you to run it again.
+
+`--agents` defaults to `AGENTS.md`. Choose a Markdown file directly in the site root. Init rejects a name that overlaps a file init writes or the host reads.
+
+Init keeps a file that already has the instruction heading outside a code fence. It creates or appends the instructions otherwise and stops if appending would put them inside an open code fence.
+
+The instructions use the site's package manager. The check command prints JSON alone: `npm run --silent check -- --format json`, `pnpm --silent run check --format json`, `yarn --silent run check --format json` or `bun run --silent check --format json`. Without `--agents`, init links to the instructions and leaves `AGENTS.md` out of the conditions. It suggests the flag when the conditions hold and `AGENTS.md` passes the same name and path checks, and otherwise says why it cannot write there.
+
+Running init again on its unchanged output writes nothing. When it writes, it preserves the manifest's indentation, line endings and byte order mark. It replaces existing files whole and rolls back earlier writes if a later one fails. → [init.ts](../../packages/cudoc/src/node/init.ts)
 
 `check` reads the library the last collection published in `outDir` (default `.cudoc/documents`) through `loadLibrary`, and runs [reference checking](#reference-checking) against it with the optional `check` key of the same configuration, which takes every [`CheckOptions`](#reference-checking) field. It collects nothing and writes nothing, so it needs no compiler. A host whose collector is a script of its own gives `check` a configuration naming the same `outDir`.
 
@@ -850,7 +976,7 @@ Errors go to stderr and set exit code 1. The usage line and an error whose messa
 
 `roots` or `sourceRoot` at the top level of the configuration are handed to `loadLibrary`, so they must carry the bases the library was collected with. They tell the check where documents live on disk. Without them, at the top level or under `check`, a path is checked only against the collected documents: an image with no file and a link that names neither a document nor a file are not reported. Without a collected library it fails with `cudoc: no collected library in <outDir>; collect documents before checking them`.
 
-`--format text`, the default, prints what `formatCheckResult` renders; `--format json` prints the whole result. Its exit code is 1 when any error is reported, or when `--strict` is given and anything at all is.
+`--format text`, the default, prints what `formatCheckResult` renders; `--format json` prints the whole result, and `--format github` what `formatGithubAnnotations` writes. Each `--only <glob>` adds a pattern, and the result passes through `selectDocuments` with them before it is printed. `selectDocuments` and `--format github` find a document's file through the roots the check read, `check.sourceRoot` or `check.roots` when set. Its exit code is 1 when any error is reported, or when `--strict` is given and anything at all is, counting only what is printed.
 
 `lsp` serves the [language server](#language-server) on stdin and stdout with the configuration, destroys stdin when the editor exits so the process ends, and exits with the code the server returns. `dataset` passes its configuration to `generateDataset`, so `library` there names the collected library to read scopes and private documents from, and prints its JSON summary. The export CLI is documented in [adapters](./adapters.md#export).
 
@@ -871,7 +997,7 @@ It reads JSON-RPC 2.0 messages framed by `Content-Length` headers from `input`, 
 | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `initialize`                                    | Replies with `capabilities` holding `textDocumentSync` `{ openClose: true, change: 1, save: { includeText: false } }` and `codeActionProvider` `{ codeActionKinds: ["quickfix"] }`, and with `serverInfo` `{ name: "cudoc", version }`. Notes whether the client's `capabilities.workspace.didChangeWatchedFiles.dynamicRegistration` is true                                                                         |
 | `initialized`, `textDocument/didSave`           | `initialized` first sends the request `client/registerCapability` for `workspace/didChangeWatchedFiles` with the watcher `**/*` when the client registers dynamically. Both then run a pass: `collectDocuments(config without check, previous)`, starting from `previousCollection(outDir)`, then `checkReferences(library, config.check, prepared)`. One pass runs at a time; saves during it ask for one more after |
-| `workspace/didChangeWatchedFiles`               | Runs a pass when a change names a file outside `outDir`, the lock, staging and backup directories named after it, `.git` and `node_modules`. A checkout or another tool's write reaches the check this way, without a save                                                                                                                                                                                            |
+| `workspace/didChangeWatchedFiles`               | Runs a pass when a change names a file outside `outDir`, the lock and the staging, backup and committed directories named after it, `.git` and `node_modules`. A checkout or another tool's write reaches the check this way, without a save                                                                                                                                                                          |
 | `textDocument/didOpen`, `didChange`, `didClose` | Keeps the editor's text of each open document (full sync), which code actions read                                                                                                                                                                                                                                                                                                                                    |
 | `textDocument/codeAction`                       | Offers, for each diagnostic carrying suggestions, one `quickfix` per suggestion, the first preferred, replacing the first occurrence of the diagnostic's `reference` within its range with the suggestion                                                                                                                                                                                                             |
 | `cudoc/counterpart`                             | Answers `{ textDocument: { uri } }` with `{ language, uri }[]`, the documents the `check.translations` languages pair with it that exist; `[]` without `translations` or for a document in no language                                                                                                                                                                                                                |

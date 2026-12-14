@@ -1,5 +1,5 @@
 /**
- * `cudoc-export annotations <notes…> [--token t] [--library <dir>] [--out file] [--json]`,
+ * `cudoc-export annotations <notes…> [--token t] [--library <dir>] [--out file] [--json] [--separator text]`,
  * kept apart from the executable so tests can call it without a process.
  */
 
@@ -16,7 +16,7 @@ import {
 } from "./report.js"
 
 export const ANNOTATIONS_USAGE = `Usage: cudoc-export annotations [notes.json|page.annotated.html]... [--token token]...
-  [--library directory] [--out report.md] [--json]`
+  [--library directory] [--out report.md] [--json] [--separator text]`
 
 export type AnnotationsCommandResult = {
   /** The report, or an error message when the exit code is not 0. */
@@ -34,12 +34,14 @@ export function runAnnotationsCommand(
   let libraryDir = path.join(".cudoc", "documents")
   let outFile: string | undefined
   let json = false
+  let separator: string | undefined
   for (let i = 0; i < argv.length; i += 1) {
     const argument = argv[i]!
     if (
       argument === "--library" ||
       argument === "--out" ||
-      argument === "--token"
+      argument === "--token" ||
+      argument === "--separator"
     ) {
       const next = argv[i + 1]
       if (!next || next.startsWith("--"))
@@ -49,6 +51,7 @@ export function runAnnotationsCommand(
         }
       if (argument === "--library") libraryDir = next
       else if (argument === "--token") tokens.push(next)
+      else if (argument === "--separator") separator = next
       else outFile = next
       i += 1
     } else if (argument === "--json") json = true
@@ -79,7 +82,7 @@ export function runAnnotationsCommand(
     })
     const output = json
       ? renderJsonReport(report)
-      : renderMarkdownReport(report)
+      : renderMarkdownReport(report, separator ? { separator } : {})
     if (outFile) {
       fs.mkdirSync(path.dirname(path.resolve(outFile)), { recursive: true })
       fs.writeFileSync(outFile, output)
