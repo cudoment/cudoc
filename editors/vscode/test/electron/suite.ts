@@ -144,7 +144,27 @@ async function trusted(): Promise<void> {
       !cudocDiagnostics(guide).some((d) => codeOf(d) === "missing-document"),
   )
 
-  // A page written on disk, not saved in the editor, is checked too.
+  // A page written on disk, not saved in the editor, is checked too. The
+  // editor learns of it from its workspace watcher, which starts after the
+  // window opens and reports nothing written before; this run gets here
+  // within seconds. A watcher on the same pattern as the server's is served
+  // by that watcher, so a probe it reports means the server's will be too.
+  const probe = path.join(site, "watch-probe.txt")
+  const watcher = vscode.workspace.createFileSystemWatcher("**/*")
+  let watching = false
+  const saw = (uri: vscode.Uri) => {
+    if (uri.fsPath === probe) watching = true
+  }
+  watcher.onDidCreate(saw)
+  watcher.onDidChange(saw)
+  try {
+    await until("the editor's file watcher", () => {
+      fs.writeFileSync(probe, `${Date.now()}\n`)
+      return watching
+    })
+  } finally {
+    watcher.dispose()
+  }
   const other = vscode.Uri.file(path.join(site, "docs/other.md"))
   fs.writeFileSync(
     other.fsPath,

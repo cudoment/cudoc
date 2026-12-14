@@ -426,6 +426,24 @@ describe("a build that was killed", () => {
     expect(residue(output)).toEqual([])
   })
 
+  it("removes a 1.2 backup left without an output, not restoring it", () => {
+    // 1.2 moved the whole output aside before the staging directory took its
+    // place; its backup has the entries at the top and no record.
+    const { input, output } = workspace()
+    writeFiles(`${output}.previous-${crypto.randomUUID()}`, {
+      ...MARKER,
+      "existing.txt": "previous",
+    })
+    fs.writeFileSync(`${output}.lock`, DEAD)
+    expect(() =>
+      publishDirectory(input, output, () => {
+        throw new Error("stop before committing")
+      }),
+    ).toThrow("stop before committing")
+    expect(fs.existsSync(output)).toBe(false)
+    expect(residue(output)).toEqual([])
+  })
+
   it("refuses a backup whose entries are a symbolic link", () => {
     // Following it would move what it points at into the output, where the
     // next commit would remove it as an old entry.
