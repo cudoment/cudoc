@@ -817,6 +817,12 @@ async function check(name, host, tarballs, workspace, browser) {
       30,
     )
     console.log(`${name}: SIGINT ended the script and the host together`)
+  } catch (error) {
+    // What the script and the host printed is the only record of why a
+    // step never came; a CI run keeps nothing else.
+    if (dev)
+      error.message += `\n--- ${name}: npm run ${devScript} printed ---\n${dev.output().slice(-12_000)}`
+    throw error
   } finally {
     if (dev)
       try {
