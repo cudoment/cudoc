@@ -239,6 +239,7 @@ type TableExtractor = {
     context: { library: Library; documentId: string; column: TableColumn; node?: TreeNode },
   ): string | ExtractedCell | undefined
 }
+type TableExtractorContext = { documentId: string; column: TableColumn; node?: TreeNode }
 type TreeNode = {
   id: string // documentId, or documentId#anchorId for a heading
   kind: "document" | "heading"
@@ -271,6 +272,11 @@ resolveTree(library: Library, spec: EmbedSpec, context: EmbedContext): TreeNode[
 resolveTreeSource(library: Library, reference: string, from: string, page?: string): TreeSource
 buildEmbedTree(nodes: TreeNode[], render: TreeRender): Root
 namesTreeNode(entry: string, node: Pick<TreeNode, "name" | "title">): boolean
+rowExtractor(extractor: {
+  version: string
+  extract(row: EmbedRow, context: TableExtractorContext): string | ExtractedCell | undefined
+}): TableExtractor
+isRowExtractor(extractor: TableExtractor | undefined): boolean
 // Async counterparts return Promise<Root>:
 // resolveEmbedAsync(library, spec, context)
 // resolveDocumentEmbedsAsync(library, documentId)
@@ -318,7 +324,11 @@ A cell mapping also returns `nodes`, a copy of the cell's inline nodes, when the
 
 An extractor can return `nodes` alongside nonempty `text`. A table copies formatting under the same rules as a cell mapping and moves links from the row's source document. Unformatted nodes or nodes without visible text fall back to `text`. An extractor's `url` or a column's `link` suppresses `nodes` to avoid nesting links. Tree lines use only text and the cell link.
 
-Extractors come from `BuildDocumentsOptions.extractors`, a name-to-`{ version, extract }` map. `version` must be a non-empty string and enters the configuration hash as `{ name: version }` sorted by name, so a changed extractor recollects like a changed compiler.
+Extractors come from `BuildDocumentsOptions.extractors`, a name-to-`{ version, extract }` map. `version` must be a non-empty string and enters the configuration hash as `{ name: version }` sorted by name, so a changed extractor recollects like a changed compiler. An extractor made by `rowExtractor` enters as `{ name: { version, scope: "row" } }` instead, so wrapping or unwrapping one also recollects. Any other property of an extractor, a `scope` of its own included, plays no part.
+
+`rowExtractor` declares that a cell depends only on the row, the column, the page's `documentId` and a tree's `node`. It type checks `extract` against `TableExtractorContext`, which has no `library`, and returns a `TableExtractor` whose `extract` is a new wrapper. The wrapper hands the callback only `documentId`, `column` and `node`, so a direct call leaves `library` out too. `isRowExtractor` recognises the wrapper by a `Symbol.for` mark, and collection and resolution both decide with it.
+
+A block is reused only when every extractor it runs is a row extractor, those of nested embeds included. Even then it resolves again when the page, a document it reads, the document set or the configuration changes, as [incremental preparation](#prepared-embeds) lists. Any other extractor receives `library` and its block resolves again after every change. Spreading a row extractor keeps the wrapper, while replacing `extract` or registering the original function again gives an ordinary extractor.
 
 The functions live on `Library.extractors` at runtime and are not serialized, and a loaded library has none, which is fine for prepared embeds and an error only when resolving a `{ extractor }` column anew. Checking resolves table embeds anew, so `cudoc check` puts the `extractors` of its configuration on the library it loads; a program that checks a loaded library sets `library.extractors` itself.
 
@@ -341,7 +351,7 @@ The first level follows `sources` in the order written. The documents a folder s
 
 A document line's row has no anchor, and its `url` is the document route. Its title is the visible text of the document's `#` title, the first depth-1 heading among the top-level blocks or inside a top-level `header` element, where Docusaurus puts the heading it reads the page title from. Else it is a non-empty string `title` in the front matter; else `name`, the file name without its extension, or the folder's for an index document, in NFC. Its `section.tree` runs from the block holding that title to the next one, or is the whole document without one, so `summary` is the first paragraph after the title.
 
-A heading line's row is `buildEmbedRow` of its section, and its `name` is its title in NFC. Cells are filled after the tree is built, deepest line first, so an extractor's `context.node` has every line below it complete; `extractCell` passes its `node` argument on as that `node`. A tree's `data.cudocDependencies` are the documents its lines were read from, with `"*"` when a column is an `{ extractor }`.
+A heading line's row is `buildEmbedRow` of its section, and its `name` is its title in NFC. Cells are filled after the tree is built, deepest line first, so an extractor's `context.node` has every line below it complete; `extractCell` passes its `node` argument on as that `node`. A tree's `data.cudocDependencies` are the documents its lines were read from, with `"*"` when an `{ extractor }` column names an extractor not made by `rowExtractor`.
 
 A tree copies no section text, so nothing in it is expanded or namespaced. A tree inside a copied section is resolved from the document the copy came from, and its links are already addresses on the page, which the copies around it treat as the rebasing rule below says.
 
@@ -353,7 +363,7 @@ References resolve relative to `context.documentId`, or from the document root w
 
 Resolution clones source ASTs and never mutates the original source or AST. When replacement is requested, it reads the original selected source range, applies rules in order and recompiles with the original compiler/options. Literal replacement uses split/join (all occurrences); regex uses JavaScript `RegExp`, default flags `g`. Dependencies outside the selected range are appended unchanged. Async APIs retain an async compiler through a per-resolution compile cache.
 
-The returned root carries `data.cudocEmbedPrefix`, `cudoc-<document id>-<prefix or embed>-` with the id spelled by [`idToken`](./document.md#document-options), which the renderer uses to namespace footnote labels. It also carries `data.cudocDependencies`: the sorted ids of every document the resolution read, the fence's sources and those of every embed nested in them, and the sources the page's other fences copy from. They include `"*"` when a `{ extractor }` column ran, since an extractor may read any document. For a tree, they are the documents its lines were read from.
+The returned root carries `data.cudocEmbedPrefix`, `cudoc-<document id>-<prefix or embed>-` with the id spelled by [`idToken`](./document.md#document-options), which the renderer uses to namespace footnote labels. It also carries `data.cudocDependencies`: the sorted ids of every document the resolution read, the fence's sources and those of every embed nested in them, and the sources the page's other fences copy from. They include `"*"` when a `{ extractor }` column ran an extractor not made by `rowExtractor`, since such an extractor may read any document. For a tree, they are the documents its lines were read from.
 
 IDs, footnotes and definitions are namespaced; links/images and supported raw HTML attributes are rebased. Each node is rebased once, by the innermost copy that holds it. A copy's ids take the prefix `<prefix>-<n>-` with the first `n` that makes none of them an id already reserved. Reserved ids are the page's, those of earlier copies and every component's string `id` on the page, which stays as written.
 

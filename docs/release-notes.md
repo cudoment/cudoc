@@ -4,6 +4,13 @@
 
 This page lists each version's changes, newest first. All nine packages share one version; [Supported versions](./README.md#supported-versions) says what each kind of release may change.
 
+## 1.5.0
+
+An extractor can declare that a cell depends only on its row, so incremental collection reuses more prepared embeds.
+
+- `rowExtractor` from `@cudoment/cudoc/node/resolve-embed` wraps an extractor that receives no `context.library`. A block whose extractors, nested ones included, all come from it resolves again only when its page, a document it reads, the document set or the configuration changes. → [Define the columns yourself](./embedding.md#define-the-columns-yourself)
+- `TableExtractor` keeps its 1.4.0 type exactly, and only `rowExtractor` turns the optimisation on. An extractor with its own `scope` property behaves as before, and calls through `Library.extractors` compile unchanged. → [Embedding](./api-reference/node.md#embedding)
+
 ## 1.4.0
 
 Table extractors can preserve inline formatting. Sites can also choose relative links for embeds.

@@ -164,6 +164,8 @@ To keep code formatting in a table, return `{ text: "GET", nodes: [{ type: "inli
 
 `version` is part of the library configuration, so a changed extractor invalidates prepared embeds as a changed compiler does. A column that finds nothing renders an empty cell, and for a column written as a mapping `cudoc check` reports each such cell as an `empty-embed-cell` warning that says what the column asked for and what the section has. → [Reference checking](./check.md)
 
+An extractor may read the whole library through `context.library`, so its block resolves again after every change. Wrap it in `rowExtractor` from `@cudoment/cudoc/node/resolve-embed` when the value depends only on the row, its column and a tree's node; its context then has no `library`. A block is reused only when every extractor it runs has that scope, nested embeds included. It still resolves again when the page, a document it reads, the set of documents or the configuration changes. → [Embedding](./api-reference/node.md#embedding)
+
 ## Draw a tree of documents
 
 A tree lists documents the way their folders nest them, one line per document, and folds the levels below `open` until a reader opens them. It needs nothing beyond the collection every embed uses: write the block, collect, build. Its look comes from `@cudoment/cudoc/styles.css`, which every host guide imports; without it, a host draws each folded level the way it draws an authored `details`, which on Docusaurus and Nextra is a box.
