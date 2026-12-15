@@ -134,12 +134,12 @@ render:
 | `value: parent`                                          | The text of the nearest heading above the section that is shallower than it: the API name above its "Basic information".                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `value: { row, column, table?, skipTablesWithHeaders? }` | One cell of one table inside the section, counted from 0 with the header row as row 0. `table` picks among the section's tables in order, after leaving out any whose header row names one of `skipTablesWithHeaders`. In a table with [merged cells](./syntax.md#merged-table-cells), a row counts only the cells it still holds. Without a column `link`, supported cells keep inline formatting and inline links. A reference-style link makes the whole cell plain text on a remark host, whose parser keeps it a reference; VitePress and Eleventy read it as an inline link. |
 | `value: { extractor }`                                   | A function registered under that name in the collection options; see below.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `link`                                                   | `section` links the cell to the row's section, `parent` to the heading above it, `document` to the document. Omit it for plain text.                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `link`                                                   | `section` links the cell to the row's section, `parent` to the heading above it, `document` to the document. Omit it to allow inline links.                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `minWidth`                                               | A CSS length such as `120px` or `10rem`, written onto the header cell as `min-width`. The HTML site honours it as a style, and the Word export keeps that column at least as wide.                                                                                                                                                                                                                                                                                                                                                                                                 |
 
 The shorthand columns are the same as `{ value: title }`, `{ value: title, link: section }` and `{ value: summary }` with their names as headers.
 
-An extractor covers what the fixed vocabulary cannot: register a function in the collection options and name it from a column. It receives the row (the source document, the selected section, the heading above it and the section's address) and returns text, or text with a link:
+Register an extractor in the collection options and name it from a column to compute a value. It receives the row and returns text with an optional link or inline formatting.
 
 ```js
 // cudoc.config.mjs
@@ -159,6 +159,8 @@ export default {
   },
 }
 ```
+
+To keep code formatting in a table, return `{ text: "GET", nodes: [{ type: "inlineCode", value: "GET" }] }` from the extractor. Leave the whole cell unlinked.
 
 `version` is part of the library configuration, so a changed extractor invalidates prepared embeds as a changed compiler does. A column that finds nothing renders an empty cell, and for a column written as a mapping `cudoc check` reports each such cell as an `empty-embed-cell` warning that says what the column asked for and what the section has. → [Reference checking](./check.md)
 
@@ -482,6 +484,8 @@ While you write, `cudoc collect --watch --config cudoc.config.mjs` beside the de
 Every host guide collects with this command, its configuration holding the host's compiler, so every host gets the same loop. On Next.js, Docusaurus, Nextra and Starlight, `cudoc dev --config cudoc.config.mjs -- <the host's dev command>` runs the loop and the dev server as one command, and their guides' scripts use it. → [CLI](./api-reference/node.md#cli)
 
 Route settings make summary links and embedded document links target actual pages. Set `routeBase` to the host's document prefix, such as `/docs`; VitePress with `cleanUrls: false` needs `routeSuffix: ".html"`, and Eleventy's default directory URLs need `routeSuffix: "/"`. Custom host routes and front matter slugs are not inferred: supply them as `routes: { "guide/start": "/custom/start" }`.
+
+Set `embedLinks: "relative"` in the collection options if your site styles relative document links differently from root-relative links. The calculation uses the actual routes of the embedding page and target document. Export link policies still apply separately.
 
 ## Resolve problems
 

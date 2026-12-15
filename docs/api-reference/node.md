@@ -51,6 +51,7 @@ The dialect is small, and patterns are matched against library paths:
 | `outDir`      | `.cudoc/documents`         | Owned library output directory                                                                                            |
 | `routeBase`   | `/`                        | Prefix for default document routes                                                                                        |
 | `routeSuffix` | `""`                       | Suffix such as `.html`                                                                                                    |
+| `embedLinks`  | `"route"`                  | `"route"` or `"relative"` for document links in embeds                                                                    |
 | `routes`      | `{}`                       | Overrides keyed by extensionless document ID                                                                              |
 | `compiler`    | Standalone compiler        | Actual host compiler callback when supplied                                                                               |
 | `compilerId`  | Required with `compiler`   | Caller-managed compiler/configuration identity                                                                            |
@@ -76,6 +77,10 @@ Library paths are the coordinate system for everything that names documents: lin
 `sourceFileOf` maps a library path back to a file, trying roots with the longest matching base first and preferring one that exists. A file another root owns is not a match, so under a nested root with a base of its own the outer root's spelling of the file names nothing. A file a root reaches through a symbolic link of its own, under a dot directory for instance, stays that root's. Extension and case collisions across all roots are errors naming both files.
 
 Default URLs are `routeBase + id + routeSuffix` with the joining slash normalized, so bases become URL prefixes. When `routeSuffix` is `""` or `"/"`, an index document takes its directory's URL instead, as the hosts serve it: `index` under `routeBase: "/docs"` is `/docs/` and `guide/index` is `/docs/guide/`.
+
+With `embedLinks: "relative"`, cudoc writes relative links to collected documents and generated column links from the final page route. Fragments outside the copy and query-only links also point back to the source this way. The option leaves root-relative addresses and explicit extractor URLs alone. A missing page or a route outside the site root keeps the target route. Collection rejects other modes and records the option in `Library` and the configuration hash.
+
+If a relative `.md` or `.mdx` address would name another source file during export, cudoc keeps the root-relative route.
 
 Two documents whose routes differ only by a trailing slash fail with `duplicate document route`, as two equal routes do. Overrides must be unique root-relative pathnames, starting with `/` but not `//`, and containing no `?` or `#`. Frontmatter slugs are not inferred.
 
@@ -126,14 +131,14 @@ A published library is one directory, `outDir`, holding these files:
   embeds.json              # Added by prepareEmbeds and collectDocuments
 ```
 
-| File                  | Contract                                                                                                                              |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `manifest.json`       | `schemaVersion: 2`, configuration hash, document options, optional compiler ID, `roots: [{ base }]`, per-document metadata and hashes |
-| `documents/<id>.json` | Versioned mdast root; `data.cudocAstVersion: 1`; export strips `position`/`estree` and drops `mdxjsEsm`, `yaml` and `toml`            |
-| `sources/<id>.json`   | Original text, SHA-256 hash, format and section offsets                                                                               |
-| `embeds.json`         | `schemaVersion: 3`; prepared embedded AST blocks, the documents each block read, what each block took, and freshness metadata         |
-| `pages.json`          | `schemaVersion: 1`; `pages`, one entry per document in library order, for a site's titles, descriptions and navigation                |
-| `images.json`         | `schemaVersion: 1`; `documents`, each document's local images by the address it writes, with `type`, `width` and `height`             |
+| File                  | Contract                                                                                                                                                     |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `manifest.json`       | `schemaVersion: 2`, configuration hash, document options, optional `embedLinks`, optional compiler ID, `roots: [{ base }]`, per-document metadata and hashes |
+| `documents/<id>.json` | Versioned mdast root; `data.cudocAstVersion: 1`; export strips `position`/`estree` and drops `mdxjsEsm`, `yaml` and `toml`                                   |
+| `sources/<id>.json`   | Original text, SHA-256 hash, format and section offsets                                                                                                      |
+| `embeds.json`         | `schemaVersion: 3`; prepared embedded AST blocks, the documents each block read, what each block took, and freshness metadata                                |
+| `pages.json`          | `schemaVersion: 1`; `pages`, one entry per document in library order, for a site's titles, descriptions and navigation                                       |
+| `images.json`         | `schemaVersion: 1`; `documents`, each document's local images by the address it writes, with `type`, `width` and `height`                                    |
 
 Manifest document entries contain `id`, `sourcePath`, `route`, `frontmatter`, `hash`, `astHash`, `snapshotHash`, `private: true` for a private document, and `imports`, the local names the document's own `import` statements bind, when it has any. AST/snapshot hashes cover `JSON.stringify` of their objects; the source hash covers original text.
 
@@ -311,7 +316,7 @@ When the value is missing (no paragraph, no heading above, too few tables, rows 
 
 A cell mapping also returns `nodes`, a copy of the cell's inline nodes, when the column sets no `link` and the cell is formatted. Formatted means every node is text, inline code, emphasis, strong, deleted text, an inline link or a break, and one of them is not text. `buildEmbedTable` writes those nodes in place of the text, after `relocate` moves their links to the page. `resolveEmbed` supplies the same relocation it uses for copied sections. Any other cell stays plain text, so a table copies no component, HTML or image.
 
-Only a table writes `nodes`: an extractor's own `nodes` are dropped, and a tree line, whose `cells` may carry them unrebased, shows the text.
+An extractor can return `nodes` alongside nonempty `text`. A table copies formatting under the same rules as a cell mapping and moves links from the row's source document. Unformatted nodes or nodes without visible text fall back to `text`. An extractor's `url` or a column's `link` suppresses `nodes` to avoid nesting links. Tree lines use only text and the cell link.
 
 Extractors come from `BuildDocumentsOptions.extractors`, a name-to-`{ version, extract }` map. `version` must be a non-empty string and enters the configuration hash as `{ name: version }` sorted by name, so a changed extractor recollects like a changed compiler.
 
@@ -364,7 +369,7 @@ An address is rebased by what it spells:
 
 - A fragment link keeps pointing into the copy when the copy carries that id, renamed, or a component in it carries it as its own `id`, kept. Otherwise it names the source document's route with the fragment.
 - A link with no path, `?tab=2` or an empty `href`, names the source document it was copied from, not that document's directory.
-- A relative path resolves against the source document's library path. A path naming a collected document by its library path or id (`/guide/setup.md`, `/guide/setup`, `/guide/setup/`), or naming the directory of an index document (`/guide/` for `guide/index`), takes that document's route, and any other path stays as the normalized root-relative path.
+- Relative paths resolve from the source library path. A file path, id or index directory takes its document route, and other paths normalize from the root. With `embedLinks: "relative"`, relative document links use the final page as their base.
 - A directory spelled with its trailing slash names its index document even beside a document of the directory's own name, which the spelling without one names. A `.` or `..` path names a directory the same way.
 
 A relative path that climbs out of the library root, `../../outside.png` from `internal/notes.md`, names no library path and would name another file clamped at the root. So it is spelled from the embedding document instead (`../outside.png` in `guide.md`): from the two files' own directories when the library has its roots, which reaches the same file, and from the library paths otherwise. That last case is worked out on the paths alone rather than against the working directory. A directory keeps its trailing slash, which names its index. It is left as written when the embedding document is not known.

@@ -87,12 +87,19 @@ function configurationHash(
     previous?: unknown
   },
 ): string {
+  if (
+    options.embedLinks !== undefined &&
+    options.embedLinks !== "relative" &&
+    options.embedLinks !== "route"
+  )
+    throw new TypeError("cudoc: embedLinks must be route or relative")
   const {
     sourceRoot,
     roots: givenRoots,
     exclude,
     private: privatePatterns,
     extractors,
+    embedLinks,
     routeBase = "/",
     routeSuffix = "",
     routes = {},
@@ -109,6 +116,7 @@ function configurationHash(
   return hash(
     JSON.stringify({
       options: documentOptions,
+      embedLinks,
       routeBase,
       routeSuffix,
       routes,
@@ -384,6 +392,7 @@ export function collectLibrary(
     exclude,
     private: privatePatterns,
     extractors,
+    embedLinks,
     outDir = ".cudoc/documents",
     compiler,
     compilerId,
@@ -411,6 +420,7 @@ export function collectLibrary(
   const bases = roots.map((root) => root.base)
   const configuration = configurationHash({
     ...options,
+    embedLinks,
     routeBase,
     routeSuffix,
     routes,
@@ -484,6 +494,7 @@ export function collectLibrary(
   const library: Library = {
     documents,
     options,
+    ...(embedLinks ? { embedLinks } : {}),
     configuration,
     compiler,
     roots,
@@ -518,6 +529,7 @@ export function collectLibrary(
         schemaVersion: LIBRARY_SCHEMA_VERSION,
         configuration,
         options,
+        embedLinks,
         compilerId,
         roots: bases.map((base) => ({ base })),
         documents: documents.map(({ tree, source, ...doc }) => ({
@@ -634,6 +646,7 @@ export async function collectLibraryAsync(
     routes: _routes,
     compilerId: _compilerId,
     extractors: _extractors,
+    embedLinks: _embedLinks,
     imageSizes: _imageSizes,
     assetDirs: _assetDirs,
     previous,

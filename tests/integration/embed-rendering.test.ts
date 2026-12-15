@@ -275,3 +275,87 @@ for (const host of HOST_CASES.filter((entry) => entry.format === "mdx")) {
     })
   })
 }
+
+it("renders an extracted table inside a Docs tab like a hand-written table", async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cudoc-table-render-"))
+  try {
+    const sourceRoot = path.join(root, "docs")
+    const outDir = path.join(root, "lib")
+    const dir = path.join(sourceRoot, "docs/ko/api")
+    fs.mkdirSync(dir, { recursive: true })
+    const file = path.join(dir, "common.mdx")
+    fs.writeFileSync(
+      path.join(dir, "rest.mdx"),
+      "# REST\n\n## Login (#login)\n\n### Basics (#basic)\n\n**Send** `GET` [here](#login).",
+    )
+    const value = [
+      "| API | Description |",
+      "| --- | --- |",
+      "| [Login](./rest#login) | **Send** `GET` [here](./rest#login). |",
+      "",
+      "<Tabs>",
+      '  <TabsContent id="api" label="API">',
+      "",
+      "~~~cudoc-embed",
+      "sources: [/docs/ko/api/rest]",
+      "select: {depth: 3}",
+      "render:",
+      "  type: table",
+      "  columns:",
+      "    - {header: API, value: parent, link: parent}",
+      "    - {header: Description, value: {extractor: description}}",
+      "~~~",
+      "",
+      "  </TabsContent>",
+      "</Tabs>",
+    ].join("\n")
+    fs.writeFileSync(file, value)
+    const compiler = await HOST_CASES.find((h) => h.name === "docs")!
+      .compiler!()
+    await collectDocuments({
+      ...OPTIONS,
+      sourceRoot,
+      outDir,
+      compilerId: "docs-table",
+      async compiler(text, context) {
+        return compiler(text, context)
+      },
+      embedLinks: "relative",
+      extractors: {
+        description: {
+          version: "1",
+          extract(row) {
+            const p = row.section.tree.children.find(
+              (n) => n.type === "paragraph",
+            )
+            return p ? { text: "Send GET here.", nodes: p.children } : undefined
+          },
+        },
+      },
+    })
+    const module = await evaluate(
+      { value, path: file },
+      {
+        ...runtime,
+        remarkPlugins: [
+          remarkGfm,
+          [cudocPrepare, OPTIONS],
+          [cudocEmbed, { sourceRoot, outDir }],
+        ],
+      },
+    )
+    const html = renderToStaticMarkup(
+      runtime.jsx(module.default, { components }),
+    ).replace(/>\s*\n\s*</g, "><")
+    const tables = html.match(/<table>.*?<\/table>/gs)
+    expect(tables).toHaveLength(2)
+    expect(tables![0]).toContain("<strong>Send</strong> <code>GET</code>")
+    expect(tables![0]).toContain('href="./rest#login"')
+    expect(tables![1]).toBe(tables![0])
+    expect(html).toContain(
+      '<section data-tab="api">' + tables![1] + "</section>",
+    )
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})

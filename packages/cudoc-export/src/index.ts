@@ -115,6 +115,8 @@ export type SiteOptions = DocumentOptions & {
   imageSizes?: boolean
   /** Collection-only: cell extractors an embed table may name. See `buildDocuments`. */
   extractors?: BuildDocumentsOptions["extractors"]
+  /** Collection only. Resolve document links from the final page when relative. */
+  embedLinks?: BuildDocumentsOptions["embedLinks"]
   /**
    * Root-relative path prefixes another application serves on the same
    * host, such as `/sdk`. A link into one is external: kept as written, or

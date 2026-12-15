@@ -733,7 +733,15 @@ describe("cudoc init", () => {
     const read = (file: string) =>
       fs.readFileSync(path.join(starter, file), "utf8")
     expect(read("cudoc.config.mjs")).toBe(NEXT_CONFIG)
-    expect(read("next.config.mjs")).toBe(NEXT_HOST_CONFIG)
+    expect(read("loader.cjs").trim()).toBe(
+      'module.exports = require("cudoc-remark/loader").default',
+    )
+    expect(read("next.config.mjs")).toBe(
+      NEXT_HOST_CONFIG.replace(
+        "    config.module",
+        '    const loader = process.cwd() + "/loader.cjs"\n    config.module',
+      ).replace("use: [library]", "use: [{ ...library, loader }]"),
+    )
     const root = fs.realpathSync.native(
       fs.mkdtempSync(path.join(os.tmpdir(), "cudoc-init-starter-")),
     )
@@ -747,8 +755,11 @@ describe("cudoc init", () => {
         }),
       )
       fs.mkdirSync(path.join(root, "app"))
-      for (const file of ["app/layout.jsx", "next.config.mjs"])
-        fs.writeFileSync(path.join(root, file), read(file))
+      fs.writeFileSync(
+        path.join(root, "app/layout.jsx"),
+        read("app/layout.jsx"),
+      )
+      fs.writeFileSync(path.join(root, "next.config.mjs"), NEXT_HOST_CONFIG)
       const plan = planInit(root, undefined, { agents: "AGENTS.md" })
       const examples = plan.files.filter((f) => f.file.startsWith("docs/"))
       expect(examples.map((f) => f.file)).toEqual([

@@ -51,6 +51,7 @@ globMatcher(patterns: readonly string[] | undefined, option: string): (libraryPa
 | `outDir`      | `.cudoc/documents`      | cudoc 전용 라이브러리 출력                                                                         |
 | `routeBase`   | `/`                     | 기본 문서 경로 접두사                                                                              |
 | `routeSuffix` | `""`                    | `.html` 같은 접미사                                                                                |
+| `embedLinks`  | `"route"`               | `"route"` 또는 `"relative"`. 임베드 안의 문서 링크 표기 방식                                       |
 | `routes`      | `{}`                    | 확장자 없는 문서 ID별 경로 재정의                                                                  |
 | `compiler`    | 독립 컴파일러           | 전달하면 실제 호스트 컴파일러 콜백 사용                                                            |
 | `compilerId`  | `compiler` 사용 시 필수 | 호출자가 관리하는 컴파일러, 설정 식별자                                                            |
@@ -76,6 +77,10 @@ globMatcher(patterns: readonly string[] | undefined, option: string): (libraryPa
 `sourceFileOf`는 라이브러리 경로를 파일로 되돌리며, 기준 경로가 가장 길게 맞는 루트부터 시도하고 실제로 존재하는 파일을 우선합니다. 다른 루트가 가진 파일은 일치로 보지 않으므로, 기준 경로가 따로 있는 중첩 루트의 파일을 바깥 루트 기준으로 쓴 경로는 아무 파일도 가리키지 않습니다. 반면 루트가 자기 안의 심볼릭 링크로 닿는 파일은, 예를 들어 점으로 시작하는 디렉터리 아래의 파일이라도 그 루트의 파일로 남습니다. 루트 전체에 걸친 확장자, 대소문자 충돌은 두 파일을 함께 알리는 오류입니다.
 
 기본 URL은 연결 `/`를 맞춘 `routeBase + id + routeSuffix`이므로 기준 경로가 URL 접두어가 됩니다. 다만 `routeSuffix`가 `""`나 `"/"`이면 index 문서는 호스트가 서비스하는 대로 자기 디렉터리의 URL을 받습니다. `routeBase: "/docs"`에서 `index`는 `/docs/`, `guide/index`는 `/docs/guide/`입니다.
+
+`embedLinks: "relative"`는 수집한 문서로 가는 상대 링크와 열의 자동 링크를 최종 페이지 경로 기준으로 씁니다. 복사한 범위 밖을 가리키는 조각과 쿼리만 있는 링크도 원본 문서로 연결합니다. 루트 기준 주소와 추출기가 직접 지정한 `url`에는 이 옵션을 적용하지 않습니다. 페이지가 없거나 두 경로 중 하나라도 사이트 루트 기준이 아니면 대상 경로를 그대로 씁니다. `Library`와 설정 해시에 이 옵션을 기록하며 잘못된 값은 수집 오류입니다.
+
+상대 주소가 `.md`나 `.mdx`로 끝나고 내보낼 때 다른 원본 파일을 가리키면 루트 기준 경로를 유지합니다.
 
 경로가 끝의 슬래시 하나만 다른 두 문서는 경로가 같은 두 문서와 마찬가지로 `duplicate document route`로 실패합니다. 재정의 경로는 고유해야 하며 `/`로 시작하되 `//`로 시작하지 않고 `?`, `#`이 없는 루트 상대 pathname이어야 합니다. frontmatter slug는 자동으로 추론하지 않습니다.
 
@@ -126,14 +131,14 @@ type DocumentCompiler = (
   embeds.json              # prepareEmbeds와 collectDocuments가 추가
 ```
 
-| 파일                  | 계약                                                                                                                   |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `manifest.json`       | `schemaVersion: 2`, 설정 해시, 문서 옵션, 선택적 컴파일러 ID, `roots: [{ base }]`, 문서별 메타데이터, 해시             |
-| `documents/<id>.json` | 버전 있는 mdast 루트; `data.cudocAstVersion: 1`; `position`/`estree` 속성과 `mdxjsEsm`, `yaml`, `toml` 노드 제거       |
-| `sources/<id>.json`   | 원문, SHA-256 해시, 형식, 섹션 offset                                                                                  |
-| `embeds.json`         | `schemaVersion: 3`; 준비된 임베드 AST 블록, 블록마다 읽은 문서 목록, 블록마다 가져온 내용, 최신 상태 확인용 메타데이터 |
-| `pages.json`          | `schemaVersion: 1`; 사이트의 제목, 설명, 탐색에 쓰는 `pages`, 라이브러리 순서대로 문서마다 항목 하나                   |
-| `images.json`         | `schemaVersion: 1`; `documents`, 문서마다 작성한 주소별 로컬 이미지의 `type`, `width`, `height`                        |
+| 파일                  | 계약                                                                                                                            |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `manifest.json`       | `schemaVersion: 2`, 설정 해시, 문서 옵션, 선택적 `embedLinks`, 선택적 컴파일러 ID, `roots: [{ base }]`, 문서별 메타데이터, 해시 |
+| `documents/<id>.json` | 버전 있는 mdast 루트; `data.cudocAstVersion: 1`; `position`/`estree` 속성과 `mdxjsEsm`, `yaml`, `toml` 노드 제거                |
+| `sources/<id>.json`   | 원문, SHA-256 해시, 형식, 섹션 offset                                                                                           |
+| `embeds.json`         | `schemaVersion: 3`; 준비된 임베드 AST 블록, 블록마다 읽은 문서 목록, 블록마다 가져온 내용, 최신 상태 확인용 메타데이터          |
+| `pages.json`          | `schemaVersion: 1`; 사이트의 제목, 설명, 탐색에 쓰는 `pages`, 라이브러리 순서대로 문서마다 항목 하나                            |
+| `images.json`         | `schemaVersion: 1`; `documents`, 문서마다 작성한 주소별 로컬 이미지의 `type`, `width`, `height`                                 |
 
 manifest 문서 항목은 `id`, `sourcePath`, `route`, `frontmatter`, `hash`, `astHash`, `snapshotHash`이고, 비공개 문서에는 `private: true`가, 무엇이든 import하는 문서에는 그 `import` 문이 묶는 지역 이름 목록 `imports`가 있습니다. AST, 스냅샷 해시는 객체의 `JSON.stringify`, 원문 해시는 원본 텍스트를 대상으로 합니다.
 
@@ -311,7 +316,7 @@ namesTreeNode(entry: string, node: Pick<TreeNode, "name" | "title">): boolean
 
 셀 좌표 매핑은 열에 `link`가 없고 셀에 서식이 있으면 셀의 인라인 노드 사본을 `nodes`로도 돌려줍니다. 서식이 있다는 것은 노드가 모두 텍스트, 인라인 코드, 강조, 굵게, 취소선, 인라인 링크, 줄바꿈이고 그 가운데 하나는 텍스트가 아니라는 뜻입니다. `buildEmbedTable`은 `relocate`가 그 링크를 행의 문서 기준에서 페이지 기준으로 옮긴 뒤, 글자 대신 그 노드를 씁니다. 복사한 절의 링크를 옮기는 방식과 같으며, `resolveEmbed`는 자기 함수를 넘깁니다. 그 밖의 셀은 일반 텍스트로 남으므로 표는 컴포넌트, HTML, 그림을 옮기지 않습니다.
 
-`nodes`를 쓰는 것은 표뿐이며, 추출기가 돌려준 `nodes`는 버리고, 다시 계산하지 않은 `nodes`를 담을 수 있는 트리 줄의 `cells`는 글자로 보입니다.
+추출기는 비어 있지 않은 `text`와 함께 `nodes`를 반환할 수 있습니다. 표는 셀 좌표와 같은 규칙으로 서식을 복사하고 행의 원본 문서를 기준으로 링크를 옮깁니다. 서식이 없거나 노드의 글자가 비어 있으면 `text`를 씁니다. 추출기의 `url`이나 열의 `link`를 지정하면 셀 전체에 링크를 걸기 위해 `nodes`를 생략합니다. 트리 줄도 글자와 셀 링크만 씁니다.
 
 추출기는 `BuildDocumentsOptions.extractors`, 즉 이름에서 `{ version, extract }`로 가는 맵에서 옵니다. `version`은 비어 있지 않은 문자열이어야 하며 이름순으로 정렬한 `{ 이름: version }`으로 설정 해시에 들어가므로, 추출기가 바뀌면 컴파일러가 바뀔 때처럼 다시 수집합니다.
 
@@ -364,7 +369,7 @@ JSX 요소의 문자열 속성도 `@cudoment/cudoc/document`의 `componentUrlAtt
 
 - 조각 링크는 복사본에 바꾼 이름으로 그 id가 있거나 복사본의 컴포넌트가 자기 `id`로 그대로 가지면 복사본 안을 계속 가리킵니다. 그 밖에는 원본 문서 경로에 조각을 붙인 주소가 됩니다.
 - 경로가 없는 링크(`?tab=2`, 빈 `href`)는 원본 문서의 디렉터리가 아니라 복사해 온 원본 문서 자체를 가리킵니다.
-- 상대 경로는 원본 문서의 라이브러리 경로를 기준으로 해석합니다. 수집된 문서를 라이브러리 경로나 id로 가리키는 경로(`/guide/setup.md`, `/guide/setup`, `/guide/setup/`)와 index 문서의 디렉터리를 가리키는 경로(`guide/index`의 `/guide/`)는 그 문서의 경로가 되고, 그 밖의 경로는 정규화한 루트 상대 경로로 남습니다.
+- 상대 경로는 원본 문서의 라이브러리 경로를 기준으로 해석합니다. 문서의 파일 경로나 id, index 문서의 디렉터리를 가리키면 그 문서의 경로를 쓰고 나머지는 루트 기준으로 정규화합니다. `embedLinks: "relative"`이면 상대 문서 링크를 최종 페이지 기준으로 씁니다.
 - 끝에 슬래시를 붙여 쓴 디렉터리는 같은 이름의 문서가 옆에 있어도 index 문서를 가리키며, 슬래시 없이 쓰면 같은 이름의 문서를 가리킵니다. `.`와 `..` 경로도 같은 방식으로 디렉터리를 가리킵니다.
 
 `internal/notes.md`의 `../../outside.png`처럼 라이브러리 루트 밖으로 올라가는 상대 경로는 라이브러리 경로가 없고, 루트에서 잘라 내면 다른 파일을 가리키게 됩니다. 그래서 임베드하는 문서 기준으로 다시 적습니다(`guide.md`에서는 `../outside.png`). 라이브러리에 루트가 있으면 두 파일의 실제 디렉터리를 기준으로 삼아 같은 파일에 닿고, 없으면 작업 디렉터리와 상관없이 라이브러리 경로만으로 계산합니다. 디렉터리는 index를 가리키는 끝의 슬래시를 유지합니다. 임베드하는 문서를 알 수 없으면 쓴 그대로 둡니다.

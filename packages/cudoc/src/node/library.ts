@@ -63,6 +63,9 @@ export type AsyncDocumentCompiler = (
   context: Parameters<DocumentCompiler>[1],
 ) => Promise<CompiledDocument>
 export type Library = {
+  /** Write collected document links relative to the final page route. Defaults to route. */
+  embedLinks?: "route" | "relative"
+
   documents: StoredDocument[]
   options: DocumentOptions
   configuration: string
@@ -78,6 +81,7 @@ export type Library = {
   incremental?: { compiled: string[]; reused: string[] }
 }
 export type BuildDocumentsOptions = DocumentOptions & {
+  embedLinks?: Library["embedLinks"]
   /** One directory at the top of the library: shorthand for `roots: [{ dir }]`. */
   sourceRoot?: string
   /** Directories to collect, each under its own base. Exactly one of `sourceRoot` and `roots` is given. */
@@ -227,6 +231,7 @@ export function loadLibrary(
   const library: Library = {
     documents,
     options: manifest.options,
+    ...(manifest.embedLinks ? { embedLinks: manifest.embedLinks } : {}),
     configuration: manifest.configuration,
     bases: (manifest.roots as { base: string }[]).map((root) => root.base),
   }

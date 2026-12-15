@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.0
+
+The extension uses the workspace language server with the new embed link and extractor options in `@cudoment/cudoc` 1.4.0.
+
 ## 1.3.0
 
 Released with `@cudoment/cudoc` 1.3.0.

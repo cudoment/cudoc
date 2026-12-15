@@ -39,9 +39,34 @@ beforeAll(async () => {
   fs.mkdirSync(source)
   for (const name of ["showcase.md", "reference.md"])
     fs.copyFileSync(path.join(FIXTURES, name), path.join(source, name))
+  fs.appendFileSync(
+    path.join(source, "showcase.md"),
+    "\n\n~~~cudoc-embed\nsources: [/reference]\nselect: {titles: [Retry]}\nrender:\n  type: table\n  columns:\n    - {header: Inline, value: {extractor: inline}}\n~~~\n",
+  )
   const compile = await HOST.compiler!()
   const collected = await buildDocumentsAsync({
     ...OPTIONS,
+    embedLinks: "relative",
+    extractors: {
+      inline: {
+        version: "1",
+        extract: () => ({
+          text: "retry",
+          nodes: [
+            {
+              type: "strong",
+              children: [
+                {
+                  type: "link",
+                  url: "#retry",
+                  children: [{ type: "inlineCode", value: "retry" }],
+                },
+              ],
+            },
+          ],
+        }),
+      },
+    },
     sourceRoot: source,
     outDir: library,
     host: HOST.host,
@@ -90,7 +115,7 @@ describe(`export through ${HOST.name}`, () => {
     ])
     expect(
       Object.keys(embeds.blocks).filter((key) => key.startsWith("showcase")),
-    ).toHaveLength(11)
+    ).toHaveLength(12)
   })
 
   describe("embed shapes on the exported page", () => {
@@ -243,6 +268,13 @@ describe(`export through ${HOST.name}`, () => {
         .map((a) => a.getAttribute("href") ?? "")
         .filter((href) => href.includes("#limits"))
 
+    expect(relative.querySelector("td strong a")?.getAttribute("href")).toBe(
+      "reference.html#retry",
+    )
+    expect(hosted.querySelector("td strong a")?.getAttribute("href")).toBe(
+      DEPLOYMENT + "reference#retry",
+    )
+    expect(plain.querySelector("td strong code")?.text).toBe("retry")
     expect(summaryLinks(relative)[0]).toBe("reference.html#limits")
     expect(summaryLinks(hosted)[0]).toBe(`${DEPLOYMENT}reference#limits`)
     expect(plain.querySelectorAll("a")).toHaveLength(0)

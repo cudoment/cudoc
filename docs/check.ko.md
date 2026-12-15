@@ -531,7 +531,7 @@ VS Code처럼 서버 대신 파일을 감시하는 편집기에서는 체크아�
 
 ### VS Code에서
 
-cudoc 확장 프로그램 `cudoment.cudoc`은 이 서버를 대신 실행하며, 서버를 따로 담고 있지 않습니다. 패키지 `cudoc-<version>.vsix`는 `vscode-v<version>` [릴리스](https://github.com/cudoment/cudoc/releases)마다 붙어 있습니다. **Extensions: Install from VSIX…** 명령이나 `code --install-extension cudoc-1.3.0.vsix`로 설치하며, Cursor에서도 같은 방법으로 설치합니다.
+cudoc 확장 프로그램 `cudoment.cudoc`은 이 서버를 대신 실행하며, 서버를 따로 담고 있지 않습니다. 패키지 `cudoc-<version>.vsix`는 `vscode-v<version>` [릴리스](https://github.com/cudoment/cudoc/releases)마다 붙어 있습니다. **Extensions: Install from VSIX…** 명령이나 `code --install-extension cudoc-1.4.0.vsix`로 설치하며, Cursor에서도 같은 방법으로 설치합니다.
 
 설정 파일이 있는 작업 영역 폴더마다 서버를 하나씩, 그 파일의 폴더에서 프로젝트가 설치한 `@cudoment/cudoc`로 실행합니다. 이 패키지는 1.2.0 이상이어야 하며, 서버는 Node.js 22 이상으로 실행합니다. 찾을 위치는 두 설정이 정합니다.
 

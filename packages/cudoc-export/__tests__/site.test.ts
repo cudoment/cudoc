@@ -23,7 +23,12 @@ it("builds and relocates a complete site with relative links and assets", () => 
       '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"/>',
     )
     expect(
-      buildSite({ sourceRoot, outDir, title: "Example" }).documentCount,
+      buildSite({
+        sourceRoot,
+        outDir,
+        title: "Example",
+        embedLinks: "relative",
+      }).documentCount,
     ).toBe(2)
     const moved = path.join(root, "shared")
     fs.renameSync(outDir, moved)
