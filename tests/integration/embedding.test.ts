@@ -136,7 +136,7 @@ const SHAPES: Shape[] = [
       const link = walk(cells(rows[1]!)[0]!).find((n) => n.type === "link")
       expect(String(link?.url)).toMatch(/#limits$/)
       const parent = walk(cells(rows[2]!)[1]!).find((n) => n.type === "link")
-      expect(String(parent?.url)).toMatch(/#authentication$/)
+      expect(parent?.url).toBe("./reference#authentication")
       // A copied cell keeps its formatting: `read:doc` is code in the source.
       expect(cells(rows[2]!)[2]!.children?.map((n) => n.type)).toEqual([
         "inlineCode",
@@ -237,6 +237,23 @@ for (const host of HOST_CASES)
         const compile = await host.compiler!()
         library = await buildDocumentsAsync({
           ...OPTIONS,
+          embedLinks: "relative",
+          extractors: {
+            paragraph: {
+              version: "1",
+              extract(row) {
+                const paragraph = row.section.tree.children.find(
+                  (n) => n.type === "paragraph",
+                )
+                return paragraph
+                  ? {
+                      text: nodeText(paragraph as DocumentNode),
+                      nodes: paragraph.children,
+                    }
+                  : undefined
+              },
+            },
+          },
           sourceRoot: source,
           outDir: path.join(workspace, "library"),
           host: host.host,
@@ -265,6 +282,29 @@ for (const host of HOST_CASES)
           const nodes = walk(resolved as unknown as DocumentNode)
           shape.expect(nodes, nodes.map((n) => nodeText(n)).join(" "))
         })
+
+      it("copies inline formatting and moves a source fragment once", async () => {
+        const before = JSON.stringify(library.documents)
+        const table = await resolveEmbedAsync(
+          library,
+          parseEmbedSpec(
+            "sources: [/reference]\nselect: { titles: [Limits, Retry, Backoff] }\nrender:\n  type: table\n  columns:\n    - {header: Text, value: {extractor: paragraph}}\n",
+          ),
+          { documentId: "showcase" },
+        )
+        const nodes = walk(table as unknown as DocumentNode)
+        expect(textsOf(nodes, "strong")).toContain("original")
+        expect(textsOf(nodes, "inlineCode")).toContain("30s")
+        for (const id of ["limits", "glossary"]) {
+          const link = nodes.find(
+            (n) => n.type === "link" && n.url === "./reference#" + id,
+          )
+          expect(link).toBeDefined()
+          if (link?.data?.hProperties?.href)
+            expect(link.data.hProperties.href).toBe(link.url)
+        }
+        expect(JSON.stringify(library.documents)).toBe(before)
+      })
 
       it("leaves the source document untouched", async () => {
         const before = JSON.stringify(

@@ -134,12 +134,12 @@ render:
 | `value: parent`                                          | 그 절보다 얕은 가장 가까운 상위 제목의 글자. "기본 정보" 위에 있는 API 이름이 여기에 해당합니다.                                                                                                                                                                                                                                                                                                                                                                            |
 | `value: { row, column, table?, skipTablesWithHeaders? }` | 절 안의 표 하나에서 셀 하나. 머리 행을 0으로 하여 0부터 셉니다. `table`은 절의 표를 순서대로 고르되, 머리 행에 `skipTablesWithHeaders`의 이름이 있는 표는 세지 않습니다. [셀을 합친](./syntax.ko.md#표-셀-병합) 표에서는 각 행이 아직 가진 셀만 셉니다. 열에 `link`가 없으면 지원하는 셀의 서식과 인라인 링크를 옮깁니다. 참조형 링크가 있으면 파서가 참조로 남기는 remark 호스트에서는 셀 전체를 일반 텍스트로 옮기고, VitePress와 Eleventy는 인라인 링크로 읽어 옮깁니다. |
 | `value: { extractor }`                                   | 수집 옵션에 그 이름으로 등록한 함수. 아래에서 설명합니다.                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `link`                                                   | `section`은 행의 절로, `parent`는 상위 제목으로, `document`는 문서로 연결합니다. 생략하면 글자만 넣습니다.                                                                                                                                                                                                                                                                                                                                                                  |
+| `link`                                                   | `section`은 행의 절로, `parent`는 상위 제목으로, `document`는 문서로 연결합니다. 생략하면 셀 안의 링크를 유지할 수 있습니다.                                                                                                                                                                                                                                                                                                                                                |
 | `minWidth`                                               | `120px`, `10rem` 같은 CSS 길이이며 머리 셀의 `min-width` 스타일로 쓰입니다. HTML 사이트는 스타일로 반영하고 Word 내보내기는 그 열을 최소 그 폭으로 유지합니다.                                                                                                                                                                                                                                                                                                              |
 
 축약형 열은 각각 `{ value: title }`, `{ value: title, link: section }`, `{ value: summary }`와 같고 머리 글자는 그 이름입니다.
 
-고정 어휘로 부족한 것은 추출기가 맡습니다. 수집 옵션에 함수를 등록하고 열에서 그 이름을 부릅니다. 함수는 행(원본 문서, 선택된 절, 상위 제목, 절의 주소)을 받아 글자 또는 글자와 링크를 돌려줍니다.
+추출기로 원하는 값을 계산하려면 수집 옵션에 함수를 등록하고 열에서 그 이름을 부릅니다. 함수는 행을 받아 글자와 선택적 링크 또는 인라인 서식을 돌려줍니다.
 
 ```js
 // cudoc.config.mjs
@@ -159,6 +159,8 @@ export default {
   },
 }
 ```
+
+표에 코드 서식을 남기려면 추출기에서 `{ text: "GET", nodes: [{ type: "inlineCode", value: "GET" }] }`을 반환합니다. 이때 셀 전체에 링크를 지정하지 않습니다.
 
 `version`은 라이브러리 설정에 들어가므로, 추출기가 바뀌면 컴파일러가 바뀔 때처럼 준비된 임베드가 무효가 됩니다. 아무것도 찾지 못한 열은 빈 셀로 렌더링되며, 매핑으로 쓴 열에 대해서는 `cudoc check`가 그런 셀마다 열이 요구한 것과 절이 가진 것을 함께 적은 `empty-embed-cell` 경고를 보고합니다. → [참조 검사](./check.ko.md)
 
@@ -482,6 +484,8 @@ MDX 호스트에서는 임베드 플러그인과 같은 파일에 `cudoc-remark/
 모든 호스트 가이드는 호스트의 컴파일러를 설정에 담아 이 명령으로 수집하므로, 어느 호스트에서나 같은 반복을 씁니다. Next.js, Docusaurus, Nextra, Starlight에서는 `cudoc dev --config cudoc.config.mjs -- <호스트의 개발 명령>`이 이 반복과 개발 서버를 한 명령으로 실행하며, 이 호스트들의 가이드 스크립트가 이 명령을 씁니다. → [CLI](./api-reference/node.ko.md#cli)
 
 경로 설정은 요약 표와 임베드 안의 문서 링크를 실제 페이지에 맞춥니다. `routeBase`에는 `/docs` 같은 문서 경로 접두사를 지정하며, VitePress의 `cleanUrls: false`에는 `routeSuffix: ".html"`이, Eleventy의 기본 디렉터리 URL 규칙에는 `routeSuffix: "/"`가 필요합니다. 호스트의 사용자 경로와 frontmatter slug는 자동 추론하지 않으므로 `routes: { "guide/start": "/custom/start" }`로 지정합니다.
+
+상대 문서 링크와 루트 기준 링크를 다르게 그리는 사이트는 수집 설정에 `embedLinks: "relative"`를 지정합니다. 임베드가 놓이는 페이지와 대상 문서의 실제 URL을 기준으로 상대 주소를 계산합니다. 내보내기의 링크 정책은 별도로 적용합니다.
 
 ## 문제 해결
 

@@ -531,7 +531,7 @@ The server writes the library to `outDir` as collection always does, so a site's
 
 ### In VS Code
 
-The cudoc extension, `cudoment.cudoc`, runs this server for you; it has no server of its own. Its package, `cudoc-<version>.vsix`, is attached to each `vscode-v<version>` [release](https://github.com/cudoment/cudoc/releases). Install it with **Extensions: Install from VSIX…** or `code --install-extension cudoc-1.3.0.vsix`, and in Cursor the same way.
+The cudoc extension, `cudoment.cudoc`, runs this server for you; it has no server of its own. Its package, `cudoc-<version>.vsix`, is attached to each `vscode-v<version>` [release](https://github.com/cudoment/cudoc/releases). Install it with **Extensions: Install from VSIX…** or `code --install-extension cudoc-1.4.0.vsix`, and in Cursor the same way.
 
 It starts one server for each workspace folder that holds the configuration file, from that file's folder, with the `@cudoment/cudoc` the project installs. That package has to be 1.2.0 or later, and Node.js 22 or later runs it. Two settings say where to look:
 

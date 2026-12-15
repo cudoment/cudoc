@@ -21,7 +21,8 @@ const library = libraryLoader(".cudoc/documents")
 export default withMDX({
   pageExtensions: ["js", "jsx", "ts", "tsx", "md", "mdx"],
   webpack(config) {
-    config.module.rules.push({ test: /\.mdx?$/, use: [library] })
+    const loader = process.cwd() + "/loader.cjs"
+    config.module.rules.push({ test: /\.mdx?$/, use: [{ ...library, loader }] })
     return config
   },
   turbopack: { rules: { "*.{md,mdx}": { loaders: [library] } } },

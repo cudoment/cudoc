@@ -154,7 +154,7 @@ export type TreeNode = {
 
 /**
  * What a cell shows: text, and a link when the column or extractor gives one.
- * A cell copied from a source table also carries its inline nodes, `nodes`,
+ * A copied cell or an extractor result may carry inline nodes, `nodes`,
  * when they are only text, code, emphasis, links and breaks, so its
  * formatting survives; their addresses are still the source document's.
  */
@@ -226,6 +226,21 @@ const isPlaced = (placed: WeakSet<object>, node: object): boolean => {
   )
     if (placed.has(current)) return true
   return false
+}
+
+/** Extractors return unknown[] and may not have used a Markdown parser. */
+function inlineNode(value: unknown, inLink = false): value is DocumentNode {
+  if (!value || typeof value !== "object") return false
+  const n = value as DocumentNode
+  if (!KEPT_CELL_NODES.has(n.type)) return false
+  if (n.type === "text" || n.type === "inlineCode")
+    return typeof n.value === "string" && !n.children
+  if (n.type === "break") return !n.children
+  if (n.type === "link" && (inLink || typeof n.url !== "string")) return false
+  return (
+    Array.isArray(n.children) &&
+    n.children.every((child) => inlineNode(child, inLink || n.type === "link"))
+  )
 }
 
 /** The cell's inline nodes when every one is formatting, or else nothing. */
@@ -864,6 +879,59 @@ const rewriteAttributes = (
   return result + tag.slice(index)
 }
 
+/** Route paths are URL paths, independent of the files a host collected.
+ * Keep the last segment separate: from /a/page to /a the link is ../a,
+ * whereas /a/ is the current directory. Never emit a scheme-like first segment.
+ */
+function pageLink(
+  library: Library,
+  destination: StoredDocument | undefined,
+  route: string,
+): string {
+  const from = destination?.route
+  if (
+    !destination ||
+    !from ||
+    !/^\/(?!\/)/.test(from) ||
+    !/^\/(?!\/)/.test(route)
+  )
+    return route
+  const directory = (url: string) => {
+    const pathname = url.split(/[?#]/, 1)[0]!
+    return pathname.slice(0, pathname.lastIndexOf("/") + 1)
+  }
+  const target = directory(route)
+  // URL paths can have empty segments, which filesystem paths collapse.
+  const segments = (dir: string) => dir.split("/").slice(1, -1)
+  const base = segments(directory(from))
+  const parts = segments(target)
+  let common = 0
+  while (common < base.length && base[common] === parts[common]) common++
+  const up = "../".repeat(base.length - common) || "./"
+  const relative =
+    up +
+    parts
+      .slice(common)
+      .map((part) => part + "/")
+      .join("") +
+    route.slice(target.length)
+  // Export resolves Markdown filenames from the source directory first.
+  // Keep the route if a relative spelling would pick a different source.
+  const pathname = relative.split(/[?#]/, 1)[0]!
+  if (/\.mdx?$/i.test(pathname)) {
+    const id = path.posix
+      .join(
+        path.posix.dirname(destination.sourcePath),
+        decodeComponent(pathname),
+      )
+      .replace(/\.mdx?$/i, "")
+    const { byId } = documentIndex(library)
+    const source = byId.get(id) ?? byId.get(id + "/index")
+    if (source && source.route !== route.split(/[?#]/, 1)[0]) return route
+  }
+  return relative
+}
+
 function rebase(
   tree: Root,
   document: StoredDocument,
@@ -883,17 +951,19 @@ function rebase(
   })
   // Worked out once, and only when the copy has an element to move.
   let directories: { from: string; to: string } | undefined
+  const page = library.embedLinks === "relative" ? destination : undefined
+  const sourceRoute = pageLink(library, page, document.route)
   const sourceUrl = (url: string): string => {
     if (EXTERNAL_URL.test(url)) return url
     if (url.startsWith("#")) {
       const id = decodeComponent(url.slice(1))
       if (ids.has(id)) return `#${prefix}${id}`
-      return kept.has(id) ? url : `${document.route}${url}`
+      return kept.has(id) ? url : `${sourceRoute}${url}`
     }
     const match = url.match(/^([^?#]*)(.*)$/)!
     // No path means the page the link sits on, which in a copy is the
     // document it was copied from, not the directory that document is in.
-    if (!match[1]) return `${document.route}${match[2]}`
+    if (!match[1]) return `${sourceRoute}${match[2]}`
     const joined = match[1].startsWith("/")
       ? match[1]
       : path.posix.join(path.posix.dirname(document.sourcePath), match[1])
@@ -932,6 +1002,8 @@ function rebase(
     if (/(?:^|\/)\.\.?$/.test(match[1]) && !absolute.endsWith("/"))
       absolute += "/"
     const target = documentIndex(library).byPath.get(absolute)
+    if (page && target && !match[1].startsWith("/"))
+      return pageLink(library, page, target.route) + match[2]
     return `${target?.route ?? absolute}${match[2]}`
   }
   // A node an inner copy already placed holds the page's addresses, and read
@@ -964,10 +1036,10 @@ function rebase(
       // source's address all the same.
       if (written.startsWith("#") && !renamedFragment(node)) {
         if (node.url !== written)
-          renamedFragments.set(node, { route: document.route, url: written })
+          renamedFragments.set(node, { route: sourceRoute, url: written })
         else if (kept.has(decodeComponent(written.slice(1))))
           renamedFragments.set(node, {
-            route: document.route,
+            route: sourceRoute,
             url: written,
             kept: true,
           })
@@ -1125,22 +1197,28 @@ export function extractCell(
   const spec = columnSpec(column)
   const where = `${row.document.id}${row.section.anchorId ? `#${row.section.anchorId}` : ""}`
   const linkTo = (): string | undefined => {
-    if (spec.link === "section") return row.url
-    if (spec.link === "document") return row.document.route
+    if (!spec.link) return undefined
+    const page =
+      library.embedLinks === "relative"
+        ? documentIndex(library).byId.get(context.documentId)
+        : undefined
+    if (spec.link === "section") return pageLink(library, page, row.url)
+    const route = pageLink(library, page, row.document.route)
+    if (spec.link === "document") return route
     if (spec.link === "parent")
       return row.parent
-        ? `${row.document.route}${row.parent.anchorId ? `#${row.parent.anchorId}` : ""}`
+        ? `${route}${row.parent.anchorId ? `#${row.parent.anchorId}` : ""}`
         : undefined
     return undefined
   }
   const finish = (
     text: string | undefined,
     problem?: string,
-    url?: string,
+    url = linkTo(),
   ) => ({
     cell: {
       text: text ?? "",
-      ...((url ?? linkTo()) ? { url: url ?? linkTo() } : {}),
+      ...(url ? { url } : {}),
     },
     ...(problem ? { problem } : {}),
   })
@@ -1176,6 +1254,23 @@ export function extractCell(
         undefined,
         `extractor "${value.extractor}" returned nothing for ${where}`,
       )
+    // An explicit whole-cell link wins, just as for a coordinate column.
+    // The tree renderer only shows text. Keep the source nodes immutable.
+    if (
+      typeof result === "object" &&
+      Array.isArray(result.nodes) &&
+      result.url === undefined &&
+      !spec.link &&
+      !node &&
+      result.nodes.every((n): n is DocumentNode => inlineNode(n))
+    ) {
+      const cell = {
+        type: "tableCell",
+        children: result.nodes,
+      }
+      if (cell.children.some((n) => n.type !== "text") && nodeText(cell).trim())
+        return { cell: { text, nodes: copyTracked(cell.children) } }
+    }
     return finish(
       text,
       undefined,

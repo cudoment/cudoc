@@ -4,6 +4,13 @@
 
 This page lists each version's changes, newest first. All nine packages share one version; [Supported versions](./README.md#supported-versions) says what each kind of release may change.
 
+## 1.4.0
+
+Table extractors can preserve inline formatting. Sites can also choose relative links for embeds.
+
+- Return `nodes` alongside `text` to keep code, emphasis, links and line breaks in table cells. A whole-cell link uses the text alone.
+- Set `embedLinks: "relative"` at collection time to write relative document links and generated column links from the final page. The default remains `"route"`. → [Embedding](./embedding.md)
+
 ## 1.3.0
 
 Trying cudoc, setting a site up and running it take fewer steps, and the documentation shows each reader where to start. Two defects in embedding are fixed as well.

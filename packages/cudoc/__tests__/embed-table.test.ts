@@ -10,7 +10,11 @@ import os from "node:os"
 import path from "node:path"
 import type { DocumentNode } from "../src/document.js"
 import { nodeText } from "../src/document.js"
-import { buildDocuments, type Library } from "../src/node/library.js"
+import {
+  buildDocuments,
+  loadLibrary,
+  type Library,
+} from "../src/node/library.js"
 import {
   parseEmbedSpec,
   resolveEmbed,
@@ -584,5 +588,165 @@ describe("empty cells in the checker", () => {
     expect(invalid).toHaveLength(3)
     expect(invalid[0]!.message).toMatch(/extractor "ghost" is not registered/)
     expect(empty[0]!.position?.start.line).toBe(4)
+  })
+})
+
+describe("relative embed links", () => {
+  it("keeps a Markdown route when a relative filename would name a different source", () => {
+    const library = build(
+      undefined,
+      {
+        "page.md": "# Page",
+        "reference.md": "# Reference\n\n## Charge (#charge)",
+        "api.md": "# Other",
+      },
+      { page: "/docs/page", reference: "/docs/api.md", api: "/docs/other" },
+    )
+    const tree = resolveEmbed(
+      { ...library, embedLinks: "relative" },
+      parseEmbedSpec(
+        "sources: [reference.md#charge]\nrender: {type: table, columns: [link]}",
+      ),
+      { documentId: "page" },
+    )
+    expect(rowsOf(tree)[1]![0]!.url).toBe("/docs/api.md#charge")
+  })
+
+  it.each([
+    ["/docs//page", "/docs/api/item"],
+    ["/docs/page", "/docs//api/item"],
+  ])("keeps empty URL segments from %s to %s", (page, api) => {
+    const library = build(undefined, undefined, { index: page, api })
+    const tree = resolveEmbed(
+      { ...library, embedLinks: "relative" },
+      parseEmbedSpec(
+        "sources: [api.md#charge]\nrender: {type: table, columns: [link]}",
+      ),
+      { documentId: "index" },
+    )
+    const url = rowsOf(tree)[1]![0]!.url!
+    expect(url).not.toMatch(/^\//)
+    expect(new URL(url, "https://example.org" + page).pathname).toBe(api)
+  })
+
+  it("persists the link mode and invalidates a previous collection", () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "cudoc-links-"))
+    temporary.push(root)
+    const sourceRoot = path.join(root, "docs")
+    fs.mkdirSync(sourceRoot)
+    fs.writeFileSync(path.join(sourceRoot, "page.md"), "# Page")
+    const options = { sourceRoot, outDir: path.join(root, "library") }
+    const previous = buildDocuments(options)
+    const library = buildDocuments({
+      ...options,
+      previous,
+      embedLinks: "relative",
+    })
+    expect(library.configuration).not.toBe(previous.configuration)
+    expect(loadLibrary(options.outDir).embedLinks).toBe("relative")
+    expect(() =>
+      buildDocuments({ ...options, embedLinks: "bad" as "relative" }),
+    ).toThrow(/embedLinks/)
+  })
+
+  it("resolves nested links from the final route, preserving absolute links and assets", () => {
+    const library = build(
+      undefined,
+      {
+        "page.md": "# Page",
+        "nested.md":
+          "# Nested\n\n~~~cudoc-embed\nsources: [src/api.md#charge]\n~~~",
+        "src/api.md":
+          "# API\n\n## Charge (#charge)\n\n[guide](guide.md?x=1#help) [public](/docs/ko/open) [self](#charge) [else](#outside) ![asset](img.png)\n\n## Outside (#outside)",
+        "src/guide.md": "# Guide",
+      },
+      {
+        page: "/docs/ko/app/page",
+        "src/api": "/docs/ko/app",
+        "src/guide": "/docs/ko/start/",
+      },
+    )
+    const result = resolveEmbed(
+      { ...library, embedLinks: "relative" },
+      parseEmbedSpec("sources: [nested.md]"),
+      { documentId: "page" },
+    )
+    const nodes = walk(result as unknown as DocumentNode)
+    expect(nodes.filter((n) => n.type === "link").map((n) => n.url)).toEqual([
+      "../start/?x=1#help",
+      "/docs/ko/open",
+      expect.stringMatching(/^#.+charge$/),
+      "../app#outside",
+    ])
+    expect(nodes.find((n) => n.type === "image")?.url).toBe("/src/img.png")
+  })
+
+  it("keeps only inline formatting, lets whole-cell links win and never mutates the extractor result", () => {
+    const nodes = [
+      {
+        type: "link",
+        url: "?v=1#charge",
+        children: [{ type: "inlineCode", value: "GET" }],
+      },
+    ]
+    const library = build({
+      inline: { version: "1", extract: () => ({ text: "GET", nodes }) },
+      nested: {
+        version: "1",
+        extract: () => ({
+          text: "nested",
+          nodes: [{ type: "link", url: "/outer", children: nodes }],
+        }),
+      },
+      empty: { version: "1", extract: () => ({ text: "empty", nodes: [] }) },
+      url: {
+        version: "1",
+        extract: () => ({ text: "GET", nodes, url: "/docs/explicit" }),
+      },
+      raw: {
+        version: "1",
+        extract: () => ({
+          text: "fallback",
+          nodes: [{ type: "html", value: "<b>" }],
+        }),
+      },
+    })
+    const result = resolveEmbed(
+      { ...library, embedLinks: "relative" },
+      parseEmbedSpec(
+        [
+          "sources: [api.md#charge]",
+          "render:",
+          "  type: table",
+          "  columns:",
+          "    - {value: {extractor: inline}}",
+          "    - {value: {extractor: inline}, link: parent}",
+          "    - {value: {extractor: url}, link: section}",
+          "    - {value: {extractor: raw}}",
+          "    - {value: title, link: document}",
+          "    - {value: {extractor: nested}}",
+          "    - {value: {extractor: empty}}",
+        ].join("\n"),
+      ),
+      { documentId: "index" },
+    )
+    const row = rowsOf(result)[1]!
+    expect(row.map((c) => c.url)).toEqual([
+      "./api?v=1#charge",
+      "./api#payments",
+      "/docs/explicit",
+      undefined,
+      "./api",
+      undefined,
+      undefined,
+    ])
+    expect(row.slice(5).map((c) => c.text)).toEqual(["nested", "empty"])
+    expect(row[3]!.text).toBe("fallback")
+    expect(
+      walk(result as unknown as DocumentNode).filter(
+        (n) => n.type === "inlineCode",
+      ),
+    ).toHaveLength(1)
+    expect(nodes[0]!.url).toBe("?v=1#charge")
   })
 })
