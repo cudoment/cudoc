@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.0
+
+Works with `@cudoment/cudoc` 1.6.0, which checks translations within independent language groups, supports editor navigation between translations, and allows optional reference checking during development.
+
 ## 1.5.0
 
 Released with `@cudoment/cudoc` 1.5.0, whose incremental collection reuses table embeds that a row-only extractor leaves unaffected.

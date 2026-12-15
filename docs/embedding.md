@@ -143,10 +143,12 @@ Register an extractor in the collection options and name it from a column to com
 
 ```js
 // cudoc.config.mjs
+import { rowExtractor } from "@cudoment/cudoc/node/resolve-embed"
+
 export default {
   sourceRoot: "docs",
   extractors: {
-    sdkReference: {
+    sdkReference: rowExtractor({
       version: "2026-09-21", // change it when the function's output changes
       extract(row) {
         const language = row.document.id.split("/")[1]
@@ -155,7 +157,7 @@ export default {
           url: `/sdk/${language}/${row.section.anchorId}`,
         }
       },
-    },
+    }),
   },
 }
 ```

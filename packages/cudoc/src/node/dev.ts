@@ -7,6 +7,11 @@
 import { execFileSync, spawn, type ChildProcess } from "node:child_process"
 import os from "node:os"
 import {
+  checkReferences,
+  type CheckOptions,
+  type CheckResult,
+} from "./check.js"
+import {
   watchDocuments,
   type CollectConfig,
   type CollectionPass,
@@ -17,6 +22,8 @@ export type DevOptions = {
   onPass?: (pass: CollectionPass) => void
   /** A failed pass. After the server started, the last good library stays. */
   onError?: (error: unknown) => void
+  /** Check each successful collection without affecting the server's exit code. */
+  check?: { options: CheckOptions; onResult: (result: CheckResult) => void }
   /** Where SIGINT and SIGTERM arrive, to be passed on to the server. Default: the process. */
   signals?: Pick<NodeJS.Process, "on" | "off">
 }
@@ -108,10 +115,27 @@ export function runDev(
   // Only the first pass may start the command: a pass a change queued
   // behind a failed first one starts nothing.
   let firstOver = false
+  let checkPending: NodeJS.Immediate | undefined
   const watcher = watchDocuments(config, {
     onPass: (pass) => {
       options.onPass?.(pass)
       if (!child && !firstOver) start()
+      if (options.check) {
+        if (checkPending) clearImmediate(checkPending)
+        checkPending = setImmediate(() => {
+          checkPending = undefined
+          try {
+            const result = checkReferences(
+              pass.library,
+              options.check!.options,
+              pass.prepared,
+            )
+            options.check!.onResult(result)
+          } catch (error) {
+            ;(options.onError ?? console.error)(error)
+          }
+        })
+      }
     },
     ...(options.onError ? { onError: options.onError } : {}),
   })
@@ -121,10 +145,12 @@ export function runDev(
     // The first pass failed: no library to serve, so nothing starts.
     if (!succeeded || !child) {
       watcher.close()
+      if (checkPending) clearImmediate(checkPending)
       return 1
     }
     const code = await exited
     watcher.close()
+    if (checkPending) clearImmediate(checkPending)
     for (const [signal, handler] of forwarders) signals.off(signal, handler)
     return code
   }

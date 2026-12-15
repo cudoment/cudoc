@@ -31,6 +31,7 @@ import {
   spelledBase,
 } from "../src/node/suggest.js"
 import {
+  resolveTranslationGroups,
   resolveTranslations,
   translationId,
   translationKey,
@@ -1055,6 +1056,114 @@ describe("unused files", () => {
 })
 
 describe("translations", () => {
+  const groups = [
+    {
+      name: "docs",
+      languages: [
+        { code: "en", prefix: "docs/en/" },
+        { code: "ko", prefix: "docs/ko/" },
+      ],
+    },
+    {
+      name: "terms",
+      languages: [
+        { code: "en", prefix: "terms/en/" },
+        { code: "ko", prefix: "terms/ko/" },
+      ],
+    },
+  ]
+
+  it("validates group names, language patterns and mutually exclusive options", () => {
+    expect(
+      resolveTranslationGroups({ translationGroups: groups }),
+    ).toHaveLength(2)
+    expect(() =>
+      resolveTranslationGroups({
+        translations: groups[0]!.languages,
+        translationGroups: groups,
+      }),
+    ).toThrow("cannot be used together")
+    expect(() => resolveTranslationGroups({ translationGroups: [] })).toThrow(
+      "non-empty",
+    )
+    expect(() =>
+      resolveTranslationGroups({
+        translationGroups: [{ ...groups[0]!, name: "" }],
+      }),
+    ).toThrow("non-empty name")
+    expect(() =>
+      resolveTranslationGroups({ translationGroups: [groups[0]!, groups[0]!] }),
+    ).toThrow("named twice")
+    expect(() =>
+      resolveTranslationGroups({
+        translationGroups: [
+          {
+            name: "bad",
+            languages: [
+              { code: "en", prefix: "docs/" },
+              { code: "ko", prefix: "docs/ko/" },
+            ],
+          },
+        ],
+      }),
+    ).toThrow("overlapping")
+    expect(() =>
+      resolveTranslationGroups({
+        translationGroups: [
+          groups[0]!,
+          {
+            name: "other",
+            languages: [
+              { code: "en", prefix: "docs/en/", suffix: ".x" },
+              { code: "ko", prefix: "other/" },
+            ],
+          },
+        ],
+      }),
+    ).toThrow("overlapping")
+    expect(() =>
+      resolveTranslationGroups({
+        translationGroups: [
+          { name: "bad", languages: [{ code: "en", prefix: "docs/" }] },
+        ],
+      }),
+    ).toThrow("two languages")
+  })
+
+  it("compares only documents in their own group", () => {
+    const { root } = workspace({
+      "docs/en/guide.md": "# Guide (#guide)\n\n## Setup (#setup)\n",
+      "docs/ko/guide.md": "# 가이드 (#guide)\n",
+      "terms/en/guide.md": "# Terms (#terms)\n",
+      "terms/ko/guide.md": "# 용어 (#terms)\n",
+      "terms/en/only.md": "# Only (#only)\n",
+      "docs/en/secret.md": "# Secret (#secret)\n",
+      "docs/ko/secret.md": "# 비밀 (#secret)\n",
+      "other.md": "# Other\n",
+    })
+    const library = buildDocuments({
+      sourceRoot: path.join(root, "docs"),
+      outDir: path.join(root, ".private"),
+      private: ["docs/ko/secret.md"],
+    })
+    const issues = checkReferences(library, {
+      translationGroups: groups,
+    }).issues
+    expect(
+      issues.map(({ code, documentId, reference }) => [
+        code,
+        documentId,
+        reference,
+      ]),
+    ).toEqual(
+      expect.arrayContaining([
+        ["translation-anchor-mismatch", "docs/ko/guide", "docs/en/guide"],
+        ["translation-visibility", "docs/en/secret", "docs/ko/secret"],
+        ["missing-translation", "terms/en/only", "terms/ko/only"],
+      ]),
+    )
+    expect(issues).toHaveLength(3)
+  })
   it("reads a language from a folder prefix or a file suffix", () => {
     const folders = resolveTranslations([
       { code: "ko", prefix: "docs/ko/" },

@@ -548,6 +548,101 @@ describe("cudoc dev", () => {
     expect(check()).toBe(true)
   }
 
+  it("checks each successful collection when opted in and reports when findings clear", async () => {
+    const { configFile, docs, root } = project(
+      { "a.md": "# A\n\n[missing](missing.md)\n\n[other](other.md)\n" },
+      { check: { severity: { "missing-document": "warning" } } },
+    )
+    const ready = path.join(root, "ready")
+    const stop = path.join(root, "stop")
+    const out: string[] = []
+    const errors: unknown[] = []
+    const code = runCommand(
+      [
+        "dev",
+        "--config",
+        configFile,
+        "--check",
+        "--",
+        ...node(
+          `const fs = require("fs"); fs.writeFileSync(process.argv[1], ""); setInterval(() => fs.existsSync(process.argv[2]) && process.exit(0), 20)`,
+          ready,
+          stop,
+        ),
+      ],
+      { out: (text) => out.push(text), error: (error) => errors.push(error) },
+    )
+    try {
+      await waitFor(
+        () =>
+          fs.existsSync(ready) &&
+          out.some((s) => s.includes("missing-document")),
+      )
+      expect(out.join("\n")).toMatch(/warning\s+missing-document/)
+      fs.writeFileSync(
+        path.join(docs, "a.md"),
+        "# A\n\n[missing](missing.md)\n",
+      )
+      await waitFor(() =>
+        out.some((s) =>
+          s.includes("0 new, 1 resolved; errors: 0, warnings: 1"),
+        ),
+      )
+      expect(out.filter((s) => s.includes("missing-document"))).toHaveLength(1)
+      fs.writeFileSync(
+        path.join(docs, "a.md"),
+        "# A\n\nExtra text.\n\n[missing](missing.md)\n",
+      )
+      await waitFor(() =>
+        out.some((s) =>
+          s.includes("1 new, 1 resolved; errors: 0, warnings: 1"),
+        ),
+      )
+      expect(out.filter((s) => s.includes("missing-document"))).toHaveLength(2)
+      fs.writeFileSync(path.join(docs, "a.md"), "# A\n")
+      await waitFor(() =>
+        out.some((s) =>
+          s.includes("0 new, 1 resolved; errors: 0, warnings: 0"),
+        ),
+      )
+      expect(errors).toEqual([])
+    } finally {
+      fs.writeFileSync(stop, "")
+      expect(await code).toBe(0)
+    }
+  })
+
+  it("reports check errors without stopping the server", async () => {
+    const { configFile, root } = project(
+      { "a.md": "# A\n" },
+      { check: { anchorPattern: "[" } },
+    )
+    const ready = path.join(root, "ready")
+    const stop = path.join(root, "stop")
+    const errors: unknown[] = []
+    const code = runCommand(
+      [
+        "dev",
+        "--config",
+        configFile,
+        "--check",
+        "--",
+        ...node(
+          `const fs = require("fs"); fs.writeFileSync(process.argv[1], ""); setInterval(() => fs.existsSync(process.argv[2]) && process.exit(0), 20)`,
+          ready,
+          stop,
+        ),
+      ],
+      { out: () => {}, error: (error) => errors.push(error) },
+    )
+    try {
+      await waitFor(() => fs.existsSync(ready) && errors.length > 0)
+    } finally {
+      fs.writeFileSync(stop, "")
+      expect(await code).toBe(0)
+    }
+  })
+
   it("starts the command once the library exists, hands it its arguments unread and exits with its code", async () => {
     const { configFile, outDir, root } = project(SOURCES)
     const seen = path.join(root, "seen.json")

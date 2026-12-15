@@ -10,6 +10,7 @@ import { pathToFileURL } from "node:url"
 import { loadLibrary } from "./library.js"
 import { generateDataset } from "./dataset.js"
 import { checkReferences } from "./check.js"
+import type { ReferenceIssue } from "./check.js"
 import {
   formatCheckResult,
   formatGithubAnnotations,
@@ -23,7 +24,7 @@ import { applyInit, changesSomething, describePlan, planInit } from "./init.js"
 import readline from "node:readline/promises"
 
 export const USAGE =
-  "Usage: cudoc <collect|check|dataset|lsp> --config config.mjs [--watch] [--format text|json|github] [--strict] [--only <glob>] | cudoc dev --config config.mjs -- <command> | cudoc init [--host <host>] [--agents [file]] [--dry-run] [--yes]"
+  "Usage: cudoc <collect|check|dataset|lsp> --config config.mjs [--watch] [--format text|json|github] [--strict] [--only <glob>] | cudoc dev --config config.mjs [--check] -- <command> | cudoc init [--host <host>] [--agents [file]] [--dry-run] [--yes]"
 
 /** Where the command writes: standard output and standard error. */
 export type CommandOutput = {
@@ -113,6 +114,7 @@ export async function runCommand(
       !["text", "json", "github"].includes(format ?? "") ||
       only.some((pattern) => !pattern || pattern.startsWith("--")) ||
       (only.length > 0 && command !== "check") ||
+      (flags.has("--check") && command !== "dev") ||
       (format === "github" && command !== "check") ||
       (command === "dev") !== rest.length > 0
     )
@@ -192,14 +194,63 @@ export async function runCommand(
     // The check's options do not change what is collected, so they stay out
     // of the library's configuration, as `cudoc lsp` leaves them out too.
     const { check: _check, ...collectConfig } = config
-    if (command === "dev")
+    if (command === "dev") {
+      let previousIssues: ReferenceIssue[] | undefined
       return await runDev(collectConfig, rest, {
         onPass: ({ documentCount, compiled, reused, elapsed }) =>
           io.out(
             `cudoc dev: ${documentCount} documents, ${compiled.length} compiled, ${reused} reused, ${elapsed} ms`,
           ),
         onError: (error) => io.error(error),
+        ...(flags.has("--check")
+          ? {
+              check: {
+                options: config.check ?? {},
+                onResult: (result) => {
+                  if (!previousIssues) {
+                    previousIssues = result.issues
+                    io.out(`cudoc dev check:\n${formatCheckResult(result)}`)
+                    return
+                  }
+                  // Count identical issues, rather than using a set, so that
+                  // repeated findings at the same location remain visible.
+                  const counts = (issues: ReferenceIssue[]) => {
+                    const found = new Map<string, number>()
+                    for (const issue of issues) {
+                      const key = JSON.stringify(issue)
+                      found.set(key, (found.get(key) ?? 0) + 1)
+                    }
+                    return found
+                  }
+                  const prior = counts(previousIssues)
+                  const added = result.issues.filter((issue) => {
+                    const key = JSON.stringify(issue)
+                    const count = prior.get(key) ?? 0
+                    if (!count) return true
+                    prior.set(key, count - 1)
+                    return false
+                  })
+                  const resolved = [...prior.values()].reduce(
+                    (a, b) => a + b,
+                    0,
+                  )
+                  previousIssues = result.issues
+                  const errors = result.issues.filter(
+                    (issue) => issue.severity === "error",
+                  ).length
+                  const warnings = result.issues.length - errors
+                  const summary = `cudoc dev check: ${added.length} new, ${resolved} resolved; errors: ${errors}, warnings: ${warnings}`
+                  io.out(
+                    added.length
+                      ? `${summary}\n${formatCheckResult({ ...result, issues: added })}`
+                      : summary,
+                  )
+                },
+              },
+            }
+          : {}),
       })
+    }
     if (flags.has("--watch")) {
       // The first pass starts from whatever the output directory holds, and
       // every pass reports what it compiled; a failed pass is a message and

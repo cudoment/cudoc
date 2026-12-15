@@ -2,11 +2,11 @@
 
 [English](./vitepress.md) | **한국어** | [전체 가이드](./README.ko.md)
 
-VitePress 사이트에 cudoc을 설정합니다. Markdown 문법 확장을 먼저 켜고, 그다음 문서 임베드를 더하며, 마지막의 HTML 내보내기는 선택 사항입니다.
+VitePress 사이트에 cudoc을 설정합니다. Markdown 문법 확장을 먼저 설정하고 문서 임베드를 추가합니다. HTML 내보내기도 선택해 설정할 수 있습니다.
 
-**먼저 보기:** [VitePress 데모](https://cudoment.github.io/cudoc/demos/vitepress/)는 `vitepress init` 기본 테마에 이 가이드의 설정을 더해 VitePress 1.6.4로 빌드한 사이트이며, [소스](../demos/vitepress/docs/.vitepress/config.mjs)도 함께 볼 수 있습니다. → [호스트별 데모](./README.ko.md#호스트별-데모)
+**먼저 보기:** [VitePress 데모](https://cudoment.github.io/cudoc/demos/vitepress/)는 `vitepress init` 기본 테마에 이 가이드의 설정을 더해 VitePress 1.6.4로 빌드한 사이트입니다. [소스](../demos/vitepress/docs/.vitepress/config.mjs)도 확인할 수 있습니다. → [호스트별 데모](./README.ko.md#호스트별-데모)
 
-단계는 순서대로 따릅니다. 1–3단계는 Markdown 문법 확장을 켜고, 4–6단계는 한 문서가 다른 문서를 재사용하게 하는 문서 임베드를 더하며, 7단계는 선택 사항입니다.
+단계를 차례대로 따라 합니다. 1단계부터 3단계는 Markdown 문법 확장을 켜고, 4단계부터 6단계는 다른 문서의 내용을 가져오는 문서 임베드를 추가합니다. 7단계는 선택 사항입니다.
 
 ## `cudoc init`으로 설정하기
 
@@ -22,9 +22,9 @@ Init이 예시 문장을 인용하면 `docs/cudoc-example/reference.md`의 `Limi
 
 예시 주소가 나오지 않으면 아래 절차에 따라 사이트 문서에서 임베드를 확인합니다.
 
-## 1단계 — 설치
+## 1단계. 설치
 
-코어 패키지와 VitePress 어댑터를 설치합니다.
+<a id="1단계--설치"></a>코어 패키지와 VitePress 어댑터를 설치합니다.
 
 ```sh
 npm install @cudoment/cudoc cudoc-vitepress
@@ -34,9 +34,9 @@ cudoc은 `npm install vitepress`가 설치하는 VitePress 1을 지원합니다.
 
 VitePress는 remark가 아니라 markdown-it을 쓰므로 `cudoc-remark`를 사용하지 않습니다. 공용 markdown-it 계층인 `cudoc-markdown-it`은 `cudoc-vitepress`와 함께 설치됩니다.
 
-## 2단계 — Markdown 옵션을 공용 모듈에 두기
+## 2단계. Markdown 옵션을 공용 모듈에 두기
 
-Markdown 옵션은 사이트와 수집기가 함께 가져오는 모듈 하나에 두어, 두 곳이 같은 옵션으로 Markdown을 렌더링하게 합니다. 두 번째 파일은 `docs/.vitepress/config.mjs`에 병합하고, 사이트의 제목, 테마 설정, 다른 설정은 그대로 둡니다.
+<a id="2단계--markdown-옵션을-공용-모듈에-두기"></a>Markdown 옵션은 사이트와 수집기가 함께 가져오는 모듈 하나에 두어, 두 곳이 같은 옵션으로 Markdown을 렌더링하게 합니다. 두 번째 파일은 `docs/.vitepress/config.mjs`에 병합하고, 사이트의 제목, 테마 설정, 다른 설정은 그대로 둡니다.
 
 ```js
 // markdown.mjs
@@ -64,9 +64,9 @@ export default defineConfig({
 
 `callout: "cudoc"`은 VitePress 컨테이너를 VitePress가 그리는 그대로 두고, `> [!NOTE]`는 cudoc 콜아웃으로 바꿉니다. 제목 없는 `::: info`는 INFO 제목을, `::: danger`는 DANGER를 유지하고 `::: details`는 상자를 유지합니다. 대신 cudoc이 이 컨테이너를 읽지 않으므로 임베드와 내보내기에서는 콜아웃으로 옮겨지지 않습니다. `callout: "both"`는 이 컨테이너를 콜아웃으로 읽고 cudoc 콜아웃으로 그리므로 `info`는 NOTE, `danger`는 CAUTION이 되며 `details`는 상자를 유지합니다. `headingAnchor: "both"`는 VitePress 사이트에 대개 있는 `{#id}` 앵커를 cudoc 앵커와 함께 읽습니다.
 
-## 3단계 — 스타일시트 가져오기
+## 3단계. 스타일시트 가져오기
 
-스타일시트는 테마 진입점에서 가져옵니다. `docs/.vitepress/theme/index.js`를 만들거나 기존 파일을 확장합니다.
+<a id="3단계--스타일시트-가져오기"></a>스타일시트는 테마 진입점에서 가져옵니다. `docs/.vitepress/theme/index.js`를 만들거나 기존 파일을 확장합니다.
 
 ```js
 // docs/.vitepress/theme/index.js
@@ -75,11 +75,11 @@ import "@cudoment/cudoc/styles.css"
 export default DefaultTheme
 ```
 
-**문법 확장만 필요하면 여기서 멈추어도 됩니다.** 사이트를 실행하면 [Markdown 문법](./syntax.ko.md)의 기능들이 동작합니다. 문서 임베드가 필요하면 계속 진행합니다.
+**문법 확장만 필요하면 여기서 멈추어도 됩니다.** 사이트를 실행하면 [Markdown 문법](./syntax.ko.md)의 기능들이 동작합니다. 문서 임베드가 필요하면 다음 단계를 따릅니다.
 
-## 4단계 — 수집기 추가
+## 4단계. 수집기 추가
 
-`cudoc.config.mjs`의 기본 내보내기에 수집기의 설정 전체를 둡니다. 수집기, `cudoc check`, 편집기가 모두 이 파일을 읽습니다. 컴파일러는 사이트와 같은 옵션으로 실제 VitePress 렌더러를 만들며, `sourceRoot`와 렌더러의 디렉터리는 `vitepress build`에 넘기는 디렉터리인 `docs`입니다.
+<a id="4단계--수집기-추가"></a>`cudoc.config.mjs`의 기본 내보내기에 수집기의 설정 전체를 둡니다. 수집기, `cudoc check`, 편집기가 모두 이 파일을 읽습니다. 컴파일러는 사이트와 같은 옵션으로 실제 VitePress 렌더러를 만들며, `sourceRoot`와 렌더러의 디렉터리는 `vitepress build`에 넘기는 디렉터리인 `docs`입니다.
 
 ```js
 // cudoc.config.mjs
@@ -112,9 +112,9 @@ export default {
 
 `cudoc collect --config cudoc.config.mjs`가 이 컴파일러를 실행합니다. 라이브러리와 준비된 임베드를 함께 출력하므로, 실행이 실패하면 이전 두 결과가 그대로 남습니다.
 
-## 5단계 — 렌더러에 라이브러리 연결
+## 5단계. 렌더러에 라이브러리 연결
 
-`docs/.vitepress/config.mjs`에서 `loadLibrary(".cudoc/documents")`를 `markdown()`에 넘기고, 사이트의 다른 설정은 그대로 둡니다.
+<a id="5단계--렌더러에-라이브러리-연결"></a>`docs/.vitepress/config.mjs`에서 `loadLibrary(".cudoc/documents")`를 `markdown()`에 넘기고, 사이트의 다른 설정은 그대로 둡니다.
 
 ```js
 // docs/.vitepress/config.mjs
@@ -129,9 +129,9 @@ export default defineConfig({
 
 **수집과 렌더링은 모든 Markdown 옵션에서 일치해야 합니다.** 두 곳 모두 `markdown.mjs`에서 옵션을 가져오므로 구조상 자연히 일치합니다. 이 구조를 유지하고, 관련 설정이 바뀌면 `compilerId`를 바꿉니다.
 
-## 6단계 — 빌드 전마다 수집 실행
+## 6단계. 빌드 전마다 수집 실행
 
-`package.json`에 스크립트를 추가합니다.
+<a id="6단계--빌드-전마다-수집-실행"></a>`package.json`에 스크립트를 추가합니다.
 
 ```json
 {
@@ -150,9 +150,9 @@ export default defineConfig({
 
 원본 문서를 고친 뒤에는 수집을 다시 실행하고 **개발 서버도 재시작**해야 합니다. `cudoc collect --config cudoc.config.mjs --watch`는 변경마다 수집합니다. 재시작이 필요한 이유는 플러그인이 설정을 평가할 때 불러온 라이브러리를 계속 들고 있어서, 다시 불러오기 전까지는 원문이 오래되었다고 보고하기 때문입니다. → [참조 검사](./check.ko.md)
 
-## 7단계 — HTML, PDF, Word로도 내보내기 (선택)
+## 7단계. HTML, PDF, Word로도 내보내기 (선택)
 
-`cudoc-export`를 설치하고 수집된 라이브러리를 HTML로 내보냅니다.
+<a id="7단계--html-pdf-word로도-내보내기-선택"></a>`cudoc-export`를 설치하고 수집된 라이브러리를 HTML로 내보냅니다.
 
 ```sh
 npm install cudoc-export
@@ -162,7 +162,7 @@ npx cudoc-export build docs --library .cudoc/documents --out-dir shared-html \
 
 VitePress 빌드 결과와 수집 데이터는 변경되지 않습니다. → [내보내기](./export.ko.md)
 
-같은 명령에 `--format pdf --format docx --granularity volume`을 더하면, 사이트와 함께 넘길 수 있도록 이 문서들을 표지와 목차가 있는 PDF 파일 하나와 Word 파일 하나로 묶습니다. PDF는 `npx cudoc-export install-browser`도 한 번 실행해야 합니다. → [기존 사이트와 함께 생성](./export.ko.md#기존-사이트와-함께-생성)
+같은 명령에 `--format pdf --format docx --granularity volume`을 추가하면 문서를 PDF 파일 하나와 Word 파일 하나로 묶습니다. 각 파일에는 표지와 목차가 포함되어 사이트와 함께 전달할 수 있습니다. PDF는 `npx cudoc-export install-browser`도 한 번 실행해야 합니다. → [기존 사이트와 함께 생성](./export.ko.md#기존-사이트와-함께-생성)
 
 ---
 

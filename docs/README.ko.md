@@ -2,13 +2,13 @@
 
 [English](./README.md) | **한국어** | [프로젝트 홈](../README.ko.md)
 
-이 페이지는 호스트별 설정 가이드, 호스트별 데모, 지원 버전, `.md`/`.mdx` 선택, 기능별 가이드로 안내합니다.
+호스트별 설정 가이드와 데모, 지원 버전, 파일 형식 선택 기준, 기능별 가이드를 안내합니다.
 
-가이드는 작업 흐름을 알려 주고, [API 레퍼런스](./api-reference/README.ko.md)는 시그니처, 기본값, 계약을 담습니다.
+가이드는 작업 절차를 설명합니다. 시그니처와 기본값, 계약은 [API 레퍼런스](./api-reference/README.ko.md)에서 확인할 수 있습니다.
 
 ## 사이트에 설치하기
 
-각 가이드는 설치, 설정, 수집 연결, 빌드 순으로 번호를 매긴 절차입니다. 모든 단계가 그대로 복사해 사용할 수 있는 명령이나 파일이므로, 직접 따라 하거나 코딩 에이전트에게 넘길 수 있습니다. 각 가이드는 그렇게 설정한 다음 무엇을 쓸 수 있는지 정리한 표와, 그 호스트에서 알아 둘 점으로 끝납니다.
+각 가이드는 설치부터 설정, 수집 연결, 빌드까지 순서대로 설명합니다. 명령과 파일을 복사해 직접 따라 하거나 코딩 에이전트에게 설정을 맡길 수 있습니다. 가이드에는 설정 후 사용할 수 있는 기능과 호스트별 주의사항도 정리했습니다.
 
 | 사용 중인 사이트       | 가이드                                           |
 | ---------------------- | ------------------------------------------------ |
@@ -20,7 +20,7 @@
 | **Starlight**          | [Starlight →](./starlight.ko.md)                 |
 | **아직 생성기가 없음** | [내보내기 시작하기 →](./export-quickstart.ko.md) |
 
-문법 확장만 쓰는 설정은 호스트 설정에서 끝납니다. 문서 임베드는 사이트를 빌드하기 전에 수집이 먼저 돌아야 하며, 각 가이드가 그 경계를 표시합니다.
+문법 확장만 사용하면 호스트 설정만 하면 됩니다. 다른 문서를 임베드하려면 사이트를 빌드하기 전에 문서를 수집해야 합니다. 각 가이드에서 수집이 필요한 단계를 확인할 수 있습니다.
 
 ## 호스트별 데모
 
@@ -35,11 +35,11 @@
 | Eleventy 3.1.7    | [Handbook and feature tour](https://cudoment.github.io/cudoc/demos/eleventy/)   | [Eleventy](./eleventy.ko.md)     | [`demos/eleventy`](../demos/eleventy/eleventy.config.js)           |
 | Starlight 0.43.2  | [Handbook and feature tour](https://cudoment.github.io/cudoc/demos/starlight/)  | [Starlight](./starlight.ko.md)   | [`demos/starlight`](../demos/starlight/astro.config.mjs)           |
 
-데모는 자체 잠금파일로 설치하며, 이 잠금파일은 다음 표의 검증한 버전을 고정합니다. 데모의 알림 막대에는 가이드와 소스로 가는 링크가 있습니다. 데모는 릴리스가 끝나면 이 문서 사이트와 함께 배포됩니다. 이 문서 사이트 자체는 호스트 데모가 아닙니다. 사이트 생성기 없이 `cudoc-export`가 README와 `docs/`로 만든 사이트이며, `cudoc-export`가 만드는 다른 결과물은 [내보내기](./export.ko.md#완성-예시)에서 볼 수 있습니다.
+데모는 자체 잠금파일로 설치하며, 이 파일은 다음 표에 적힌 검증 버전을 고정합니다. 데모의 알림 막대에는 가이드와 소스로 가는 링크가 있습니다. 데모는 릴리스가 끝나면 이 문서 사이트와 함께 배포됩니다. 이 문서 사이트 자체는 호스트 데모가 아닙니다. 사이트 생성기 없이 `cudoc-export`가 README와 `docs/`로 만든 사이트이며, `cudoc-export`가 만드는 다른 결과물은 [내보내기](./export.ko.md#완성-예시)에서 볼 수 있습니다.
 
 데모 사이의 차이 가운데 두 가지는 cudoc이 아니라 호스트에서 비롯됩니다.
 
-- Eleventy와 Next.js는 `.md` 파일로 거는 링크를 쓴 그대로 두므로, 그 링크는 사이트가 제공하지 않는 파일을 가리킵니다. Eleventy 데모의 스타터는 `InputPathToUrlTransformPlugin`을 더하고, Next.js 데모는 임베드 플러그인의 `localLinks`를 켭니다. 둘 다 없으면 이 호스트에서는 `linkReferences`를 포함해 링크에 페이지 주소를 써야 합니다. → [Eleventy](./eleventy.ko.md#eleventy에서-알아-둘-점), [Next.js 7단계](./next.ko.md#7단계--md-링크와-그림을-사이트가-제공하는-주소로-바꾸기-선택)
+- Eleventy와 Next.js는 `.md` 파일로 거는 링크를 쓴 그대로 두므로, 그 링크는 사이트가 제공하지 않는 파일을 가리킵니다. Eleventy 데모는 `InputPathToUrlTransformPlugin`을 추가하고, Next.js 데모는 임베드 플러그인의 `localLinks`를 켜며, 이 설정이 없으면 `linkReferences`를 포함한 링크에 페이지 주소를 써야 합니다. → [Eleventy](./eleventy.ko.md#eleventy에서-알아-둘-점), [Next.js 7단계](./next.ko.md#7단계-md-링크와-그림을-사이트가-제공하는-주소로-바꾸기-선택)
 - 호스트마다 제목, 코드 블록, 표를 자체 테마와 앵커 방식으로 그립니다. Nextra는 코드 블록 제목을 `.mdx`에서만 유지하므로, `.md` 페이지에서는 자체 제목 표시가 없는 호스트와 같은 방식으로 보여 줍니다.
 
 ## 지원 버전
@@ -64,18 +64,18 @@ cudoc에는 Node.js 22 이상이 필요하며 모든 패키지는 ESM입니다. 
 
 다음 네 가지 구성은 지원하지 않습니다.
 
-- **zod 4.4 이상과 함께 쓰는 Nextra 4.6.1.** Nextra 4.6.1의 `^4.1.12` 범위로는 지금 이 버전이 설치되며, 이 조합에서는 `nextra-theme-docs`가 `children`을 뺀 레이아웃 props를 검사하다가 `expected nonoptional, received undefined`로 실패하므로 cudoc 사용 여부와 관계없이 어떤 Nextra 사이트도 빌드되지 않습니다. Nextra는 이 문제를 [shuding/nextra#4989](https://github.com/shuding/nextra/issues/4989)로 관리하며, 수정은 병합되었지만 4.6.1 이후 이를 담은 릴리스가 없습니다. 자체적으로 zod를 고정한 Nextra 4.6.0을 유지하거나 zod를 4.3.6으로 고정하면 빌드되며, 두 방법 모두 [Nextra 가이드](./nextra.ko.md#1단계--설치)가 밝힌 권고를 고치기 전의 zod를 씁니다.
+- **zod 4.4 이상과 함께 쓰는 Nextra 4.6.1.** Nextra 4.6.1의 `^4.1.12` 범위로는 지금 이 버전이 설치되며, 이 조합에서는 `nextra-theme-docs`가 `children`을 뺀 레이아웃 props를 검사하다가 `expected nonoptional, received undefined`로 실패하므로 cudoc 사용 여부와 관계없이 어떤 Nextra 사이트도 빌드되지 않습니다. Nextra는 이 문제를 [shuding/nextra#4989](https://github.com/shuding/nextra/issues/4989)로 관리하며, 수정은 병합되었지만 4.6.1 이후 이를 담은 릴리스가 없습니다. 자체적으로 zod를 고정한 Nextra 4.6.0을 유지하거나 zod를 4.3.6으로 고정하면 빌드되며, 두 방법 모두 [Nextra 가이드](./nextra.ko.md#1단계-설치)가 밝힌 권고를 고치기 전의 zod를 씁니다.
 - **Turbopack으로 빌드하는 Nextra.** 어댑터가 Nextra에 플러그인 함수를 넘기는데 Turbopack은 이를 직렬화하지 못하므로, 사이트는 webpack으로 빌드하고 서비스합니다. Next.js 15는 기본이 webpack이고, Next.js 16은 `next dev`와 `next build`에 `--webpack`을 주지 않으면 Turbopack으로 빌드합니다.
 - **VitePress 2.** vitepress.dev의 시작 안내가 설치하는 알파 버전(`vitepress@next`)입니다. `cudoc-vitepress`는 `^1.6.4`를 선언하므로 npm이 2.0 알파와 함께 설치하기를 거부합니다. VitePress 2는 페이지를 렌더링하는 방식과 include 안의 링크를 처리하는 방식을 바꾸었으며 베타에 이르면 부 버전에서 지원할 계획이므로, 그때까지는 `npm install vitepress`가 설치하는 VitePress 1로 시작합니다.
 - **markdown-it 15.** npm이 기본으로 설치하는 markdown-it 버전입니다. markdown-it 어댑터는 `^14.1.0`을 선언하고, VitePress 1과 Eleventy 3은 14를 설치하며, cudoc을 15에서 실행해 본 적은 없습니다.
 
 호스트 버전에 따라 달라지는 연동 조건은 여섯 가지이며, 호스트를 올릴 때 다시 확인해야 합니다.
 
-- **Docusaurus.** [수집기](./docusaurus.ko.md#5단계--수집기-추가)는 공개 API가 아닌 내부 모듈 `@docusaurus/mdx-loader/lib/processor.js`에서 Docusaurus 자체 MDX 프로세서를 가져와 실행합니다. 라이브러리 로더는 webpack 규칙이며 `include`에 콘텐츠 디렉터리를 적어야 합니다.
-- **Nextra.** [라이브러리 로더](./nextra.ko.md#4단계--임베드-플러그인과-라이브러리-로더-추가)는 위의 이유로 webpack 규칙입니다.
+- **Docusaurus.** [수집기](./docusaurus.ko.md#5단계-수집기-추가)는 공개 API가 아닌 내부 모듈 `@docusaurus/mdx-loader/lib/processor.js`에서 Docusaurus 자체 MDX 프로세서를 가져와 실행합니다. 라이브러리 로더는 webpack 규칙이며 `include`에 콘텐츠 디렉터리를 적어야 합니다.
+- **Nextra.** [라이브러리 로더](./nextra.ko.md#4단계-임베드-플러그인과-라이브러리-로더-추가)는 위의 이유로 webpack 규칙입니다.
 - **Next.js.** 플러그인 이름을 문자열로, 옵션을 JSON으로 쓰므로 Turbopack과 webpack 모두에서 동작하며, 두 번들러를 모두 검증합니다.
 - **VitePress 개발 서버.** VitePress 1이 쓰는 Vite 5의 개발 서버에는 Windows에서 `server.fs.deny`를 우회하는 문제를 비롯한 보안 공지가 있고, 이를 고친 Vite 5 릴리스는 없으므로 개발 서버는 자기 컴퓨터나 신뢰할 수 있는 네트워크에서만 실행해야 합니다. 이 공지는 `vitepress dev`에만 해당하고 `vitepress build`가 만드는 사이트에는 해당하지 않습니다. 아직 보고되는 공지와 남겨 둔 이유는 [예제 문서](../examples/README.md#build-an-example)에 정리했습니다.
-- **VitePress와 Eleventy.** 플러그인은 설정을 평가할 때 불러온 라이브러리를 계속 들고 있으므로, 다시 수집한 뒤에는 개발 서버를 재시작합니다([VitePress](./vitepress.ko.md#6단계--빌드-전마다-수집-실행), [Eleventy](./eleventy.ko.md#7단계--빌드-전마다-수집-실행)).
+- **VitePress와 Eleventy.** 플러그인은 설정을 평가할 때 불러온 라이브러리를 계속 들고 있으므로, 다시 수집한 뒤에는 개발 서버를 재시작합니다([VitePress](./vitepress.ko.md#6단계-빌드-전마다-수집-실행), [Eleventy](./eleventy.ko.md#7단계-빌드-전마다-수집-실행)).
 - **Starlight.** Astro 7은 remark 플러그인을 `unified()` 처리기에서만 실행하므로, 사이트가 기본값 `satteri()` 대신 이 처리기를 골라야 합니다. 통합은 Astro가 비교하는 설정에 라이브러리의 해시를 담아, 다시 수집한 뒤 모든 페이지를 다시 렌더링합니다. → [Starlight 어댑터](./api-reference/adapters.ko.md#starlight)
 
 cudoc은 유의적 버전을 따르며, 아홉 패키지가 모두 같은 버전을 씁니다. 호환을 약속하는 범위는 [API 레퍼런스](./api-reference/README.ko.md)가 문서화한 다음 항목이며, 패키지가 export하지 않는 모듈은 처음부터 이 범위에 들지 않습니다.
@@ -125,7 +125,7 @@ cudoc-vitepress: markdown-it hosts compile Markdown .md documents, not React .md
 
 컴포넌트는 등록된 곳에서만 렌더링됩니다. 그 컴포넌트를 가진 문서 안에서는 아무 문제가 없습니다. 임베드가 그 절을 다른 문서로 복사하는 순간부터 문제가 됩니다. HTML 내보내기에는 그 이름을 찾아볼 등록부가 없기 때문입니다. [`cudoc check`](./check.ko.md#unportable-component-경고)가 이를 내보내기 시점까지 미루지 않고 검사 시점에 알려 줍니다.
 
-그래서 지킬 기준은 하나뿐입니다. **다른 문서가 임베드하는 절만 Markdown으로 두고**, 나머지 자리에는 컴포넌트를 마음껏 쓸 수 있습니다.
+**다른 문서가 임베드하는 절만 Markdown으로 두면**, 나머지에는 컴포넌트를 자유롭게 쓸 수 있습니다.
 
 ## 기능 익히기
 

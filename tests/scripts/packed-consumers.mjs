@@ -237,7 +237,7 @@ import assert from "node:assert/strict"
 import { compileDocument } from "@cudoment/cudoc/markdown"
 import { renderDocument } from "@cudoment/cudoc/render"
 import { buildDocuments } from "@cudoment/cudoc/node/library"
-import { resolveDocumentEmbeds } from "@cudoment/cudoc/node/resolve-embed"
+import { resolveDocumentEmbeds, rowExtractor, isRowExtractor } from "@cudoment/cudoc/node/resolve-embed"
 import { prepareEmbeds } from "@cudoment/cudoc/node/prepare-embeds"
 import { checkReferences } from "@cudoment/cudoc/node/check"
 import { formatCheckResult } from "@cudoment/cudoc/node/report"
@@ -247,6 +247,11 @@ fs.writeFileSync("markdown/guide.md", "# Guide (#guide)\\n\\n[typo](api.md#apis)
 const library = buildDocuments({ sourceRoot: "markdown", outDir: "portable-data" })
 await prepareEmbeds(library, "portable-data")
 assert.match(renderDocument(resolveDocumentEmbeds(library, "api")), /data-callout="note"/)
+const rowOnly = rowExtractor({ version: "v1", extract: (row, context) => row.title + context.documentId })
+assert.equal(isRowExtractor(rowOnly), true)
+assert.equal(isRowExtractor({ version: "v1", extract: () => "" }), false)
+assert.equal(rowOnly.extract({ title: "row" }, { documentId: "api", column: {}, library }), "rowapi")
+assert.throws(() => rowExtractor({ version: "v1" }), /version string and an extract function/)
 assert.match(renderDocument(compileDocument("Literal {value}").tree), /{value}/)
 assert.ok(fs.existsSync(new URL(import.meta.resolve("@cudoment/cudoc/styles.css"))))
 // The documented import path, not the source file: the unit tests reach

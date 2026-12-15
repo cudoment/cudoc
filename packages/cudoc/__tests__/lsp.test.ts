@@ -127,6 +127,60 @@ const workspace = () => {
 }
 
 describe("cudoc lsp", () => {
+  it("opens counterparts only from the document's group", async () => {
+    const space = workspace()
+    space.write("docs/terms/en/guide.md", "# Terms\n")
+    space.write("docs/terms/ko/guide.md", "# 용어\n")
+    space.write("docs/terms/en/only.md", "# Only\n")
+    const config = {
+      ...space.config,
+      check: {
+        translationGroups: [
+          {
+            name: "docs",
+            languages: [
+              { code: "en", prefix: "en/" },
+              { code: "ko", prefix: "ko/" },
+            ],
+          },
+          {
+            name: "terms",
+            languages: [
+              { code: "en", prefix: "terms/en/" },
+              { code: "ko", prefix: "terms/ko/" },
+            ],
+          },
+        ],
+      },
+    }
+    const editor = client(config)
+    await editor.request("initialize", {})
+    const ready = editor.diagnostics(space.uri("docs/en/guide.md"))
+    editor.notify("initialized")
+    await ready
+    for (const [file, expected] of [
+      ["docs/en/guide.md", "docs/ko/guide.md"],
+      ["docs/terms/en/guide.md", "docs/terms/ko/guide.md"],
+    ]) {
+      expect(
+        (
+          await editor.request("cudoc/counterpart", {
+            textDocument: { uri: space.uri(file!) },
+          })
+        ).result,
+      ).toEqual([{ language: "ko", uri: space.uri(expected!) }])
+    }
+    expect(
+      (
+        await editor.request("cudoc/counterpart", {
+          textDocument: { uri: space.uri("docs/terms/en/only.md") },
+        })
+      ).result,
+    ).toEqual([])
+    await editor.request("shutdown")
+    editor.notify("exit")
+    expect(await editor.served).toBe(0)
+  })
   it("publishes the checker's issues and offers its suggestions as fixes", async () => {
     const space = workspace()
     const editor = client(space.config)

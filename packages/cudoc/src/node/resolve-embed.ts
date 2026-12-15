@@ -321,6 +321,15 @@ export function rowExtractor(extractor: {
     context: TableExtractorContext,
   ) => string | ExtractedCell | undefined
 }): TableExtractor {
+  if (
+    !extractor ||
+    typeof extractor.version !== "string" ||
+    !extractor.version ||
+    typeof extractor.extract !== "function"
+  )
+    throw new Error(
+      "cudoc: rowExtractor needs a version string and an extract function",
+    )
   const callback = extractor.extract
   const extract: TableExtractor["extract"] = (row, context) => {
     const handed: TableExtractorContext = {

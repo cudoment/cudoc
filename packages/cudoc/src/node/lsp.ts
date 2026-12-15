@@ -32,7 +32,7 @@ import {
 } from "./check.js"
 import { sourceFileOf } from "./roots.js"
 import {
-  resolveTranslations,
+  resolveTranslationGroups,
   translationId,
   translationKey,
 } from "./translations.js"
@@ -189,9 +189,7 @@ export function serveLanguageServer(
   { input, output }: LanguageServerStreams,
 ): Promise<number> {
   const { check: checkOptions = {}, ...collectConfig } = config
-  const languages = checkOptions.translations
-    ? resolveTranslations(checkOptions.translations)
-    : undefined
+  const translationSets = resolveTranslationGroups(checkOptions)
   let state: CollectionState = previousCollection(
     collectConfig.outDir ?? ".cudoc/documents",
   )
@@ -357,14 +355,19 @@ export function serveLanguageServer(
   const counterparts = (params: Record<string, unknown>) => {
     const uri = (params.textDocument as { uri: string }).uri
     const library = state.library
-    if (!languages || !library?.roots) return []
+    if (!translationSets.length || !library?.roots) return []
     const file = fileURLToPath(uri)
     const document = library.documents.find(
       (doc) =>
         path.resolve(sourceFileOf(library.roots!, doc.sourcePath) ?? "") ===
         path.resolve(file),
     )
-    const found = document && translationKey(document.id, languages)
+    if (!document) return []
+    const languages = translationSets.find((set) =>
+      translationKey(document.id, set.languages),
+    )?.languages
+    if (!languages) return []
+    const found = translationKey(document.id, languages)
     if (!found) return []
     return languages.flatMap((language) => {
       if (language.code === found.code) return []

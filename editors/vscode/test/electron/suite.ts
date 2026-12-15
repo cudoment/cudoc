@@ -184,6 +184,51 @@ async function trusted(): Promise<void> {
       path.join(site, "docs/guide.ko.md"),
   )
 
+  // A group with the same languages and document name opens its own peer.
+  for (const [name, content] of Object.entries({
+    "pages/en/guide.md": "# Guide (#guide)\n",
+    "pages/ko/guide.md": "# 가이드 (#guide)\n",
+    "terms/en/guide.md": "# Terms (#terms)\n",
+    "terms/ko/guide.md": "# 용어 (#terms)\n",
+    "terms/en/only.md": "# Only (#only)\n",
+  })) {
+    const file = path.join(site, "docs", name)
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    fs.writeFileSync(file, content)
+  }
+  fs.writeFileSync(
+    path.join(site, "cudoc.config.mjs"),
+    `
+import { compileDocument } from "@cudoment/cudoc/markdown"
+export default {
+  sourceRoot: "docs", outDir: ".cudoc/documents", compilerId: "fixture-markdown",
+  compiler: (source, context) => compileDocument(source, context.options),
+  check: { translationGroups: [
+    { name: "pages", languages: [{ code: "en", prefix: "pages/en/" }, { code: "ko", prefix: "pages/ko/" }] },
+    { name: "terms", languages: [{ code: "en", prefix: "terms/en/" }, { code: "ko", prefix: "terms/ko/" }] },
+  ] },
+}`,
+  )
+  await vscode.commands.executeCommand("cudoc.restartServer")
+  await api.ready()
+  const only = vscode.Uri.file(path.join(site, "docs/terms/en/only.md"))
+  await until("grouped translation diagnostics", () =>
+    cudocDiagnostics(only).some((d) => codeOf(d) === "missing-translation"),
+  )
+  for (const group of ["pages", "terms"]) {
+    const source = await vscode.workspace.openTextDocument(
+      path.join(site, `docs/${group}/en/guide.md`),
+    )
+    await vscode.window.showTextDocument(source)
+    await vscode.commands.executeCommand("cudoc.openCounterpart")
+    await until(
+      "the group's translation to open",
+      () =>
+        vscode.window.activeTextEditor?.document.uri.fsPath ===
+        path.join(site, `docs/${group}/ko/guide.md`),
+    )
+  }
+
   // Restarting starts the site again and the others stay stopped.
   await vscode.commands.executeCommand("cudoc.restartServer")
   await api.ready()

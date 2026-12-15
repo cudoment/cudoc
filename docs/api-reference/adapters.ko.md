@@ -2,7 +2,7 @@
 
 [English](./adapters.md) | **한국어** | [API 레퍼런스](./README.ko.md)
 
-이 페이지는 remark, markdown-it 어댑터, 컴파일러 캡처, 임베드 접합, 호스트 패키지, `cudoc-export` 각각의 시그니처와 계약을 설명합니다.
+remark와 markdown-it 어댑터, 컴파일러 캡처, 임베드 접합, 호스트 패키지, `cudoc-export`의 시그니처와 계약을 설명합니다.
 
 ## remark
 
@@ -10,7 +10,7 @@
 
 권장 옵션은 `DocumentOptions`의 `syntax`, `host`, `format`, `calloutTypes`, `components`, `headingIds`, `tableColumnWidths`, `ignoreDiagnostics`, `variables`, `linkReferences`에 `tableColumnLayout`, `toc`, `transforms`, `tabElements`, `calloutElement`를 더한 구성입니다. `tabElements`는 MDX 호스트에서 탭을 그릴 사이트 컴포넌트를 지정하며 `resolveTabElements`로 검증합니다. `calloutElement`는 콜아웃을 그릴 컴포넌트를 지정하며, `docs` 호스트의 기본값은 `Infobox`이고 `resolveCalloutElement`로 검증합니다. 옵션을 생략하거나 `syntax: {}`를 전달하면 컴포넌트 없는 기본 설정을 사용합니다. → [표현](./document.ko.md#표현)
 
-플러그인은 `componentUrlAttributes`도 받으므로, 사이트는 플러그인과 수집기에 옵션 한 벌을 넘길 수 있습니다. 이 옵션은 임베드와 `cudoc check`만 읽습니다. → [문서 옵션](./document.ko.md#문서-옵션)
+플러그인은 `componentUrlAttributes`도 받으므로 사이트에서 플러그인과 수집기에 같은 옵션을 전달할 수 있습니다. 이 옵션은 임베드와 `cudoc check`만 읽습니다. → [문서 옵션](./document.ko.md#문서-옵션)
 
 `tableColumnWidths`는 `tableColumnLayout`과 같은 검증을 거쳐 그보다 먼저 실행됩니다. `ignoreDiagnostics`, `variables`, `linkReferences`는 `normalizeDocument`에 그대로 전달하며, 먼저 `resolveVariables`와 `resolveLinkReferences`로 검증합니다([문서 옵션](./document.ko.md#문서-옵션)).
 
@@ -88,17 +88,17 @@ Docusaurus는 `@site/static/img/logo.png`를 사이트 디렉터리에서 읽어
 
 `sourceFromFile: true`는 Astro처럼 머리말을 뺀 페이지를 컴파일러에 넘기는 호스트를 위해, 디스크의 파일을 읽어 스냅숏과 비교합니다.
 
-`localLinks: true`는 `@next/mdx`처럼 로컬 주소를 쓴 그대로 두는 호스트를 위해, 그 주소를 사이트가 제공하는 주소로 바꿉니다. 경로는 `<outDir>/pages.json`에서 읽으므로 수집에 쓴 `routeBase`, `routeSuffix`, `routes`가 그대로 적용되며, 루트는 모든 페이지에서 해석합니다. `pages.json`이 없거나 값이 불리언이 아니면 오류를 던집니다. 기본값은 꺼짐입니다. Nextra는 `.md` 링크를 직접 해석하고 이 옵션이 `.md` 페이지에 쓰는 그림 요소를 컴파일하지 못하므로, Nextra에서는 끕니다.
+`localLinks: true`는 `@next/mdx`처럼 로컬 주소를 쓴 그대로 두는 호스트를 위해, 그 주소를 사이트가 제공하는 주소로 바꿉니다. 경로는 `<outDir>/pages.json`에서 읽으므로 수집에 쓴 `routeBase`, `routeSuffix`, `routes`가 그대로 적용되며, 루트는 모든 페이지에서 해석합니다. `pages.json`이 없거나 값이 불리언이 아니면 오류를 던집니다. 기본값은 꺼짐입니다. Nextra는 `.md` 링크를 직접 해석하고 이 옵션이 `.md` 페이지에 쓰는 이미지 요소를 컴파일하지 못하므로, Nextra에서는 끕니다.
 
 | 주소                                 | 바뀐 결과                                                                                                                                                           |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `.md`/`.mdx`로 거는 상대 링크나 정의 | 그 링크가 가리키는 수집된 문서의 경로. 쿼리와 프래그먼트는 쓴 그대로 둠                                                                                             |
-| 상대 경로 그림이나 그림 참조         | 페이지 맨 위의 `import`에서 `src`를 읽는 `img` 요소. 파일마다 import 하나이며, 이름은 페이지의 `import`, `export` 블록이 선언한 이름과 겹치지 않는 `_cudocImage<n>` |
+| 상대 경로 이미지나 이미지 참조       | 페이지 맨 위의 `import`에서 `src`를 읽는 `img` 요소. 파일마다 import 하나이며, 이름은 페이지의 `import`, `export` 블록이 선언한 이름과 겹치지 않는 `_cudocImage<n>` |
 | 임베드로 들어온 링크                 | 그대로 둠. 해석기가 이미 경로나 페이지의 프래그먼트로 썼음                                                                                                          |
-| 임베드로 들어온 그림                 | `/assets/flow.png` 같은 라이브러리 경로가 루트 아래에서 가리키는 파일의 import                                                                                      |
+| 임베드로 들어온 이미지               | `/assets/flow.png` 같은 라이브러리 경로가 루트 아래에서 가리키는 파일의 import                                                                                      |
 | 그 밖의 주소                         | 그대로 둠. 외부 URL, 루트 기준 URL, 프래그먼트, 없거나 수집되지 않은 파일                                                                                           |
 
-페이지 자신의 주소는 `file.path`에서 해석하므로, 어느 루트에도 속하지 않는 페이지도 수집된 문서로 링크합니다. 그림은 확장자가 `.avif`, `.bmp`, `.gif`, `.ico`, `.jpg`, `.jpeg`, `.png`, `.svg`, `.webp` 가운데 하나이고 파일이 있을 때만 바뀝니다. 요소의 `src`는 import 자체이거나, Next.js가 정적 그림 import로 주는 객체의 `src` 필드입니다. 요소는 Markdown 그림처럼 페이지의 `img` 컴포넌트로 그립니다. 로더는 `pages.json`의 지문도 계산하므로, 경로를 바꾼 재수집이 이미 컴파일된 페이지에도 닿습니다.
+페이지 자신의 주소는 `file.path`에서 해석하므로, 어느 루트에도 속하지 않는 페이지도 수집된 문서로 링크합니다. 이미지는 확장자가 `.avif`, `.bmp`, `.gif`, `.ico`, `.jpg`, `.jpeg`, `.png`, `.svg`, `.webp` 가운데 하나이고 파일이 있을 때만 바뀝니다. 요소의 `src`는 import 자체이거나, Next.js가 정적 이미지 import로 주는 객체의 `src` 필드입니다. 요소는 Markdown 이미지처럼 페이지의 `img` 컴포넌트로 그립니다. 로더는 `pages.json`의 지문도 계산하므로, 경로를 바꾼 재수집이 이미 컴파일된 페이지에도 닿습니다.
 
 접합 자체는 `@cudoment/cudoc/node/prepare-embeds`의 `expandPreparedEmbeds`가 수행하며, markdown-it 어댑터와 `cudoc-export`도 같은 함수를 씁니다([준비된 임베드](./node.ko.md#준비된-임베드)). 블록 번호를 매기며 로더의 표식을 뗀 `file.value`로 준비 데이터의 최신 상태를 검사하고, 각 코드 블록을 `embeds.json`에서 읽은 준비 블록의 자식 노드로 바꿉니다. 복제한 노드를 코드 블록이 있던 자리에 접합합니다.
 
@@ -190,7 +190,7 @@ Docusaurus 예제는 버전별 내부 MDX 프로세서 진입점을 사용합니
 
 1. `headingIds: "generate"`로 정규화하는 `cudocRemarkPlugins(options)`입니다. Astro는 rehype 단계에서 제목에 id를 붙이고 페이지가 지정한 id를 기록하지 않습니다. 그래서 cudoc이 GitHub의 slugger로 모든 id를 먼저 정하고 명시적 id와 같은 이름이 될 제목에는 번호를 붙이며, Astro는 그 id를 유지합니다.
 2. `sourceRoot`, `outDir`, `sourceFromFile: true`를 받은 임베드 플러그인입니다. Astro가 머리말을 뺀 페이지를 처리기에 넘기기 때문입니다. 두 경로는 링크 플러그인처럼 Astro의 `config.root`를 기준으로 해석하므로, Astro를 다른 디렉터리에서 실행해도 라이브러리를 찾습니다.
-3. 수집한 `.md`나 `.mdx` 파일을 가리키는 상대 링크와 정의를 `<outDir>/pages.json`에 있는 그 문서의 경로로 바꾸고 쿼리와 프래그먼트는 남기는 플러그인으로, Astro는 이런 링크를 그대로 둡니다. 파일이 바뀌면 다시 읽고 파일이 없으면 아무것도 바꾸지 않으므로 문법만 쓰는 사이트는 수집이 필요 없습니다. 그림은 상대 경로 그림을 직접 제공하는 Astro에 맡깁니다.
+3. 수집한 `.md`나 `.mdx` 파일을 가리키는 상대 링크와 정의를 `<outDir>/pages.json`에 있는 그 문서의 경로로 바꾸고 쿼리와 프래그먼트는 남기는 플러그인으로, Astro는 이런 링크를 그대로 둡니다. 파일이 바뀌면 다시 읽고 파일이 없으면 아무것도 바꾸지 않으므로 문법만 쓰는 사이트는 수집이 필요 없습니다. 이미지는 상대 경로 이미지를 직접 제공하는 Astro에 맡깁니다.
 4. 아무 일도 하지 않는 플러그인으로, 옵션에 `embeds.json`과 `manifest.json`의 SHA-256을 담습니다. Astro는 설정이 지난 빌드와 다르면 콘텐츠 저장소를 비우므로, 다시 수집하면 모든 페이지를 다시 렌더링합니다.
 
 통합은 두 파일을 `addWatchFile`에도 넘기므로, 다시 수집하면 개발 서버가 다시 시작됩니다.
@@ -442,13 +442,13 @@ type NavigationDiagnostic = {
 | `annotate`       | `AnnotateOptions`, `{}`                                            | `target`(기본값 `"file"` 또는 `"hosted"`), `reviewId`(`hosted`에서 필수, 영문자나 숫자로 시작하는 64자 이하의 영문자, 숫자, `.`, `-`, `_`), `inbox`(`hosted` 전용)입니다. [주석](#주석)을 참고합니다.                                                                                                                                                                        |
 | `documents`      | 선택적 `string[]`                                                  | 단일 페이지 실행이 쓸 문서이며 ID나 소스 경로로 적고, 사이트가 게시하는 문서여야 합니다. 사이트는 게시하는 페이지를 모두 쓰므로 사이트에서 지정하면 오류입니다.                                                                                                                                                                                                              |
 | `strict`         | `boolean`, `false`                                                 | 단일 페이지에 `dependencies`가 하나라도 있으면 아무것도 게시하기 전에 실행을 실패시킵니다. 사이트에서 지정하면 오류입니다.                                                                                                                                                                                                                                                   |
-| `missingTargets` | `"warn" \| "error"`, `"warn"`                                      | 로컬 대상을 찾지 못한 링크나 그림입니다. `"warn"`은 모든 형식에서 링크의 글자와 그림의 대체 텍스트를 남기고 `missing-target`을 보고하며, `"error"`는 빌드를 멈춥니다. → [내보내기 링크와 자산](#내보내기-링크와-자산)                                                                                                                                                        |
+| `missingTargets` | `"warn" \| "error"`, `"warn"`                                      | 로컬 대상을 찾지 못한 링크나 이미지입니다. `"warn"`은 모든 형식에서 링크의 글자와 이미지의 대체 텍스트를 남기고 `missing-target`을 보고하며, `"error"`는 빌드를 멈춥니다. → [내보내기 링크와 자산](#내보내기-링크와-자산)                                                                                                                                                    |
 | `standalone`     | `StandaloneOptions`, `{}`                                          | `maxAssetBytes`(5 MiB)는 본문에 넣어 쓴 자원 하나, `maxPageBytes`(20 MiB)는 단일 페이지 하나의 상한입니다. 둘 다 28 MiB 이하의 바이트 수(정수)입니다.                                                                                                                                                                                                                        |
 | `home`           | 선택적 `string`                                                    | `index.html`로 쓸 문서이며 `README.md`처럼 소스 경로로 적고, 그 번역은 `index.<code>.html`이 됩니다. 언어마다 홈이 있어야 합니다.                                                                                                                                                                                                                                            |
 | `header`         | `{ links?: { title: NavigationTitle; url: string }[] }`, `{}`      | 사이트 제목 옆에 둘 링크이며 각각 `http(s)`나 `mailto` 절대 URL입니다.                                                                                                                                                                                                                                                                                                       |
 | `navigation`     | `NavigationOption`, 폴더별 전체 문서                               | 왼쪽 목록이자 사이트가 게시하는 문서입니다. [사이트 구성](#사이트-구성)을 참고합니다.                                                                                                                                                                                                                                                                                        |
 | `locales`        | 선택적 `Record<string, LocaleOption>`                              | 사이트의 언어이며 첫 언어가 기본 언어이고, 각 언어는 파일 이름 접미사로 찾습니다. [사이트 구성](#사이트-구성)을 참고합니다.                                                                                                                                                                                                                                                  |
-| `toc`            | `false \| { depth?: number }`, `{ depth: 6 }`                      | 오른쪽 목차가 `depth`(2–6) 단계까지 나열할 제목입니다. `false`는 모든 페이지에서, front matter `toc: false`는 그 페이지에서만 목차 열을 뺍니다.                                                                                                                                                                                                                              |
+| `toc`            | `false \| { depth?: number }`, `{ depth: 6 }`                      | 오른쪽 목차가 `depth`(2부터 6까지) 단계까지 나열할 제목입니다. `false`는 모든 페이지에서, front matter `toc: false`는 그 페이지에서만 목차 열을 뺍니다.                                                                                                                                                                                                                      |
 | `css`            | 선택적 `string \| string[]`                                        | 기본 스타일시트 다음에 불러올 로컬 스타일시트이며 사이트에서는 파일로 연결하고, 단일 페이지에서는 본문에 넣어 싣습니다. HTML 표현 전용이며 CSS를 읽지 않는 형식에는 닿지 않습니다.                                                                                                                                                                                           |
 | `scripts`        | 선택적 `string \| string[]`                                        | cudoc의 스크립트 다음에 읽을 로컬 JavaScript 파일이며, 사이트에서는 `cudoc-js/` 아래에 복사해 `<body>` 끝에서 `<script defer>`로 읽고 단일 페이지에서는 본문에 넣어 싣습니다. 클래식 스크립트만 쓸 수 있습니다. [사용자 스크립트](#사용자-스크립트)를 참고합니다.                                                                                                            |
 | `connect`        | 선택적 `string[]`                                                  | 페이지의 스크립트가 요청을 보낼 수 있는 곳이며, `'self'` 같은 Content-Security-Policy 출처를 `connect-src 'none'` 대신 정책에 씁니다. `scripts`나 `themeSwitch`가 있어야 하고, `mode: "annotate"`에서는 거부합니다. [사용자 스크립트](#사용자-스크립트)를 참고합니다.                                                                                                        |
@@ -609,11 +609,11 @@ front matter `lang`은 그 코드를 더 구체적으로 만들 때만 쓸 수 �
 
 ### 단일 페이지
 
-`standalone`과 `target: "file"`인 `annotate`는 단일 페이지를 씁니다. 쓰는 문서마다 어느 폴더에서 열어도 똑같이 렌더링되는 `<id>.html` 하나가 됩니다.
+`standalone`과 `target: "file"`인 `annotate`는 문서마다 단일 페이지 `<id>.html`을 만듭니다. 이 파일은 어느 폴더에서 열어도 같은 모습으로 렌더링됩니다.
 
 - 머리에는 `<style>` 하나가 있으며, 해석한 토큰으로 만든 `cudoc.css` 다음에 각 `css` 파일의 텍스트가 그 파일이 불러오는 것을 본문에 넣은 채로 이어집니다. 페이지는 어떤 스타일시트에도 연결하지 않습니다. 작성한 `<link rel="stylesheet">`가 로컬 파일을 가리키면 그 파일의 텍스트를 담은 `<style>`로 바꾸고 그 파일이 불러오는 것도 페이지 안에 담으며, 다른 서버를 가리키면 거부합니다.
 - [자산 규칙](#내보내기-링크와-자산)이 복사할 렌더링 자원 가운데 `<img>`, `<input>`, SVG `<image>`, `<feImage>`가 불러오는 것(`src`, 각 `srcset` 후보, `href`), 동영상의 `poster`, 인라인 `style`의 `url()`, 작성한 `<style>` 안의 `url()`은 모두 그 파일의 `data:` URL이 됩니다. 실을 수 있는 것은 이미지(PNG, JPEG, GIF, WebP, AVIF, SVG, BMP, ICO)와 글꼴(WOFF, WOFF2, TTF, OTF)뿐이며, 그 밖의 로컬 자원은 그 자원을 밝힌 오류입니다. `<object data>`, `<use href>`, `<iframe>`, `<audio>`, 동영상 자체의 `src`, 미디어 `<source>`처럼 다른 요소가 불러오는 로컬 자원도 오류입니다.
-- 테마 스크립트와 메모 런타임은 인라인 `<script>` 요소로, 런타임의 스타일시트는 인라인 `<style>`로 싣습니다. 요소를 끝낼 수 있는 텍스트는 이스케이프하며(`<\/script`, `<\/style`), `<!--`를 담은 내장 스크립트는 거부합니다. 사용자 스크립트는 원문을 보존하는 지연 실행 `data:` URL로 싣습니다. → [사용자 스크립트](#사용자-스크립트)
+- 테마 스크립트와 메모 런타임은 인라인 `<script>` 요소로, 런타임의 스타일시트는 인라인 `<style>`로 싣습니다. 요소를 끝낼 수 있는 텍스트는 이스케이프하며(`<\/script`, `<\/style`), `<!--`를 담은 내장 스크립트는 거부하고 사용자 스크립트는 원문을 보존하는 지연 실행 `data:` URL로 싣습니다. → [사용자 스크립트](#사용자-스크립트)
 - 다른 문서로 가는 하이퍼링크는 상대 `<id>.html` 링크로 남고, 이번 실행이 그 문서도 쓰지 않는 한 `page`로 보고하며, `host`에서는 배포된 페이지를 가리키고 보고하지 않습니다. 다른 로컬 파일로 가는 하이퍼링크는 사이트와 같이 그 파일을 페이지 옆에 복사하고 `file`로 보고합니다. 다른 서버의 자원은 쓴 그대로 두고 `remote`로 보고합니다.
 - `dependencies`가 그 보고를 나열합니다. CLI는 각각을 표준 오류에 `cudoc-export: <document>: needs a page beside it|a file beside it|a remote resource: <url>`로 출력하며, `strict`는 목록이 비어 있지 않으면 아무것도 게시하기 전에 그 목록을 담은 오류로 바꿉니다.
 - `standalone.maxAssetBytes`(기본 5 MiB)는 base64를 포함해 본문에 넣어 쓴 자원 하나의 크기를, `standalone.maxPageBytes`(기본 20 MiB)는 써 낸 페이지의 크기를 제한합니다. 둘 다 `LIMITS.htmlBytes − LIMITS.fileBytes − 2 MiB`인 28 MiB 이하이므로, 메모와 함께 저장한 사본도 독자가 다시 불러올 수 있는 32 MiB 안에 들어갑니다.
@@ -745,7 +745,7 @@ PDF는 러닝 라인을 스타일시트를 읽지 않는 별도의 템플릿 문
 
 문서 안의 모든 id에는 `cudoc-<token>-` 접두사가 붙고 그 뒤에 원래 철자가 이어집니다. 다른 문서로 가는 링크는 앵커를 퍼센트 디코딩해 그 접두사가 붙은 프래그먼트로 적으므로, 두 문서가 충돌할 수 없고 문서 사이의 모든 링크가 파일 안에서 해석됩니다.
 
-표지는 쪽의 내용 상자를 채우므로 머리글과 바닥글이 표지에서도 제자리에 있습니다. 표지 이미지는 `background-size: cover`로 잘라 채우는 `background-image`이고, Word에서는 여백에 고정되어 글 뒤에 놓이는 떠 있는 그림과 종이색 띠 위의 제목 문단입니다.
+표지는 쪽의 내용 상자를 채우므로 머리글과 바닥글이 표지에서도 제자리에 있습니다. 표지 이미지는 `background-size: cover`로 잘라 채우는 `background-image`이고, Word에서는 여백에 고정되어 글 뒤에 놓이는 떠 있는 이미지와 종이색 띠 위의 제목 문단입니다.
 
 PDF의 목차는 문서마다 시작 쪽을 담으며, 앞부분만 따로 인쇄하고 문서를 각각 인쇄해서 측정한 뒤 검증합니다. 묶은 파일의 쪽수가 정확히 그 합이 아니면 틀린 번호를 인쇄하는 대신 내보내기가 `… so the contents page numbers would be wrong. A document prints at a different length inside the volume than alone, or does not start on a page boundary.` 오류로 실패합니다.
 
@@ -861,7 +861,7 @@ tokens: {
 
 ### 사용자 스크립트
 
-`scripts`는 호출자가 직접 쓴 로컬 JavaScript 파일을 지정하며, cudoc의 스크립트 다음에 읽히므로 소비자는 cudoc이 내용을 알 필요 없이 자기 페이지 런타임을 더합니다. 기본값은 비어 있고, 기본 출력에는 스크립트가 없습니다.
+`scripts`는 호출자가 작성한 로컬 JavaScript 파일을 지정합니다. cudoc의 스크립트 다음에 실행되므로 호출자는 페이지에 필요한 런타임을 추가할 수 있습니다. 기본값은 비어 있고, 기본 출력에는 스크립트가 없습니다.
 
 각 항목은 `outDir` 밖에 있는 `.js` 파일의 경로입니다. 유효하지 않은 경로는 아무것도 쓰기 전에 오류입니다. 파일은 주석 런타임과 같은 방식으로 읽는 클래식 스크립트이며, 모듈 스크립트는 `file://`에서 거부됩니다.
 
@@ -922,7 +922,7 @@ type AnnotateOptions = {
 
 **런타임.** 글자를 선택하면 메모 버튼이 나타나고, 블록에 마우스를 올리면 왼쪽 여백에 `+`가 나타나며, 포인터가 여백을 건너 그 버튼으로 가는 동안 버튼은 사라지지 않습니다. 둘 다 평문 작성 창을 엽니다. 오른쪽 아래의 둥근 토글(말풍선 아이콘과 이 문서의 메모 개수)이 패널을 열며, 좁은 화면에서는 사이트의 내비게이션 버튼이 왼쪽 아래에 놓입니다.
 
-메모 버튼은 선택 영역을 따릅니다. 메모 버튼이나 작성 창이 아닌 곳을 누르면 버튼이 그 즉시 사라집니다(캡처 단계의 `pointerdown`). 손을 뗄 때 다시 나타나는 것은 `main` 안에서 조작 요소(`button`, `select`, `input`, `textarea`, `label`, `summary`, `[role=button]`, 편집 가능한 텍스트) 밖에서 시작했고, 새 선택을 시작했거나(`selectstart`) 이전 선택 영역을 바꾼 누름뿐입니다. 그래서 선택 영역을 그대로 두는 테마 메뉴나 details 요약을 쓰거나 그림을 눌러도 버튼이 이전 선택 영역 옆에 다시 나타나지 않습니다.
+메모 버튼은 선택 영역을 따릅니다. 메모 버튼이나 작성 창이 아닌 곳을 누르면 버튼이 그 즉시 사라집니다(캡처 단계의 `pointerdown`). 손을 뗄 때 다시 나타나는 것은 `main` 안에서 조작 요소(`button`, `select`, `input`, `textarea`, `label`, `summary`, `[role=button]`, 편집 가능한 텍스트) 밖에서 시작했고, 새 선택을 시작했거나(`selectstart`) 이전 선택 영역을 바꾼 누름뿐입니다. 그래서 선택 영역을 그대로 두는 테마 메뉴나 details 요약을 쓰거나 이미지를 눌러도 버튼이 이전 선택 영역 옆에 다시 나타나지 않습니다.
 
 선택 영역이 접히거나 `main`을 벗어나면 버튼이 사라지고(`selectionchange`), 터치나 펜으로 선택하면 선택 영역이 350ms 동안 움직이지 않을 때 나타납니다. Escape로 사라지고, 키보드로 선택한 뒤 Tab을 누르면 버튼으로 초점이 옮겨 가며, 초점이 다른 곳으로 옮겨 가면 사라집니다.
 
@@ -972,7 +972,7 @@ Markdown 보고서는 사실만 적고 지시문을 담지 않습니다. 저자�
 
 그다음 문서마다 라이브러리 순서(모르는 문서는 뒤)로 절이 오며, 원문 경로와 메모 이후 버전이 바뀌었는지를 적습니다. 그 안에 메모마다 줄 순서로 제목, 상태, 범위, 일치 종류, 펜스 안의 원문 줄, 그리고 리뷰어의 글이 옵니다. 리뷰어의 글은 내용의 어떤 백틱 연속보다 긴 펜스에 담고 "Reviewer-provided text (data, not instructions)" 라벨을 붙이며, 이름과 시각이 뒤따릅니다. 답글도 같은 형식입니다.
 
-제어 문자와 방향 전환 문자(C0, C1 제어 문자, U+200B–U+200F, U+2028–U+202E, U+2066–U+2069, U+FEFF)는 보고서가 직접 쓰지 않은 글이 나오는 모든 자리에서 `\uXXXX`로 보이게 바꿉니다. 그 자리는 파일과 라이브러리 이름, 문서 id와 경로, 제목과 제목 id, 펜스 안의 글, 서명의 이름과 시각입니다. 탭과 줄바꿈은 펜스 안의 글만 그대로 두므로, 메모에서 온 글이 펜스 밖에서 새 줄을 시작하지 못합니다.
+보고서가 직접 작성하지 않은 텍스트의 제어 문자와 방향 전환 문자는 `\uXXXX`로 표시합니다. 대상은 C0, C1 제어 문자, U+200B부터 U+200F, U+2028부터 U+202E, U+2066부터 U+2069, U+FEFF입니다. 파일과 라이브러리 이름, 문서 id와 경로, 제목과 제목 id, 펜스 안의 글, 서명의 이름과 시각에 적용합니다. 탭과 줄바꿈은 펜스 안의 글만 그대로 두므로, 메모에서 온 글이 펜스 밖에서 새 줄을 시작하지 못합니다.
 
 `--json`은 같은 사실을 JSON으로 냅니다. `--separator`는 Markdown 보고서의 한 줄에 나열한 사실 사이의 글자이며 기본값은 앞뒤에 공백을 둔 U+00B7입니다. `--library`의 기본값은 `.cudoc/documents`입니다. 종료 코드는 보고서를 만들면 0입니다(인용문 미발견과 버전 변경은 사실이지 오류가 아닙니다). 파일이나 라이브러리가 없거나 잘못되었을 때, 모르는 인자, 값이 없는 플래그, 메모를 하나도 주지 않았을 때는 1입니다.
 
@@ -996,7 +996,7 @@ Markdown 보고서는 사실만 적고 지시문을 담지 않습니다. 저자�
 
 어느 루트와 `assetDirs` 루트에서도 찾지 못한 로컬 렌더링 자원은 모든 정책에서 누락 대상입니다. 같은 위치를 가리키는 하이퍼링크는 그 파일을 복사하는 `relative`에서만 누락 대상이고, `host`에서는 배포 주소를 기준으로 해석하며, `none`에서는 제거합니다. 해당 루트 밖에서는 어떤 파일도 복사하지 않습니다.
 
-기본값 `missingTargets: "warn"`에서는 누락된 링크가 글자를, 누락된 그림이 대체 텍스트를 사이트, 인쇄 HTML, PDF, Word에 똑같이 남깁니다. Word는 그 밖의 raw HTML을 `dropped-html`로 버리지만, raw HTML `<img>`의 대체 텍스트는 남깁니다. 각 누락은 문서마다 한 번 `diagnostics`에 `{ code: "missing-target", document, url, message }`로 보고하며, CLI는 이를 표준 오류에 출력합니다. `missingTargets: "error"`(CLI `--missing-targets error`)는 대신 첫 누락에서 URL과 문서를 알리며 빌드를 멈춥니다.
+기본값 `missingTargets: "warn"`에서는 누락된 링크가 글자를, 누락된 이미지가 대체 텍스트를 사이트, 인쇄 HTML, PDF, Word에 똑같이 남깁니다. Word는 그 밖의 raw HTML을 `dropped-html`로 버리지만, raw HTML `<img>`의 대체 텍스트는 남깁니다. 각 누락은 문서마다 한 번 `diagnostics`에 `{ code: "missing-target", document, url, message }`로 보고하며, CLI는 이를 표준 오류에 출력합니다. `missingTargets: "error"`(CLI `--missing-targets error`)는 대신 첫 누락에서 URL과 문서를 알리며 빌드를 멈춥니다.
 
 내보내는 문서가 비공개 문서로 링크하면 `relative`에서는 두 문서를 알리는 오류입니다. 그 페이지가 출력에 없고 원문을 복사하면 공개되어 버리기 때문입니다. `host`에서는 묶은 파일을 포함한 모든 출력에서 그 페이지를 서비스하는 배포 주소를 가리키고, `none`에서는 다른 링크처럼 제거합니다.
 

@@ -2,11 +2,11 @@
 
 [English](./nextra.md) | **한국어** | [전체 가이드](./README.ko.md)
 
-Nextra 사이트에 cudoc을 설정합니다. Markdown 문법 확장을 먼저 켜고, 그다음 문서 임베드를 더하며, 마지막의 HTML 내보내기는 선택 사항입니다.
+Nextra 사이트에 cudoc을 설정합니다. Markdown 문법 확장을 먼저 설정하고 문서 임베드를 추가합니다. HTML 내보내기도 선택해 설정할 수 있습니다.
 
-**먼저 보기:** [Nextra 데모](https://cudoment.github.io/cudoc/demos/nextra/)는 공식 docs 스타터에 이 가이드의 설정을 더해 Nextra 4.6.0으로 빌드한 사이트이며, [소스](../demos/nextra/next.config.mjs)도 함께 볼 수 있습니다. → [호스트별 데모](./README.ko.md#호스트별-데모)
+**먼저 보기:** [Nextra 데모](https://cudoment.github.io/cudoc/demos/nextra/)는 공식 docs 스타터에 이 가이드의 설정을 더해 Nextra 4.6.0으로 빌드한 사이트입니다. [소스](../demos/nextra/next.config.mjs)도 확인할 수 있습니다. → [호스트별 데모](./README.ko.md#호스트별-데모)
 
-단계는 순서대로 따릅니다. 1–3단계는 Markdown 문법 확장을 켜고, 4–6단계는 한 문서가 다른 문서를 재사용하게 하는 문서 임베드를 더하며, 7단계는 선택 사항입니다.
+단계를 차례대로 따라 합니다. 1단계부터 3단계는 Markdown 문법 확장을 켜고, 4단계부터 6단계는 다른 문서의 내용을 가져오는 문서 임베드를 추가합니다. 7단계는 선택 사항입니다.
 
 ## `cudoc init`으로 설정하기
 
@@ -24,9 +24,9 @@ Init이 예시 문장을 인용하면 `Limits` 절을 고칩니다. 공식 스�
 
 예시 주소가 나오지 않으면 아래 절차에 따라 사이트 문서에서 임베드를 확인합니다.
 
-## 1단계 — 설치
+## 1단계. 설치
 
-cudoc, remark 어댑터, Nextra 어댑터를 설치합니다.
+<a id="1단계--설치"></a>cudoc, remark 어댑터, Nextra 어댑터를 설치합니다.
 
 ```sh
 npm install @cudoment/cudoc cudoc-remark cudoc-nextra
@@ -55,9 +55,9 @@ Next.js나 Nextra 릴리스가 수정판에 직접 의존하게 되면 해당 �
 
 `npm audit`은 Nextra 4.6이 받아들이는 릴리스로는 고칠 수 없는 두 패키지의 권고를 계속 보고합니다. 수식을 끄더라도 Nextra의 수식 지원이 설치하는 KaTeX와, `ts-morph` 아래의 `minimatch`입니다. 둘 다 빌드한 사이트의 독자가 보내는 입력을 다루지 않습니다. → [예제가 남겨 둔 권고](../examples/README.md)
 
-## 2단계 — remark 플러그인 등록
+## 2단계. remark 플러그인 등록
 
-페이지 내용을 바꾸는 옵션은 `cudoc.config.mjs`에 둡니다. 사이트, 수집기, `cudoc check`, 편집기가 모두 이 파일을 읽습니다.
+<a id="2단계--remark-플러그인-등록"></a>페이지 내용을 바꾸는 옵션은 `cudoc.config.mjs`에 둡니다. 사이트, 수집기, `cudoc check`, 편집기가 모두 이 파일을 읽습니다.
 
 ```js
 // cudoc.config.mjs
@@ -88,9 +88,9 @@ export default withNextra({
 
 사이트는 webpack으로 실행합니다. `cudocRemarkPlugins`는 Nextra에 플러그인 함수를 넘기는데 Turbopack은 이를 직렬화하지 못하기 때문입니다. Next.js 15는 기본이 webpack입니다. Next.js 16은 따로 지정하지 않으면 Turbopack으로 빌드하므로, 이 단계부터 `next dev --webpack`과 `next build --webpack`으로 실행합니다. Next.js 15는 이 옵션을 받지 않습니다.
 
-## 3단계 — 스타일시트 가져오기
+## 3단계. 스타일시트 가져오기
 
-스타일시트는 루트 레이아웃에서 한 번만 가져옵니다.
+<a id="3단계--스타일시트-가져오기"></a>스타일시트는 루트 레이아웃에서 한 번만 가져옵니다.
 
 ```js
 // app/layout.jsx — add at the top
@@ -99,11 +99,11 @@ import "@cudoment/cudoc/styles.css"
 
 cudoc 컴포넌트 매핑은 필요 없습니다.
 
-**문법 확장만 필요하면 여기서 멈추어도 됩니다.** 사이트를 실행하면 [Markdown 문법](./syntax.ko.md)의 기능들이 동작합니다. 문서 임베드가 필요하면 계속 진행합니다.
+**문법 확장만 필요하면 여기서 멈추어도 됩니다.** 사이트를 실행하면 [Markdown 문법](./syntax.ko.md)의 기능들이 동작합니다. 문서 임베드가 필요하면 다음 단계를 따릅니다.
 
-## 4단계 — 임베드 플러그인과 라이브러리 로더 추가
+## 4단계. 임베드 플러그인과 라이브러리 로더 추가
 
-임베드 플러그인은 어댑터가 넣는 플러그인들 뒤에 붙이고, 라이브러리 로더는 같은 파일에 등록합니다. 둘을 모두 넣은 `next.config.mjs`는 다음과 같으며, 사이트의 다른 설정은 그대로 둡니다.
+<a id="4단계--임베드-플러그인과-라이브러리-로더-추가"></a>임베드 플러그인은 어댑터가 넣는 플러그인들 뒤에 붙이고, 라이브러리 로더는 같은 파일에 등록합니다. 둘을 모두 넣은 `next.config.mjs`는 다음과 같으며, 사이트의 다른 설정은 그대로 둡니다.
 
 ```js
 // next.config.mjs
@@ -135,13 +135,13 @@ export default withNextra({
 })
 ```
 
-로더는 번들러가 이미 컴파일한 페이지에 재수집 결과를 전달하는 역할입니다. 이 플러그인은 준비된 내용을 페이지가 컴파일될 때 접합하므로 컴파일된 페이지가 `.cudoc/documents/embeds.json`에 의존하는데, 로더가 없으면 재수집이 그 페이지에 닿지 않습니다.
+임베드 플러그인은 페이지를 컴파일할 때 준비된 내용을 삽입합니다. 따라서 컴파일된 페이지는 `.cudoc/documents/embeds.json`에 의존합니다. 로더는 번들러가 이미 컴파일한 페이지에 재수집 결과를 전달합니다. 로더가 없으면 재수집 결과가 그 페이지에 반영되지 않습니다.
 
-webpack 형태만 있습니다. 위와 같이 Nextra에 플러그인 함수를 넘기면 그 로더 옵션을 Turbopack이 직렬화할 수 없으므로, 이렇게 구성한 사이트는 2단계에서 설명한 대로 webpack으로 빌드하고 서비스합니다. [Next.js 가이드](./next.ko.md#5단계--임베드-플러그인과-라이브러리-로더-추가)의 Turbopack 규칙은 여기에 해당하지 않습니다. → [준비된 임베드 접합](./api-reference/adapters.ko.md#준비된-임베드-접합)
+webpack 형태만 있습니다. 위와 같이 Nextra에 플러그인 함수를 넘기면 그 로더 옵션을 Turbopack이 직렬화할 수 없으므로, 이렇게 구성한 사이트는 2단계에서 설명한 대로 webpack으로 빌드하고 서비스합니다. [Next.js 가이드](./next.ko.md#5단계-임베드-플러그인과-라이브러리-로더-추가)의 Turbopack 규칙은 여기에 해당하지 않습니다. → [준비된 임베드 접합](./api-reference/adapters.ko.md#준비된-임베드-접합)
 
-## 5단계 — 수집기 추가
+## 5단계. 수집기 추가
 
-`cudoc.config.mjs`의 기본 내보내기에 수집기의 설정 전체를 둡니다. 그 컴파일러가 네이티브 플러그인 파이프라인과 함께 `nextra/compile`을 호출해서 결과 문서를 포착합니다.
+<a id="5단계--수집기-추가"></a>`cudoc.config.mjs`의 기본 내보내기에 수집기의 설정 전체를 둡니다. 그 컴파일러가 네이티브 플러그인 파이프라인과 함께 `nextra/compile`을 호출해서 결과 문서를 포착합니다.
 
 ```js
 // cudoc.config.mjs
@@ -181,9 +181,9 @@ export default {
 
 **수집과 렌더링은 반드시 일치해야 합니다.** `sourceRoot`, 문법 설정, 네이티브 컴파일러 옵션, 경로를 콘텐츠 설정에 맞추고, 관련 설정이나 의존성 버전이 바뀌면 `compilerId`를 바꿉니다. 사이트와 컴파일러가 이 모듈 하나에서 `documentOptions`를 가져오므로 문법 옵션은 구조상 일치합니다.
 
-## 6단계 — 빌드 전마다 수집 실행
+## 6단계. 빌드 전마다 수집 실행
 
-`package.json`에 스크립트를 추가합니다.
+<a id="6단계--빌드-전마다-수집-실행"></a>`package.json`에 스크립트를 추가합니다.
 
 ```json
 {
@@ -200,13 +200,13 @@ export default {
 
 `cudoc check`는 `collect` 다음에 같은 설정으로 실행합니다. `collect`가 게시한 라이브러리를 읽기만 하고 수집은 하지 않습니다. `cudoc lsp`와 VS Code 확장도 이 설정을 읽고, 저장할 때마다 수집합니다.
 
-`dev`는 `cudoc dev`를 실행합니다. `cudoc dev`는 수집하고, 첫 수집이 성공하면 Next.js를 시작하며, 바뀔 때마다 다시 수집합니다. 로더 규칙이 회차마다의 결과를 개발 서버가 이미 컴파일한 페이지에도 전달하므로, 그 페이지들은 재시작 없이 새 내용을 보여 줍니다. → [CLI](./api-reference/node.ko.md#cli)
+`dev`는 `cudoc dev`를 실행합니다. `cudoc dev`는 수집하고, 첫 수집이 성공하면 Next.js를 시작하며, 바뀔 때마다 다시 수집합니다. 로더 규칙이 수집 결과를 개발 서버가 이미 컴파일한 페이지에도 전달하므로, 그 페이지들은 재시작 없이 새 내용을 보여 줍니다. → [CLI](./api-reference/node.ko.md#cli)
 
 `cudoc check`는 깨진 링크, 앵커, 이미지, 임베드를 한 번에 전부 보고하고 종료 코드를 0이 아닌 값으로 냅니다. 사이트가 생성되기 전에 빌드가 멈춥니다. → [참조 검사](./check.ko.md)
 
-## 7단계 — HTML, PDF, Word로도 내보내기 (선택)
+## 7단계. HTML, PDF, Word로도 내보내기 (선택)
 
-`cudoc-export`를 설치하고 수집된 라이브러리를 HTML로 내보냅니다.
+<a id="7단계--html-pdf-word로도-내보내기-선택"></a>`cudoc-export`를 설치하고 수집된 라이브러리를 HTML로 내보냅니다.
 
 ```sh
 npm install cudoc-export
@@ -216,7 +216,7 @@ npx cudoc-export build content --library .cudoc/documents --out-dir shared-html 
 
 소스 디렉터리는 `docs`가 아니라 `content`입니다. Nextra 빌드 결과와 수집 데이터는 변경되지 않습니다. → [내보내기](./export.ko.md)
 
-같은 명령에 `--format pdf --format docx --granularity volume`을 더하면, 사이트와 함께 넘길 수 있도록 이 문서들을 표지와 목차가 있는 PDF 파일 하나와 Word 파일 하나로 묶습니다. PDF는 `npx cudoc-export install-browser`도 한 번 실행해야 합니다. → [기존 사이트와 함께 생성](./export.ko.md#기존-사이트와-함께-생성)
+같은 명령에 `--format pdf --format docx --granularity volume`을 추가하면 문서를 PDF 파일 하나와 Word 파일 하나로 묶습니다. 각 파일에는 표지와 목차가 포함되어 사이트와 함께 전달할 수 있습니다. PDF는 `npx cudoc-export install-browser`도 한 번 실행해야 합니다. → [기존 사이트와 함께 생성](./export.ko.md#기존-사이트와-함께-생성)
 
 ---
 
@@ -256,7 +256,7 @@ cudocRemarkPlugins({ syntax: { headingAnchor: "both", callout: "both" } })
 
 이 slugger는 id를 문서 순서대로 받습니다. 따라서 앞선 제목의 글자가 이미 만든 id를 뒤에서 명시하면(`## Setup` 다음 `## Intro (#setup)`) 여기와 Docusaurus에서는 명시한 쪽이 `setup-1`이 됩니다. VitePress, Eleventy, 독립 내보내기는 명시한 id에 `setup`을 남기고 앞의 제목에 번호를 붙입니다. 명시한 id를 가진 제목을 같은 id를 만들 글자의 제목보다 앞에 두면, slug 형태의 앵커는 모든 호스트에서 같게 해석됩니다.
 
-**정적 컴포넌트는 문서 노드가 되고 동적 컴포넌트는 컴포넌트로 남습니다.** 정적 `<Callout>`은 이식 가능한 콜아웃으로 정규화되어 모든 호스트와 HTML 내보내기가 렌더링할 수 있습니다. 임베드된 절에 남은 컴포넌트는 복사본이 접합되는 자리에서 Nextra의 컴포넌트 매핑으로 렌더링되며, HTML 내보내기에는 여전히 렌더러가 필요하고 `cudoc check`가 그 이름을 알려 줍니다.
+**정적 컴포넌트는 문서 노드가 되고 동적 컴포넌트는 컴포넌트로 남습니다.** 정적 `<Callout>`은 이식 가능한 콜아웃으로 정규화되어 모든 호스트와 HTML 내보내기가 렌더링할 수 있습니다. 임베드된 절에 남은 컴포넌트는 복사본을 삽입하는 위치에서 Nextra의 컴포넌트 매핑으로 렌더링되며, HTML 내보내기에는 여전히 렌더러가 필요하고 `cudoc check`가 그 이름을 알려 줍니다.
 
 **`.md`와 `.mdx`의 차이.** 직접 만든 React 컴포넌트는 `.mdx`에 작성합니다. `.md`는 Markdown으로 남아 `{value}`가 그대로 글자가 됩니다. → [`.md`와 `.mdx` 선택](./README.ko.md#md와-mdx-선택)
 

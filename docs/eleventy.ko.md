@@ -2,11 +2,11 @@
 
 [English](./eleventy.md) | **한국어** | [전체 가이드](./README.ko.md)
 
-Eleventy 사이트에 cudoc을 설정합니다. Markdown 문법 확장을 먼저 켜고, 그다음 문서 임베드를 더하며, 마지막의 HTML 내보내기는 선택 사항입니다.
+Eleventy 사이트에 cudoc을 설정합니다. Markdown 문법 확장을 먼저 설정하고 문서 임베드를 추가합니다. HTML 내보내기도 선택해 설정할 수 있습니다.
 
-**먼저 보기:** [Eleventy 데모](https://cudoment.github.io/cudoc/demos/eleventy/)는 `eleventy-base-blog` 스타터에 이 가이드의 설정을 더해 Eleventy 3.1.7로 빌드한 사이트이며, [소스](../demos/eleventy/eleventy.config.js)도 함께 볼 수 있습니다. → [호스트별 데모](./README.ko.md#호스트별-데모)
+**먼저 보기:** [Eleventy 데모](https://cudoment.github.io/cudoc/demos/eleventy/)는 `eleventy-base-blog` 스타터에 이 가이드의 설정을 더해 Eleventy 3.1.7로 빌드한 사이트입니다. [소스](../demos/eleventy/eleventy.config.js)도 확인할 수 있습니다. → [호스트별 데모](./README.ko.md#호스트별-데모)
 
-단계는 순서대로 따릅니다. 1–4단계는 Markdown 문법 확장을 켜고, 5–7단계는 한 문서가 다른 문서를 재사용하게 하는 문서 임베드를 더하며, 8단계는 선택 사항입니다.
+단계를 차례대로 따라 합니다. 1단계부터 4단계는 Markdown 문법 확장을 켜고, 5단계부터 7단계는 다른 문서의 내용을 가져오는 문서 임베드를 추가합니다. 8단계는 선택 사항입니다.
 
 ## `cudoc init`으로 설정하기
 
@@ -24,19 +24,19 @@ Init이 예시 문장을 인용하면 `content/cudoc-example/reference.md`의 `L
 
 예시 주소가 나오지 않으면 아래 절차에 따라 사이트 문서에서 임베드를 확인합니다.
 
-## 1단계 — 설치
+## 1단계. 설치
 
-코어 패키지, Eleventy 어댑터, 그리고 markdown-it 플러그인 세 개를 설치합니다.
+<a id="1단계--설치"></a>코어 패키지, Eleventy 어댑터, 그리고 markdown-it 플러그인 세 개를 설치합니다.
 
 ```sh
 npm install @cudoment/cudoc cudoc-eleventy markdown-it-attrs markdown-it-anchor markdown-it-container
 ```
 
-Eleventy는 remark가 아니라 markdown-it을 쓰므로 `cudoc-remark`를 사용하지 않습니다. 공용 markdown-it 계층인 `cudoc-markdown-it`은 `cudoc-eleventy`와 함께 설치됩니다. `markdown-it-*` 플러그인 세 개는 다음 단계에서 등록하는 네이티브 문법입니다.
+Eleventy는 remark가 아니라 markdown-it을 쓰므로 `cudoc-remark`를 사용하지 않습니다. 공용 markdown-it 계층인 `cudoc-markdown-it`은 `cudoc-eleventy`와 함께 설치됩니다. 다음 단계에서 `markdown-it-*` 플러그인 세 개를 등록해 네이티브 문법을 지원합니다.
 
-## 2단계 — 공용 모듈에서 렌더러 만들기
+## 2단계. 공용 모듈에서 렌더러 만들기
 
-markdown-it 인스턴스는 설정 파일과 수집기가 함께 가져다 쓸 모듈에서 한 번만 만듭니다. Eleventy가 그 인스턴스를 소유하기 때문입니다.
+<a id="2단계--공용-모듈에서-렌더러-만들기"></a>markdown-it 인스턴스는 설정 파일과 수집기가 함께 가져다 쓸 모듈에서 한 번만 만듭니다. Eleventy가 그 인스턴스를 소유하기 때문입니다.
 
 ```js
 // markdown.mjs
@@ -58,9 +58,9 @@ export const createRenderer = (library) =>
 
 네이티브 문법은 **직접 등록한** 플러그인에서 나옵니다. `markdown-it-container`를 등록하기 전까지 `callout: "host"`는 정규화할 대상이 없고, `headingAnchor: "host"`에는 `markdown-it-attrs`가 필요합니다.
 
-## 3단계 — 설정 파일에 연결
+## 3단계. 설정 파일에 연결
 
-빈 사이트는 아래 내용으로 `eleventy.config.mjs`를 만듭니다. 이 설정은 `docs`에서 Markdown을 읽습니다.
+<a id="3단계--설정-파일에-연결"></a>빈 사이트는 아래 내용으로 `eleventy.config.mjs`를 만듭니다. 이 설정은 `docs`에서 Markdown을 읽습니다.
 
 ```js
 // eleventy.config.mjs
@@ -88,9 +88,9 @@ export default function (eleventyConfig) {
 
 `eleventy-base-blog`는 `eleventy.config.js`를 편집하고, 이 파일이 내보내는 `config`의 `dir.input: "content"`를 유지합니다. `content/index.njk`를 홈페이지로 유지합니다. 이름이 비어 있으면 `content/cudoc-example/`에 Markdown 예시를 둡니다.
 
-## 4단계 — 레이아웃에서 스타일시트 연결
+## 4단계. 레이아웃에서 스타일시트 연결
 
-3단계에서 복사되는 `/cudoc.css`를 레이아웃에서 연결합니다. Eleventy에는 기본 테마가 없으므로 스타일시트와 탐색은 레이아웃에 둡니다.
+<a id="4단계--레이아웃에서-스타일시트-연결"></a>3단계에서 복사되는 `/cudoc.css`를 레이아웃에서 연결합니다. Eleventy에는 기본 테마가 없으므로 스타일시트와 탐색은 레이아웃에 둡니다.
 
 이 스타일시트는 시스템이 다크 모드를 선호하면 콜아웃, 코드 제목, 탭을 어둡게 그리며 글자색은 페이지에 맡깁니다. 따라서 늘 밝게 표시하는 레이아웃은 `<html>`에 `light` 클래스를 주고, 시스템 설정을 따르는 레이아웃은 `<meta name="color-scheme" content="light dark">`를 선언합니다.
 
@@ -110,11 +110,11 @@ td {
 
 코드 블록의 색은 강조기의 테마에서 오므로, 모든 페이지가 쓰는 레이아웃에서 테마를 불러옵니다. `eleventy-base-blog`는 Prism 테마를 글 레이아웃에서만 불러옵니다.
 
-**문법 확장만 필요하면 여기서 멈추어도 됩니다.** 사이트를 빌드하면 [Markdown 문법](./syntax.ko.md)의 기능들이 동작합니다. 문서 임베드가 필요하면 계속 진행합니다.
+**문법 확장만 필요하면 여기서 멈추어도 됩니다.** 사이트를 빌드하면 [Markdown 문법](./syntax.ko.md)의 기능들이 동작합니다. 문서 임베드가 필요하면 다음 단계를 따릅니다.
 
-## 5단계 — 수집기 추가
+## 5단계. 수집기 추가
 
-`cudoc.config.mjs`의 기본 내보내기에 수집기의 설정 전체를 둡니다. 수집기, `cudoc check`, 편집기가 모두 이 파일을 읽습니다. 컴파일러는 사이트가 쓰는 `markdown.mjs`의 렌더러로 만든 `createDocumentCompiler`입니다.
+<a id="5단계--수집기-추가"></a>`cudoc.config.mjs`의 기본 내보내기에 수집기의 설정 전체를 둡니다. 수집기, `cudoc check`, 편집기가 모두 이 파일을 읽습니다. 컴파일러는 사이트가 쓰는 `markdown.mjs`의 렌더러로 만든 `createDocumentCompiler`입니다.
 
 ```js
 // cudoc.config.mjs
@@ -140,9 +140,9 @@ export default {
 
 `cudoc collect --config cudoc.config.mjs`가 이 컴파일러를 실행합니다. 라이브러리와 준비된 임베드를 함께 출력하므로, 실행이 실패하면 이전 두 결과가 그대로 남습니다.
 
-## 6단계 — 렌더러에 라이브러리 연결
+## 6단계. 렌더러에 라이브러리 연결
 
-렌더러에서 수집한 라이브러리를 불러옵니다. 빈 사이트는 3단계의 `eleventy.config.mjs` 전체를 아래 파일로 바꿉니다.
+<a id="6단계--렌더러에-라이브러리-연결"></a>렌더러에서 수집한 라이브러리를 불러옵니다. 빈 사이트는 3단계의 `eleventy.config.mjs` 전체를 아래 파일로 바꿉니다.
 
 ```js
 // eleventy.config.mjs
@@ -166,11 +166,11 @@ export default function (eleventyConfig) {
 
 기존 사이트는 3단계에서 편집한 파일에 `loadLibrary` import를 추가합니다. 기존 `setLibrary` 호출 안에서 `createRenderer()`에 `loadLibrary(".cudoc/documents")`를 넘깁니다.
 
-**수집과 렌더링은 모든 Markdown 옵션에서 일치해야 합니다.** 둘 다 `markdown.mjs`에서 나오므로 구조적으로 일치하게 되어 있습니다. 그 구조를 유지하고, 관련 설정이 바뀌면 `compilerId`를 바꿉니다.
+**수집과 렌더링은 모든 Markdown 옵션에서 일치해야 합니다.** 수집기와 렌더러는 모두 `markdown.mjs`의 옵션을 쓰므로 설정이 일치합니다. 이 구조를 유지하고 관련 설정이 바뀌면 `compilerId`를 바꿉니다.
 
-## 7단계 — 빌드 전마다 수집 실행
+## 7단계. 빌드 전마다 수집 실행
 
-`package.json`에 스크립트를 추가합니다.
+<a id="7단계--빌드-전마다-수집-실행"></a>`package.json`에 스크립트를 추가합니다.
 
 ```json
 {
@@ -189,13 +189,13 @@ export default function (eleventyConfig) {
 
 `/img/logo.png` 같은 루트 기준 이미지는 수집 루트 아래에서 찾습니다. passthrough가 그 밖의 디렉터리에서 이미지를 복사한다면 `cudoc.config.mjs`의 `check: { assetDirs: [...] }`에, 8단계에서는 `--asset-dir`로 그 디렉터리를 적습니다.
 
-원본 문서를 고친 뒤에는 수집을 다시 실행하고 **개발 서버도 재시작**해야 합니다. `cudoc collect --config cudoc.config.mjs --watch`는 변경마다 수집합니다. 재시작이 필요한 이유는 플러그인이 설정을 평가할 때 불러온 라이브러리를 계속 들고 있어서, 다시 불러오기 전까지는 원문이 오래되었다고 보고하기 때문입니다. → [참조 검사](./check.ko.md)
+원본 문서를 고친 뒤에는 수집을 다시 실행하고 **개발 서버도 재시작**해야 합니다. `cudoc collect --config cudoc.config.mjs --watch`는 변경마다 수집합니다. 플러그인은 설정을 평가할 때 불러온 라이브러리를 계속 사용합니다. 라이브러리를 다시 불러오기 전까지 원문이 오래되었다고 보고하므로 서버를 재시작해야 합니다. → [참조 검사](./check.ko.md)
 
 frontmatter는 변경으로 치지 않습니다. Eleventy는 frontmatter를 뺀 페이지를 렌더러에 넘기며, frontmatter 뒤의 본문이 수집한 내용과 같으면 최신 상태로 봅니다.
 
-## 8단계 — HTML, PDF, Word로도 내보내기 (선택)
+## 8단계. HTML, PDF, Word로도 내보내기 (선택)
 
-`cudoc-export`를 설치하고 수집된 라이브러리를 HTML로 내보냅니다.
+<a id="8단계--html-pdf-word로도-내보내기-선택"></a>`cudoc-export`를 설치하고 수집된 라이브러리를 HTML로 내보냅니다.
 
 ```sh
 npm install cudoc-export
@@ -207,7 +207,7 @@ npx cudoc-export build docs --library .cudoc/documents --out-dir shared-html \
 
 Eleventy 빌드 결과와 수집 데이터는 변경되지 않습니다. → [내보내기](./export.ko.md)
 
-같은 명령에 `--format pdf --format docx --granularity volume`을 더하면, 사이트와 함께 넘길 수 있도록 이 문서들을 표지와 목차가 있는 PDF 파일 하나와 Word 파일 하나로 묶습니다. PDF는 `npx cudoc-export install-browser`도 한 번 실행해야 합니다. → [기존 사이트와 함께 생성](./export.ko.md#기존-사이트와-함께-생성)
+같은 명령에 `--format pdf --format docx --granularity volume`을 추가하면 문서를 PDF 파일 하나와 Word 파일 하나로 묶습니다. 각 파일에는 표지와 목차가 포함되어 사이트와 함께 전달할 수 있습니다. PDF는 `npx cudoc-export install-browser`도 한 번 실행해야 합니다. → [기존 사이트와 함께 생성](./export.ko.md#기존-사이트와-함께-생성)
 
 ---
 
@@ -241,19 +241,19 @@ Eleventy 빌드 결과와 수집 데이터는 변경되지 않습니다. → [�
 
 **`.md` 파일로 거는 링크에는 플러그인이 필요합니다.** Eleventy는 링크 주소를 쓴 그대로 두므로 `[Limits](reference.md#limits)`는 사이트가 제공하지 않는 파일을 가리킵니다. `eleventy-base-blog`가 추가하는 Eleventy의 `InputPathToUrlTransformPlugin`은 이런 링크를 페이지 URL로 바꿉니다. 이 플러그인이 없으면 문서와 `linkReferences` 모두 `/reference/#limits`처럼 페이지 URL로 링크합니다. 임베드가 그리는 링크는 이미 수집된 경로를 씁니다.
 
-**제목 앵커는 하나만 둡니다.** `eleventy-base-blog`의 `<heading-anchors>` 요소처럼 제목 앵커를 직접 더하는 레이아웃은 2단계의 퍼머링크 옆에 링크를 하나 더 붙입니다. 그 요소를 레이아웃에서 빼고, cudoc이 읽는 `markdown-it-anchor`를 남깁니다.
+**제목 앵커는 하나만 둡니다.** `eleventy-base-blog`의 `<heading-anchors>` 요소처럼 제목 앵커를 직접 추가하는 레이아웃은 2단계의 퍼머링크 옆에 링크를 하나 더 붙입니다. 그 요소를 레이아웃에서 빼고, cudoc이 읽는 `markdown-it-anchor`를 남깁니다.
 
-**gitignore된 입력.** Eleventy는 기본 설정에서 gitignore된 파일을 건너뜁니다. 이 저장소 예제의 동기화된 픽스처처럼 문서가 gitignore 대상이라면 `eleventyConfig.setUseGitIgnore(false)`를 더합니다.
+**gitignore된 입력.** Eleventy는 기본 설정에서 gitignore된 파일을 건너뜁니다. 이 저장소 예제의 동기화된 픽스처처럼 문서가 gitignore 대상이라면 `eleventyConfig.setUseGitIgnore(false)`를 추가합니다.
 
 **Markdown만 다룹니다.** `.md`를 작성합니다. React `.mdx`는 처리되지 않습니다. → [`.md`와 `.mdx` 선택](./README.ko.md#md와-mdx-선택)
 
-**frontmatter는 YAML이나 JSON으로 작성합니다.** 수집은 Eleventy가 기본 frontmatter 옵션으로 분리하는 방식과 같게 frontmatter를 분리하고, 기본값인 YAML과 `---json`을 읽습니다. JavaScript frontmatter(`---js`)는 코드를 실행해야 읽을 수 있으므로 수집이 파일 경로를 알리며 실패합니다. 그런 페이지의 frontmatter는 YAML로 작성합니다.
+**frontmatter는 YAML이나 JSON으로 작성합니다.** 수집기는 Eleventy의 기본 frontmatter 옵션과 같은 방식으로 frontmatter를 분리합니다. 기본 형식인 YAML과 `---json`을 읽습니다. JavaScript frontmatter(`---js`)는 코드를 실행해야 하므로 수집기가 파일 경로를 알리고 실패합니다. 그런 페이지의 frontmatter는 YAML로 작성합니다.
 
-`setFrontMatterParsingOptions`는 기본값으로 둡니다. 요약(excerpt)이나 다른 구분자를 지정하면 Eleventy가 렌더링하는 본문이 바뀌어 수집 결과와 더 이상 일치하지 않고, 다른 기본 언어를 지정하면 언어를 표기하지 않은 frontmatter를 Eleventy는 그 언어로 읽지만 수집은 YAML로 읽습니다. → [markdown-it 내부 동작](./api-reference/adapters.ko.md#markdown-it)
+`setFrontMatterParsingOptions`는 기본값으로 둡니다. 요약(excerpt)이나 다른 구분자를 지정하면 Eleventy가 렌더링하는 본문이 바뀌어 수집 결과와 일치하지 않습니다. 다른 기본 언어를 지정하면 언어를 표기하지 않은 frontmatter를 Eleventy는 지정한 언어로 읽지만 수집기는 YAML로 읽습니다. → [markdown-it 내부 동작](./api-reference/adapters.ko.md#markdown-it)
 
 **사이트 플러그인의 렌더링은 그대로 유지됩니다.** 코드 블록은 사이트가 등록한 fence 렌더러를 거칩니다. 사이트 자체의 `::: demo`처럼 이름이 콜아웃 타입이 아닌 `markdown-it-container`는 그 플러그인이 렌더링하는 대로 열리고 닫힙니다. 그 안의 내용은 cudoc이 페이지의 나머지와 똑같이 읽으므로 안에 둔 제목 앵커와 임베드도 동작합니다. cudoc은 자신이 정규화하는 부분만 바꿉니다.
 
-**목차와 임베드된 제목.** Eleventy에는 자체 목차가 없습니다. markdown-it 플러그인으로 만드는 목차는 토큰을 읽으므로 페이지 자신의 제목만 나열하고, Eleventy transform처럼 렌더링된 HTML로 만드는 목차는 임베드로 들어온 제목도 나열합니다.
+**목차와 임베드된 제목.** Eleventy에는 자체 목차가 없습니다. markdown-it 플러그인으로 만드는 목차는 토큰을 읽으므로 페이지 자신의 제목만 나열합니다. Eleventy transform처럼 렌더링된 HTML로 만드는 목차에는 임베드로 들어온 제목도 나열합니다.
 
 **빌드 중 경고.** 등록하지 않은 콜아웃 타입이나 id가 같은 두 제목 같은 진단은 Eleventy가 페이지를 렌더링할 때 페이지와 줄을 알리는 경고로 출력됩니다. 렌더러가 수집한 라이브러리를 가지고 있으면 줄은 파일 첫 줄부터, 그렇지 않으면 frontmatter 다음 줄부터 셉니다. 직접 처리하려면 렌더러 옵션에 `onDiagnostic(diagnostic, documentId)`를 넘깁니다. → [markdown-it 내부 동작](./api-reference/adapters.ko.md#markdown-it)
 
