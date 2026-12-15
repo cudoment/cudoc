@@ -17,8 +17,10 @@ export type PreparedEmbeds = {
   blocks: Record<string, Root>
   /**
    * The documents each block read, by block key: the sources named in its
-   * fence and in every embed nested in them. `["*"]` marks a block that ran
-   * an extractor, which may read anything.
+   * fence and in every embed nested in them. `["*"]` marks a block where it
+   * or an embed nested in it ran an extractor that may read the whole
+   * library; a block whose extractors were all made by `rowExtractor` lists
+   * only the documents it read.
    */
   dependencies: Record<string, string[]>
   /**

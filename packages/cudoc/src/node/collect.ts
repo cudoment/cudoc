@@ -16,7 +16,7 @@ import type { Heading, Root } from "mdast"
 import { visit } from "unist-util-visit"
 import { compileDocument, type CompiledDocument } from "../markdown.js"
 import type { DocumentNode, DocumentOptions } from "../document.js"
-import type { TableExtractor } from "./resolve-embed.js"
+import { isRowExtractor, type TableExtractor } from "./resolve-embed.js"
 import {
   findSectionEnd,
   getHeadingAnchorId,
@@ -283,11 +283,14 @@ function listSources(
 
 /**
  * Extractors as the configuration sees them: names and versions, sorted, so
- * the hash does not depend on the order a config object lists them in.
+ * the hash does not depend on the order a config object lists them in. An
+ * unrestricted extractor is its version string, as it always was; one made by
+ * `rowExtractor` is `{ version, scope: "row" }`, which no version string
+ * serializes to.
  */
 function extractorIdentity(
   extractors: Record<string, TableExtractor> | undefined,
-): Record<string, string> {
+): Record<string, string | { version: string; scope: "row" }> {
   if (extractors === undefined) return {}
   if (
     !extractors ||
@@ -295,7 +298,10 @@ function extractorIdentity(
     Array.isArray(extractors)
   )
     throw new Error("cudoc: extractors must map names to { version, extract }")
-  const identity: Record<string, string> = {}
+  // No prototype, so a name such as `__proto__` is an own key like any other
+  // and reaches the hash instead of being swallowed by the assignment.
+  const identity: Record<string, string | { version: string; scope: "row" }> =
+    Object.create(null)
   for (const name of Object.keys(extractors).sort()) {
     const extractor = extractors[name]!
     if (
@@ -307,7 +313,11 @@ function extractorIdentity(
       throw new Error(
         `cudoc: extractor "${name}" needs a version string and an extract function`,
       )
-    identity[name] = extractor.version
+    // The same test resolution uses, so the hash and a block's dependencies
+    // agree; a `scope` property on the extractor object is the caller's own.
+    identity[name] = isRowExtractor(extractor)
+      ? { version: extractor.version, scope: "row" }
+      : extractor.version
   }
   return identity
 }

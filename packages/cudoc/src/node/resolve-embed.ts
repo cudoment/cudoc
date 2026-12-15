@@ -273,6 +273,12 @@ export type EmbedRow = {
  * that totals the levels below, such as the open tasks under a node, adds up
  * what `node.children` hold. Its own `cells` are filled after every column
  * has run.
+ *
+ * An extractor may read the whole `context.library`, so a block that names it
+ * is resolved again after any change. One made by {@link rowExtractor} depends
+ * only on the row, the column, the page's `documentId` and, in a tree, the
+ * `node`, so the block is resolved again only when a document it reads
+ * changes.
  */
 export type TableExtractor = {
   version: string
@@ -285,6 +291,60 @@ export type TableExtractor = {
       node?: TreeNode
     },
   ) => string | ExtractedCell | undefined
+}
+/** What a row extractor is handed beside the row: no `library`. */
+export type TableExtractorContext = {
+  documentId: string
+  column: TableColumn
+  node?: TreeNode
+}
+/**
+ * Marks the `extract` function {@link rowExtractor} makes. A registered
+ * symbol, so two installed copies of cudoc recognise each other's extractors.
+ * It sits on the wrapper rather than on the object or the caller's function:
+ * spreading the object keeps it, replacing `extract` drops it, and the
+ * caller's own function registered elsewhere stays unrestricted.
+ */
+const ROW_EXTRACTOR = Symbol.for("@cudoment/cudoc/row-extractor")
+
+/**
+ * A {@link TableExtractor} whose cell depends only on the row. `extract` is
+ * type checked against a context without `library`. The returned extractor
+ * wraps it in a new function that hands it only `documentId`, `column` and
+ * `node`, so it cannot read what would leave a reused block stale, however
+ * the wrapper is called. The result has exactly the `TableExtractor` shape.
+ */
+export function rowExtractor(extractor: {
+  version: string
+  extract: (
+    row: EmbedRow,
+    context: TableExtractorContext,
+  ) => string | ExtractedCell | undefined
+}): TableExtractor {
+  const callback = extractor.extract
+  const extract: TableExtractor["extract"] = (row, context) => {
+    const handed: TableExtractorContext = {
+      documentId: context.documentId,
+      column: context.column,
+    }
+    if (context.node !== undefined) handed.node = context.node
+    return callback(row, handed)
+  }
+  Object.defineProperty(extract, ROW_EXTRACTOR, { value: true })
+  return { version: extractor.version, extract }
+}
+
+/**
+ * Whether an extractor was made by {@link rowExtractor}: its `extract` is the
+ * wrapper that factory made. Collection and resolution both decide with this,
+ * so the configuration hash and a block's dependencies always agree. Any
+ * property the extractor object carries, `scope` included, plays no part.
+ */
+export function isRowExtractor(extractor: TableExtractor | undefined): boolean {
+  return (
+    typeof extractor?.extract === "function" &&
+    Object.hasOwn(extractor.extract, ROW_EXTRACTOR)
+  )
 }
 
 const SPEC_KEYS = ["sources", "select", "render", "replace"]
@@ -1242,6 +1302,8 @@ export function extractCell(
       throw new Error(
         `cudoc: extractor "${value.extractor}" is not registered; add it to extractors in the collection options`,
       )
+    // Every extractor is called alike; one made by `rowExtractor` is a
+    // wrapper that leaves `library` out before its callback sees the context.
     const result = extractor.extract(row, {
       library,
       documentId: context.documentId,
@@ -1386,13 +1448,20 @@ export function buildEmbedTable(
 /** The default line of a tree: the title linked to its node, then the summary. */
 export const DEFAULT_TREE_COLUMNS: TableColumn[] = ["link", "summary"]
 
-/** Whether a column is computed by a registered function, which may read anything. */
-const usesExtractor = (columns: TableColumn[]): boolean =>
+/**
+ * Whether a column is computed by a registered function that may read the
+ * whole library: one not made by `rowExtractor`, or one not registered at all.
+ */
+const usesUnrestrictedExtractor = (
+  library: Library,
+  columns: TableColumn[],
+): boolean =>
   columns.some(
     (column) =>
       typeof column === "object" &&
       typeof column.value === "object" &&
-      "extractor" in column.value,
+      "extractor" in column.value &&
+      !isRowExtractor(library.extractors?.[column.value.extractor]),
   )
 
 /** Whether an `order` entry names a node: its name, or its title, in NFC. */
@@ -1842,7 +1911,8 @@ export function resolveEmbed(
       if (id) reserved.add(id)
     })
   // Every document a block read, so a later preparation can tell whether the
-  // block is still current; `*` when an extractor ran, which may read anything.
+  // block is still current; `*` when an extractor not made by `rowExtractor` ran,
+  // nested blocks included, since such an extractor may read anything.
   const dependencies = new Set<string>()
   if (destination) {
     for (const id of declaredIds(destination.tree)) reserved.add(id)
@@ -1947,7 +2017,12 @@ export function resolveEmbed(
               render: "tree",
               reference,
             })
-      if (usesExtractor(spec.render.columns ?? DEFAULT_TREE_COLUMNS))
+      if (
+        usesUnrestrictedExtractor(
+          library,
+          spec.render.columns ?? DEFAULT_TREE_COLUMNS,
+        )
+      )
         dependencies.add("*")
       return place(buildEmbedTree(tree.nodes, spec.render))
     }
@@ -2081,7 +2156,7 @@ export function resolveEmbed(
     }
     if (spec.render && spec.render !== "section") {
       const columns = spec.render.columns ?? DEFAULT_TABLE_COLUMNS
-      if (usesExtractor(columns)) dependencies.add("*")
+      if (usesUnrestrictedExtractor(library, columns)) dependencies.add("*")
       return place(
         buildEmbedTable(library, columns, rows, context, (cell, document) => {
           // A fragment an inner copy renamed names an id this table does

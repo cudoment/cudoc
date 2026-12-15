@@ -239,6 +239,7 @@ type TableExtractor = {
     context: { library: Library; documentId: string; column: TableColumn; node?: TreeNode },
   ): string | ExtractedCell | undefined
 }
+type TableExtractorContext = { documentId: string; column: TableColumn; node?: TreeNode }
 type TreeNode = {
   id: string // documentId, 제목이면 documentId#anchorId
   kind: "document" | "heading"
@@ -271,6 +272,11 @@ resolveTree(library: Library, spec: EmbedSpec, context: EmbedContext): TreeNode[
 resolveTreeSource(library: Library, reference: string, from: string, page?: string): TreeSource
 buildEmbedTree(nodes: TreeNode[], render: TreeRender): Root
 namesTreeNode(entry: string, node: Pick<TreeNode, "name" | "title">): boolean
+rowExtractor(extractor: {
+  version: string
+  extract(row: EmbedRow, context: TableExtractorContext): string | ExtractedCell | undefined
+}): TableExtractor
+isRowExtractor(extractor: TableExtractor | undefined): boolean
 // 비동기 버전은 Promise<Root>를 반환합니다.
 // resolveEmbedAsync(library, spec, context)
 // resolveDocumentEmbedsAsync(library, documentId)
@@ -318,7 +324,11 @@ namesTreeNode(entry: string, node: Pick<TreeNode, "name" | "title">): boolean
 
 추출기는 비어 있지 않은 `text`와 함께 `nodes`를 반환할 수 있습니다. 표는 셀 좌표와 같은 규칙으로 서식을 복사하고 행의 원본 문서를 기준으로 링크를 옮깁니다. 서식이 없거나 노드의 글자가 비어 있으면 `text`를 씁니다. 추출기의 `url`이나 열의 `link`를 지정하면 셀 전체에 링크를 걸기 위해 `nodes`를 생략합니다. 트리 줄도 글자와 셀 링크만 씁니다.
 
-추출기는 `BuildDocumentsOptions.extractors`, 즉 이름에서 `{ version, extract }`로 가는 맵에서 옵니다. `version`은 비어 있지 않은 문자열이어야 하며 이름순으로 정렬한 `{ 이름: version }`으로 설정 해시에 들어가므로, 추출기가 바뀌면 컴파일러가 바뀔 때처럼 다시 수집합니다.
+추출기는 `BuildDocumentsOptions.extractors`, 즉 이름에서 `{ version, extract }`로 가는 맵에서 옵니다. `version`은 비어 있지 않은 문자열이어야 하며 이름순으로 정렬한 `{ 이름: version }`으로 설정 해시에 들어가므로, 추출기가 바뀌면 컴파일러가 바뀔 때처럼 다시 수집합니다. `rowExtractor`로 만든 추출기는 대신 `{ 이름: { version, scope: "row" } }`로 들어가므로 감싸거나 풀어도 다시 수집합니다. 추출기 객체의 다른 속성은 자체 `scope`를 포함해 판정에 쓰지 않습니다.
+
+`rowExtractor`는 셀이 행, 열, 페이지의 `documentId`, 트리의 `node`에만 의존한다고 선언합니다. 이 함수는 `library`가 없는 `TableExtractorContext`로 `extract`의 타입을 검사하고, `extract`를 새 래퍼 함수로 바꾼 `TableExtractor`를 반환합니다. 래퍼는 콜백에 `documentId`, `column`, `node`만 넘기므로 직접 호출해도 `library`가 빠집니다. `isRowExtractor`는 래퍼에 단 `Symbol.for` 표식으로 이 추출기를 알아보며, 수집과 해석이 모두 이 판정을 씁니다.
+
+블록은 중첩된 임베드를 포함해 실행하는 추출기가 모두 행 추출기일 때만 재사용합니다. 그래도 페이지, 블록이 읽는 문서, 문서 집합, 설정이 바뀌면 [증분 준비](#준비된-임베드)의 조건대로 다시 해석합니다. 그 밖의 추출기는 `library`를 받으며, 그 블록은 무엇이 바뀌든 다시 해석합니다. 행 추출기 객체를 펼쳐 복사하면 래퍼가 유지되고, `extract`를 바꾸거나 원래 함수를 다시 등록하면 일반 추출기가 됩니다.
 
 함수는 런타임의 `Library.extractors`에만 있고 직렬화되지 않으며, 불러온 라이브러리에는 없습니다. 준비된 임베드에는 문제가 없고, `{ extractor }` 열을 새로 해석할 때에만 오류가 됩니다. 검사는 표 임베드를 새로 해석하므로 `cudoc check`는 설정의 `extractors`를 불러온 라이브러리에 붙입니다. 불러온 라이브러리를 직접 검사하는 프로그램은 `library.extractors`를 스스로 설정합니다.
 
@@ -341,7 +351,7 @@ namesTreeNode(entry: string, node: Pick<TreeNode, "name" | "title">): boolean
 
 문서 줄의 행에는 앵커가 없고 `url`은 문서 경로입니다. 제목은 문서의 `#` 제목, 곧 최상위 블록 가운데 또는 최상위 `header` 요소 안의 첫 깊이 1 제목의 보이는 글자입니다. `header` 요소는 Docusaurus가 페이지 제목을 읽는 제목을 넣는 곳입니다. 그런 제목이 없으면 앞부분 정보의 비어 있지 않은 문자열 `title`을, 그것도 없으면 확장자를 뺀 파일 이름(index 문서라면 폴더 이름)을 NFC로 쓴 `name`을 씁니다. 행의 `section.tree`는 제목을 담은 블록부터 다음 제목 블록 전까지이고, 제목이 없으면 문서 전체이므로 `summary`는 제목 다음의 첫 문단입니다.
 
-제목 줄의 행은 그 절의 `buildEmbedRow`이고, `name`은 NFC로 쓴 제목입니다. 칸은 트리를 다 만든 뒤 가장 깊은 줄부터 채우므로, 추출기의 `context.node`에는 그 아래 줄이 모두 채워져 있습니다. `extractCell`은 `node` 인자를 그 `node`로 넘깁니다. 트리의 `data.cudocDependencies`는 줄을 읽어 온 문서이며, `{ extractor }` 열이 있으면 `"*"`가 더해집니다.
+제목 줄의 행은 그 절의 `buildEmbedRow`이고, `name`은 NFC로 쓴 제목입니다. 칸은 트리를 다 만든 뒤 가장 깊은 줄부터 채우므로, 추출기의 `context.node`에는 그 아래 줄이 모두 채워져 있습니다. `extractCell`은 `node` 인자를 그 `node`로 넘깁니다. 트리의 `data.cudocDependencies`는 줄을 읽어 온 문서이며, `{ extractor }` 열이 `rowExtractor`로 만들지 않은 추출기를 가리키면 `"*"`가 더해집니다.
 
 트리는 절의 본문을 복사하지 않으므로 그 안에서 펼치거나 이름공간을 붙이는 것은 없습니다. 복사된 절 안의 트리는 그 사본을 가져온 문서를 기준으로 해석하며, 트리의 링크는 이미 페이지의 주소이므로, 이를 감싸는 사본은 아래의 경로 조정 규칙대로 다룹니다.
 
@@ -353,7 +363,7 @@ namesTreeNode(entry: string, node: Pick<TreeNode, "name" | "title">): boolean
 
 해석은 소스 AST를 복제하며 원본 소스와 AST는 수정하지 않습니다. 치환이 있으면 원본의 선택 범위를 읽고 규칙을 순서대로 적용한 뒤 기존 컴파일러, 옵션으로 다시 컴파일합니다. 일반 치환은 split/join으로 전체 일치를 바꾸고, 정규식은 JavaScript `RegExp`를 사용하며 기본 플래그는 `g`입니다. 선택 범위 밖의 정의는 바꾸지 않고 추가합니다. 비동기 API는 처리별 컴파일 캐시로 비동기 컴파일러를 사용합니다.
 
-반환된 루트에는 렌더러가 각주 레이블을 구분하는 데 쓰는 `data.cudocEmbedPrefix`(`cudoc-<문서 id>-<prefix 또는 embed>-`, 문서 id는 [`idToken`](./document.ko.md#문서-옵션)으로 표기)와 `data.cudocDependencies`가 있습니다. 후자는 해석이 읽은 모든 문서의 id를 정렬한 목록입니다. 펜스의 sources, 그 안에 중첩된 임베드의 sources, 페이지의 다른 펜스가 복사하는 원본이 여기에 들어갑니다. `{ extractor }` 열이 실행되었으면 추출기가 어떤 문서든 읽을 수 있으므로 `"*"`가 더해집니다. 트리라면 줄을 읽어 온 문서입니다.
+반환된 루트에는 렌더러가 각주 레이블을 구분하는 데 쓰는 `data.cudocEmbedPrefix`(`cudoc-<문서 id>-<prefix 또는 embed>-`, 문서 id는 [`idToken`](./document.ko.md#문서-옵션)으로 표기)와 `data.cudocDependencies`가 있습니다. 후자는 해석이 읽은 모든 문서의 id를 정렬한 목록입니다. 펜스의 sources, 그 안에 중첩된 임베드의 sources, 페이지의 다른 펜스가 복사하는 원본이 여기에 들어갑니다. `{ extractor }` 열이 `rowExtractor`로 만들지 않은 추출기를 실행했으면 그 추출기가 어떤 문서든 읽을 수 있으므로 `"*"`가 더해집니다. 트리라면 줄을 읽어 온 문서입니다.
 
 ID, 각주, 정의를 구분하고 링크, 이미지, 지원하는 raw HTML 속성 경로를 조정합니다. 노드마다 경로 조정은 그 노드를 담은 가장 안쪽 사본에서 한 번만 합니다. 사본의 id는 `<prefix>-<n>-` 접두어를 받으며, `n`은 어느 id도 이미 예약된 id와 겹치지 않게 하는 첫 값입니다. 예약된 id는 페이지와 앞선 사본의 id, 그리고 페이지에 놓이는 컴포넌트의 문자열 `id`이며, 컴포넌트의 `id`는 쓰인 그대로 남습니다.
 

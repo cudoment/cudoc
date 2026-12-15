@@ -21,6 +21,14 @@ import {
   type PreparedEmbeds,
 } from "../src/node/prepare-embeds.js"
 import {
+  isRowExtractor,
+  rowExtractor,
+  type EmbedRow,
+  type TableColumn,
+  type TableExtractor,
+  type TreeNode,
+} from "../src/node/resolve-embed.js"
+import {
   collectDocuments,
   previousCollection,
   watchDocuments,
@@ -419,6 +427,322 @@ describe("prepareEmbeds with a previous preparation", () => {
     expect(() => readPreparedEmbeds(outDir, "a", FILES["a.md"]!)).toThrow(
       /stale prepared embeds/,
     )
+  })
+})
+
+describe("row-scoped extractors", () => {
+  const SCOPED: Record<string, string> = {
+    "b.md": "# B (#b)\n\n## X (#x)\n\nfrom b\n",
+    "e.md": "# E (#e)\n\nno embeds\n",
+    "g.md": "# G (#g)\n\nG.\n",
+    "g/h.md": "# H (#h)\n\nfrom h\n",
+    "t.md":
+      "# T (#t)\n\n```cudoc-embed\nsources: [b.md]\nselect:\n  depth: 2\nrender:\n  type: table\n  columns:\n    - { header: L, value: { extractor: last } }\n```\n",
+    "m.md":
+      "# M (#m)\n\n```cudoc-embed\nsources: [b.md]\nselect:\n  depth: 2\nrender:\n  type: table\n  columns:\n    - { header: L, value: { extractor: last } }\n    - { header: R, value: { extractor: ref } }\n```\n",
+    "tree.md":
+      "# Tree (#tree)\n\n```cudoc-embed\nsources: [g.md]\nrender:\n  type: tree\n  columns: [link, { value: { extractor: last } }]\n```\n",
+  }
+  /** The last line of the row's document, which only that document decides. */
+  const last = (row: { document: { source: { text: string } } }) =>
+    row.document.source.text.trim().split("\n").pop()
+  const scoped = {
+    last: rowExtractor({ version: "v1", extract: last }),
+    ref: { version: "v1", extract: () => "ref" },
+  }
+  const keyOf = (prepared: PreparedEmbeds, id: string) =>
+    Object.keys(prepared.blocks).find((key) => key.startsWith(`${id}:`))!
+  const collect = (
+    docs: string,
+    outDir: string,
+    previous?: Library,
+    given: Record<string, TableExtractor> = scoped,
+  ) => buildDocuments({ sourceRoot: docs, outDir, extractors: given, previous })
+
+  it("resolves a row extractor's table and tree again only when a document they read changes", async () => {
+    const { docs, outDir } = workspace(SCOPED)
+    const library = collect(docs, outDir)
+    const first = await prepareEmbeds(library, outDir)
+    expect(first.dependencies[keyOf(first, "t")]).toEqual(["b"])
+    expect(first.dependencies[keyOf(first, "tree")]).not.toContain("*")
+    expect(first.dependencies[keyOf(first, "tree")]).toEqual(
+      expect.arrayContaining(["g", "g/h"]),
+    )
+    // One unrestricted column next to a row column still reads everything.
+    expect(first.dependencies[keyOf(first, "m")]).toEqual(["*", "b"])
+    expect(JSON.stringify(first.blocks[keyOf(first, "t")])).toContain("from b")
+    expect(JSON.stringify(first.blocks[keyOf(first, "tree")])).toContain(
+      "from h",
+    )
+
+    // e changed: neither block reads it, so both are the previous objects.
+    fs.writeFileSync(path.join(docs, "e.md"), "# E (#e)\n\nedited\n")
+    const next = collect(docs, outDir, library)
+    const second = await prepareEmbeds(next, outDir, { previous: first })
+    expect(next.incremental?.compiled).toEqual(["e"])
+    for (const id of ["t", "tree"])
+      expect(second.blocks[keyOf(first, id)]).toBe(
+        first.blocks[keyOf(first, id)],
+      )
+    expect(second.blocks[keyOf(first, "m")]).not.toBe(
+      first.blocks[keyOf(first, "m")],
+    )
+
+    // b and g/h changed: each block is resolved again with the new text.
+    fs.writeFileSync(
+      path.join(docs, "b.md"),
+      "# B (#b)\n\n## X (#x)\n\nnew b\n",
+    )
+    fs.writeFileSync(path.join(docs, "g/h.md"), "# H (#h)\n\nnew h\n")
+    const third = await prepareEmbeds(collect(docs, outDir, next), outDir, {
+      previous: second,
+    })
+    expect(JSON.stringify(third.blocks[keyOf(first, "t")])).toContain("new b")
+    expect(JSON.stringify(third.blocks[keyOf(first, "tree")])).toContain(
+      "new h",
+    )
+  })
+
+  it("counts the reused blocks in a collection that continues from the output directory", async () => {
+    const { docs, outDir } = workspace(SCOPED)
+    const config = { sourceRoot: docs, outDir, extractors: scoped }
+    expect((await collectDocuments(config)).blocks).toBe(3)
+    fs.writeFileSync(path.join(docs, "e.md"), "# E (#e)\n\nedited\n")
+    const second = await collectDocuments(config, previousCollection(outDir))
+    // Only the block with an unrestricted column is resolved again.
+    expect(second.reusedBlocks).toBe(2)
+  })
+
+  it("treats an extractor not made by rowExtractor as reading the whole library", async () => {
+    const { docs, outDir } = workspace(SCOPED)
+    const unscoped = { last: { version: "v1", extract: last }, ref: scoped.ref }
+    const first = await prepareEmbeds(
+      collect(docs, outDir, undefined, unscoped),
+      outDir,
+    )
+    expect(first.dependencies[keyOf(first, "t")]).toEqual(["*", "b"])
+    expect(first.dependencies[keyOf(first, "tree")]).toContain("*")
+  })
+
+  it("leaves a 1.4.0 extractor's own scope property alone", async () => {
+    // A site's config may carry its own metadata under `scope`; it is neither
+    // an error nor a request for row scope.
+    for (const scope of ["row", "page", null, true, { level: 1 }]) {
+      const { docs, outDir } = workspace(SCOPED)
+      const own = { version: "v1", scope, extract: last }
+      const library = collect(docs, outDir, undefined, {
+        last: own,
+        ref: scoped.ref,
+      })
+      expect(library.configuration).toBe(
+        collect(docs, outDir, undefined, {
+          last: { version: "v1", extract: last },
+          ref: scoped.ref,
+        }).configuration,
+      )
+      const prepared = await prepareEmbeds(library, outDir)
+      expect(prepared.dependencies[keyOf(prepared, "t")]).toEqual(["*", "b"])
+      expect(JSON.stringify(prepared.blocks[keyOf(prepared, "t")])).toContain(
+        "from b",
+      )
+    }
+  })
+
+  it("collects everything again when only an extractor's scope changes", async () => {
+    const { docs, outDir } = workspace(SCOPED)
+    const unscoped = { last: { version: "v1", extract: last }, ref: scoped.ref }
+    const library = collect(docs, outDir, undefined, unscoped)
+    const first = await prepareEmbeds(library, outDir)
+    const next = collect(docs, outDir, library)
+    expect(next.configuration).not.toBe(library.configuration)
+    expect(next.incremental?.reused).toEqual([])
+    const second = await prepareEmbeds(next, outDir, { previous: first })
+    expect(second.blocks[keyOf(first, "t")]).not.toBe(
+      first.blocks[keyOf(first, "t")],
+    )
+    expect(second.dependencies[keyOf(first, "t")]).toEqual(["b"])
+  })
+
+  it("resolves again and reads everything when a row extractor loses its scope, nested blocks included", async () => {
+    // n embeds t, whose table names the extractor; e is read by neither.
+    const { docs, outDir } = workspace({
+      ...SCOPED,
+      "n.md": "# N (#n)\n\n```cudoc-embed\nsources: [t.md]\n```\n",
+    })
+    const library = collect(docs, outDir)
+    const first = await prepareEmbeds(library, outDir)
+    // While the extractor is row-scoped, neither block depends on everything,
+    // so only the configuration can make them stale.
+    expect(first.dependencies[keyOf(first, "t")]).toEqual(["b"])
+    expect(first.dependencies[keyOf(first, "n")]).toEqual(["b", "t"])
+    const same = await prepareEmbeds(collect(docs, outDir, library), outDir, {
+      previous: first,
+    })
+    for (const id of ["t", "n"])
+      expect(same.blocks[keyOf(first, id)]).toBe(first.blocks[keyOf(first, id)])
+
+    const unscoped = { last: { version: "v1", extract: last }, ref: scoped.ref }
+    const next = collect(docs, outDir, library, unscoped)
+    expect(next.configuration).not.toBe(library.configuration)
+    const second = await prepareEmbeds(next, outDir, { previous: same })
+    for (const id of ["t", "n"]) {
+      expect(second.blocks[keyOf(first, id)]).not.toBe(
+        same.blocks[keyOf(first, id)],
+      )
+      expect(second.dependencies[keyOf(first, id)]).toContain("*")
+    }
+    expect(second.dependencies[keyOf(first, "n")]).toEqual(["*", "b", "t"])
+  })
+
+  it("keeps the identity of an unscoped extractor and never confuses it with a scoped one", () => {
+    const { docs, outDir } = workspace(SCOPED)
+    const configuration = (extractor: TableExtractor) =>
+      buildDocuments({
+        sourceRoot: docs,
+        outDir,
+        extractors: { last: extractor, ref: scoped.ref },
+      }).configuration
+    const extract = () => "x"
+    const legacy = configuration({ version: "v1", extract })
+    const own = { version: "v1", scope: "row", extract }
+    expect(configuration(own)).toBe(legacy)
+    const made = rowExtractor({ version: "v1", extract })
+    const row = configuration(made)
+    expect(row).not.toBe(legacy)
+    // Spreading keeps the wrapper and so the scope, whatever else is added.
+    expect(configuration({ ...made })).toBe(row)
+    expect(configuration({ ...made, scope: "page" } as TableExtractor)).toBe(
+      row,
+    )
+    // Replacing `extract`, or registering the original function again,
+    // drops it.
+    expect(configuration({ ...made, extract })).toBe(legacy)
+    expect(configuration({ version: "v1", extract })).toBe(legacy)
+    // A second factory call agrees with the first.
+    expect(configuration(rowExtractor({ version: "v1", extract }))).toBe(row)
+    // A version string spelling the scoped identity is still a version.
+    expect(
+      configuration({ version: '{"version":"v1","scope":"row"}', extract }),
+    ).not.toBe(row)
+  })
+
+  it("tells the scopes apart under a name the object prototype claims", () => {
+    const { docs, outDir } = workspace(SCOPED)
+    const extract = () => "x"
+    // A computed key, as a config that builds its map would produce.
+    const named = (extractor: TableExtractor) => ({
+      ["__proto__"]: extractor,
+    })
+    const collectWith = (extractor?: TableExtractor, previous?: Library) =>
+      buildDocuments({
+        sourceRoot: docs,
+        outDir,
+        extractors: extractor ? named(extractor) : {},
+        previous,
+      })
+    expect(Object.keys(named({ version: "v1", extract }))).toEqual([
+      "__proto__",
+    ])
+    const unscoped = collectWith({ version: "v1", extract })
+    const row = collectWith(rowExtractor({ version: "v1", extract }), unscoped)
+    expect(row.configuration).not.toBe(unscoped.configuration)
+    expect(unscoped.configuration).not.toBe(collectWith().configuration)
+    // The scope changed under that name, so nothing is reused.
+    expect(row.incremental?.reused).toEqual([])
+  })
+
+  it("hands a row extractor a plain context without the library", async () => {
+    const { docs, outDir } = workspace(SCOPED)
+    const seen: object[] = []
+    const library = collect(docs, outDir, undefined, {
+      ...scoped,
+      last: rowExtractor({
+        version: "v1",
+        extract(row, context) {
+          seen.push(context)
+          return last(row)
+        },
+      }),
+    })
+    const prepared = await prepareEmbeds(library, outDir)
+    expect(JSON.stringify(prepared.blocks[keyOf(prepared, "t")])).toContain(
+      "from b",
+    )
+    expect(seen.length).toBeGreaterThan(0)
+    for (const context of seen) {
+      // No library, no accessor: a script without types reads `undefined`.
+      expect("library" in context).toBe(false)
+      expect(Object.keys(context).sort()).toEqual(
+        expect.arrayContaining(["column", "documentId"]),
+      )
+      for (const key of Object.keys(context))
+        expect(Object.getOwnPropertyDescriptor(context, key)).toHaveProperty(
+          "value",
+        )
+    }
+  })
+
+  it("still hands an unscoped extractor the library", async () => {
+    const { docs, outDir } = workspace(SCOPED)
+    let documents = 0
+    const library = collect(docs, outDir, undefined, {
+      ...scoped,
+      last: {
+        version: "v1",
+        extract(_row, context) {
+          documents = context.library.documents.length
+          return "n"
+        },
+      },
+    })
+    await prepareEmbeds(library, outDir)
+    expect(documents).toBe(library.documents.length)
+  })
+
+  it("returns a TableExtractor whose new extract function carries the mark", () => {
+    const extract = () => "x"
+    const made = rowExtractor({ version: "v1", extract })
+    expect(Object.keys(made).sort()).toEqual(["extract", "version"])
+    expect(made.version).toBe("v1")
+    expect(made.extract).not.toBe(extract)
+    expect(Object.getOwnPropertySymbols(made)).toEqual([])
+    for (const key of Object.keys(made))
+      expect(Object.getOwnPropertyDescriptor(made, key)).toHaveProperty("value")
+    // The mark is a registered symbol on the wrapper, held as a plain value,
+    // so another installed copy of cudoc reads the same key.
+    const mark = Symbol.for("@cudoment/cudoc/row-extractor")
+    expect(Object.getOwnPropertyDescriptor(made.extract, mark)).toMatchObject({
+      value: true,
+    })
+    expect(Object.getOwnPropertySymbols(extract)).toEqual([])
+    expect(isRowExtractor(made)).toBe(true)
+    expect(isRowExtractor({ ...made })).toBe(true)
+    expect(isRowExtractor({ ...made, extract })).toBe(false)
+    expect(isRowExtractor({ version: "v1", extract })).toBe(false)
+    expect(isRowExtractor(undefined)).toBe(false)
+  })
+
+  it("keeps the library from the callback when the wrapper is called directly", () => {
+    const { docs, outDir } = workspace(SCOPED)
+    const library = collect(docs, outDir)
+    const seen: object[] = []
+    const made = rowExtractor({
+      version: "v1",
+      extract(_row, context) {
+        seen.push(context)
+        return "x"
+      },
+    })
+    const column: TableColumn = { value: { extractor: "made" } }
+    const row = {} as EmbedRow
+    expect(made.extract(row, { library, documentId: "t", column })).toBe("x")
+    const node = { id: "g" } as TreeNode
+    made.extract(row, { library, documentId: "t", column, node })
+    expect(seen).toEqual([
+      { documentId: "t", column },
+      { documentId: "t", column, node },
+    ])
+    for (const context of seen) expect("library" in context).toBe(false)
   })
 })
 

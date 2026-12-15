@@ -1,6 +1,6 @@
 {
   "name": "@cudoment/cudoc",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Write each fact once in Markdown and reuse its source section: cross-document embedding, reference checking with JSON output for coding agents, section-addressed datasets for retrieval, syntax extensions and the cudoc CLI.",
   "keywords": [
     "cudoc",
