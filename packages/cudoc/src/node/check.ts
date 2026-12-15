@@ -89,10 +89,11 @@ import {
   spelledBase,
 } from "./suggest.js"
 import {
-  resolveTranslations,
+  resolveTranslationGroups,
   translationGroups,
   translationId,
   type TranslationLanguage,
+  type TranslationGroup,
 } from "./translations.js"
 import { globMatcher, globToRegExp } from "./glob.js"
 
@@ -194,6 +195,8 @@ export type CheckOptions = Omit<LocalTargetRoots, "roots"> & {
    * one of them lacks, and a different `private` setting are reported.
    */
   translations?: TranslationLanguage[]
+  /** Independent named sets of languages, mutually exclusive with translations. */
+  translationGroups?: TranslationGroup[]
   /**
    * A regular expression, as a string, that every explicit heading anchor
    * must match whole, such as `[a-z0-9]+(?:-[a-z0-9]+)*` for kebab case.
@@ -989,10 +992,7 @@ export function checkReferences(
   const allowedComponents = resolveEmbedComponents(options.embedComponents)
   const issues: ReferenceIssue[] = []
   let checkedReferences = 0
-  const translations =
-    options.translations === undefined
-      ? undefined
-      : resolveTranslations(options.translations)
+  const configuredTranslations = resolveTranslationGroups(options)
   const anchorPattern = compileAnchorPattern(options.anchorPattern)
   // VitePress and Eleventy read Markdown with markdown-it, which tells an
   // escaped pipe in a table row its own way.
@@ -2806,7 +2806,7 @@ export function checkReferences(
     })
   }
 
-  if (translations) {
+  if (configuredTranslations.length) {
     const explicit = (doc: StoredDocument) =>
       (anchorsById.get(doc.id) ?? [])
         .filter((entry) => entry.explicit)
@@ -2814,48 +2814,49 @@ export function checkReferences(
     const offered = (doc: StoredDocument) =>
       new Set((anchorsById.get(doc.id) ?? []).map((entry) => entry.id))
     const top = { start: { line: 1, column: 1 }, end: { line: 1, column: 1 } }
-    for (const [key, group] of translationGroups(
-      library.documents,
-      translations,
-    ))
-      for (const [code, doc] of group)
-        for (const other of translations) {
-          if (other.code === code) continue
-          const counterpart = group.get(other.code)
-          if (!counterpart) {
-            const expected = translationId(key, other.code, translations)
-            report(doc, {
-              code: "missing-translation",
-              severity: "warning",
-              message: `${doc.id} has no ${other.code} translation: there is no document ${expected}`,
-              reference: expected,
-              position: top,
-            })
-            continue
+    for (const { languages: translations } of configuredTranslations)
+      for (const [key, group] of translationGroups(
+        library.documents,
+        translations,
+      ))
+        for (const [code, doc] of group)
+          for (const other of translations) {
+            if (other.code === code) continue
+            const counterpart = group.get(other.code)
+            if (!counterpart) {
+              const expected = translationId(key, other.code, translations)
+              report(doc, {
+                code: "missing-translation",
+                severity: "warning",
+                message: `${doc.id} has no ${other.code} translation: there is no document ${expected}`,
+                reference: expected,
+                position: top,
+              })
+              continue
+            }
+            const has = offered(counterpart)
+            const lacking = [...new Set(explicit(doc))].filter(
+              (id) => !has.has(id),
+            )
+            if (lacking.length) {
+              const shown = lacking.slice(0, 5).map((id) => `#${id}`)
+              report(counterpart, {
+                code: "translation-anchor-mismatch",
+                severity: "warning",
+                message: `${counterpart.id} has no ${shown.join(", ")}${lacking.length > shown.length ? ` (+${lacking.length - shown.length} more)` : ""}, which its ${code} translation ${doc.id} has, so a link or a language switch to ${lacking.length === 1 ? "it" : "them"} lands at the top of the page. Give the same sections the same anchors.`,
+                reference: doc.id,
+                position: top,
+              })
+            }
+            if (!doc.private && counterpart.private)
+              report(doc, {
+                code: "translation-visibility",
+                severity: "warning",
+                message: `${doc.id} is published and its ${other.code} translation ${counterpart.id} is private. Make both private or both public.`,
+                reference: counterpart.id,
+                position: top,
+              })
           }
-          const has = offered(counterpart)
-          const lacking = [...new Set(explicit(doc))].filter(
-            (id) => !has.has(id),
-          )
-          if (lacking.length) {
-            const shown = lacking.slice(0, 5).map((id) => `#${id}`)
-            report(counterpart, {
-              code: "translation-anchor-mismatch",
-              severity: "warning",
-              message: `${counterpart.id} has no ${shown.join(", ")}${lacking.length > shown.length ? ` (+${lacking.length - shown.length} more)` : ""}, which its ${code} translation ${doc.id} has, so a link or a language switch to ${lacking.length === 1 ? "it" : "them"} lands at the top of the page. Give the same sections the same anchors.`,
-              reference: doc.id,
-              position: top,
-            })
-          }
-          if (!doc.private && counterpart.private)
-            report(doc, {
-              code: "translation-visibility",
-              severity: "warning",
-              message: `${doc.id} is published and its ${other.code} translation ${counterpart.id} is private. Make both private or both public.`,
-              reference: counterpart.id,
-              position: top,
-            })
-        }
   }
 
   // Without roots no reference was resolved to a file, so every file

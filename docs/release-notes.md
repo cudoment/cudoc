@@ -4,6 +4,14 @@
 
 This page lists each version's changes, newest first. All nine packages share one version; [Supported versions](./README.md#supported-versions) says what each kind of release may change.
 
+## 1.6.0
+
+Translation groups keep separate document sets independent, and development can report reference checks after collection.
+
+- `check.translationGroups` compares missing translations, anchors and visibility within each named group. The language server returns counterparts in that group. Names must be unique and patterns must not overlap; `check.translations` cannot be set alongside it. → [Translations](./check.md#translations)
+- `cudoc dev --config cudoc.config.mjs --check -- <command>` schedules a check after each successful collection with its library, prepared embeds and `config.check`. The first completed check prints a full report; later checks summarize changes and detail new issues. Diagnostics and check errors do not stop the server; the check is opt-in. → [Check during development](./check.md#check-during-development)
+- `rowExtractor` immediately rejects an argument with an empty `version` or a non-function `extract`.
+
 ## 1.5.0
 
 An extractor can declare that a cell depends only on its row, so incremental collection reuses more prepared embeds.

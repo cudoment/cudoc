@@ -2,11 +2,11 @@
 
 [English](./docusaurus.md) | **한국어** | [전체 가이드](./README.ko.md)
 
-Docusaurus 사이트에 cudoc을 설정합니다. Markdown 문법 확장을 먼저 켜고, 그다음 문서 임베드를 더하며, 마지막의 HTML 내보내기는 선택 사항입니다.
+Docusaurus 사이트에 cudoc을 설정합니다. Markdown 문법 확장을 먼저 설정하고 문서 임베드를 추가합니다. HTML 내보내기도 선택해 설정할 수 있습니다.
 
-**먼저 보기:** [Docusaurus 데모](https://cudoment.github.io/cudoc/demos/docusaurus/)는 공식 classic 스타터에 이 가이드의 설정을 더해 Docusaurus 3.10.2로 빌드한 사이트이며, [소스](../demos/docusaurus/docusaurus.config.js)도 함께 볼 수 있습니다. → [호스트별 데모](./README.ko.md#호스트별-데모)
+**먼저 보기:** [Docusaurus 데모](https://cudoment.github.io/cudoc/demos/docusaurus/)는 공식 classic 스타터에 이 가이드의 설정을 더해 Docusaurus 3.10.2로 빌드한 사이트입니다. [소스](../demos/docusaurus/docusaurus.config.js)도 확인할 수 있습니다. → [호스트별 데모](./README.ko.md#호스트별-데모)
 
-단계는 순서대로 따릅니다. 1–3단계는 Markdown 문법 확장을 켜고, 4–6단계는 한 문서가 다른 문서를 재사용하게 하는 문서 임베드를 더하며, 7단계는 선택 사항입니다.
+단계를 차례대로 따라 합니다. 1단계부터 3단계는 Markdown 문법 확장을 켜고, 4단계부터 6단계는 다른 문서의 내용을 가져오는 문서 임베드를 추가합니다. 7단계는 선택 사항입니다.
 
 ## `cudoc init`으로 설정하기
 
@@ -24,9 +24,9 @@ Init이 예시 문장을 인용하면 `docs/cudoc-example/reference.md`의 `Limi
 
 예시 주소가 나오지 않으면 아래 절차에 따라 사이트 문서에서 임베드를 확인합니다.
 
-## 1단계 — 설치
+## 1단계. 설치
 
-cudoc, remark 어댑터, Docusaurus 어댑터를 설치합니다.
+<a id="1단계--설치"></a>cudoc, remark 어댑터, Docusaurus 어댑터를 설치합니다.
 
 ```sh
 npm install @cudoment/cudoc cudoc-remark cudoc-docusaurus
@@ -62,9 +62,9 @@ Docusaurus 릴리스가 수정판에 직접 의존하게 되면 해당 항목을
 
 `npm audit`은 개발 서버가 `sockjs`를 거쳐 쓰는 `websocket-driver`의 권고를 계속 보고하며, 수정판을 받아들이는 `sockjs` 릴리스는 없습니다. 이 코드는 `docusaurus start`만 실행하고, 빌드와 빌드한 사이트는 실행하지 않습니다. → [예제가 남겨 둔 권고](../examples/README.md)
 
-## 2단계 — remark 플러그인 등록
+## 2단계. remark 플러그인 등록
 
-페이지 내용을 바꾸는 옵션은 `cudoc.config.mjs`에 둡니다. 사이트, 수집기, `cudoc check`, 편집기가 모두 이 파일을 읽습니다.
+<a id="2단계--remark-플러그인-등록"></a>페이지 내용을 바꾸는 옵션은 `cudoc.config.mjs`에 둡니다. 사이트, 수집기, `cudoc check`, 편집기가 모두 이 파일을 읽습니다.
 
 ```js
 // cudoc.config.mjs
@@ -107,9 +107,9 @@ export default {
 
 `parseFrontMatter`는 cudoc의 제목 표식을 뺀 페이지 글을 Docusaurus에 넘깁니다. Docusaurus는 페이지 제목과 설명을 파일에서 직접 읽으므로, 이 훅이 없으면 `# Features (#features)`의 페이지 제목이 "Features (#features)"가 됩니다. → [Docusaurus와 Nextra](./api-reference/adapters.ko.md#docusaurus와-nextra)
 
-## 3단계 — 스타일시트 가져오기
+## 3단계. 스타일시트 가져오기
 
-스타일시트는 사용자 정의 CSS의 맨 위에서 한 번만 가져옵니다.
+<a id="3단계--스타일시트-가져오기"></a>스타일시트는 사용자 정의 CSS의 맨 위에서 한 번만 가져옵니다.
 
 ```css
 /* src/css/custom.css — add at the top */
@@ -118,11 +118,11 @@ export default {
 
 콜아웃, 배지, 코드 제목, 탭, 표 주석, 문서 트리에 스타일을 입힙니다. 자체 텍스트 색상을 지정하지 않으므로 사이트의 라이트/다크 테마를 그대로 따릅니다.
 
-**문법 확장만 필요하면 여기서 멈추어도 됩니다.** 사이트를 실행하면 [Markdown 문법](./syntax.ko.md)의 기능들이 동작합니다. 문서 임베드가 필요하면 계속 진행합니다.
+**문법 확장만 필요하면 여기서 멈추어도 됩니다.** 사이트를 실행하면 [Markdown 문법](./syntax.ko.md)의 기능들이 동작합니다. 문서 임베드가 필요하면 다음 단계를 따릅니다.
 
-## 4단계 — 임베드 플러그인과 라이브러리 로더 추가
+## 4단계. 임베드 플러그인과 라이브러리 로더 추가
 
-임베드 플러그인은 같은 `docs` 옵션의 `remarkPlugins`에 넣어 Docusaurus 자체 처리 뒤에 실행되게 합니다. 로더는 사이트에 직접 만드는 작은 플러그인에 넣습니다. 둘을 모두 넣은 설정은 다음과 같으며, 사이트의 다른 설정은 그대로 둡니다.
+<a id="4단계--임베드-플러그인과-라이브러리-로더-추가"></a>임베드 플러그인은 같은 `docs` 옵션의 `remarkPlugins`에 넣어 Docusaurus 자체 처리 뒤에 실행되게 합니다. 로더는 사이트에 직접 만드는 작은 플러그인에 넣습니다. 둘을 모두 넣은 설정은 다음과 같으며, 사이트의 다른 설정은 그대로 둡니다.
 
 ```js
 // docusaurus.config.mjs
@@ -176,13 +176,13 @@ export default {
 }
 ```
 
-임베드 플러그인은 준비된 내용을 페이지가 컴파일될 때 접합하므로 컴파일된 페이지가 `.cudoc/documents/embeds.json`에 의존합니다. 로더를 등록하면 재수집이 개발 서버와 빌드 캐시가 이미 컴파일한 페이지에도 닿으며, 파일은 그대로 두고 컴파일 입력에 보이지 않는 참조 정의 한 줄만 더합니다.
+임베드 플러그인은 페이지를 컴파일할 때 준비된 내용을 삽입하므로 컴파일된 페이지가 `.cudoc/documents/embeds.json`에 의존합니다. 로더는 원본 파일을 바꾸지 않고 컴파일 입력에 보이지 않는 참조 정의 한 줄을 추가합니다. 재수집 결과가 개발 서버와 빌드 캐시에서 이미 컴파일한 페이지에도 반영됩니다.
 
 규칙의 `include`에 콘텐츠 디렉터리를 꼭 적어야 합니다. Docusaurus는 `.mdx`에 맞는 모든 규칙의 `include`를 모아 대체 MDX 로더를 구성하는데, `include`가 없는 규칙이 있으면 잘못된 webpack 설정이라며 빌드가 멈춥니다. Docusaurus는 설정 파일을 CommonJS로 불러오므로 경로는 `import.meta`가 아니라 작업 디렉터리 기준으로 구합니다.
 
-## 5단계 — 수집기 추가
+## 5단계. 수집기 추가
 
-`cudoc.config.mjs`의 기본 내보내기에 수집기의 설정 전체를 둡니다. 그 컴파일러가 실제 Docusaurus MDX 프로세서를 실행해서 Docusaurus가 각 문서에 가하는 변환을 그대로 포착합니다.
+<a id="5단계--수집기-추가"></a>`cudoc.config.mjs`의 기본 내보내기에 수집기의 설정 전체를 둡니다. 그 컴파일러가 실제 Docusaurus MDX 프로세서를 실행해서 Docusaurus가 각 문서에 가하는 변환을 그대로 포착합니다.
 
 ```js
 // cudoc.config.mjs
@@ -265,9 +265,9 @@ export default {
 
 > 컴파일러는 공개 API가 아닌 Docusaurus 내부 프로세서 모듈 `@docusaurus/mdx-loader/lib/processor.js`를 읽습니다. Docusaurus를 올릴 때 다시 확인해야 하며, 검증한 버전은 [지원 버전](./README.ko.md#지원-버전)에 있습니다.
 
-## 6단계 — 빌드 전마다 수집 실행
+## 6단계. 빌드 전마다 수집 실행
 
-`package.json`에 스크립트를 추가합니다.
+<a id="6단계--빌드-전마다-수집-실행"></a>`package.json`에 스크립트를 추가합니다.
 
 ```json
 {
@@ -282,13 +282,13 @@ export default {
 
 `cudoc check`는 `collect`가 게시한 라이브러리를 읽기만 하고 수집은 하지 않으므로 `collect` 다음에 같은 설정으로 실행합니다. `cudoc lsp`와 VS Code 확장도 이 설정을 읽고, 저장할 때마다 수집합니다. → [참조 검사](./check.ko.md)
 
-`start`는 `cudoc dev`를 실행합니다. `cudoc dev`는 수집하고, 첫 수집이 성공하면 Docusaurus를 시작하며, 바뀔 때마다 다시 수집합니다. 라이브러리 로더가 회차마다의 결과를 개발 서버가 컴파일한 페이지에 전달하므로, 바뀐 절을 임베드한 페이지는 재시작 없이 새 내용을 보여 줍니다. → [CLI](./api-reference/node.ko.md#cli)
+`start`는 `cudoc dev`를 실행합니다. `cudoc dev`는 수집하고, 첫 수집이 성공하면 Docusaurus를 시작하며, 바뀔 때마다 다시 수집합니다. 라이브러리 로더가 수집 결과를 개발 서버가 컴파일한 페이지에 전달하므로, 바뀐 절을 임베드한 페이지는 재시작 없이 새 내용을 보여 줍니다. → [CLI](./api-reference/node.ko.md#cli)
 
 `cudoc check`는 깨진 링크, 앵커, 이미지, 임베드를 한 번에 전부 보고하고 종료 코드를 0이 아닌 값으로 내므로, 깨진 참조가 있으면 사이트가 생성되기 전에 빌드가 멈춥니다. → [참조 검사](./check.ko.md)
 
-## 7단계 — HTML, PDF, Word로도 내보내기 (선택)
+## 7단계. HTML, PDF, Word로도 내보내기 (선택)
 
-방금 수집한 라이브러리를 재사용해 전달용 HTML 묶음을 만듭니다.
+<a id="7단계--html-pdf-word로도-내보내기-선택"></a>방금 수집한 라이브러리를 재사용해 전달용 HTML 묶음을 만듭니다.
 
 ```sh
 npm install cudoc-export
@@ -298,13 +298,13 @@ npx cudoc-export build docs --library .cudoc/documents --out-dir shared-html \
 
 Docusaurus 빌드 결과와 수집 데이터는 변경되지 않습니다. → [내보내기](./export.ko.md)
 
-같은 명령에 `--format pdf --format docx --granularity volume`을 더하면, 사이트와 함께 넘길 수 있도록 이 문서들을 표지와 목차가 있는 PDF 파일 하나와 Word 파일 하나로 묶습니다. PDF는 `npx cudoc-export install-browser`도 한 번 실행해야 합니다. → [기존 사이트와 함께 생성](./export.ko.md#기존-사이트와-함께-생성)
+같은 명령에 `--format pdf --format docx --granularity volume`을 추가하면 문서를 PDF 파일 하나와 Word 파일 하나로 묶습니다. 각 파일에는 표지와 목차가 포함되어 사이트와 함께 전달할 수 있습니다. PDF는 `npx cudoc-export install-browser`도 한 번 실행해야 합니다. → [기존 사이트와 함께 생성](./export.ko.md#기존-사이트와-함께-생성)
 
 ---
 
 ## 이제 쓸 수 있는 것
 
-앞의 여덟 줄은 1–3단계가 켜는 문법 확장이고 뒤의 다섯 줄은 4–6단계가 더하는 임베드 형태이며, 각 줄은 해당 레퍼런스로 이어집니다.
+1단계부터 3단계까지 설정한 문법 확장은 앞의 여덟 항목에서 확인합니다. 4단계부터 6단계까지 추가한 임베드 형태는 뒤의 다섯 항목에서 확인합니다. 각 항목은 해당 레퍼런스로 이어집니다.
 
 | 기능                | 예시                             | 자세히                                          |
 | ------------------- | -------------------------------- | ----------------------------------------------- |

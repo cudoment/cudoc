@@ -41,6 +41,18 @@ Errors exit `1`. Warnings do not, unless you pass `--strict`. Without a collecte
 
 An embed that cannot resolve stops `cudoc collect` before the check sees it. Collection resolves every embed before it publishes anything, so a missing source or section, a block that does not parse or a cycle stops it. It names each of them with its file and block number in one message and publishes nothing, and the check then reads the last library that did publish. The embed errors below are what the check reports for a library collected without its embeds, as `buildDocuments` publishes it, and for a library handed to [`checkReferences`](#programmatic-use).
 
+## Check during development
+
+Add `--check` before `--` to check each successful collection while the development server runs:
+
+```sh
+cudoc dev --config cudoc.config.mjs --check -- next dev
+```
+
+The check uses `config.check`, the library and prepared embeds from the successful collection. If another collection finishes before a pending check runs, only the latest is checked. Diagnostics and check errors do not stop the server. Without `--check`, development runs as before.
+
+The first completed check prints the full text report, even when there are no issues. Each later check prints counts of new and resolved issues and the current error and warning totals. It prints details only for new issues, and prints the summary even when nothing changed.
+
 ## What it reports
 
 Every issue carries one of these codes and a severity:
@@ -71,9 +83,9 @@ Every issue carries one of these codes and a severity:
 | `table-column-count`          | error    | A table row has more or fewer cells than its delimiter row, or a header that disagrees makes it no table                        |
 | `table-unclosed-code`         | error    | A code span in a table cell never closes, usually because a `\|` inside it split the cell                                       |
 | `path-case-mismatch`          | error    | A link or image names a document or file in other letter case, which only a case-insensitive disk finds                         |
-| `missing-translation`         | warning  | With `translations`, a document has no counterpart in another language                                                          |
-| `translation-anchor-mismatch` | warning  | With `translations`, a document lacks an explicit anchor its translation has                                                    |
-| `translation-visibility`      | warning  | With `translations`, a published document's translation is private                                                              |
+| `missing-translation`         | warning  | With translation settings, a document has no counterpart in another language                                                    |
+| `translation-anchor-mismatch` | warning  | With translation settings, a document lacks an explicit anchor its translation has                                              |
+| `translation-visibility`      | warning  | With translation settings, a published document's translation is private                                                        |
 | `invalid-anchor-format`       | warning  | With `anchorPattern`, an explicit anchor does not match the pattern                                                             |
 | `missing-title`               | warning  | With `requireTitle`, a document has neither a `#` heading with text nor a front matter `title`                                  |
 | `empty-alt`                   | warning  | With `requireAlt`, an image has no alternative text                                                                             |
@@ -157,7 +169,39 @@ export default {
 
 For `guide.md` beside `guide.ko.md`, write `[{ code: "en" }, { code: "ko", suffix: ".ko" }]`: at most one language may have neither, and it takes every document the others do not.
 
-The comparison reports three things. A document without a counterpart is `missing-translation`. An explicit anchor one has and its counterpart lacks is `translation-anchor-mismatch`, reported on the one that lacks it, since a link or a language switch that carries `#setup` across lands at the top of a page without it. A published document whose counterpart is private is `translation-visibility`. A translation in progress is normal, so all three are warnings, and `--strict` or `ignore` decides how much of it a build tolerates.
+Use named groups when different document sets have their own language paths:
+
+```js
+export default {
+  sourceRoot: "docs",
+  check: {
+    translationGroups: [
+      {
+        name: "guides",
+        languages: [
+          { code: "ko", prefix: "guides/ko/" },
+          { code: "en", prefix: "guides/en/" },
+        ],
+      },
+      {
+        name: "terms",
+        languages: [
+          { code: "ko", prefix: "terms/ko/" },
+          { code: "en", prefix: "terms/en/" },
+        ],
+      },
+    ],
+  },
+}
+```
+
+Groups must have unique nonempty names and nonoverlapping language patterns. Language codes may be reused across groups. Set either `translations` or `translationGroups`, not both.
+
+Missing documents, anchors and visibility are compared only within each group, as are the counterparts returned by `cudoc/counterpart`.
+
+The comparison reports three things. A document without a counterpart is `missing-translation`. An explicit anchor one has and its counterpart lacks is `translation-anchor-mismatch`, reported on the one that lacks it, since a link or a language switch that carries `#setup` across lands at the top of a page without it. A published document whose counterpart is private is `translation-visibility`.
+
+A translation in progress is normal, so all three are warnings, and `--strict` or `ignore` decides how much of it a build tolerates.
 
 ## The unstable-anchor warning
 
@@ -361,23 +405,24 @@ Here a draft may be embedded only into another draft, and an archived page into 
 
 `check` in your collection configuration takes these options:
 
-| Option            | Effect                                                                                                                         |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `ignore`          | Codes to leave out of the result entirely                                                                                      |
-| `severity`        | A severity per code in place of its own, such as `{ "unmatched-embed-replacement": "error" }`; an unknown code fails the check |
-| `embedSources`    | Rules `{ sources, from? }` naming which documents may be embedded into which, as [above](#source-rules)                        |
-| `embedTabs`       | `"single"` keeps one copy to one tab's content, as [above](#one-tab-per-copy); default `"any"`                                 |
-| `embedComponents` | The components a copied section may carry, as [above](#allowed-components)                                                     |
-| `assetDirs`       | Extra roots for images, matching your host's `public` or `static`                                                              |
-| `externalPaths`   | Root-relative prefixes another app serves on your domain, such as `/sdk`; links into them are not checked                      |
-| `siteOrigins`     | Origins your site is served from, such as `https://docs.example.com`; absolute URLs on them are checked                        |
-| `translations`    | Languages as `{ code, prefix?, suffix? }`; translations are compared, as [above](#translations)                                |
-| `anchorPattern`   | A regular expression every explicit anchor must match whole, such as `[a-z0-9]+(?:-[a-z0-9]+)*`                                |
-| `requireTitle`    | Reports a document with neither a `#` heading with text nor a front matter `title`                                             |
-| `requireAlt`      | Reports an image without alternative text                                                                                      |
-| `unusedAssets`    | Glob patterns from the working directory, such as `public/img/**`; files nothing references are reported                       |
-| `withoutBase`     | A function removing your deployment base from a root-relative path, so only an `.mjs` configuration gives it                   |
-| `sourceRoot`      | Overrides the library's own root; `roots` does the same for several directories                                                |
+| Option              | Effect                                                                                                                         |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `ignore`            | Codes to leave out of the result entirely                                                                                      |
+| `severity`          | A severity per code in place of its own, such as `{ "unmatched-embed-replacement": "error" }`; an unknown code fails the check |
+| `embedSources`      | Rules `{ sources, from? }` naming which documents may be embedded into which, as [above](#source-rules)                        |
+| `embedTabs`         | `"single"` keeps one copy to one tab's content, as [above](#one-tab-per-copy); default `"any"`                                 |
+| `embedComponents`   | The components a copied section may carry, as [above](#allowed-components)                                                     |
+| `assetDirs`         | Extra roots for images, matching your host's `public` or `static`                                                              |
+| `externalPaths`     | Root-relative prefixes another app serves on your domain, such as `/sdk`; links into them are not checked                      |
+| `siteOrigins`       | Origins your site is served from, such as `https://docs.example.com`; absolute URLs on them are checked                        |
+| `translations`      | Languages as `{ code, prefix?, suffix? }`; translations are compared, as [above](#translations)                                |
+| `translationGroups` | Named independent language sets, as [above](#translations)                                                                     |
+| `anchorPattern`     | A regular expression every explicit anchor must match whole, such as `[a-z0-9]+(?:-[a-z0-9]+)*`                                |
+| `requireTitle`      | Reports a document with neither a `#` heading with text nor a front matter `title`                                             |
+| `requireAlt`        | Reports an image without alternative text                                                                                      |
+| `unusedAssets`      | Glob patterns from the working directory, such as `public/img/**`; files nothing references are reported                       |
+| `withoutBase`       | A function removing your deployment base from a root-relative path, so only an `.mjs` configuration gives it                   |
+| `sourceRoot`        | Overrides the library's own root; `roots` does the same for several directories                                                |
 
 A severity set in `severity` is the one the command line, `--strict` and the language server see.
 
@@ -521,7 +566,7 @@ It is useful beside a watcher: [`watchDocuments`](./api-reference/node.md#watchi
 cudoc lsp --config cudoc.config.mjs
 ```
 
-When the editor connects, and after every save, it collects the library incrementally from the configuration `cudoc collect` reads, as `cudoc collect --watch` does, and checks it with the configuration's `check` options. Each issue appears on its line in its file, and a correction the check suggests, a near document name, variable or letter case, is offered as a quick fix that replaces just the reference. With `translations` configured, the request `cudoc/counterpart` returns the other languages' versions of a document, for a command that opens the translation beside it.
+When the editor connects, and after every save, it collects the library incrementally from the configuration `cudoc collect` reads, as `cudoc collect --watch` does, and checks it with the configuration's `check` options. Each issue appears on its line in its file, and a correction the check suggests, a near document name, variable or letter case, is offered as a quick fix that replaces just the reference. With `translations` or `translationGroups` configured, the request `cudoc/counterpart` returns the other languages' versions of a document, for a command that opens the translation beside it.
 
 An editor that watches files for the server, as VS Code does, also starts a pass when a file changes on disk, as a checkout changes it. A file the server writes itself, in `outDir`, starts none.
 
@@ -531,7 +576,7 @@ The server writes the library to `outDir` as collection always does, so a site's
 
 ### In VS Code
 
-The cudoc extension, `cudoment.cudoc`, runs this server for you; it has no server of its own. Its package, `cudoc-<version>.vsix`, is attached to each `vscode-v<version>` [release](https://github.com/cudoment/cudoc/releases). Install it with **Extensions: Install from VSIX…** or `code --install-extension cudoc-1.5.0.vsix`, and in Cursor the same way.
+The cudoc extension, `cudoment.cudoc`, runs this server for you; it has no server of its own. Its package, `cudoc-<version>.vsix`, is attached to each `vscode-v<version>` [release](https://github.com/cudoment/cudoc/releases). Install it with **Extensions: Install from VSIX…** or `code --install-extension cudoc-1.6.0.vsix`, and in Cursor the same way.
 
 It starts one server for each workspace folder that holds the configuration file, from that file's folder, with the `@cudoment/cudoc` the project installs. That package has to be 1.2.0 or later, and Node.js 22 or later runs it. Two settings say where to look:
 

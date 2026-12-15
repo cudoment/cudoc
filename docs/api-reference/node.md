@@ -100,7 +100,7 @@ Nothing is written until every document has compiled; the library is then publis
 
 With `previous`, a document is taken from that library as it is (tree, snapshot, front matter, `private`, `imports`) when the configuration hash is the same, its library path is the same and its source text hashes to the stored hash. Everything else compiles as usual, a document that disappeared from disk is dropped, and the published directory is complete either way. A reused document's diagnostics are not printed again. The result carries `incremental: { compiled, reused }` naming the document ids each way.
 
-A configuration change reuses nothing: options, routing, roots, patterns, extractor versions, `compilerId` or the `@cudoment/cudoc` version. That is also why a host upgrade must change `compilerId`: the hash cannot see what the compiler does.
+A configuration change reuses nothing: options, routing, roots, patterns, extractor versions and whether `rowExtractor` wraps them, `compilerId` or the `@cudoment/cudoc` version. That is also why a host upgrade must change `compilerId`: the hash cannot see what the compiler does.
 
 `Library` has `documents: StoredDocument[]`, `options`, `configuration` (hash), `bases: string[]` (the roots' bases as collected, `[""]` for one root at the top), optional runtime `roots: ResolvedRoot[]` (absolute `dir`, normalized `base`), `compiler` and `asyncCompiler`. Compiler functions and the absolute root directories are not serialized; the manifest records each root's `base` only.
 
@@ -142,7 +142,7 @@ A published library is one directory, `outDir`, holding these files:
 
 Manifest document entries contain `id`, `sourcePath`, `route`, `frontmatter`, `hash`, `astHash`, `snapshotHash`, `private: true` for a private document, and `imports`, the local names the document's own `import` statements bind, when it has any. AST/snapshot hashes cover `JSON.stringify` of their objects; the source hash covers original text.
 
-`configuration` hashes options, routing, the root bases, the `exclude` and `private` patterns, the extractor versions, the compiler identity and the `@cudoment/cudoc` version, so changing any of them invalidates prepared embeds. A library and its `embeds.json` are always written together with one hash, so they keep agreeing after an upgrade until the next collection, which reuses nothing and replaces both. Nothing compares the hash with the running release when a library is read.
+`configuration` hashes options, routing, the root bases, the `exclude` and `private` patterns, the extractor versions and whether `rowExtractor` wraps them, the compiler identity and the `@cudoment/cudoc` version, so changing any of them invalidates prepared embeds. A library and its `embeds.json` are always written together with one hash, so they keep agreeing after an upgrade until the next collection, which reuses nothing and replaces both. Nothing compares the hash with the running release when a library is read.
 
 `LIBRARY_SCHEMA_VERSION` exports the current version; a manifest with another version is rejected with "incompatible document manifest". Use public functions to produce these files; do not hand-edit them.
 
@@ -326,7 +326,7 @@ An extractor can return `nodes` alongside nonempty `text`. A table copies format
 
 Extractors come from `BuildDocumentsOptions.extractors`, a name-to-`{ version, extract }` map. `version` must be a non-empty string and enters the configuration hash as `{ name: version }` sorted by name, so a changed extractor recollects like a changed compiler. An extractor made by `rowExtractor` enters as `{ name: { version, scope: "row" } }` instead, so wrapping or unwrapping one also recollects. Any other property of an extractor, a `scope` of its own included, plays no part.
 
-`rowExtractor` declares that a cell depends only on the row, the column, the page's `documentId` and a tree's `node`. It type checks `extract` against `TableExtractorContext`, which has no `library`, and returns a `TableExtractor` whose `extract` is a new wrapper. The wrapper hands the callback only `documentId`, `column` and `node`, so a direct call leaves `library` out too. `isRowExtractor` recognises the wrapper by a `Symbol.for` mark, and collection and resolution both decide with it.
+`rowExtractor` declares that a cell depends only on the row, the column, the page's `documentId` and a tree's `node`. It throws immediately if its argument is missing, `version` is not a non-empty string, or `extract` is not a function. It type checks `extract` against `TableExtractorContext`, which has no `library`, and returns a `TableExtractor` whose `extract` is a new wrapper. The wrapper hands the callback only `documentId`, `column` and `node`, so a direct call leaves `library` out too. `isRowExtractor` recognises the wrapper by a `Symbol.for` mark, and collection and resolution both decide with it.
 
 A block is reused only when every extractor it runs is a row extractor, those of nested embeds included. Even then it resolves again when the page, a document it reads, the document set or the configuration changes, as [incremental preparation](#prepared-embeds) lists. Any other extractor receives `library` and its block resolves again after every change. Spreading a row extractor keeps the wrapper, while replacing `extract` or registering the original function again gives an ordinary extractor.
 
@@ -616,6 +616,7 @@ Links and images are checked as the tree stores them. A reference-style one, whi
 | `externalPaths`       | Root-relative prefixes another application serves on the same host; links into them are not checked                                                                                                                                                    |
 | `siteOrigins`         | Origins as URLs; an absolute URL on one is checked as the root-relative path after it                                                                                                                                                                  |
 | `translations`        | At least two `{ code, prefix?, suffix? }` languages whose documents are compared                                                                                                                                                                       |
+| `translationGroups`   | Independent named groups of languages to compare, exclusive with `translations`                                                                                                                                                                        |
 | `anchorPattern`       | A regular expression source every explicit heading anchor must match whole                                                                                                                                                                             |
 | `requireTitle`        | Reports `missing-title`                                                                                                                                                                                                                                |
 | `requireAlt`          | Reports `empty-alt`                                                                                                                                                                                                                                    |
@@ -656,6 +657,35 @@ A JSX element's string attributes that `componentUrlAttributes` returns are chec
 A local target the file pass resolves is checked segment by segment against the directory listings for the segments the URL spells, `.` and `..` aside. One that resolves only through a case-insensitive disk is reported. On a case-sensitive disk the same URL resolves to nothing, and before reporting it missing the files `resolveLocalTarget` tries are looked up the same way. So the verdict and the suggestion are the same on both.
 
 `translations` is a list of at least two `{ code, prefix?, suffix? }` languages with distinct codes; at most one may have neither a prefix nor a suffix, and it takes every id the others do not claim. A document belongs to the first language whose prefix starts its id and whose suffix ends it, leaving a non-empty key, and documents with the same key are translations.
+
+`translationGroups` is a non-empty array of `{ name: string; languages: TranslationLanguage[] }`. Each name must contain a non-whitespace character and be unique. Each group follows the `translations` language rules, and codes may be reused in different groups. Setting both options throws a `TypeError`.
+
+For example, these groups compare guides and terms independently.
+
+```ts
+const config = {
+  check: {
+    translationGroups: [
+      {
+        name: "guides",
+        languages: [
+          { code: "ko", prefix: "guides/ko/" },
+          { code: "en", prefix: "guides/en/" },
+        ],
+      },
+      {
+        name: "terms",
+        languages: [
+          { code: "ko", prefix: "terms/ko/" },
+          { code: "en", prefix: "terms/en/" },
+        ],
+      },
+    ],
+  },
+}
+```
+
+The checker rejects overlapping prefix and suffix patterns across all languages in the groups, including languages in the same group. Two patterns overlap when either prefix starts with the other and either suffix ends with the other. A language without a prefix or suffix therefore overlaps every pattern. Missing translations, anchors and visibility are compared only within the same group.
 
 For each document and each other language, a missing counterpart is `missing-translation` (its `reference` is the expected id). Explicit anchors the document has and the counterpart lacks, compared against every anchor the counterpart offers, are one `translation-anchor-mismatch` on the counterpart naming up to five of them. A published document with a private counterpart is `translation-visibility` on the published one. These three are placed at 1:1.
 
@@ -873,15 +903,16 @@ cudoc collect --config cudoc.config.mjs [--watch]
 cudoc check --config cudoc.config.mjs [--format text|json|github] [--strict] [--only <glob>]...
 cudoc dataset --config dataset.config.json
 cudoc lsp --config cudoc.config.mjs
-cudoc dev --config cudoc.config.mjs -- <command> [arguments]
+cudoc dev --config cudoc.config.mjs [--check] -- <command> [arguments]
 cudoc init [--host <host>] [--agents [file]] [--dry-run] [--yes]
 ```
 
-Only these commands are accepted, each but `init` with the `--config <path>` argument form, and everything after the first `--` is the command `dev` runs, not read as cudoc's. Each of these prints `Usage: cudoc <collect|check|dataset|lsp> --config config.mjs [--watch] [--format text|json|github] [--strict] [--only <glob>] | cudoc dev --config config.mjs -- <command> | cudoc init [--host <host>] [--agents [file]] [--dry-run] [--yes]` and exits 1:
+Only these commands are accepted, each but `init` with the `--config <path>` argument form, and everything after the first `--` is the command `dev` runs, not read as cudoc's. Each of these prints `Usage: cudoc <collect|check|dataset|lsp> --config config.mjs [--watch] [--format text|json|github] [--strict] [--only <glob>] | cudoc dev --config config.mjs [--check] -- <command> | cudoc init [--host <host>] [--agents [file]] [--dry-run] [--yes]` and exits 1:
 
 - another command, or a missing `--config` value
 - a `--format` other than `text`, `json` or `github`, or an `--only` without a pattern
 - `--format github` or `--only` on a command other than `check`
+- `--check` on a command other than `dev`
 - `dev` without a command, or a command after `--` on anything but `dev`
 - for `init`, an argument other than `--host <host>`, `--agents [file]`, `--dry-run` and `--yes`, a `--host` without a value, `--host` or `--agents` given twice, or anything after `--`
 
@@ -898,6 +929,12 @@ A root folder that does not exist fails `collect` with `cudoc: no documents fold
 `collect --watch` runs [`watchDocuments`](#watching) with the same configuration and keeps running. The first pass continues from what `outDir` already holds, and every pass prints one JSON line (`documentCount`, `compiled`, the ids compiled, `reused`, `blocks`, `reusedBlocks`, `outDir`, `elapsed`). A failed pass prints its error and leaves the last good output in place.
 
 `dev` runs [`watchDocuments`](#watching) like `collect --watch` and prints `cudoc dev: <n> documents, <n> compiled, <n> reused, <n> ms` for each pass. After the first pass succeeds it starts the command once, with the terminal's streams and its arguments as given. On Windows the command line goes through `cmd.exe`, which finds a `.cmd` such as `next` but parses the arguments again, so quote any that hold spaces or shell characters.
+
+With `--check`, each successful collection schedules `checkReferences` with the same `config.check` (or `{}`), library and prepared embeds. A newly scheduled check replaces a pending one, and shutdown cancels a pending check. Diagnostics and check errors do not stop the command or change its exit code; errors go to stderr.
+
+The first completed check prints `cudoc dev check:` and the full text report, even when clean. Later checks print `cudoc dev check: <n> new, <n> resolved; errors: <n>, warnings: <n>`, including when nothing changed. Counts compare the complete serialized issues with the previous completed check, including duplicates; changed issue fields count as a resolved issue and a new one. The error and warning totals cover the current result, and a text report follows only when there are new issues, containing those new issues alone.
+
+Without the flag, `dev` does not run this check.
 
 When the first pass fails it prints the error, starts nothing and exits 1. A later failed pass prints its error, and the command keeps serving the last good library.
 
@@ -995,6 +1032,8 @@ Running init again on its unchanged output writes nothing. When it writes, it pr
 
 `lsp` serves the [language server](#language-server) on stdin and stdout with the configuration, destroys stdin when the editor exits so the process ends, and exits with the code the server returns. `dataset` passes its configuration to `generateDataset`, so `library` there names the collected library to read scopes and private documents from, and prints its JSON summary. The export CLI is documented in [adapters](./adapters.md#export).
 
+`runDev(config: CollectConfig, command: string[], options?: DevOptions): Promise<number>` is an internal function in `dev.ts`, not a package entry point. `DevOptions` accepts `onPass`, `onError`, `signals`, and optional `check: { options: CheckOptions; onResult: (result: CheckResult) => void }`. It calls `onResult` for a completed check and `onError` for a check error. The first successful pass starts the command before scheduling the check.
+
 ## Language server
 
 `serveLanguageServer` runs collection and the reference check for an editor over the Language Server Protocol, on every save. Source/import: [lsp.ts](../../packages/cudoc/src/node/lsp.ts), `@cudoment/cudoc/node/lsp`.
@@ -1015,7 +1054,7 @@ It reads JSON-RPC 2.0 messages framed by `Content-Length` headers from `input`, 
 | `workspace/didChangeWatchedFiles`               | Runs a pass when a change names a file outside `outDir`, the lock and the staging, backup and committed directories named after it, `.git` and `node_modules`. A checkout or another tool's write reaches the check this way, without a save                                                                                                                                                                          |
 | `textDocument/didOpen`, `didChange`, `didClose` | Keeps the editor's text of each open document (full sync), which code actions read                                                                                                                                                                                                                                                                                                                                    |
 | `textDocument/codeAction`                       | Offers, for each diagnostic carrying suggestions, one `quickfix` per suggestion, the first preferred, replacing the first occurrence of the diagnostic's `reference` within its range with the suggestion                                                                                                                                                                                                             |
-| `cudoc/counterpart`                             | Answers `{ textDocument: { uri } }` with `{ language, uri }[]`, the documents the `check.translations` languages pair with it that exist; `[]` without `translations` or for a document in no language                                                                                                                                                                                                                |
+| `cudoc/counterpart`                             | Answers `{ textDocument: { uri } }` with `{ language, uri }[]`, the existing counterparts in the document’s `check.translations` set or `check.translationGroups` group; `[]` without a matching language                                                                                                                                                                                                             |
 | `shutdown`                                      | Replies `null` once a pass in progress has published                                                                                                                                                                                                                                                                                                                                                                  |
 | `exit`, or the end of `input`                   | Stops reading `input` and resolves with 0 after `shutdown`, 1 without it                                                                                                                                                                                                                                                                                                                                              |
 

@@ -19,6 +19,63 @@ export type TranslationLanguage = {
   suffix?: string
 }
 
+export type TranslationGroup = {
+  name: string
+  languages: TranslationLanguage[]
+}
+
+/** Resolve either the original single set or independent named sets. */
+export function resolveTranslationGroups(options: {
+  translations?: TranslationLanguage[]
+  translationGroups?: TranslationGroup[]
+}): TranslationGroup[] {
+  const { translations, translationGroups } = options
+  if (translations !== undefined && translationGroups !== undefined)
+    throw new TypeError(
+      "cudoc: translations and translationGroups cannot be used together",
+    )
+  if (translationGroups === undefined)
+    return translations === undefined
+      ? []
+      : [{ name: "", languages: resolveTranslations(translations) }]
+  if (!Array.isArray(translationGroups) || translationGroups.length === 0)
+    throw new TypeError("cudoc: translationGroups must be a non-empty array")
+  const names = new Set<string>()
+  const patterns: TranslationLanguage[] = []
+  return translationGroups.map((group) => {
+    if (!group || typeof group.name !== "string" || !group.name.trim())
+      throw new TypeError(
+        "cudoc: each translation group must have a non-empty name",
+      )
+    if (names.has(group.name))
+      throw new TypeError(
+        `cudoc: translation group ${group.name} is named twice`,
+      )
+    names.add(group.name)
+    const languages = resolveTranslations(group.languages)
+    for (const language of languages) {
+      const prefix = language.prefix ?? ""
+      const suffix = language.suffix ?? ""
+      if (
+        patterns.some((other) => {
+          const otherPrefix = other.prefix ?? ""
+          const otherSuffix = other.suffix ?? ""
+          return (
+            (prefix.startsWith(otherPrefix) ||
+              otherPrefix.startsWith(prefix)) &&
+            (suffix.endsWith(otherSuffix) || otherSuffix.endsWith(suffix))
+          )
+        })
+      )
+        throw new TypeError(
+          "cudoc: translationGroups contain overlapping language patterns",
+        )
+      patterns.push(language)
+    }
+    return { name: group.name, languages }
+  })
+}
+
 /** Validates the option and puts the languages that mark their ids first. */
 export function resolveTranslations(
   languages: readonly TranslationLanguage[],

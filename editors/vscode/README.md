@@ -10,7 +10,7 @@ The server collects and checks your documentation when the editor opens it, when
 
 - **Diagnostics.** Each issue appears on its line in its file, as an error or a warning.
 - **Quick fixes.** A near document name, variable or letter case is offered as a fix that replaces just the reference.
-- **Translations.** With `check.translations` configured, **cudoc: Open Translation** opens the other language's version of the document beside it.
+- **Translations.** With `check.translations` or `check.translationGroups` configured, **cudoc: Open Translation** opens a counterpart from the same group beside the document.
 
 ## Requirements
 

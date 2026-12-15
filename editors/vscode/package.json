@@ -2,7 +2,7 @@
   "name": "cudoc",
   "displayName": "cudoc",
   "description": "Broken links, anchors, images, embeds and variables in your documentation, as you save, with the likely correction as a quick fix.",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "publisher": "cudoment",
   "license": "MIT",
   "author": "cudoment",

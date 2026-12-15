@@ -2,11 +2,11 @@
 
 [English](./next.md) | **한국어** | [전체 가이드](./README.ko.md)
 
-Next.js App Router 사이트에 cudoc을 설정합니다. Markdown 문법 확장을 먼저 켜고, 그다음 문서 임베드를 더하며, 마지막의 HTML 내보내기는 선택 사항입니다.
+Next.js App Router 사이트에 cudoc을 설정합니다. Markdown 문법 확장을 먼저 설정하고 문서 임베드를 추가합니다. HTML 내보내기도 선택해 설정할 수 있습니다.
 
-**먼저 보기:** [Next.js 데모](https://cudoment.github.io/cudoc/demos/next/)는 `create-next-app` 스타터에 이 가이드의 설정을 더해 Next.js 16.4.6으로 빌드한 사이트이며, [소스](../demos/next/next.config.ts)도 함께 볼 수 있습니다. → [호스트별 데모](./README.ko.md#호스트별-데모)
+**먼저 보기:** [Next.js 데모](https://cudoment.github.io/cudoc/demos/next/)는 `create-next-app` 스타터에 이 가이드의 설정을 더해 Next.js 16.4.6으로 빌드한 사이트입니다. [소스](../demos/next/next.config.ts)도 확인할 수 있습니다. → [호스트별 데모](./README.ko.md#호스트별-데모)
 
-단계는 순서대로 따릅니다. 1–4단계는 Markdown 문법 확장을 켜고, 5–6단계는 한 문서가 다른 문서를 재사용하게 하는 문서 임베드를 더하며, 7단계와 8단계는 선택 사항입니다.
+단계를 차례대로 따라 합니다. 1단계부터 4단계는 Markdown 문법 확장을 켜고, 5단계부터 6단계는 다른 문서의 내용을 가져오는 문서 임베드를 추가합니다. 7단계와 8단계는 선택 사항입니다.
 
 이 가이드는 이미 App Router를 쓰는 애플리케이션을 전제로 합니다. `@next/mdx` 버전은 Next.js 버전에 맞춥니다.
 
@@ -32,17 +32,17 @@ Init이 예시 문장을 인용하면 `docs/cudoc-example/reference.md`의 `Limi
 
 예시 주소가 나오지 않으면 아래 절차에 따라 사이트 문서에서 임베드를 확인합니다.
 
-## 1단계 — 설치
+## 1단계. 설치
 
-cudoc, remark 어댑터, `remark-gfm`, `@next/mdx`, 그리고 `@next/mdx`에 필요한 패키지 두 개를 설치합니다.
+<a id="1단계--설치"></a>cudoc, remark 어댑터, `remark-gfm`, `@next/mdx`, 그리고 `@next/mdx`에 필요한 패키지 두 개를 설치합니다.
 
 ```sh
 npm install @cudoment/cudoc cudoc-remark remark-gfm @next/mdx @mdx-js/loader @mdx-js/react
 ```
 
-## 2단계 — remark 플러그인 등록
+## 2단계. remark 플러그인 등록
 
-`next.config.mjs`에 아래를 병합하고, 사이트의 다른 설정은 그대로 둡니다.
+<a id="2단계--remark-플러그인-등록"></a>`next.config.mjs`에 아래를 병합하고, 사이트의 다른 설정은 그대로 둡니다.
 
 ```js
 // next.config.mjs
@@ -66,9 +66,9 @@ export default withMDX({
 
 **플러그인 이름은 문자열로, 옵션은 JSON으로 직렬화할 수 있게 유지해야 합니다.** Turbopack이 워커 경계를 넘겨 전달하기 때문에 함수 참조는 살아남지 못합니다. 이 형태는 webpack에서도 그대로 동작합니다.
 
-## 3단계 — `mdx-components.jsx` 준비
+## 3단계. `mdx-components.jsx` 준비
 
-Next.js가 이 파일을 요구합니다. 이미 있으면 기존 매핑을 그대로 두고 아무것도 더하지 않습니다.
+<a id="3단계--mdx-componentsjsx-준비"></a>Next.js가 이 파일을 요구합니다. 이미 있으면 기존 매핑을 그대로 두고 아무것도 더하지 않습니다.
 
 ```jsx
 // mdx-components.jsx
@@ -79,9 +79,9 @@ export function useMDXComponents(components) {
 
 cudoc의 앵커, 배지, 표 컴포넌트를 등록할 필요는 없습니다.
 
-## 4단계 — 스타일시트 가져오기
+## 4단계. 스타일시트 가져오기
 
-스타일시트는 루트 레이아웃에서 한 번만 가져옵니다.
+<a id="4단계--스타일시트-가져오기"></a>스타일시트는 루트 레이아웃에서 한 번만 가져옵니다.
 
 ```js
 // app/layout.jsx — add at the top
@@ -90,11 +90,11 @@ import "@cudoment/cudoc/styles.css"
 
 문서는 `docs/` 아래에 작성하고 기존 MDX 라우팅으로 렌더링합니다. 예를 들어 `app/guide/page.jsx`가 `../../docs/guide.md`를 가져오는 식입니다.
 
-**문법 확장만 필요하면 여기서 멈추어도 됩니다.** 앱을 실행하면 [Markdown 문법](./syntax.ko.md)의 기능들이 동작합니다. 문서 임베드가 필요하면 계속 진행합니다.
+**문법 확장만 필요하면 여기서 멈추어도 됩니다.** 앱을 실행하면 [Markdown 문법](./syntax.ko.md)의 기능들이 동작합니다. 문서 임베드가 필요하면 다음 단계를 따릅니다.
 
-## 5단계 — 임베드 플러그인과 라이브러리 로더 추가
+## 5단계. 임베드 플러그인과 라이브러리 로더 추가
 
-임베드 플러그인은 같은 `remarkPlugins` 배열에서 `cudoc-remark` 뒤에 붙이고, 통과형 로더는 두 번들러 모두에 같은 파일을 대상으로 등록합니다. 둘을 모두 넣은 `next.config.mjs`는 다음과 같으며, 사이트의 다른 설정은 그대로 둡니다.
+<a id="5단계--임베드-플러그인과-라이브러리-로더-추가"></a>임베드 플러그인은 같은 `remarkPlugins` 배열에서 `cudoc-remark` 뒤에 붙이고, 통과형 로더는 두 번들러 모두에 같은 파일을 대상으로 등록합니다. 둘을 모두 넣은 `next.config.mjs`는 다음과 같으며, 사이트의 다른 설정은 그대로 둡니다.
 
 ```js
 // next.config.mjs
@@ -130,13 +130,13 @@ export default withMDX({
 
 수집에 `roots`를 썼다면 임베드 플러그인에도 `sourceRoot` 대신 같은 목록을 넘겨야 파일이 수집 당시의 ID로 이어집니다.
 
-임베드 플러그인은 각 임베드의 준비된 내용을 페이지가 컴파일될 때 접합하므로, 임베드된 절 안의 컴포넌트도 다른 컴포넌트와 같이 `mdx-components.jsx`를 거쳐 렌더링됩니다. 그만큼 컴파일된 페이지가 `.cudoc/documents/embeds.json`에 의존하게 되는데, 번들러는 그것을 볼 수 없습니다.
+임베드 플러그인은 페이지를 컴파일할 때 준비된 내용을 삽입합니다. 임베드한 절의 컴포넌트도 다른 컴포넌트처럼 `mdx-components.jsx`를 거쳐 렌더링됩니다. 컴파일된 페이지는 `.cudoc/documents/embeds.json`에 의존하지만 번들러는 이 의존성을 감지하지 못합니다.
 
-로더는 번들러가 그 의존성을 보게 합니다. 파일은 그대로 두고, 번들러가 컴파일하는 내용에 라이브러리 해시를 담은 보이지 않는 참조 정의 한 줄을 더합니다. 그래서 라이브러리가 바뀌면 페이지가 바뀐 것으로 개발 서버와 두 번들러의 빌드 캐시가 인식하고, `cudoc collect`가 이미 컴파일된 페이지에도 닿습니다. → [준비된 임베드 접합](./api-reference/adapters.ko.md#준비된-임베드-접합)
+로더를 사용하면 번들러가 라이브러리 의존성을 감지합니다. 원본 파일을 바꾸지 않고 컴파일 입력에 라이브러리 해시를 담은 보이지 않는 참조 정의 한 줄을 추가합니다. 라이브러리가 바뀌면 개발 서버와 두 번들러의 빌드 캐시는 페이지가 바뀐 것으로 인식합니다. 따라서 `cudoc collect`의 결과가 이미 컴파일된 페이지에도 반영됩니다. → [준비된 임베드 접합](./api-reference/adapters.ko.md#준비된-임베드-접합)
 
-## 6단계 — 빌드 전마다 수집 실행
+## 6단계. 빌드 전마다 수집 실행
 
-수집 설정 파일을 만듭니다. `host: "next"`를 지정하면 수집이 `cudoc-remark`가 컴파일하는 방식 그대로 문서를 읽으며, `syntax`는 `next.config.mjs`의 옵션과 같게 유지해야 합니다. `check.assetDirs`는 `/img/logo.png` 같은 루트 기준 이미지가 어디에 있는지 `cudoc check`에 알려 줍니다.
+<a id="6단계--빌드-전마다-수집-실행"></a>수집 설정 파일을 만듭니다. `host: "next"`를 지정하면 수집기가 `cudoc-remark`와 같은 방식으로 문서를 컴파일합니다. `syntax`는 `next.config.mjs`의 옵션과 같게 유지해야 합니다. `check.assetDirs`는 `/img/logo.png` 같은 루트 기준 이미지가 어디에 있는지 `cudoc check`에 알려 줍니다.
 
 ```js
 // cudoc.config.mjs
@@ -164,13 +164,13 @@ export default {
 
 수집은 Next.js보다 먼저 돌아야 합니다. `cudoc dev`는 먼저 수집하고, 성공하면 `next dev`를 시작한 뒤 `docs/` 아래가 바뀔 때마다 다시 수집합니다. 앞 단계의 로더 규칙이 그 결과를 개발 서버가 이미 컴파일한 페이지에도 전달합니다. 첫 수집이 실패하면 `next dev`를 시작하지 않으며, 이후의 실패는 마지막 성공 라이브러리를 그대로 둡니다. → [수집 설정](./embedding.ko.md#문서-수집-설정), [CLI](./api-reference/node.ko.md#cli)
 
-임베드 플러그인은 런타임 컴포넌트를 생성하지 않으며, 작성자가 Markdown에 import를 쓸 일은 없습니다. 7단계의 그림만 import를 더하며, 그 import는 플러그인이 씁니다.
+임베드 플러그인은 런타임 컴포넌트를 생성하지 않으므로 작성자가 Markdown에 import를 쓸 필요가 없습니다. 7단계의 이미지에는 플러그인이 import를 추가합니다.
 
 **수집된 경로는 App Router 경로에 맞춥니다.** `/help/guide`에서 제공되는 `guide.md`라면 `routes: { guide: "/help/guide" }`가 필요합니다. `basePath`를 쓰는 사이트는 모든 경로를 그 아래에서 제공하는데, Markdown 링크는 Next.js가 접두사를 붙이지 않는 평범한 `<a>`로 렌더링됩니다. 그래서 [예제](../examples/next-mdx/mdx-components.jsx)처럼 `mdx-components.jsx`에서 `a`를 접두사를 붙여 주는 `next/link`로 연결합니다.
 
-## 7단계 — `.md` 링크와 그림을 사이트가 제공하는 주소로 바꾸기 (선택)
+## 7단계. `.md` 링크와 그림을 사이트가 제공하는 주소로 바꾸기 (선택)
 
-임베드 플러그인에 `localLinks: true`를 주면 `[Limits](reference.md#limits)`와 `![Flow](./assets/flow.png)`를 쓴 그대로 둬도 열립니다. `@next/mdx`는 두 주소를 바꾸지 않고, 사이트는 두 파일 모두 제공하지 않습니다. 옵션을 켜면 `next.config.mjs`는 다음과 같습니다.
+<a id="7단계--md-링크와-그림을-사이트가-제공하는-주소로-바꾸기-선택"></a>임베드 플러그인에 `localLinks: true`를 주면 `[Limits](reference.md#limits)`와 `![Flow](./assets/flow.png)`를 쓴 그대로 둬도 열립니다. `@next/mdx`는 두 주소를 바꾸지 않고, 사이트는 두 파일 모두 제공하지 않습니다. 옵션을 켜면 `next.config.mjs`는 다음과 같습니다.
 
 ```js
 // next.config.mjs
@@ -204,11 +204,11 @@ export default withMDX({
 })
 ```
 
-수집한 문서로 거는 상대 링크는 라이브러리에 있는 그 문서의 경로(여기서는 `/reference#limits`)가 되며, 쿼리와 프래그먼트는 그대로 남습니다. 상대 경로 그림은 import가 되고, Turbopack과 webpack 모두 이를 `/_next/static/media/` 아래에서 제공합니다. 임베드로 들어온 링크는 이미 경로를 담고 있어 그림만 바뀝니다. → [준비된 임베드 접합](./api-reference/adapters.ko.md#준비된-임베드-접합)
+수집한 문서를 가리키는 상대 링크는 라이브러리에 기록된 문서 경로로 바뀝니다. 여기서는 `/reference#limits`이며 쿼리와 프래그먼트는 유지합니다. 상대 경로로 지정한 이미지는 import로 바뀌고 Turbopack과 webpack이 `/_next/static/media/` 아래에서 제공합니다. 임베드에 포함된 링크는 이미 경로를 담고 있으므로 이미지만 변환합니다. → [준비된 임베드 접합](./api-reference/adapters.ko.md#준비된-임베드-접합)
 
-## 8단계 — HTML, PDF, Word로도 내보내기 (선택)
+## 8단계. HTML, PDF, Word로도 내보내기 (선택)
 
-방금 수집한 라이브러리를 재사용해 전달용 HTML 묶음을 만듭니다.
+<a id="8단계--html-pdf-word로도-내보내기-선택"></a>방금 수집한 라이브러리를 재사용해 전달용 HTML 묶음을 만듭니다.
 
 ```sh
 npm install cudoc-export
@@ -218,13 +218,13 @@ npx cudoc-export build docs --library .cudoc/documents --out-dir shared-html \
 
 Next.js 빌드 결과와 수집 데이터는 변경되지 않습니다. → [내보내기](./export.ko.md)
 
-같은 명령에 `--format pdf --format docx --granularity volume`을 더하면, 사이트와 함께 넘길 수 있도록 이 문서들을 표지와 목차가 있는 PDF 파일 하나와 Word 파일 하나로 묶습니다. PDF는 `npx cudoc-export install-browser`도 한 번 실행해야 합니다. → [기존 사이트와 함께 생성](./export.ko.md#기존-사이트와-함께-생성)
+같은 명령에 `--format pdf --format docx --granularity volume`을 추가하면 문서를 PDF 파일 하나와 Word 파일 하나로 묶습니다. 각 파일에는 표지와 목차가 포함되어 사이트와 함께 전달할 수 있습니다. PDF는 `npx cudoc-export install-browser`도 한 번 실행해야 합니다. → [기존 사이트와 함께 생성](./export.ko.md#기존-사이트와-함께-생성)
 
 ---
 
 ## 이제 쓸 수 있는 것
 
-앞의 여덟 줄은 1–4단계가 켜는 문법 확장이고 뒤의 다섯 줄은 5–6단계가 더하는 임베드 형태이며, 각 줄은 해당 레퍼런스로 이어집니다.
+1단계부터 4단계까지 설정한 문법 확장은 앞의 여덟 항목에서 확인합니다. 5단계부터 6단계까지 추가한 임베드 형태는 뒤의 다섯 항목에서 확인합니다. 각 항목은 해당 레퍼런스로 이어집니다.
 
 | 기능                | 예시                             | 자세히                                          |
 | ------------------- | -------------------------------- | ----------------------------------------------- |
@@ -248,7 +248,7 @@ Next.js 빌드 결과와 수집 데이터는 변경되지 않습니다. → [내
 
 **`.md`와 `.mdx`의 차이.** `format: "detect"`는 `.md`를 평범한 Markdown으로 두어 `{value}`가 그대로 글자로 남게 하고, `.mdx`는 직접 만든 React 컴포넌트를 위한 MDX로 다룹니다. → [`.md`와 `.mdx` 선택](./README.ko.md#md와-mdx-선택)
 
-**MDX 목차 (선택).** remark 옵션에 `toc: true`를 더하면 컴파일된 `.mdx` 모듈이 두 단계 개요인 `toc` 바인딩을 내보냅니다. 평범한 `.md`는 ESM export를 받지 않습니다. 개요는 임베드 플러그인이 실행되기 전에 수집되므로, 임베드로 들어온 제목은 페이지의 앵커가 되지만 개요 항목은 되지 않습니다. → [목차 레퍼런스](./api-reference/adapters.ko.md#remark)
+**MDX 목차 (선택).** remark 옵션에 `toc: true`를 추가하면 컴파일된 `.mdx` 모듈이 두 단계 개요인 `toc` 바인딩을 내보냅니다. 평범한 `.md`는 ESM export를 받지 않습니다. 개요는 임베드 플러그인이 실행되기 전에 수집되므로, 임베드로 들어온 제목은 페이지의 앵커가 되지만 개요 항목은 되지 않습니다. → [목차 레퍼런스](./api-reference/adapters.ko.md#remark)
 
 **7단계 없이는 `.md` 파일로 거는 링크가 쓴 그대로 남습니다.** Next.js는 `app/` 아래 파일로 페이지 경로를 정하고 `@next/mdx`는 링크 주소를 바꾸지 않으므로, `[Limits](reference.md#limits)`는 사이트가 제공하지 않는 파일을 가리킵니다. `localLinks`를 켜거나(7단계), 문서와 `linkReferences` 모두 `/reference#limits`처럼 경로로 링크해야 합니다.
 
@@ -263,7 +263,7 @@ Next.js 빌드 결과와 수집 데이터는 변경되지 않습니다. → [내
 | `next.config.ts`         | 2, 5, 7단계의 설정을 TypeScript로 이 파일에 둡니다                                                                                                                                                                                                                                  |
 | `src/mdx-components.tsx` | `src/`가 있는 프로젝트에서는 Next.js가 이 파일을 `src/`에서 읽습니다                                                                                                                                                                                                                |
 | `src/app/layout.tsx`     | 4단계의 스타일시트 가져오기를 이 파일에 둡니다                                                                                                                                                                                                                                      |
-| `turbopack.rules`        | Tailwind를 실행하는 스타터의 `*.css` 규칙 옆에 `*.{md,mdx}` 규칙을 더합니다. 객체를 통째로 바꾸면 모든 페이지에서 Tailwind가 빠집니다                                                                                                                                               |
+| `turbopack.rules`        | Tailwind를 실행하는 스타터의 `*.css` 규칙 옆에 `*.{md,mdx}` 규칙을 추가합니다. 객체를 통째로 바꾸면 모든 페이지에서 Tailwind가 빠집니다                                                                                                                                             |
 | Markdown 스타일          | Tailwind의 기본 스타일이 모든 요소를 초기화해 Markdown 페이지가 평범한 글자로 나옵니다. Next.js MDX 가이드의 권장대로 `@tailwindcss/typography`의 `prose`로 감쌉니다. 이 플러그인은 보안 권고가 있는 `postcss-selector-parser` 6.0.10을 고정하므로 `overrides`로 6.1.6을 고정합니다 |
 | `next build --webpack`   | 스타터는 Turbopack에만 Tailwind를 연결합니다. webpack에서는 데모의 `webpack` 함수처럼 Next.js의 CSS 규칙에 `@tailwindcss/webpack`을 더합니다                                                                                                                                        |
 | `cacheComponents`        | Turbopack으로 서버용 빌드를 하면 스타터의 두 옵션을 유지합니다. 정적 내보내기(`output: "export"`)를 쓰면 `cacheComponents`와 `partialPrefetching`을 모두 끕니다                                                                                                                     |

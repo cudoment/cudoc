@@ -185,7 +185,7 @@ async function openCounterpart(): Promise<void> {
   )
   if (!found.length) {
     void vscode.window.showInformationMessage(
-      "cudoc knows no translation of this document. Translations come from check.translations in the configuration.",
+      "cudoc knows no translation of this document. Configure check.translations or check.translationGroups.",
     )
     return
   }

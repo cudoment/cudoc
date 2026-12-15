@@ -431,8 +431,10 @@ for (const host of HOST_CASES) {
       const id = `case-${++scenario}`
       const source = path.join(workspace, id, "docs")
       fs.mkdirSync(source, { recursive: true })
-      for (const [name, content] of Object.entries(files))
+      for (const [name, content] of Object.entries(files)) {
+        fs.mkdirSync(path.dirname(path.join(source, name)), { recursive: true })
         fs.writeFileSync(path.join(source, name), content)
+      }
       const compile = await host.compiler!()
       const library = await buildDocumentsAsync({
         ...OPTIONS,
@@ -711,6 +713,51 @@ for (const host of HOST_CASES) {
         expect(ids).toEqual(["a", "same", "same"])
         expect(reported).toHaveLength(1)
       }
+    })
+
+    it("compares independently named translation groups", async () => {
+      const { result } = await collect(
+        {
+          "docs/en/guide.md": "# Guide (#guide)\n\n## Setup (#setup)\n",
+          "docs/ko/guide.md": "# 가이드 (#guide)\n",
+          "terms/en/guide.md": "# Terms (#terms)\n",
+          "terms/ko/guide.md": "# 용어 (#terms)\n",
+          "terms/en/only.md": "# Only (#only)\n",
+        },
+        {
+          options: {
+            translationGroups: [
+              {
+                name: "docs",
+                languages: [
+                  { code: "en", prefix: "docs/en/" },
+                  { code: "ko", prefix: "docs/ko/" },
+                ],
+              },
+              {
+                name: "terms",
+                languages: [
+                  { code: "en", prefix: "terms/en/" },
+                  { code: "ko", prefix: "terms/ko/" },
+                ],
+              },
+            ],
+          },
+        },
+      )
+      expect(
+        result.issues.map(({ code, documentId, reference }) => [
+          code,
+          documentId,
+          reference,
+        ]),
+      ).toEqual(
+        expect.arrayContaining([
+          ["translation-anchor-mismatch", "docs/ko/guide", "docs/en/guide"],
+          ["missing-translation", "terms/en/only", "terms/ko/only"],
+        ]),
+      )
+      expect(result.issues).toHaveLength(2)
     })
 
     it("never lets an embed copy a component without saying so", () => {
