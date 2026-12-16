@@ -30,6 +30,36 @@ const compileMdx = async (
 }
 
 describe("through @mdx-js/mdx", () => {
+  it.each(["guide.mdx", "guide.md"])(
+    "keeps anchors out of the link component in %s",
+    async (path) => {
+      const value = [
+        '<a name="anchor"></a>',
+        "",
+        'Text <a id="target">here</a> <a href="./x">link</a> [md](/y) <img src="./p.png" alt="p" />',
+        "",
+        "<Table><TableBody><TableRow><TableCell>cell</TableCell></TableRow></TableBody></Table>",
+      ].join("\n")
+      const output = String(
+        await compile(
+          { path, value },
+          {
+            format: "mdx",
+            remarkPlugins: [remarkGfm, [cudocPrepare, { host: "docs" }]],
+            jsx: true,
+          },
+        ),
+      )
+      expect(output).toContain('<a name="anchor" />')
+      expect(output).toContain('<a id="target">')
+      expect(output).toContain('<_components.a href="./x"')
+      expect(output).toContain('<_components.a href="/y"')
+      expect(output).toContain('<_components.img src="./p.png"')
+      expect(output).toContain("<_components.table")
+      expect(output).toContain("<_components.td")
+    },
+  )
+
   it("puts heading metadata on native elements by default", async () => {
     const output = await compileMdx("## Rate limits (#rate-limits)\n")
 

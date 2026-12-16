@@ -52,7 +52,9 @@ type Host =
 
 `DEFAULT_SYNTAX`는 `{ headingAnchor: "cudoc", badge: "cudoc", tableCellList: "cudoc", callout: "cudoc", link: "host", tableCellSpan: "cudoc", tableNote: "host", codeMeta: "cudoc", tabs: "cudoc" }`입니다. `resolveSyntax(syntax?)`는 기본값을 채운 모든 모드를 반환합니다. 모드는 호스트 파서의 허용 여부가 아닌 정규화를 제어합니다. 일반 Markdown 링크는 모든 모드에서 유효합니다.
 
-`normalizeDocument(tree, source, options?, inlineParser?) → DocumentDiagnostic[]`는 `tree`를 수정합니다. 다만 frontmatter는 예외입니다. `yaml`, `toml` 노드는 뒤에서 읽는 쪽을 위해 쓴 그대로 제자리에 둡니다. 표 셀 목록을 재구성할 때 원문을 읽으므로 위치 offset에 맞는 원본 소스를 전달해야 합니다.
+`normalizeDocument(tree, source, options?, inlineParser?, target?) → DocumentDiagnostic[]`는 `tree`를 수정합니다. 다만 frontmatter는 예외입니다. `yaml`, `toml` 노드는 뒤에서 읽는 쪽을 위해 쓴 그대로 제자리에 둡니다. 표 셀 목록을 재구성할 때 원문을 읽으므로 위치 offset에 맞는 원본 소스를 전달해야 합니다.
+
+기본값 `"mdast"`는 정적 HTML 요소를 저장용 mdast로 바꿉니다. `cudoc-remark`는 `"mdx"`를 전달해 MDX 컴파일러가 직접 작성한 JSX로 표시한 `href` 없는 `<a>`를 유지합니다. 임베드에서도 이 앵커를 JSX로 복원합니다. 주소가 있는 링크와 이미지는 기존처럼 호스트가 처리합니다.
 
 `inlineParser(source) → PhrasingContent[]`로 표 셀의 인라인 문법에 호스트 파서를 사용할 수 있습니다. 아래 공유 참조와 마찬가지로 이 파서가 노드에 기록한 위치를 `source`와 맞춰 읽으므로, 위치가 없는 노드에서는 글자가 이스케이프한 대괄호도 대괄호로 읽습니다.
 

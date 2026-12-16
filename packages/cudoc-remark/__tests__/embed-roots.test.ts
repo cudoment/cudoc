@@ -42,7 +42,7 @@ it("finds prepared blocks for a file under a based root and refuses one outside 
   write("glossary/ko/token.md", "# Token (#token)\n\nA token.\n")
   write(
     "glossary/ko/scope.mdx",
-    '# Scope (#scope)\n\n<Callout level={2} {...extra} title="Read">\nGranted per app.\n</Callout>\n\n{/* a note to the author */}\n',
+    '# Scope (#scope)\n\n<a name="quota" style={{"backgroundColor":"red"}}></a>\n\nText <a id="target" tabIndex={-1}>here</a>\n\n<Callout level={2} {...extra} title="Read">\nGranted per app.\n</Callout>\n\n{/* a note to the author */}\n',
   )
   write(
     "content/ko/scopes.mdx",
@@ -92,6 +92,12 @@ it("finds prepared blocks for a file under a based root and refuses one outside 
   )
   // The component stays a component, rendered through the host's mapping,
   // and its expressions compile from the text the export kept.
+  expect(spliced).toContain('("a", {')
+  expect(spliced).not.toContain("_components.a,")
+  expect(spliced).toContain('name: "quota"')
+  expect(spliced).toMatch(/style: \{\s*"?backgroundColor"?: "red"/)
+  expect(spliced).toContain('id: "embed-1-1-target"')
+  expect(spliced).toContain("tabIndex: -1")
   expect(spliced).toContain("Callout")
   expect(spliced).toContain("level: 2")
   expect(spliced).toContain("...extra")

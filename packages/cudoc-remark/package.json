@@ -87,6 +87,7 @@
     "@cudoment/cudoc": "1.6.0",
     "estree-util-value-to-estree": "^3.5.0",
     "mdast-util-mdx-jsx": "^3.2.0",
+    "style-to-js": "^1.1.21",
     "unified": "^11.0.5",
     "unist-util-visit": "^5.0.0",
     "acorn": "^8.15.0",

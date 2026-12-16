@@ -118,10 +118,17 @@ const cudocPrepare: Plugin<[CudocRemarkOptions?], Root> = function (
       // Front matter stays in the tree, as written, for the plugins that read
       // it after these: a host's page metadata, such as Nextra's, or
       // remark-mdx-frontmatter. Nothing renders a `yaml` node.
-      const diagnostics = normalizeDocument(tree, getFileSource(file) ?? "", {
-        ...options,
-        format,
-      })
+      const diagnostics = normalizeDocument(
+        tree,
+        getFileSource(file) ?? "",
+        {
+          ...options,
+          format,
+        },
+        undefined,
+        // The MDX compiler marks authored JSX even on a .md route.
+        "mdx",
+      )
       for (const diagnostic of diagnostics)
         file.message(diagnostic.message, {
           place: diagnostic.position,

@@ -21,6 +21,7 @@ import type { Root } from "mdast"
 import type { Plugin } from "unified"
 import { Parser } from "acorn"
 import jsx from "acorn-jsx"
+import styleToJs from "style-to-js"
 import type { DocumentNode, Host } from "@cudoment/cudoc/document"
 // The roots module alone: a host loads its configuration, and this plugin
 // with it, in a runtime that cannot import the compiler stack behind
@@ -125,6 +126,35 @@ export function restoreExpressions(
     }
   }
   const visit = (current: DocumentNode) => {
+    // Storage lowers a named anchor to a portable element. Put the JSX back
+    // after id rewriting, before restoring its attribute expressions below.
+    if (
+      current.data?._mdxExplicitJsx === true &&
+      current.data.hName === "a" &&
+      current.data.cudoc?.kind === "element" &&
+      (current.type === "strong" || current.type === "blockquote")
+    ) {
+      const { hName, hProperties, ...data } = current.data
+      current.type =
+        current.type === "strong" ? "mdxJsxTextElement" : "mdxJsxFlowElement"
+      current.name = hName
+      current.data = data
+      const properties = { ...hProperties }
+      // Match the host's React style conversion when bypassing hast.
+      if (typeof properties.style === "string")
+        properties.style = styleToJs(properties.style, { reactCompat: true })
+      current.attributes = Object.entries(properties).map(([name, value]) => ({
+        type: "mdxJsxAttribute",
+        name,
+        value:
+          typeof value === "string"
+            ? value
+            : {
+                type: "mdxJsxAttributeValueExpression",
+                value: JSON.stringify(value),
+              },
+      }))
+    }
     if (
       (current.type === "mdxFlowExpression" ||
         current.type === "mdxTextExpression") &&

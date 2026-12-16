@@ -2142,6 +2142,14 @@ const tableTags: Record<string, string> = {
 
 /** Convert generated/static native JSX to mdast data understood by mdast-to-hast. */
 export function lowerNativeElements(tree: Root): void {
+  lowerNative(tree, false)
+}
+
+/**
+ * A destination without an href must not pass through a site's link component.
+ * Preserve its original JSX only for the compiler. Storage still uses hName.
+ */
+function lowerNative(tree: Root, keepAnchors: boolean): void {
   const lower = (node: DocumentNode): DocumentNode => {
     if (node.children) node.children = node.children.map(lower)
     if (
@@ -2152,6 +2160,13 @@ export function lowerNativeElements(tree: Root): void {
     )
       return node
     const attrs = staticAttributes(node)
+    if (
+      keepAnchors &&
+      node.name === "a" &&
+      node.data?._mdxExplicitJsx === true &&
+      typeof attrs.href !== "string"
+    )
+      return node
     if (node.name === "br") return { type: "break", position: node.position }
     if (node.name === "a" && typeof attrs.href === "string")
       return {
@@ -2208,16 +2223,18 @@ export function normalizeDocument(
   source: string,
   options: DocumentOptions = {},
   inlineParser?: (source: string) => PhrasingContent[],
+  target: "mdast" | "mdx" = "mdast",
 ): DocumentDiagnostic[] {
   const kept = tree.children.flatMap((node, index) =>
     FRONTMATTER_TYPES.has(node.type) ? [{ node, index }] : [],
   )
-  if (!kept.length) return normalizeContent(tree, source, options, inlineParser)
+  if (!kept.length)
+    return normalizeContent(tree, source, options, inlineParser, target)
   tree.children = tree.children.filter(
     (node) => !FRONTMATTER_TYPES.has(node.type),
   )
   try {
-    return normalizeContent(tree, source, options, inlineParser)
+    return normalizeContent(tree, source, options, inlineParser, target)
   } finally {
     // remark-frontmatter matches front matter only at the start of a file,
     // so what normalization did to the rest cannot move it.
@@ -2230,6 +2247,7 @@ function normalizeContent(
   source: string,
   options: DocumentOptions,
   inlineParser?: (source: string) => PhrasingContent[],
+  target: "mdast" | "mdx" = "mdast",
 ): DocumentDiagnostic[] {
   const syntax = resolveSyntax(options.syntax)
   const host = options.host ?? "markdown"
@@ -3145,7 +3163,7 @@ function normalizeContent(
     node.children.forEach(replaceBreakFences)
   }
   replaceBreakFences(tree as unknown as DocumentNode)
-  lowerNativeElements(tree)
+  lowerNative(tree, target === "mdx")
   const slugger = new GithubSlugger()
   const ids = new Set<string>()
   const headings: DocumentNode[] = []
