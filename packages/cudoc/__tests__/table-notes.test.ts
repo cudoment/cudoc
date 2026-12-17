@@ -181,6 +181,65 @@ describe("table notes in the checker", () => {
     ).toEqual([["X*", 11]])
   })
 
+  it("reports notes no cell refers to when several marks are given, and keeps a single note a remark", () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "cudoc-notes-"))
+    roots.push(root)
+    fs.mkdirSync(path.join(root, "docs"))
+    fs.writeFileSync(
+      path.join(root, "docs", "page.md"),
+      [
+        "# Page",
+        "",
+        "| Name | Required |",
+        "| ---- | -------- |",
+        "| a    | X\\*      |",
+        "",
+        "\\* Needed.",
+        "",
+        "\\*\\* Nobody refers to this.",
+        "",
+        "| Name | Quota |",
+        "| ---- | ----- |",
+        "| Free | 100   |",
+        "",
+        "\\* Subject to change.",
+        "",
+        "| Name | Quota |",
+        "| ---- | ----- |",
+        "| Pro  | 200   |",
+        "",
+        "\\* Applies to apps.",
+        "",
+        "\\*\\* Applies to APIs.",
+        "",
+        "| Name | Quota |",
+        "| ---- | ----- |",
+        "| Max  | 9\\* 8\\*\\* |",
+        "",
+        "\\* One.",
+        "",
+        "\\*\\* Two.",
+        "",
+      ].join("\n"),
+    )
+    const library = buildDocuments({
+      sourceRoot: path.join(root, "docs"),
+      outDir: path.join(root, ".cudoc"),
+      syntax: { tableNote: "cudoc" },
+    })
+    expect(
+      checkReferences(library).issues.map((issue) => [
+        issue.code,
+        issue.reference,
+        issue.position?.start.line,
+      ]),
+    ).toEqual([
+      ["unmatched-table-note", "**", 9],
+      ["unmatched-table-note", "*", 21],
+      ["unmatched-table-note", "**", 23],
+    ])
+  })
+
   it("places a note that opens with formatting, and pairs tables by their header", () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "cudoc-notes-"))
     roots.push(root)

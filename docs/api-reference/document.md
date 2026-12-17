@@ -52,7 +52,9 @@ type Host =
 
 `DEFAULT_SYNTAX` is `{ headingAnchor: "cudoc", badge: "cudoc", tableCellList: "cudoc", callout: "cudoc", link: "host", tableCellSpan: "cudoc", tableNote: "host", codeMeta: "cudoc", tabs: "cudoc" }`. `resolveSyntax(syntax?)` returns every mode with defaults filled in. Modes control normalization, not host-parser admission. Ordinary Markdown links remain valid in every mode.
 
-`normalizeDocument(tree, source, options?, inlineParser?) → DocumentDiagnostic[]` mutates `tree`, except its front matter: a `yaml` or `toml` node is left as written, in its place, for whatever reads it afterwards. Pass the original source with matching position offsets; cell-list reconstruction reads it.
+`normalizeDocument(tree, source, options?, inlineParser?, target?) → DocumentDiagnostic[]` mutates `tree`, except its front matter: a `yaml` or `toml` node is left as written, in its place, for whatever reads it afterwards. Pass the original source with matching position offsets; cell-list reconstruction reads it.
+
+The default target, `"mdast"`, lowers static HTML elements for storage. With `"mdx"`, `cudoc-remark` preserves authored `<a>` tags without an `href` as native JSX, including in embedded copies. Links with a destination and images still follow the host’s usual processing.
 
 `inlineParser(source) → PhrasingContent[]` lets a host parse table-cell inline syntax with its native parser. The places its nodes record are read against `source`, as the shared references below are, so a node without one has the brackets its text escapes read as brackets.
 

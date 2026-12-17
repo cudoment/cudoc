@@ -164,3 +164,26 @@ it("stores the document without what cudoc drew for the screen", async () => {
     expect(kinds, host).toEqual(["tabs:div", "tab:div", "code:", "tab:div"])
   }
 })
+
+it("compiles authored anchors as JSX but captures portable elements and links", async () => {
+  const { default: prepare } = await import("../src/prepare.js")
+  const capture = createCompilerCapture({ aliases: { "@site/static/": "/" } })
+  const output = await compile(
+    {
+      value:
+        '<a name="quota"></a>\n\n<a href="./terms">terms</a>\n\n<img src="@site/static/a.png" alt="a" />\n',
+      path: "guide.mdx",
+    },
+    {
+      jsx: true,
+      remarkPlugins: [[prepare, { host: "docs" }], capture.remark],
+      rehypePlugins: [capture.rehype],
+    },
+  )
+  expect(String(output)).toContain('<a name="quota" />')
+  expect(capture.read().tree.children).toMatchObject([
+    { data: { hName: "a", hProperties: { name: "quota" } } },
+    { type: "link", url: "./terms" },
+    { type: "image", url: "/a.png" },
+  ])
+})

@@ -703,7 +703,7 @@ The marks a table's cells carry are matched against the marks its note paragraph
 
 A note numbered `1)`, as the `docs` profile's `Footnote` often is, gives the same number in superscript, `¹⁾`, which is how a cell writes it, and is reported as it is written. Superscript digits alone count only when a note starts with them, since `m²` writes a unit.
 
-A mark no note gives is reported at the marked word, and a note no cell refers to at the note, both `unmatched-table-note` (a warning). A note under a table whose cells carry no mark at all is a remark on the whole table, as `\* Subject to change.` is, and is not reported.
+A missing note raises an `unmatched-table-note` warning at the marked word. An unreferenced note raises the same warning at the note. If no cell contains a marker, the checker treats a single kind of marker as a general note, such as `\* Subject to change.`. With distinct markers below an unmarked table, it reports each unmatched marker.
 
 Each is placed within its own table's lines. The tree's tables are matched to the source's in order by their header row, links, tags, code spans, emphasis and header cells merged away with `>>` aside. When a header does not match and the tree and the source hold as many tables, they are matched by their order alone.
 

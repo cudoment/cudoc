@@ -194,7 +194,7 @@ A mark is a run of `*`, `†` or `‡`, or superscript digits such as `¹⁾`. T
 
 The default is `host`, so plain paragraphs after a table stay paragraphs until a site turns this on. The `docs` profile reads its `<Footnote>` component as the same note under `tableNote: "host"` or `"both"`, joins the ones that follow a table into its note, and draws each line with `Footnote` again on the page. A `Footnote` numbered `1)` explains the cells marked `¹⁾`.
 
-[`cudoc check`](./check.md) then pairs the marks: a cell marked `X*` needs a note starting `*` under its table, and under a table whose cells carry a mark, every note needs a cell that refers to it. Either failure is reported as `unmatched-table-note`.
+[`cudoc check`](./check.md) looks for a note starting with `*` below a table containing `X*`. If any cell has a marker, each note needs a reference. A mismatch raises an `unmatched-table-note` warning. Without cell markers, the checker accepts one kind of note marker for the whole table.
 
 ## Code block titles and highlighted lines
 

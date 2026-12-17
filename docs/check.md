@@ -57,42 +57,42 @@ The first completed check prints the full text report, even when there are no is
 
 Every issue carries one of these codes and a severity:
 
-| Code                          | Severity | Meaning                                                                                                                         |
-| ----------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `missing-document`            | error    | A local link names no collected document and no file                                                                            |
-| `missing-anchor`              | error    | The document exists; that anchor does not                                                                                       |
-| `missing-asset`               | error    | An image has no file under any collection root or asset directory                                                               |
-| `missing-embed-source`        | error    | An embed names a document that was not collected, or a tree a folder with no document it can list                               |
-| `missing-embed-anchor`        | error    | The embed source exists; that section, or any selected, does not                                                                |
-| `duplicate-anchor`            | error    | Two headings in one document claim the same anchor                                                                              |
-| `empty-anchor`                | error    | An anchor marker with no id, left in the heading text                                                                           |
-| `invalid-embed-spec`          | error    | An embed block does not parse, or names a key that does not exist                                                               |
-| `cyclic-embed`                | error    | An embed copies content that embeds it again, so it never ends                                                                  |
-| `unmatched-embed-replacement` | warning  | A `replace` rule found nothing to change                                                                                        |
-| `unreplaceable-embed-section` | error    | A `replace` rule targets a section inside another block whose text, read on its own, is not that section                        |
-| `empty-embed-cell`            | warning  | A defined table column found nothing in one of its rows                                                                         |
-| `imported-embed-component`    | error    | An embed copies a component its source file imports for itself                                                                  |
-| `private-embed-source`        | warning  | A published page copies, tabulates or lists a private document                                                                  |
-| `excluded-embed-source`       | error    | With `embedSources`, an embed takes content from a document its rules keep off that page                                        |
-| `embed-crosses-tabs`          | error    | With `embedTabs: "single"`, one copy holds a group of tabs or headings from more than one tab                                   |
-| `duplicate-embed-section`     | warning  | A page holds one section twice, its own and a copy or two copies                                                                |
-| `disallowed-embed-component`  | error    | With `embedComponents`, a copy carries a component the list does not name                                                       |
-| `unstable-anchor-link`        | warning  | A link depends on a generated anchor that document order can move                                                               |
-| `unportable-embed-component`  | warning  | An embed copies a component that HTML export cannot render                                                                      |
-| `unmatched-tree-order`        | warning  | A tree's `order` names no line of its first level                                                                               |
-| `table-column-count`          | error    | A table row has more or fewer cells than its delimiter row, or a header that disagrees makes it no table                        |
-| `table-unclosed-code`         | error    | A code span in a table cell never closes, usually because a `\|` inside it split the cell                                       |
-| `path-case-mismatch`          | error    | A link or image names a document or file in other letter case, which only a case-insensitive disk finds                         |
-| `missing-translation`         | warning  | With translation settings, a document has no counterpart in another language                                                    |
-| `translation-anchor-mismatch` | warning  | With translation settings, a document lacks an explicit anchor its translation has                                              |
-| `translation-visibility`      | warning  | With translation settings, a published document's translation is private                                                        |
-| `invalid-anchor-format`       | warning  | With `anchorPattern`, an explicit anchor does not match the pattern                                                             |
-| `missing-title`               | warning  | With `requireTitle`, a document has neither a `#` heading with text nor a front matter `title`                                  |
-| `empty-alt`                   | warning  | With `requireAlt`, an image has no alternative text                                                                             |
-| `unused-asset`                | warning  | With `unusedAssets`, a file that no document links to or shows                                                                  |
-| `undefined-variable`          | error    | With `variables`, a `(=name)` marker names no variable the collection defines, so it shows as written                           |
-| `undefined-link-reference`    | warning  | With `linkReferences`, a full or collapsed reference names a label no one defines, so it shows as text                          |
-| `unmatched-table-note`        | warning  | With table notes read, a cell's mark such as `X*` has no note under its table, or a note under a marked table no cell refers to |
+| Code                          | Severity | Meaning                                                                                                               |
+| ----------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------- |
+| `missing-document`            | error    | A local link names no collected document and no file                                                                  |
+| `missing-anchor`              | error    | The document exists; that anchor does not                                                                             |
+| `missing-asset`               | error    | An image has no file under any collection root or asset directory                                                     |
+| `missing-embed-source`        | error    | An embed names a document that was not collected, or a tree a folder with no document it can list                     |
+| `missing-embed-anchor`        | error    | The embed source exists; that section, or any selected, does not                                                      |
+| `duplicate-anchor`            | error    | Two headings in one document claim the same anchor                                                                    |
+| `empty-anchor`                | error    | An anchor marker with no id, left in the heading text                                                                 |
+| `invalid-embed-spec`          | error    | An embed block does not parse, or names a key that does not exist                                                     |
+| `cyclic-embed`                | error    | An embed copies content that embeds it again, so it never ends                                                        |
+| `unmatched-embed-replacement` | warning  | A `replace` rule found nothing to change                                                                              |
+| `unreplaceable-embed-section` | error    | A `replace` rule targets a section inside another block whose text, read on its own, is not that section              |
+| `empty-embed-cell`            | warning  | A defined table column found nothing in one of its rows                                                               |
+| `imported-embed-component`    | error    | An embed copies a component its source file imports for itself                                                        |
+| `private-embed-source`        | warning  | A published page copies, tabulates or lists a private document                                                        |
+| `excluded-embed-source`       | error    | With `embedSources`, an embed takes content from a document its rules keep off that page                              |
+| `embed-crosses-tabs`          | error    | With `embedTabs: "single"`, one copy holds a group of tabs or headings from more than one tab                         |
+| `duplicate-embed-section`     | warning  | A page holds one section twice, its own and a copy or two copies                                                      |
+| `disallowed-embed-component`  | error    | With `embedComponents`, a copy carries a component the list does not name                                             |
+| `unstable-anchor-link`        | warning  | A link depends on a generated anchor that document order can move                                                     |
+| `unportable-embed-component`  | warning  | An embed copies a component that HTML export cannot render                                                            |
+| `unmatched-tree-order`        | warning  | A tree's `order` names no line of its first level                                                                     |
+| `table-column-count`          | error    | A table row has more or fewer cells than its delimiter row, or a header that disagrees makes it no table              |
+| `table-unclosed-code`         | error    | A code span in a table cell never closes, usually because a `\|` inside it split the cell                             |
+| `path-case-mismatch`          | error    | A link or image names a document or file in other letter case, which only a case-insensitive disk finds               |
+| `missing-translation`         | warning  | With translation settings, a document has no counterpart in another language                                          |
+| `translation-anchor-mismatch` | warning  | With translation settings, a document lacks an explicit anchor its translation has                                    |
+| `translation-visibility`      | warning  | With translation settings, a published document's translation is private                                              |
+| `invalid-anchor-format`       | warning  | With `anchorPattern`, an explicit anchor does not match the pattern                                                   |
+| `missing-title`               | warning  | With `requireTitle`, a document has neither a `#` heading with text nor a front matter `title`                        |
+| `empty-alt`                   | warning  | With `requireAlt`, an image has no alternative text                                                                   |
+| `unused-asset`                | warning  | With `unusedAssets`, a file that no document links to or shows                                                        |
+| `undefined-variable`          | error    | With `variables`, a `(=name)` marker names no variable the collection defines, so it shows as written                 |
+| `undefined-link-reference`    | warning  | With `linkReferences`, a full or collapsed reference names a label no one defines, so it shows as text                |
+| `unmatched-table-note`        | warning  | A cell marker has no note, or a note has no reference. Unmarked tables may use one kind of marker for a general note. |
 
 External URLs are out of scope. Whether `https://example.com` is reachable is a network job with different failure modes, and it belongs in a separate tool.
 
@@ -576,7 +576,7 @@ The server writes the library to `outDir` as collection always does, so a site's
 
 ### In VS Code
 
-The cudoc extension, `cudoment.cudoc`, runs this server for you; it has no server of its own. Its package, `cudoc-<version>.vsix`, is attached to each `vscode-v<version>` [release](https://github.com/cudoment/cudoc/releases). Install it with **Extensions: Install from VSIX…** or `code --install-extension cudoc-1.6.0.vsix`, and in Cursor the same way.
+The cudoc extension, `cudoment.cudoc`, runs this server for you; it has no server of its own. Its package, `cudoc-<version>.vsix`, is attached to each `vscode-v<version>` [release](https://github.com/cudoment/cudoc/releases). Install it with **Extensions: Install from VSIX…** or `code --install-extension cudoc-1.7.0.vsix`, and in Cursor the same way.
 
 It starts one server for each workspace folder that holds the configuration file, from that file's folder, with the `@cudoment/cudoc` the project installs. That package has to be 1.2.0 or later, and Node.js 22 or later runs it. Two settings say where to look:
 

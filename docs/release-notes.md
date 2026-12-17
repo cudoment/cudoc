@@ -4,6 +4,13 @@
 
 This page lists each version's changes, newest first. All nine packages share one version; [Supported versions](./README.md#supported-versions) says what each kind of release may change.
 
+## 1.7.0
+
+MDX pages and embedded sections keep named anchors without sending them to the site's link component.
+
+- The optional `"mdx"` target of `normalizeDocument` preserves authored anchors without an `href`. The default storage format stays the same.
+- When no cell refers to a note, the checker accepts a single marker as a note for the whole table. It reports unreferenced notes if it finds distinct markers below the table.
+
 ## 1.6.0
 
 Translation groups keep separate document sets independent, and development can report reference checks after collection.

@@ -1171,8 +1171,10 @@ export function checkReferences(
               position: place(word, from, lines?.end),
             })
         // A note under a table whose cells carry no mark at all is a remark
-        // on the whole table, as `\* Subject to change.` is.
-        if (used.size)
+        // on the whole table, as `\* Subject to change.` is. Two or more
+        // notes with different marks cannot all be that, so with no cell
+        // referring to any, each is reported.
+        if (used.size || notes.size > 1)
           for (const [marker, { written, opening }] of notes)
             if (!used.has(marker))
               report(doc, {
