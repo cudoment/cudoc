@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.0
+
+The workspace language server in `@cudoment/cudoc` 1.8.0 reports project rules alongside built-in diagnostics. Enable the checks you need in your cudoc configuration.
+
 ## 1.7.0
 
 Released with `@cudoment/cudoc` 1.7.0, which reports unreferenced table notes when several distinct markers appear below a table with no references.

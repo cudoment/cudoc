@@ -1,6 +1,6 @@
 /**
- * What `cudoc.vsix` carries: the bundle, the manifest and the three texts
- * the Marketplace shows, nothing from this machine and nothing else.
+ * What `cudoc.vsix` carries: the bundle, the manifest, the icon and the
+ * three texts the Marketplace shows, nothing from this machine and nothing else.
  * `npm run test:package` packages it first.
  */
 
@@ -45,13 +45,14 @@ describe("cudoc.vsix", () => {
   assert.ok(fs.existsSync(vsix), "cudoc.vsix is missing: run npm run package")
   const entries = unzip(vsix)
 
-  it("carries the bundle and the Marketplace texts, and nothing else", () => {
+  it("carries the bundle, the icon and the Marketplace texts, and nothing else", () => {
     assert.deepEqual([...entries.keys()].sort(), [
       "[Content_Types].xml",
       "extension.vsixmanifest",
       "extension/LICENSE.txt",
       "extension/changelog.md",
       "extension/dist/extension.js",
+      "extension/images/icon.png",
       "extension/package.json",
       "extension/readme.md",
     ])
@@ -101,6 +102,26 @@ describe("cudoc.vsix", () => {
     assert.match(vsixManifest, /Id="cudoc"/)
     assert.match(vsixManifest, /Publisher="cudoment"/)
     assert.match(vsixManifest, new RegExp(`Version="${source.version}"`))
+  })
+
+  it("shows the icon and the banner on the Marketplace page", () => {
+    const icon = entries.get("extension/images/icon.png")!
+    assert.equal(icon.readUInt32BE(0), 0x89504e47, "the icon is not a PNG")
+    assert.ok(icon.readUInt32BE(16) >= 128, "the icon is narrower than 128px")
+    const vsixManifest = entries.get("extension.vsixmanifest")!.toString("utf8")
+    assert.match(
+      vsixManifest,
+      /Type="Microsoft\.VisualStudio\.Services\.Icons\.Default" Path="extension\/images\/icon\.png"/,
+    )
+    assert.match(vsixManifest, /Branding\.Color" Value="#111111"/)
+  })
+
+  it("links only to absolute addresses from the README", () => {
+    // vsce resolves a relative link against the repository root, not this
+    // folder, so a relative link would break on the Marketplace page.
+    const readme = entries.get("extension/readme.md")!.toString("utf8")
+    for (const [, target] of readme.matchAll(/\]\(([^)\s]+)\)/g))
+      assert.match(target!, /^https:\/\//, `relative link ${target}`)
   })
 
   it("bundles the language client instead of requiring it at run time", () => {

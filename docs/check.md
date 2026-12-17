@@ -37,7 +37,7 @@ export default {
 }
 ```
 
-Errors exit `1`. Warnings do not, unless you pass `--strict`. Without a collected library the check fails and asks you to collect first.
+Errors exit `1`. Warnings do not, unless you pass `--strict`. Without a collected library the check fails and asks you to collect first, or to pass `--source`.
 
 An embed that cannot resolve stops `cudoc collect` before the check sees it. Collection resolves every embed before it publishes anything, so a missing source or section, a block that does not parse or a cycle stops it. It names each of them with its file and block number in one message and publishes nothing, and the check then reads the last library that did publish. The embed errors below are what the check reports for a library collected without its embeds, as `buildDocuments` publishes it, and for a library handed to [`checkReferences`](#programmatic-use).
 
@@ -50,6 +50,8 @@ cudoc dev --config cudoc.config.mjs --check -- next dev
 ```
 
 The check uses `config.check`, the library and prepared embeds from the successful collection. If another collection finishes before a pending check runs, only the latest is checked. Diagnostics and check errors do not stop the server. Without `--check`, development runs as before.
+
+When a collection fails, the rules that read source text still run over the files on disk, and the report starts with `collection failed; source rules only`. A document MDX cannot compile does not hide them. The next successful collection runs the whole check again and counts what changed.
 
 The first completed check prints the full text report, even when there are no issues. Each later check prints counts of new and resolved issues and the current error and warning totals. It prints details only for new issues, and prints the summary even when nothing changed.
 
@@ -93,6 +95,13 @@ Every issue carries one of these codes and a severity:
 | `undefined-variable`          | error    | With `variables`, a `(=name)` marker names no variable the collection defines, so it shows as written                 |
 | `undefined-link-reference`    | warning  | With `linkReferences`, a full or collapsed reference names a label no one defines, so it shows as text                |
 | `unmatched-table-note`        | warning  | A cell marker has no note, or a note has no reference. Unmarked tables may use one kind of marker for a general note. |
+| `forbidden-host`              | error    | With `forbiddenHosts`, a link, image or definition address is on a listed host                                        |
+| `forbidden-asset-prefix`      | error    | With `forbiddenAssetPrefixes`, a local address resolves under a listed path                                           |
+| `missing-asset-prefix`        | error    | With `requiredAssetPrefix`, an image written as an absolute path is outside the prefix                                |
+| `disallowed-callout`          | error    | With `allowedCallouts`, a callout has a type the list leaves out                                                      |
+| `forbidden-component`         | error    | With `forbiddenComponents`, a document uses a listed MDX component or raw HTML tag                                    |
+| `mdx-expression`              | warning  | With `mdxExpressions`, a document holds a bare MDX expression                                                         |
+| `custom-rule`                 | error    | A rule in `rules` reported a finding; the rule sets the severity                                                      |
 
 External URLs are out of scope. Whether `https://example.com` is reachable is a network job with different failure modes, and it belongs in a separate tool.
 
@@ -401,32 +410,134 @@ Here a draft may be embedded only into another draft, and an archived page into 
 
 `embedComponents` lists the components a copied section may carry, by name, such as `["Infobox", "Chart"]`. When it is given, a copy carrying any other component is a `disallowed-embed-component` error naming each one. The names are those `unportable-embed-component` reports, which that warning still reports beside it. Components an embed nested in the copy brings along count too. A table embed copies no component and is not checked.
 
+## Content rules
+
+Content rules check what documents contain against your site's policy: hosts, asset paths, callouts, components, MDX expressions and rules you write. Each reads the source text, so a collected library and the files on disk give the same issues.
+
+| Option                   | Code                     | Reports                                   |
+| ------------------------ | ------------------------ | ----------------------------------------- |
+| `forbiddenHosts`         | `forbidden-host`         | An address on a listed host               |
+| `forbiddenAssetPrefixes` | `forbidden-asset-prefix` | A local address under a listed path       |
+| `requiredAssetPrefix`    | `missing-asset-prefix`   | An absolute image path outside the prefix |
+| `allowedCallouts`        | `disallowed-callout`     | A callout type the list leaves out        |
+| `forbiddenComponents`    | `forbidden-component`    | A listed MDX component or raw HTML tag    |
+| `mdxExpressions`         | `mdx-expression`         | A bare MDX expression, when set to `true` |
+| `rules`                  | `custom-rule`            | A finding of a rule you write             |
+
+Only syntax matches. A code block, a code span, an HTML comment and an MDX comment never do, and an MDX file that does not parse is read as Markdown, so its addresses and tags are still found.
+
+### Hosts and asset paths
+
+`forbiddenHosts: ["example.com"]` reports an address on that host or any subdomain of it, and `"*.example.com"` only the subdomains. A port or a `//` address without a scheme makes no difference. Links, images, definitions, raw HTML `href` and `src`, and the address attributes of an MDX component are read.
+
+The check resolves character references and surrounding whitespace in HTML addresses. Its report shows the value as written. → [Content rules](api-reference/node.md#content-rules)
+
+`forbiddenAssetPrefixes` lists paths that start with `/`, such as `/internal/`. A relative target counts as the site path it resolves to, so `../internal/a.png` in `guide/a.md` is `/internal/a.png`.
+
+`requiredAssetPrefix: "/public/"` holds every image written as an absolute path to that prefix, whether it is a Markdown image, a raw HTML `<img>` or an MDX `<img src>`. A relative path and a URL are left alone. It takes a list of prefixes too, and any one of them satisfies it.
+
+### Callouts and components
+
+`allowedCallouts: ["note", "warning"]` reads `> [!TYPE]`, a host's `:::type` lines and its callout component as collection reads them, so `info` is `note` and `danger` is `caution`. `{ exact: ["NOTE", "CAUTION"] }` compares the spelling as written instead, so `[!NOTE]` passes and `[!note]` and `[!INFO]` do not. An editor can offer a quick fix for a similar type. A callout syntax set to `off` leaves the text alone, and nothing is read.
+
+A callout component without a type uses `note`. An editor offers a type replacement only where it can edit the quoted type value. → [Content rules](api-reference/node.md#content-rules)
+
+`forbiddenComponents: ["Legacy", "iframe"]` names MDX components and raw HTML tags. Each use is reported once at its tag.
+
+### MDX expressions
+
+`mdxExpressions: true` reports each bare `{...}` in the text or on a line of its own, since a host that reads Markdown shows it as written. The rule skips JSX attribute values, spreads and expressions that contain only comments. It reports code between comments, as in `{/* a */ x /* b */}`. In an MDX file that does not parse, an expression that never closes is reported too.
+
+### Your own rules
+
+`rules` takes synchronous functions, so it needs an `.mjs` configuration. Each rule has a `name` and exactly one function, `source` or `library`.
+
+```js
+export default {
+  // ...
+  check: {
+    rules: [
+      {
+        name: "no-todo",
+        source: ({ text, visibleText }) => {
+          const at = visibleText.indexOf("TODO")
+          if (at < 0) return []
+          const lines = text.slice(0, at).split("\n")
+          const column = lines.at(-1).length + 1
+          const line = lines.length
+          return [
+            {
+              message: "Finish the TODO before publishing",
+              reference: "TODO",
+              position: {
+                start: { line, column },
+                end: { line, column: column + 4 },
+              },
+            },
+          ]
+        },
+      },
+      {
+        name: "korean-page",
+        library: ({ documents }) =>
+          documents.flatMap((doc) =>
+            doc.id.startsWith("en/") &&
+            !documents.some((other) => other.id === `ko/${doc.id.slice(3)}`)
+              ? [
+                  {
+                    sourcePath: `docs/ko/${doc.id.slice(3)}.md`,
+                    message: `Write the Korean page of ${doc.id}`,
+                  },
+                ]
+              : [],
+          ),
+      },
+    ],
+  },
+}
+```
+
+`source(file)` reads one document's `id`, `sourcePath`, `format`, `private`, `text`, `visibleText` and `tree`, and also runs when collection fails. `visibleText` is the text with code, raw HTML and expressions blanked, offsets kept, and `tree` is absent when the file does not parse at all. `library(library)` reads the collected library and names each finding's document with `documentId`, or a file no document stands for with `sourcePath` from the working directory.
+
+A finding has a `message`, and optionally a `position`, a `reference`, `suggestions` and a `severity`. A `reference` with `suggestions` becomes a quick fix in the editor. The rule's own `severity` applies without one, `error` by default, and `severity: { "custom-rule": ... }` overrides every rule. A rule that returns a promise or throws fails the check with its name.
+
+### Without a collection
+
+`cudoc check --config cudoc.config.mjs --source` checks the files on disk without a collected library, so it works while a document does not compile. It runs the content rules and the `source` rules, and leaves out every check that needs the library. The language server does the same when a pass fails: it keeps the earlier diagnostics of the other codes and publishes these.
+
 ## Options
 
 `check` in your collection configuration takes these options:
 
-| Option              | Effect                                                                                                                         |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `ignore`            | Codes to leave out of the result entirely                                                                                      |
-| `severity`          | A severity per code in place of its own, such as `{ "unmatched-embed-replacement": "error" }`; an unknown code fails the check |
-| `embedSources`      | Rules `{ sources, from? }` naming which documents may be embedded into which, as [above](#source-rules)                        |
-| `embedTabs`         | `"single"` keeps one copy to one tab's content, as [above](#one-tab-per-copy); default `"any"`                                 |
-| `embedComponents`   | The components a copied section may carry, as [above](#allowed-components)                                                     |
-| `assetDirs`         | Extra roots for images, matching your host's `public` or `static`                                                              |
-| `externalPaths`     | Root-relative prefixes another app serves on your domain, such as `/sdk`; links into them are not checked                      |
-| `siteOrigins`       | Origins your site is served from, such as `https://docs.example.com`; absolute URLs on them are checked                        |
-| `translations`      | Languages as `{ code, prefix?, suffix? }`; translations are compared, as [above](#translations)                                |
-| `translationGroups` | Named independent language sets, as [above](#translations)                                                                     |
-| `anchorPattern`     | A regular expression every explicit anchor must match whole, such as `[a-z0-9]+(?:-[a-z0-9]+)*`                                |
-| `requireTitle`      | Reports a document with neither a `#` heading with text nor a front matter `title`                                             |
-| `requireAlt`        | Reports an image without alternative text                                                                                      |
-| `unusedAssets`      | Glob patterns from the working directory, such as `public/img/**`; files nothing references are reported                       |
-| `withoutBase`       | A function removing your deployment base from a root-relative path, so only an `.mjs` configuration gives it                   |
-| `sourceRoot`        | Overrides the library's own root; `roots` does the same for several directories                                                |
+| Option                   | Effect                                                                                                                         |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| `ignore`                 | Diagnostic codes to omit. Both source and full checks reject unknown codes                                                     |
+| `severity`               | A severity per code in place of its own, such as `{ "unmatched-embed-replacement": "error" }`; an unknown code fails the check |
+| `embedSources`           | Rules `{ sources, from? }` naming which documents may be embedded into which, as [above](#source-rules)                        |
+| `embedTabs`              | `"single"` keeps one copy to one tab's content, as [above](#one-tab-per-copy); default `"any"`                                 |
+| `embedComponents`        | The components a copied section may carry, as [above](#allowed-components)                                                     |
+| `assetDirs`              | Extra roots for images, matching your host's `public` or `static`                                                              |
+| `externalPaths`          | Root-relative prefixes another app serves on your domain, such as `/sdk`; links into them are not checked                      |
+| `siteOrigins`            | Origins your site is served from, such as `https://docs.example.com`; absolute URLs on them are checked                        |
+| `translations`           | Languages as `{ code, prefix?, suffix? }`; translations are compared, as [above](#translations)                                |
+| `translationGroups`      | Named independent language sets, as [above](#translations)                                                                     |
+| `anchorPattern`          | A regular expression every explicit anchor must match whole, such as `[a-z0-9]+(?:-[a-z0-9]+)*`                                |
+| `requireTitle`           | Reports a document with neither a `#` heading with text nor a front matter `title`                                             |
+| `requireAlt`             | Reports an image without alternative text                                                                                      |
+| `unusedAssets`           | Glob patterns from the working directory, such as `public/img/**`; files nothing references are reported                       |
+| `forbiddenHosts`         | Hosts no address may point at, as [above](#hosts-and-asset-paths)                                                              |
+| `forbiddenAssetPrefixes` | Site paths no local address may start with, as [above](#hosts-and-asset-paths)                                                 |
+| `requiredAssetPrefix`    | The prefix every absolute image path must start with, as [above](#hosts-and-asset-paths)                                       |
+| `allowedCallouts`        | The callout types a document may use, as [above](#callouts-and-components)                                                     |
+| `forbiddenComponents`    | MDX components and raw HTML tags no document may use, as [above](#callouts-and-components)                                     |
+| `mdxExpressions`         | `true` reports bare MDX expressions, as [above](#mdx-expressions)                                                              |
+| `rules`                  | Your own synchronous rules, as [above](#your-own-rules)                                                                        |
+| `withoutBase`            | A function removing your deployment base from a root-relative path, so only an `.mjs` configuration gives it                   |
+| `sourceRoot`             | Overrides the library's own root; `roots` does the same for several directories                                                |
 
 A severity set in `severity` is the one the command line, `--strict` and the language server see.
 
-The command line adds four flags:
+The command line adds five flags:
 
 | Flag              | Effect                                                                                   |
 | ----------------- | ---------------------------------------------------------------------------------------- |
@@ -434,6 +545,7 @@ The command line adds four flags:
 | `--strict`        | Warnings exit `1` as well                                                                |
 | `--format github` | Writes GitHub Actions annotations; → [In GitHub Actions](#in-github-actions)             |
 | `--only <glob>`   | Reports only the documents whose file matches; → [In GitHub Actions](#in-github-actions) |
+| `--source`        | Checks the files without a collection; → [Without a collection](#without-a-collection)   |
 
 ## In GitHub Actions
 
@@ -576,7 +688,7 @@ The server writes the library to `outDir` as collection always does, so a site's
 
 ### In VS Code
 
-The cudoc extension, `cudoment.cudoc`, runs this server for you; it has no server of its own. Its package, `cudoc-<version>.vsix`, is attached to each `vscode-v<version>` [release](https://github.com/cudoment/cudoc/releases). Install it with **Extensions: Install from VSIX…** or `code --install-extension cudoc-1.7.0.vsix`, and in Cursor the same way.
+The cudoc extension, `cudoment.cudoc`, runs this server for you; it has no server of its own. Its package, `cudoc-<version>.vsix`, is attached to each `vscode-v<version>` [release](https://github.com/cudoment/cudoc/releases). Install it with **Extensions: Install from VSIX…** or `code --install-extension cudoc-1.8.0.vsix`, and in Cursor the same way.
 
 It starts one server for each workspace folder that holds the configuration file, from that file's folder, with the `@cudoment/cudoc` the project installs. That package has to be 1.2.0 or later, and Node.js 22 or later runs it. Two settings say where to look:
 

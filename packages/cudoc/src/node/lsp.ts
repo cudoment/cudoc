@@ -30,7 +30,12 @@ import {
   type CheckOptions,
   type ReferenceIssue,
 } from "./check.js"
-import { sourceFileOf } from "./roots.js"
+import {
+  checkSources,
+  hasSourceChecks,
+  isSourceStageIssue,
+} from "./source-rules.js"
+import { resolveRoots, sourceFileOf, type ResolvedRoot } from "./roots.js"
 import {
   resolveTranslationGroups,
   translationId,
@@ -62,7 +67,7 @@ type Diagnostic = {
   code: string
   source: "cudoc"
   message: string
-  data: { reference: string; suggestions: string[] }
+  data: { reference: string; suggestions: string[]; rule?: string }
 }
 
 const VERSION = (() => {
@@ -247,25 +252,43 @@ export function serveLanguageServer(
     notify("window/logMessage", { type, message })
 
   /** The file an issue is in, as an absolute path. */
-  const fileOf = (issue: ReferenceIssue): string | undefined => {
-    if (!issue.documentId) return path.resolve(issue.sourcePath)
-    const roots = state.library?.roots
+  const fileOf = (
+    issue: ReferenceIssue,
+    roots: readonly ResolvedRoot[] | undefined = state.library?.roots,
+  ): string | undefined => {
+    if (!issue.documentId) {
+      // A file no document stands for, named from the working directory: a
+      // path that leaves it names nothing the editor should be sent to.
+      const relative = path.relative(
+        process.cwd(),
+        path.resolve(issue.sourcePath),
+      )
+      return !path.isAbsolute(issue.sourcePath) &&
+        relative &&
+        relative !== ".." &&
+        !relative.startsWith(`..${path.sep}`) &&
+        !path.isAbsolute(relative)
+        ? path.resolve(issue.sourcePath)
+        : undefined
+    }
     return roots ? sourceFileOf(roots, issue.sourcePath) : undefined
   }
 
-  const pass = async () => {
-    try {
-      refuseOtherCompiler(collectConfig)
-      const result = await collectDocuments(collectConfig, state)
-      state = { library: result.library, prepared: result.prepared }
-      const checked = checkReferences(
-        result.library,
-        checkOptions,
-        result.prepared,
-      )
-      const byFile = new Map<string, Diagnostic[]>()
-      for (const issue of checked.issues) {
-        const file = fileOf(issue)
+  /** Issues of the last successful check, kept while collection fails. */
+  let lastIssues: ReferenceIssue[] = []
+
+  /**
+   * Publishes diagnostics for `groups`, each issue found through its
+   * group's roots, and clears the files the last publication had and this
+   * one has not.
+   */
+  const publish = (
+    groups: { issues: ReferenceIssue[]; roots?: readonly ResolvedRoot[] }[],
+  ) => {
+    const byFile = new Map<string, Diagnostic[]>()
+    for (const { issues, roots } of groups)
+      for (const issue of issues) {
+        const file = fileOf(issue, roots)
         if (!file) continue
         const uri = pathToFileURL(file).href
         const list = byFile.get(uri) ?? []
@@ -278,25 +301,70 @@ export function serveLanguageServer(
           data: {
             reference: issue.reference,
             suggestions: issue.suggestions ?? [],
+            ...(issue.rule ? { rule: issue.rule } : {}),
           },
         })
         byFile.set(uri, list)
       }
-      for (const uri of published)
-        if (!byFile.has(uri))
-          notify("textDocument/publishDiagnostics", { uri, diagnostics: [] })
-      for (const [uri, diagnostics] of byFile)
-        notify("textDocument/publishDiagnostics", { uri, diagnostics })
-      published = new Set(byFile.keys())
+    for (const uri of published)
+      if (!byFile.has(uri))
+        notify("textDocument/publishDiagnostics", { uri, diagnostics: [] })
+    for (const [uri, diagnostics] of byFile)
+      notify("textDocument/publishDiagnostics", { uri, diagnostics })
+    published = new Set(byFile.keys())
+  }
+
+  const pass = async () => {
+    try {
+      refuseOtherCompiler(collectConfig)
+      const result = await collectDocuments(collectConfig, state)
+      state = { library: result.library, prepared: result.prepared }
+      const checked = checkReferences(
+        result.library,
+        checkOptions,
+        result.prepared,
+      )
+      lastIssues = checked.issues
+      publish([{ issues: checked.issues }])
       log(
         3,
         `cudoc: checked ${result.documentCount} documents (${result.compiled.length} compiled), ${checked.issues.length} issues`,
       )
     } catch (error) {
-      // The last diagnostics stay: they describe the last library that
-      // collected, which is still the one on disk.
+      // The last library stays on disk, so the diagnostics that describe it
+      // stay too; the rules that read source text run over the files as
+      // they are now, since a document that does not compile is exactly
+      // where they are wanted.
       const message = error instanceof Error ? error.message : String(error)
       log(1, message.startsWith("cudoc") ? message : `cudoc: ${message}`)
+      try {
+        // Without anything that reads source text the last diagnostics
+        // stay as they were and the files are not read again.
+        if (!hasSourceChecks(checkOptions)) return
+        const source = checkSources(collectConfig, checkOptions)
+        const roots =
+          checkOptions.roots !== undefined ||
+          checkOptions.sourceRoot !== undefined
+            ? resolveRoots(checkOptions)
+            : resolveRoots(collectConfig)
+        publish([
+          {
+            issues: lastIssues.filter(
+              (issue) => !isSourceStageIssue(issue, checkOptions),
+            ),
+          },
+          { issues: source.issues, roots },
+        ])
+        log(
+          3,
+          `cudoc: collection failed; ${source.issues.length} source-rule issues in ${source.documentCount} documents`,
+        )
+      } catch (sourceError) {
+        log(
+          1,
+          `cudoc: ${sourceError instanceof Error ? sourceError.message : String(sourceError)}`,
+        )
+      }
     }
   }
   /** One pass at a time; saves during a pass ask for one more after it. */
@@ -335,8 +403,16 @@ export function serveLanguageServer(
       // link; the edit replaces the reference alone.
       const from = offsetOf(text!, diagnostic.range.start)
       const to = Math.max(from, offsetOf(text!, diagnostic.range.end))
-      const at = text!.slice(from, to).indexOf(reference)
+      const covered = text!.slice(from, to)
+      const at = covered.indexOf(reference)
       if (at < 0) return []
+      // A rule's own suggestion may name text that stands twice in the
+      // range; which one it meant is not known, so none is offered.
+      if (
+        diagnostic.data?.rule !== undefined &&
+        covered.indexOf(reference, at + 1) >= 0
+      )
+        return []
       const range = {
         start: positionOf(text!, from + at),
         end: positionOf(text!, from + at + reference.length),

@@ -1,16 +1,29 @@
 # cudoc for VS Code
 
-This extension shows cudoc's reference check in the editor: broken links, anchors, images, embeds and variables, with the likely correction as a quick fix.
+Catch broken links, anchors, images, embeds and variables in your Markdown and MDX documentation as you save, with the likely correction offered as a quick fix.
 
-It is a client for `cudoc lsp`, the language server of [`@cudoment/cudoc`](https://www.npmjs.com/package/@cudoment/cudoc). It runs the server your workspace has installed, so the check always matches the cudoc version and the host compiler your site builds with.
+The extension is a client for `cudoc lsp`, the language server in [`@cudoment/cudoc`](https://www.npmjs.com/package/@cudoment/cudoc). It has no checker of its own: it runs the cudoc your project installs, with the host compiler your site builds with, so the editor reports exactly what `cudoc check` reports in CI.
 
-## What it does
+## Features
 
-The server collects and checks your documentation when the editor opens it, when you save, and when a file changes on disk, as a checkout does.
+The server collects and checks the whole documentation set, not just the open file, when the editor opens the folder, after every save and when files change on disk, as a checkout does.
 
-- **Diagnostics.** Each issue appears on its line in its file, as an error or a warning.
-- **Quick fixes.** A near document name, variable or letter case is offered as a fix that replaces just the reference.
-- **Translations.** With `check.translations` or `check.translationGroups` configured, **cudoc: Open Translation** opens a counterpart from the same group beside the document.
+- **Diagnostics on the line.** Each issue appears on its line as an error or a warning. Among them are links to a missing page or heading, images with no file, embeds whose source is gone, undefined `(=variables)`, broken tables and wrong letter case.
+- **Quick fixes.** When a near document name, variable or letter case exists, the light bulb offers it as a fix that replaces just the reference.
+- **Translations.** With `check.translations` or `check.translationGroups` configured, missing translations and anchors that differ between languages are reported, and **cudoc: Open Translation** opens the active document's counterpart beside it.
+- **Your site's own rules.** The check options in your configuration, such as required titles, image alternative text, anchor patterns and embed policies, apply in the editor as they do in `cudoc check`.
+
+The [diagnostic list](https://github.com/cudoment/cudoc/blob/main/docs/check.md#what-it-reports) names every code the server reports.
+
+## Getting started
+
+The extension starts once your project has cudoc installed and configured.
+
+1. Run `npx @cudoment/cudoc init` in your site folder. On Docusaurus, Nextra, VitePress, Eleventy, Starlight and Next.js it writes `cudoc.config.mjs`, the configuration the language server reads.
+2. Run the install command init prints for the packages your site still needs. The [host guides](https://github.com/cudoment/cudoc/blob/main/docs/README.md) show the same steps by hand.
+3. Open the folder in VS Code and trust the workspace. Issues appear in the **Problems** panel and on their lines.
+
+On a plain Markdown site without a generator, install `@cudoment/cudoc` and write a `cudoc.config.mjs` whose default export names `host: "markdown"` and your `sourceRoot`.
 
 ## Requirements
 
@@ -52,6 +65,14 @@ Three commands are in the Command Palette under **cudoc**.
 ## Multi-root workspaces
 
 Each workspace folder with the configuration file gets a server of its own, with its own installed `@cudoment/cudoc`. Folders without it are left alone. Restarts, folder changes and setting changes run one after another, so a folder never holds two servers.
+
+## What it does not do
+
+The check reads files from disk, so it runs on save rather than on every keystroke. It does not test whether external URLs respond, and it never edits a document on its own: a quick fix applies only when you choose it.
+
+## More about cudoc
+
+cudoc extends Markdown with embeds, variables and callouts, keeps them working on six static site generators, and exports the same documents to HTML, PDF and Word. The [documentation site](https://cudoment.github.io/cudoc/) covers the rest.
 
 ## License
 

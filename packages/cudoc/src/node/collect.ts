@@ -240,7 +240,7 @@ export function assertRootExists(dir: string): void {
  * be embedded and would make those keys ambiguous. The whole id is checked, its root's base and folders
  * included; the root's own directory is not part of it.
  */
-function listSources(
+export function listSources(
   roots: ResolvedRoot[],
   options: Pick<BuildDocumentsOptions, "exclude" | "private">,
 ): SourceEntry[] {

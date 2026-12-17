@@ -10,6 +10,7 @@ import { pathToFileURL } from "node:url"
 import { loadLibrary } from "./library.js"
 import { generateDataset } from "./dataset.js"
 import { checkReferences } from "./check.js"
+import { checkSources } from "./source-rules.js"
 import type { ReferenceIssue } from "./check.js"
 import {
   formatCheckResult,
@@ -24,7 +25,7 @@ import { applyInit, changesSomething, describePlan, planInit } from "./init.js"
 import readline from "node:readline/promises"
 
 export const USAGE =
-  "Usage: cudoc <collect|check|dataset|lsp> --config config.mjs [--watch] [--format text|json|github] [--strict] [--only <glob>] | cudoc dev --config config.mjs [--check] -- <command> | cudoc init [--host <host>] [--agents [file]] [--dry-run] [--yes]"
+  "Usage: cudoc <collect|check|dataset|lsp> --config config.mjs [--watch] [--format text|json|github] [--strict] [--only <glob>] [--source] | cudoc dev --config config.mjs [--check] -- <command> | cudoc init [--host <host>] [--agents [file]] [--dry-run] [--yes]"
 
 /** Where the command writes: standard output and standard error. */
 export type CommandOutput = {
@@ -115,6 +116,7 @@ export async function runCommand(
       only.some((pattern) => !pattern || pattern.startsWith("--")) ||
       (only.length > 0 && command !== "check") ||
       (flags.has("--check") && command !== "dev") ||
+      (flags.has("--source") && command !== "check") ||
       (format === "github" && command !== "check") ||
       (command === "dev") !== rest.length > 0
     )
@@ -145,28 +147,38 @@ export async function runCommand(
       // writes nothing. It needs no compiler: a host's collector script
       // keeps that, not this config.
       const outDir = config.outDir ?? ".cudoc/documents"
-      if (!fs.existsSync(path.join(outDir, "manifest.json")))
-        throw new Error(
-          `cudoc: no collected library in ${outDir}; collect documents before checking them`,
+      // `--source` checks the files as they are on disk, with the rules that
+      // read source text, and needs no collection: it is what still works
+      // while a document fails to compile.
+      const { check: _sourceCheck, ...sourceConfig } = config
+      let library: ReturnType<typeof loadLibrary> | undefined
+      let checked
+      if (flags.has("--source")) {
+        checked = checkSources(sourceConfig, config.check ?? {})
+      } else {
+        if (!fs.existsSync(path.join(outDir, "manifest.json")))
+          throw new Error(
+            `cudoc: no collected library in ${outDir}; collect documents before checking them, or pass --source to check the files without collecting`,
+          )
+        library = loadLibrary(
+          outDir,
+          undefined,
+          config.roots ?? config.sourceRoot,
         )
-      const library = loadLibrary(
-        outDir,
-        undefined,
-        config.roots ?? config.sourceRoot,
-      )
-      // A stored library keeps no functions: a table column that names an
-      // extractor is checked with the one the same configuration registers.
-      if (config.extractors) library.extractors = config.extractors
-      // The embed policies are judged by what that collection's preparation
-      // took; a library published without one is resolved here instead.
-      const embeds = path.join(outDir, "embeds.json")
-      const checked = checkReferences(
-        library,
-        config.check ?? {},
-        fs.existsSync(embeds)
-          ? JSON.parse(fs.readFileSync(embeds, "utf8"))
-          : undefined,
-      )
+        // A stored library keeps no functions: a table column that names an
+        // extractor is checked with the one the same configuration registers.
+        if (config.extractors) library.extractors = config.extractors
+        // The embed policies are judged by what that collection's preparation
+        // took; a library published without one is resolved here instead.
+        const embeds = path.join(outDir, "embeds.json")
+        checked = checkReferences(
+          library,
+          config.check ?? {},
+          fs.existsSync(embeds)
+            ? JSON.parse(fs.readFileSync(embeds, "utf8"))
+            : undefined,
+        )
+      }
       // The roots the check read the files from, which `check.sourceRoot`
       // or `check.roots` set apart from the library's, name the files that
       // `--only` selects and the annotations point at.
@@ -175,7 +187,7 @@ export async function runCommand(
         checkOptions.roots !== undefined ||
         checkOptions.sourceRoot !== undefined
           ? resolveRoots(checkOptions)
-          : library.roots
+          : (library?.roots ?? resolveRoots(sourceConfig))
       const result = only.length
         ? selectDocuments(checked, only, roots)
         : checked
@@ -206,6 +218,12 @@ export async function runCommand(
           ? {
               check: {
                 options: config.check ?? {},
+                // Collection failed: the rules that read source still ran
+                // over the files, so a broken document does not hide them.
+                onSourceResult: (result) =>
+                  io.out(
+                    `cudoc dev check: collection failed; source rules only\n${formatCheckResult(result)}`,
+                  ),
                 onResult: (result) => {
                   if (!previousIssues) {
                     previousIssues = result.issues

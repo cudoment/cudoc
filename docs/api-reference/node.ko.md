@@ -548,6 +548,7 @@ watchDocuments(config: CollectConfig, options?: {
 | `code`, `severity`, `message` | 코드, `"error"` 또는 `"warning"`, 메시지                                                                                                                                                                                                                            |
 | `documentId`, `sourcePath`    | 참조를 가진 문서. `unused-asset`은 문서가 아니라 파일을 가리키므로 `documentId`는 빈 문자열이고, `sourcePath`와 `reference`는 작업 디렉터리 기준 파일 경로이며, 위치는 없음                                                                                         |
 | `reference`                   | 작성자가 쓴 그대로의 글자. URL은 `sourceForms`가 원문에서 찾은 첫 형태로 담으므로, 호스트가 `guide`로 저장한 링크도 작성자가 쓴 `guide.md`로 보고                                                                                                                   |
+| `rule`                        | `custom-rule`에서 이 문제를 보고한 `check.rules` 규칙의 `name`                                                                                                                                                                                                      |
 | `position`                    | 선택적                                                                                                                                                                                                                                                              |
 | `available`                   | `missing-anchor`와 `missing-embed-anchor`에서는 대상 문서가 실제로 가진 앵커. `missing-embed-anchor`에서는 제목 id만 나열하는데, raw HTML이 선언한 id는 링크 대상은 될 수 있어도 임베드할 구역을 시작하지 않기 때문. `unmatched-tree-order`에서는 트리 첫 층의 제목 |
 | `suggestions`                 | `missing-document`, `missing-asset`, `missing-anchor`, `path-case-mismatch`, `undefined-variable`, `undefined-link-reference`에서 가까운 것부터 최대 세 개의 수정안. 충분히 가까운 대상이 없으면 없음                                                               |
@@ -566,65 +567,79 @@ watchDocuments(config: CollectConfig, options?: {
 
 이 표는 코드와 심각도를 나열하며, 규칙 전체는 아래 문단에 있습니다. → [무엇을 보고하는가](../check.ko.md#무엇을-보고하는가)
 
-| 코드                          | 심각도 |
-| ----------------------------- | ------ |
-| `missing-document`            | 오류   |
-| `missing-anchor`              | 오류   |
-| `missing-asset`               | 오류   |
-| `missing-embed-source`        | 오류   |
-| `missing-embed-anchor`        | 오류   |
-| `invalid-embed-spec`          | 오류   |
-| `duplicate-anchor`            | 오류   |
-| `empty-anchor`                | 오류   |
-| `unstable-anchor-link`        | 경고   |
-| `unmatched-embed-replacement` | 경고   |
-| `unreplaceable-embed-section` | 오류   |
-| `empty-embed-cell`            | 경고   |
-| `unportable-embed-component`  | 경고   |
-| `imported-embed-component`    | 오류   |
-| `private-embed-source`        | 경고   |
-| `excluded-embed-source`       | 오류   |
-| `embed-crosses-tabs`          | 오류   |
-| `disallowed-embed-component`  | 오류   |
-| `duplicate-embed-section`     | 경고   |
-| `cyclic-embed`                | 오류   |
-| `unmatched-tree-order`        | 경고   |
-| `table-column-count`          | 오류   |
-| `table-unclosed-code`         | 오류   |
-| `path-case-mismatch`          | 오류   |
-| `missing-translation`         | 경고   |
-| `translation-anchor-mismatch` | 경고   |
-| `translation-visibility`      | 경고   |
-| `invalid-anchor-format`       | 경고   |
-| `missing-title`               | 경고   |
-| `empty-alt`                   | 경고   |
-| `unused-asset`                | 경고   |
-| `undefined-variable`          | 오류   |
-| `undefined-link-reference`    | 경고   |
-| `unmatched-table-note`        | 경고   |
+| 코드                          | 심각도            |
+| ----------------------------- | ----------------- |
+| `missing-document`            | 오류              |
+| `missing-anchor`              | 오류              |
+| `missing-asset`               | 오류              |
+| `missing-embed-source`        | 오류              |
+| `missing-embed-anchor`        | 오류              |
+| `invalid-embed-spec`          | 오류              |
+| `duplicate-anchor`            | 오류              |
+| `empty-anchor`                | 오류              |
+| `unstable-anchor-link`        | 경고              |
+| `unmatched-embed-replacement` | 경고              |
+| `unreplaceable-embed-section` | 오류              |
+| `empty-embed-cell`            | 경고              |
+| `unportable-embed-component`  | 경고              |
+| `imported-embed-component`    | 오류              |
+| `private-embed-source`        | 경고              |
+| `excluded-embed-source`       | 오류              |
+| `embed-crosses-tabs`          | 오류              |
+| `disallowed-embed-component`  | 오류              |
+| `duplicate-embed-section`     | 경고              |
+| `cyclic-embed`                | 오류              |
+| `unmatched-tree-order`        | 경고              |
+| `table-column-count`          | 오류              |
+| `table-unclosed-code`         | 오류              |
+| `path-case-mismatch`          | 오류              |
+| `missing-translation`         | 경고              |
+| `translation-anchor-mismatch` | 경고              |
+| `translation-visibility`      | 경고              |
+| `invalid-anchor-format`       | 경고              |
+| `missing-title`               | 경고              |
+| `empty-alt`                   | 경고              |
+| `unused-asset`                | 경고              |
+| `undefined-variable`          | 오류              |
+| `undefined-link-reference`    | 경고              |
+| `unmatched-table-note`        | 경고              |
+| `forbidden-host`              | 오류              |
+| `forbidden-asset-prefix`      | 오류              |
+| `missing-asset-prefix`        | 오류              |
+| `disallowed-callout`          | 오류              |
+| `forbidden-component`         | 오류              |
+| `mdx-expression`              | 경고              |
+| `custom-rule`                 | 오류(규칙이 정함) |
 
 링크와 이미지는 트리에 저장된 대로 검사합니다. remark 호스트가 `linkReference`나 `imageReference`로 저장하는 참조형 링크와 이미지는, markdown-it 호스트가 직접 해석해 링크나 이미지로 저장하는 것처럼, 그 레이블의 첫 정의가 주는 주소로 검사하고, 그 정의가 주소를 쓴 위치에 보고합니다.
 
 `CheckOptions`는 다음 필드를 받으며, 각각은 아래에 설명합니다.
 
-| 옵션                  | 의미                                                                                                                                                                                                                       |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ignore`              | 결과에서 제외할 코드                                                                                                                                                                                                       |
-| `sourceRoot`, `roots` | 문서가 디스크의 어디에 있는지. 기본값은 라이브러리 자체의 루트. 루트가 전혀 없으면 파일 검사는 건너뛰고 문서 링크, 앵커, 임베드만 검사하며, 어떤 참조도 파일로 해석하지 않았으므로 `unusedAssets`도 아무것도 보고하지 않음 |
-| `assetDirs`           | 루트 다음에 로컬 대상을 그 라이브러리 경로로 한 번 더 찾는 디렉터리                                                                                                                                                        |
-| `withoutBase`         | 루트 상대 경로를 한 번 더 찾을 때 떼어 내는 배포 기본 경로                                                                                                                                                                 |
-| `externalPaths`       | 같은 호스트에서 다른 애플리케이션이 담당하는 루트 상대 접두어. 그 아래의 링크는 검사하지 않음                                                                                                                              |
-| `siteOrigins`         | 출처 URL 목록. 그중 하나로 시작하는 절대 URL은 출처 뒤의 루트 상대 경로로 검사                                                                                                                                             |
-| `translations`        | 문서끼리 비교할 둘 이상의 `{ code, prefix?, suffix? }` 언어                                                                                                                                                                |
-| `translationGroups`   | 서로 독립적으로 비교할 이름 있는 언어 그룹. `translations`와 함께 사용 불가                                                                                                                                                |
-| `anchorPattern`       | 모든 명시 제목 앵커 전체에 맞아야 하는 정규식 소스                                                                                                                                                                         |
-| `requireTitle`        | `missing-title`을 보고                                                                                                                                                                                                     |
-| `requireAlt`          | `empty-alt`를 보고                                                                                                                                                                                                         |
-| `unusedAssets`        | 작업 디렉터리 기준 글롭 패턴. 그에 맞는 모든 파일을 어떤 문서든 참조해야 함                                                                                                                                                |
-| `severity`            | 코드마다 원래 심각도 대신 쓸 `"error"` 또는 `"warning"`                                                                                                                                                                    |
-| `embedSources`        | `EmbedSourceRule[]`. 각 규칙은 `{ sources: string[]; from?: string[] }`이며 어떤 문서를 어디에 임베드할 수 있는지 정함                                                                                                     |
-| `embedTabs`           | `"any"`(기본값) 또는 `"single"`. `single`이면 복사 하나가 탭 하나의 내용만 담음                                                                                                                                            |
-| `embedComponents`     | 복사한 절이 담을 수 있는 컴포넌트 이름                                                                                                                                                                                     |
+| 옵션                     | 의미                                                                                                                                                                                                                       |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ignore`                 | 결과에서 제외할 진단 코드 목록. 원문 검사와 전체 검사 모두 알 수 없는 코드를 지정하면 실패함                                                                                                                               |
+| `sourceRoot`, `roots`    | 문서가 디스크의 어디에 있는지. 기본값은 라이브러리 자체의 루트. 루트가 전혀 없으면 파일 검사는 건너뛰고 문서 링크, 앵커, 임베드만 검사하며, 어떤 참조도 파일로 해석하지 않았으므로 `unusedAssets`도 아무것도 보고하지 않음 |
+| `assetDirs`              | 루트 다음에 로컬 대상을 그 라이브러리 경로로 한 번 더 찾는 디렉터리                                                                                                                                                        |
+| `withoutBase`            | 루트 상대 경로를 한 번 더 찾을 때 떼어 내는 배포 기본 경로                                                                                                                                                                 |
+| `externalPaths`          | 같은 호스트에서 다른 애플리케이션이 담당하는 루트 상대 접두어. 그 아래의 링크는 검사하지 않음                                                                                                                              |
+| `siteOrigins`            | 출처 URL 목록. 그중 하나로 시작하는 절대 URL은 출처 뒤의 루트 상대 경로로 검사                                                                                                                                             |
+| `translations`           | 문서끼리 비교할 둘 이상의 `{ code, prefix?, suffix? }` 언어                                                                                                                                                                |
+| `translationGroups`      | 서로 독립적으로 비교할 이름 있는 언어 그룹. `translations`와 함께 사용 불가                                                                                                                                                |
+| `anchorPattern`          | 모든 명시 제목 앵커 전체에 맞아야 하는 정규식 소스                                                                                                                                                                         |
+| `requireTitle`           | `missing-title`을 보고                                                                                                                                                                                                     |
+| `requireAlt`             | `empty-alt`를 보고                                                                                                                                                                                                         |
+| `unusedAssets`           | 작업 디렉터리 기준 글롭 패턴. 그에 맞는 모든 파일을 어떤 문서든 참조해야 함                                                                                                                                                |
+| `severity`               | 코드마다 원래 심각도 대신 쓸 `"error"` 또는 `"warning"`                                                                                                                                                                    |
+| `embedSources`           | `EmbedSourceRule[]`. 각 규칙은 `{ sources: string[]; from?: string[] }`이며 어떤 문서를 어디에 임베드할 수 있는지 정함                                                                                                     |
+| `embedTabs`              | `"any"`(기본값) 또는 `"single"`. `single`이면 복사 하나가 탭 하나의 내용만 담음                                                                                                                                            |
+| `embedComponents`        | 복사한 절이 담을 수 있는 컴포넌트 이름                                                                                                                                                                                     |
+| `forbiddenHosts`         | 링크, 이미지, 정의, 원시 HTML, 컴포넌트의 주소가 가리키면 안 되는 호스트 이름. `example.com`은 하위 도메인까지, `*.example.com`은 하위 도메인만 포함                                                                       |
+| `forbiddenAssetPrefixes` | 해석한 로컬 주소가 시작하면 안 되는 `/`로 시작하는 사이트 경로                                                                                                                                                             |
+| `requiredAssetPrefix`    | 절대 경로로 쓴 모든 이미지가 시작해야 하는 경로 접두사 하나 또는 목록                                                                                                                                                      |
+| `allowedCallouts`        | 문서가 쓸 수 있는 콜아웃 유형. `string[]`은 표준 유형으로, `{ exact: string[] }`는 쓴 그대로 비교                                                                                                                          |
+| `forbiddenComponents`    | 문서가 쓰면 안 되는 MDX 컴포넌트 이름과 원시 HTML 태그 이름                                                                                                                                                                |
+| `mdxExpressions`         | `true`면 단독 MDX 표현식을 `mdx-expression`으로 보고                                                                                                                                                                       |
+| `rules`                  | 직접 만든 동기 규칙 `CheckRule[]`                                                                                                                                                                                          |
 
 문서 링크는 라이브러리 좌표에서 해석합니다. 상대 경로는 문서의 라이브러리 경로를 기준으로, 루트 상대 경로는 라이브러리 경로 그대로, 그리고 `withoutBase`가 있으면 배포 기본 경로를 뗀 형태로 한 번 더 찾는데 이는 내보내기가 경로를 찾는 방식과 같습니다. 라이브러리 맨 위보다 더 올라가는 상대 경로는 어떤 문서도 가리키지 않습니다.
 
@@ -817,6 +832,36 @@ markdown-it은 이스케이프 여부와 관계없이 머리 행에 `|`가 있�
 
 `unstable-anchor-link`는 `-<숫자>`로 끝나는 생성 앵커로 가는 링크에서, 접미사를 뗀 id가 같은 문서에 함께 있을 때에만 발생합니다. `#overview` 옆의 `#overview-1`은 같은 제목의 제목이 하나 더 끼어들면 옮겨 가는 슬러거의 구분 접미사이지만, 제목 글자 자체가 `version-2`를 만드는 `## Version 2`는 문제 삼지 않습니다.
 
+### 내용 규칙
+
+문서마다 소스 텍스트를 읽는 검사이며 수집한 라이브러리가 필요 없습니다. 소스: [source-rules.ts](../../packages/cudoc/src/node/source-rules.ts). `checkSources`와 규칙 타입은 `@cudoment/cudoc/node/check`가 다시 내보내고, 파일의 나머지 도우미는 내부용입니다.
+
+`checkReferences`는 소스 스냅샷을 검사하고 `checkSources`는 디스크의 파일을 검사합니다. 두 함수는 내용 검사 여섯 가지와 `source` 규칙을 같은 순서로 실행합니다. 파서는 GFM과 front matter를 읽고 `.mdx` 파일에는 MDX 문법을 적용합니다. 기본 규칙은 코드와 HTML 주석, 주석뿐인 MDX 표현식을 건너뜁니다.
+
+MDX 파싱이 실패하면 Markdown으로 링크와 원시 태그를 찾습니다. 이때 들여쓴 본문에서도 주석뿐인 MDX 표현식과 인라인 코드 안의 주소는 제외합니다.
+
+`checkSources(config, options?): CheckResult`는 수집 설정과 `CheckOptions`를 받으며, 설정에서는 루트, `exclude`, `private`, `host`, `syntax`, `calloutTypes`, `components`, `componentUrlAttributes`를 읽습니다. 루트는 `options.roots`나 `options.sourceRoot`가 있으면 그것을, 없으면 설정의 루트를 씁니다. 수집과 같은 방식으로 문서를 나열하므로 폴더가 없거나 출력이 겹치거나 id에 `#`이 있으면 같은 메시지로 예외를 던지고, 파일을 읽을 뿐 컴파일하지 않습니다. `checkedReferences`는 0이고 `library` 규칙은 실행하지 않으며, 형식이 틀린 옵션은 그 이름을 담은 `TypeError`를 던집니다.
+
+주소 검사 대상은 링크와 이미지, 참조 정의, HTML의 `href`와 `src`, `componentUrlAttributes`에 지정한 MDX 속성입니다. `forbiddenHosts`는 절대 URL과 `//`로 시작하는 URL에서 포트, 대소문자, 호스트 끝의 점을 무시합니다. 상대 경로는 문서 폴더 기준으로 계산하고 쿼리와 프래그먼트를 제거한 뒤 `decodeURI`로 디코딩합니다. `/`로 끝나는 접두사는 문자열로 비교하고 나머지는 경로 구간 단위로 비교합니다. `requiredAssetPrefix`는 `/`로 시작하는 Markdown 이미지와 이미지 참조 정의, HTML과 MDX의 `<img src>`를 검사합니다.
+
+원시 HTML에서는 속성 이름과 값을 각각 끝까지 읽습니다. 따옴표로 감싼 값에는 `>`나 다른 속성처럼 보이는 문자열을 쓸 수 있습니다. `script`나 `textarea` 같은 요소는 여는 태그의 속성을 검사하고 내용은 텍스트로 읽습니다.
+
+HTML 주소 속성의 문자 참조를 한 번 디코딩하고 양끝 공백을 제거한 뒤 검사합니다. 진단에는 원문 속성값을 표시하고 그 값의 범위를 사용합니다.
+
+`allowedCallouts`는 `syntax.callout` 설정에 따라 수집과 같은 문법을 검사합니다. cudoc과 VitePress는 `> [!TYPE]`을 사용합니다. 호스트 문법에는 Docusaurus와 Starlight의 `:::type` 지시문과 콜아웃 컴포넌트의 `typeAttribute`가 포함됩니다. `canonicalCalloutType`으로 유형을 통일해 비교하며 `{ exact }`를 지정하면 원문의 대소문자와 철자까지 비교합니다.
+
+호스트의 콜아웃 컴포넌트는 `typeAttribute`를 사용하며 기본값은 `type`입니다. 속성값이 없거나 null이면 `note`로 검사하며, 동적 속성이 있는 컴포넌트는 건너뜁니다. 유형을 따옴표로 감싼 속성값이 원문과 진단에서 일치할 때만 빠른 수정을 제안합니다. 빠른 수정은 그 값만 바꿉니다.
+
+`mdxExpressions`는 `mdxFlowExpression`과 `mdxTextExpression`을 검사합니다. MDX 파싱에 실패하면 원문에서 닫히지 않은 표현식도 찾습니다. 두 검사 모두 JSX 속성과 주석 또는 공백만 든 표현식을 제외합니다. 주석 사이에 코드가 있으면 표현식으로 보고합니다.
+
+`CheckRule`은 `{ name, severity?, source }`나 `{ name, severity?, library }`이며, 이름은 비어 있지 않고 유일해야 하고 함수는 정확히 하나여야 합니다. `source(file)`은 `{ id, sourcePath, format, private, text, visibleText, tree? }`를, `library(library)`는 `Library`를 받습니다.
+
+두 함수 모두 `CheckRuleFinding[]`을 동기적으로 반환하거나 반환값을 생략합니다. Promise나 잘못된 결과를 반환하거나 예외가 발생하면 검사기가 규칙 이름을 포함한 오류를 냅니다. 각 결과는 `{ message, position?, reference?, suggestions?, severity? }`이며 `library` 규칙은 `documentId`를 추가합니다. 수집에서 빠진 파일은 `documentId` 대신 작업 디렉터리 기준 `sourcePath`로 지정하며 위치는 생략합니다.
+
+각 결과의 코드는 `custom-rule`입니다. 텍스트와 GitHub 보고서에는 규칙 이름이 표시되고 JSON에는 `rule` 필드가 있습니다. `reference`의 기본값은 `""`입니다. 심각도는 개별 결과, 규칙, 기본값 `error` 순으로 결정하며 `check.severity` 설정이 우선합니다.
+
+`isSourceStageIssue`는 내용 검사 6종과 `source` 규칙에서 나온 `custom-rule` 진단을 구분합니다. `library` 규칙만 지정하는 등 원문을 읽는 검사가 없으면 `hasSourceChecks(options)`는 `false`를 반환합니다. 이때 개발 서버와 언어 서버는 수집에 실패해도 원문을 다시 검사하거나 추가 로그를 남기지 않습니다. `checkReferences`도 원문을 다시 파싱하지 않습니다.
+
 ## 데이터셋
 
 `generateDataset`은 수집된 라이브러리의 필터링한 AST를 데이터셋으로 출력합니다. 소스, import: [node/dataset.ts](../../packages/cudoc/src/node/dataset.ts), `@cudoment/cudoc/node/dataset`.
@@ -900,19 +945,20 @@ Linux의 파일 감시는 경로가 아니라 디렉터리 자체를 따라가�
 
 ```sh
 cudoc collect --config cudoc.config.mjs [--watch]
-cudoc check --config cudoc.config.mjs [--format text|json|github] [--strict] [--only <glob>]...
+cudoc check --config cudoc.config.mjs [--format text|json|github] [--strict] [--only <glob>]... [--source]
 cudoc dataset --config dataset.config.json
 cudoc lsp --config cudoc.config.mjs
 cudoc dev --config cudoc.config.mjs [--check] -- <command> [arguments]
 cudoc init [--host <host>] [--agents [file]] [--dry-run] [--yes]
 ```
 
-위 여섯 명령만 지원하고 `init`이 아닌 명령은 `--config <path>` 인자 형태를 쓰며, 첫 `--` 뒤의 인자는 모두 `dev`가 실행할 명령이라 cudoc의 인자로 읽지 않습니다. 다음 경우에는 `Usage: cudoc <collect|check|dataset|lsp> --config config.mjs [--watch] [--format text|json|github] [--strict] [--only <glob>] | cudoc dev --config config.mjs [--check] -- <command> | cudoc init [--host <host>] [--agents [file]] [--dry-run] [--yes]`를 출력하고 종료 코드 1로 끝납니다.
+위 여섯 명령만 지원하고 `init`이 아닌 명령은 `--config <path>` 인자 형태를 쓰며, 첫 `--` 뒤의 인자는 모두 `dev`가 실행할 명령이라 cudoc의 인자로 읽지 않습니다. 다음 경우에는 `Usage: cudoc <collect|check|dataset|lsp> --config config.mjs [--watch] [--format text|json|github] [--strict] [--only <glob>] [--source] | cudoc dev --config config.mjs [--check] -- <command> | cudoc init [--host <host>] [--agents [file]] [--dry-run] [--yes]`를 출력하고 종료 코드 1로 끝납니다.
 
 - 다른 명령, 값이 빠진 `--config`
 - `text`, `json`, `github`가 아닌 `--format`, 패턴이 없는 `--only`
 - `check`가 아닌 명령의 `--format github`나 `--only`
 - `dev`가 아닌 명령의 `--check`
+- `check`가 아닌 명령의 `--source`
 - 명령이 없는 `dev`, `dev`가 아닌 명령 뒤의 `--` 명령
 - `init`에서 `--host <host>`, `--agents [file]`, `--dry-run`, `--yes`가 아닌 인자, 값이 없는 `--host`, 두 번 쓴 `--host`나 `--agents`, `--` 뒤의 인자
 
@@ -931,6 +977,8 @@ ESM은 설정 객체를 기본 export하고 `.json`은 직접 파싱합니다. �
 `dev`는 `collect --watch`처럼 [`watchDocuments`](#감시)를 실행하고 회차마다 `cudoc dev: <n> documents, <n> compiled, <n> reused, <n> ms`를 출력합니다. 첫 회차가 성공하면 터미널의 입출력과 주어진 인자 그대로 명령을 한 번 실행합니다. Windows에서는 명령줄이 `cmd.exe`를 거치므로 `next` 같은 `.cmd`를 찾지만 인자를 다시 해석합니다. 그래서 공백이나 셸 문자가 든 인자는 따옴표로 감싸야 합니다.
 
 `--check`를 지정하면 수집에 성공할 때마다 `checkReferences`를 예약합니다. 이때 수집한 라이브러리와 준비된 임베드, `config.check`를 사용하며 설정이 없으면 `{}`를 사용합니다. 새 검사를 예약하면 대기 중인 검사를 대체하고, 종료할 때 대기 중인 검사를 취소합니다. 진단이나 검사 오류는 서버를 종료하거나 종료 코드를 바꾸지 않으며, 오류는 stderr에 출력합니다.
+
+회차가 실패하면 `cudoc dev --check`는 수집 설정으로 `checkSources`를 실행하고, 회차의 오류 뒤에 `cudoc dev check: collection failed; source rules only`와 그 결과의 텍스트 보고서를 출력합니다. 이 검사가 실패하면 그것도 오류로 보고하며, 첫 회차가 실패해도 마찬가지입니다. 다음에 완료한 검사는 마지막 완전한 검사와 비교하므로 그 사이에 바뀐 것이 새 문제나 해결된 문제로 셉니다.
 
 처음 완료한 검사는 문제가 없어도 `cudoc dev check:`와 전체 텍스트 보고서를 출력합니다. 이후에는 변경이 없어도 `cudoc dev check: <n> new, <n> resolved; errors: <n>, warnings: <n>`을 출력합니다. 직렬화한 문제 전체를 이전에 완료한 검사와 비교하며 중복도 각각 셉니다. 문제의 필드가 바뀌면 기존 문제가 해결되고 새 문제가 생긴 것으로 셉니다. 오류와 경고의 총수는 현재 결과 전체의 수이며, 새 문제가 있으면 그 문제만 담은 텍스트 보고서가 뒤따릅니다.
 
@@ -1028,11 +1076,13 @@ Init은 코드 펜스 밖에 지침 제목이 있는 파일을 유지합니다. 
 
 설정 최상위의 `roots` 또는 `sourceRoot`는 `loadLibrary`에 전달되므로 라이브러리를 수집할 때의 기준 경로와 같아야 합니다. 이 값은 문서가 디스크의 어디에 있는지 알려 주며, 최상위에도 `check` 아래에도 없으면 경로는 수집된 문서에 대해서만 확인합니다. 파일이 없는 이미지와, 문서도 파일도 가리키지 않는 링크는 보고하지 않습니다. 수집된 라이브러리가 없으면 `cudoc: no collected library in <outDir>; collect documents before checking them` 오류입니다.
 
+`check --source`는 대신 설정과 `check` 옵션으로 [`checkSources`](#내용-규칙)를 실행하며, 수집한 라이브러리도 `embeds.json`도 필요하지 않습니다. 파일을 읽는 루트는 `check.roots`, `check.sourceRoot`, 설정의 루트 순입니다. `--source`가 없을 때 라이브러리가 없으면 이 플래그를 알려 주는 메시지로 실패합니다.
+
 기본값인 `--format text`는 `formatCheckResult`가 렌더링한 결과를, `--format json`은 결과 전체를, `--format github`는 `formatGithubAnnotations`가 쓴 내용을 출력합니다. `--only <glob>`마다 패턴이 하나씩 더해지며, 결과는 출력하기 전에 그 패턴으로 `selectDocuments`를 거칩니다. `selectDocuments`와 `--format github`는 검사가 파일을 읽은 루트로 문서의 파일을 찾으며, `check.sourceRoot`나 `check.roots`를 정했으면 그 루트를 씁니다. 출력한 문제 가운데 오류가 하나라도 있으면, 또는 `--strict`를 주었을 때 무엇이든 있으면 종료 코드가 1입니다.
 
 `lsp`는 설정으로 표준 입출력에서 [언어 서버](#언어-서버)를 실행하고, 편집기가 종료되면 프로세스가 끝나도록 표준 입력을 닫은 뒤 서버가 반환한 코드로 종료합니다. `dataset`은 설정을 그대로 `generateDataset`에 넘기므로, 그 안의 `library`가 scope와 비공개 문서를 읽어 올 수집 라이브러리를 가리키며, JSON 요약을 출력합니다. 내보내기 CLI는 [어댑터](./adapters.ko.md#내보내기)에 설명합니다.
 
-`runDev(config: CollectConfig, command: string[], options?: DevOptions): Promise<number>`는 `dev.ts`의 내부 함수이며 패키지에서 공개하지 않습니다. `DevOptions`는 `onPass`, `onError`, `signals`와 선택적인 `check: { options: CheckOptions; onResult: (result: CheckResult) => void }`를 받습니다. 검사가 끝나면 `onResult`를 호출하고 오류가 나면 `onError`를 호출합니다. 첫 수집에 성공하면 명령을 실행한 뒤 검사를 예약합니다.
+`runDev(config: CollectConfig, command: string[], options?: DevOptions): Promise<number>`는 `dev.ts`의 내부 함수이며 패키지에서 공개하지 않습니다. `DevOptions`는 `onPass`, `onError`, `signals`와 선택적인 `check: { options: CheckOptions; onResult: (result: CheckResult) => void; onSourceResult?: (result: CheckResult) => void }`를 받으며, `onSourceResult`는 실패한 회차의 `checkSources` 결과를 받습니다. 검사가 끝나면 `onResult`를 호출하고 오류가 나면 `onError`를 호출합니다. 첫 수집에 성공하면 명령을 실행한 뒤 검사를 예약합니다.
 
 ## 언어 서버
 
@@ -1053,7 +1103,7 @@ serveLanguageServer(
 | `initialized`, `textDocument/didSave`           | 클라이언트가 동적 등록을 지원하면 `initialized`에서 먼저 `client/registerCapability` 요청으로 `workspace/didChangeWatchedFiles`를 감시자 `**/*`와 함께 등록합니다. 둘 다 회차를 실행합니다. `previousCollection(outDir)`에서 시작해 `check`를 뺀 설정으로 `collectDocuments`를 실행하고 `checkReferences(library, config.check, prepared)`를 실행합니다. 회차는 한 번에 하나만 실행하며, 실행 중의 저장은 끝난 뒤 한 회차를 더 요청합니다 |
 | `workspace/didChangeWatchedFiles`               | 바뀐 파일 중 `outDir`, 그 이름을 딴 잠금, 준비, 백업, 완료 디렉터리, `.git`, `node_modules` 밖의 파일이 있으면 회차를 실행합니다. 체크아웃이나 다른 도구가 쓴 파일도 저장 없이 이렇게 검사에 반영됩니다                                                                                                                                                                                                                                   |
 | `textDocument/didOpen`, `didChange`, `didClose` | 열린 문서마다 편집기의 글(전체 동기화)을 보관하며, 코드 액션이 이를 읽습니다                                                                                                                                                                                                                                                                                                                                                              |
-| `textDocument/codeAction`                       | 제안을 가진 진단마다 제안 하나당 `quickfix` 하나를 만들고 첫 번째를 우선으로 표시합니다. 진단 범위 안에서 처음 나오는 `reference`를 제안으로 바꿉니다                                                                                                                                                                                                                                                                                     |
+| `textDocument/codeAction`                       | 제안을 가진 진단마다 제안 하나당 `quickfix` 하나를 만들고 첫 번째를 우선으로 표시합니다. 진단 범위 안에서 처음 나오는 `reference`를 제안으로 바꿉니다. `custom-rule` 진단은 `reference`가 범위 안에 두 번 나오면 제안하지 않습니다                                                                                                                                                                                                        |
 | `cudoc/counterpart`                             | `{ textDocument: { uri } }`에 `{ language, uri }[]`로 응답합니다. `check.translations` 또는 `check.translationGroups`의 같은 그룹에서 실제로 존재하는 대응 문서를 반환합니다. 일치하는 언어가 없으면 `[]`입니다                                                                                                                                                                                                                           |
 | `shutdown`                                      | 실행 중인 회차가 진단을 보낸 뒤 `null`로 응답합니다                                                                                                                                                                                                                                                                                                                                                                                       |
 | `exit` 또는 `input`의 끝                        | `input` 읽기를 멈추고, `shutdown` 뒤라면 0, 아니면 1로 resolve합니다                                                                                                                                                                                                                                                                                                                                                                      |
@@ -1062,6 +1112,8 @@ serveLanguageServer(
 
 검사할 때마다 문제가 있는 파일별로 `textDocument/publishDiagnostics`를 보냅니다. 이전 검사에서 문제를 보고했지만 이번에는 문제가 없는 파일에는 빈 목록을 보냅니다. 문제의 파일은 라이브러리 루트로 찾은 문서의 소스 파일입니다. `unused-asset`은 작업 디렉터리 기준 경로를 사용합니다. 문제 위치는 줄과 문자를 0부터 세는 범위로 바꾸며, 위치가 없으면 파일 시작을 사용합니다.
 
-진단은 오류면 `severity` 1, 경고면 2와 `code`, `source: "cudoc"`, `message`, `data: { reference, suggestions }`를 가집니다. 회차마다 검사, 컴파일한 문서 수와 문제 수를 담은 type 3 `window/logMessage`도 보내며, 오류가 난 회차는 오류 메시지를 담은 type 1을 보내고 이미 보낸 진단은 그대로 둡니다. 수집은 컴파일 진단을 `output`이 아닌 stderr에 씁니다.
+회차가 실패하면, 수집이든 준비든 컴파일러든, 메시지를 type 1로 기록한 뒤 파일에 `checkSources`를 실행합니다. 이 문제와, 이전에 성공한 회차의 소스 단계가 아닌 문제를 함께 게시하고, 소스 단계 문제가 사라진 파일은 비웁니다. 문서가 없는 문제의 경로는 상대 경로이고 작업 디렉터리 안에 있을 때만 보냅니다.
+
+언어 서버는 `severity`(오류 1, 경고 2), `code`, `source: "cudoc"`, `message`, `data: { reference, suggestions, rule? }`를 보냅니다. `window/logMessage`의 유형은 검사 결과 요약이면 3, 오류 메시지면 1입니다. 수집에 실패하면 원문 검사 결과만 갱신하고 수집 결과가 필요한 진단은 유지합니다. 컴파일 진단은 stderr에 기록합니다.
 
 서버는 회차마다 먼저 `outDir`의 `manifest.json`을 확인합니다. 해당 라이브러리를 수집한 `compilerId`나 `host`가 설정과 다르면, 사이트 빌드가 읽는 라이브러리를 바꾸지 않도록 그 회차는 아무것도 수집하지 않고 둘을 모두 밝힌 type 1을 보냅니다. `compilerId`가 없는 설정과 manifest는 독립 컴파일러로, `host`가 없는 설정과 manifest는 `markdown`으로 봅니다. 읽을 수 있는 `manifest.json`이 없으면 그 회차는 설정대로 수집합니다.

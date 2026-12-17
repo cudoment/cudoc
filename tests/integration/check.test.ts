@@ -18,7 +18,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest"
 import { buildDocumentsAsync } from "@cudoment/cudoc/node/library"
 import type { Library } from "@cudoment/cudoc/node/library"
 import type { DocumentNode } from "@cudoment/cudoc/document"
-import { checkReferences } from "@cudoment/cudoc/node/check"
+import { checkReferences, checkSources } from "@cudoment/cudoc/node/check"
 import { prepareEmbeds } from "@cudoment/cudoc/node/prepare-embeds"
 import type {
   CheckOptions,
@@ -359,6 +359,67 @@ const CASES: Case[] = [
     unplaced: true,
     also: (result) => {
       expect(result.issues[0]!.sourcePath).toBe("docs/unused.png")
+    },
+  },
+  {
+    code: "forbidden-host",
+    markdown: "# A (#a)\n\n[out](https://blocked.example.org/page)\n",
+    options: { forbiddenHosts: ["blocked.example.org"] },
+    also: (result) => {
+      expect(result.issues[0]!.reference).toBe(
+        "https://blocked.example.org/page",
+      )
+      expect(result.issues[0]!.position?.start.line).toBe(3)
+    },
+  },
+  {
+    code: "forbidden-asset-prefix",
+    markdown: "# A (#a)\n\n[file](/internal/file.zip)\n",
+    options: { forbiddenAssetPrefixes: ["/internal/"] },
+    also: (result) => {
+      expect(result.issues.map((issue) => issue.reference)).toContain(
+        "/internal/file.zip",
+      )
+    },
+  },
+  {
+    code: "missing-asset-prefix",
+    // An `<img>` reads the same in raw HTML and in MDX.
+    markdown: '# A (#a)\n\n<img src="/img/p.png" alt="p" />\n',
+    options: { requiredAssetPrefix: "/public/" },
+    also: (result) => {
+      expect(result.issues[0]!.reference).toBe("/img/p.png")
+    },
+  },
+  {
+    code: "disallowed-callout",
+    markdown: "# A (#a)\n\n> [!TIP] Tip\n> Body.\n",
+    options: { allowedCallouts: ["note", "warning"] },
+    also: (result) => {
+      expect(result.issues[0]!.reference).toBe("TIP")
+    },
+  },
+  {
+    code: "forbidden-component",
+    markdown: '# A (#a)\n\n<iframe src="/frame"></iframe>\n',
+    options: { forbiddenComponents: ["iframe"] },
+  },
+  {
+    code: "custom-rule",
+    severity: "warning",
+    markdown: "# A (#a)\n\nBody.\n",
+    options: {
+      rules: [
+        {
+          name: "only-subject",
+          severity: "warning",
+          source: (file) =>
+            file.id === "subject" ? [{ message: "found the subject" }] : [],
+        },
+      ],
+    },
+    also: (result) => {
+      expect(result.issues[0]!.rule).toBe("only-subject")
     },
   },
 ]
@@ -789,6 +850,87 @@ for (const host of HOST_CASES) {
       expect(result.issues).toHaveLength(2)
     })
 
+    it("reports bare MDX expressions where the host reads MDX, and never a tag's attributes", async () => {
+      const mdx = await attempt(
+        {
+          "reference.md": TARGET,
+          "page.mdx":
+            '# P (#p)\n\nTotal {1 + 2}.\n\n<div style={{ minWidth: "120px" }}>cell</div>\n\n{/* note */}\n',
+        },
+        { options: { mdxExpressions: true } },
+      )
+      // The markdown-it hosts have no MDX and refuse the document at collection.
+      if ("rejected" in mdx) {
+        expect(mdx.rejected).toMatch(/mdx/i)
+        return
+      }
+      const found = mdx.result.issues.filter(
+        (issue) => issue.code === "mdx-expression",
+      )
+      expect(found.map((issue) => issue.reference)).toEqual(["{1 + 2}"])
+      expect(found[0]!.severity).toBe("warning")
+    })
+
+    it("agrees with the files on disk for every source-stage case, and still reports when collection fails", async () => {
+      const sourceCodes = [
+        "forbidden-host",
+        "forbidden-asset-prefix",
+        "missing-asset-prefix",
+        "disallowed-callout",
+        "forbidden-component",
+        "custom-rule",
+      ]
+      for (const entry of CASES.filter((row) =>
+        sourceCodes.includes(row.code),
+      )) {
+        const found = results.get(entry.code)!
+        if ("rejected" in found) continue
+        const dir = [...fs.readdirSync(workspace)]
+          .filter((name) => name.startsWith("case-"))
+          .map((name) => path.join(workspace, name))
+          .find(
+            (candidate) =>
+              fs.existsSync(path.join(candidate, "docs", "subject.md")) &&
+              fs.readFileSync(
+                path.join(candidate, "docs", "subject.md"),
+                "utf8",
+              ) === entry.markdown,
+          )!
+        const onDisk = checkSources(
+          {
+            sourceRoot: path.join(dir, "docs"),
+            host: host.host,
+            syntax: OPTIONS.syntax,
+            calloutTypes: OPTIONS.calloutTypes,
+          },
+          entry.options,
+        )
+        const shown = (issues: typeof onDisk.issues) =>
+          issues
+            .filter((issue) => issue.code === entry.code)
+            .map((issue) => [issue.sourcePath, issue.reference, issue.position])
+        expect(shown(onDisk.issues), entry.code).toEqual(
+          shown(found.result.issues),
+        )
+        expect(shown(onDisk.issues).length, entry.code).toBeGreaterThan(0)
+      }
+      // A document the host cannot compile does not hide them.
+      const root = path.join(workspace, "failed")
+      fs.mkdirSync(path.join(root, "docs"), { recursive: true })
+      fs.writeFileSync(
+        path.join(root, "docs", "broken.mdx"),
+        "# B\n\nOpen {oops [x](https://blocked.example.org/)\n",
+      )
+      const failed = checkSources(
+        { sourceRoot: path.join(root, "docs"), host: host.host },
+        { forbiddenHosts: ["blocked.example.org"], mdxExpressions: true },
+      )
+      expect(failed.issues.map((issue) => issue.code).sort()).toEqual([
+        "forbidden-host",
+        "mdx-expression",
+      ])
+    })
+
     it("never lets an embed copy a component without saying so", () => {
       // Hosts reach this from opposite directions. The markdown-it hosts have
       // no MDX to parse and refuse the document outright, which stops the
@@ -977,6 +1119,13 @@ describe("diagnostic coverage", () => {
       "undefined-variable": true,
       "undefined-link-reference": true,
       "unmatched-table-note": true,
+      "forbidden-host": true,
+      "forbidden-asset-prefix": true,
+      "missing-asset-prefix": true,
+      "disallowed-callout": true,
+      "forbidden-component": true,
+      "mdx-expression": true,
+      "custom-rule": true,
     } satisfies Record<ReferenceIssueCode, true>)
 
     // Three are asserted separately, because whether they can occur at all
@@ -987,6 +1136,7 @@ describe("diagnostic coverage", () => {
       new Set([
         ...CASES.map((entry) => entry.code),
         "duplicate-anchor",
+        "mdx-expression",
         "unportable-embed-component",
         "imported-embed-component",
       ]),

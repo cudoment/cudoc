@@ -4,6 +4,15 @@
 
 This page lists each version's changes, newest first. All nine packages share one version; [Supported versions](./README.md#supported-versions) says what each kind of release may change.
 
+## 1.8.0
+
+You can set writing rules for your project. Source checks still run when MDX compilation fails.
+
+- Use `check` to restrict link hosts, image paths, callout types and components. `mdxExpressions` reports MDX expressions in the body and skips JSX attributes and comments. → [Content rules](./check.md#content-rules)
+- Register synchronous functions in `check.rules`. A `source` function checks each document and a `library` function checks the collection. A rule can identify a file missing from the collection by its path.
+- `cudoc check --source` checks files without collecting them. When collection fails, `cudoc dev --check` and the language server also run the source checks. → [Without a collection](./check.md#without-a-collection)
+- Both checks now reject unknown diagnostic codes in `check.ignore`. Earlier versions silently ignored them.
+
 ## 1.7.0
 
 MDX pages and embedded sections keep named anchors without sending them to the site's link component.

@@ -96,46 +96,28 @@ import {
   type TranslationGroup,
 } from "./translations.js"
 import { globMatcher, globToRegExp } from "./glob.js"
+import {
+  libraryRuleFindings,
+  resolveSourceChecks,
+  sourceFindings,
+  type CheckRule,
+} from "./source-rules.js"
+export { checkSources } from "./source-rules.js"
+export type {
+  CheckRule,
+  CheckRuleFinding,
+  CheckRuleLibraryFinding,
+  CheckRuleSource,
+} from "./source-rules.js"
 
-/** Every code `checkReferences` can report. */
-export const REFERENCE_ISSUE_CODES = [
-  "missing-document",
-  "missing-anchor",
-  "missing-asset",
-  "duplicate-anchor",
-  "empty-anchor",
-  "unstable-anchor-link",
-  "missing-embed-source",
-  "missing-embed-anchor",
-  "invalid-embed-spec",
-  "unmatched-embed-replacement",
-  "unreplaceable-embed-section",
-  "empty-embed-cell",
-  "unportable-embed-component",
-  "imported-embed-component",
-  "private-embed-source",
-  "excluded-embed-source",
-  "embed-crosses-tabs",
-  "disallowed-embed-component",
-  "duplicate-embed-section",
-  "cyclic-embed",
-  "unmatched-tree-order",
-  "table-column-count",
-  "table-unclosed-code",
-  "path-case-mismatch",
-  "missing-translation",
-  "translation-anchor-mismatch",
-  "translation-visibility",
-  "invalid-anchor-format",
-  "missing-title",
-  "empty-alt",
-  "unused-asset",
-  "undefined-variable",
-  "undefined-link-reference",
-  "unmatched-table-note",
-] as const
-
-export type ReferenceIssueCode = (typeof REFERENCE_ISSUE_CODES)[number]
+import {
+  validateSourceOptions,
+  type ReferenceIssueCode,
+} from "./rule-validation.js"
+export {
+  REFERENCE_ISSUE_CODES,
+  type ReferenceIssueCode,
+} from "./rule-validation.js"
 
 export type ReferenceIssue = {
   code: ReferenceIssueCode
@@ -147,6 +129,8 @@ export type ReferenceIssue = {
   message: string
   /** The reference exactly as the author wrote it. */
   reference: string
+  /** For `custom-rule`, the name of the rule in `check.rules` that reported it. */
+  rule?: string
   position?: Position
   /**
    * The anchors the target document actually has, or for
@@ -247,6 +231,50 @@ export type CheckOptions = Omit<LocalTargetRoots, "roots"> & {
    * with any other component is a `disallowed-embed-component`.
    */
   embedComponents?: string[]
+  /**
+   * Synchronous rules of your own. A `source` rule reads each document's
+   * text and syntax tree and also runs when collection fails; a `library`
+   * rule reads the collected library. Each finding is a `custom-rule`.
+   */
+  rules?: CheckRule[]
+  /**
+   * Host names no link, image or definition may point at: `example.com`
+   * matches the host and its subdomains, `*.example.com` its subdomains
+   * only. Each is a `forbidden-host`.
+   */
+  forbiddenHosts?: string[]
+  /**
+   * Site paths no local link, image or definition may start with, such as
+   * `/internal/`. A relative target is judged by the path it resolves to.
+   * Each is a `forbidden-asset-prefix`.
+   */
+  forbiddenAssetPrefixes?: string[]
+  /**
+   * The prefix, or any of the prefixes, every image written as an absolute
+   * site path must start with, such as `/public/`: Markdown images, raw
+   * HTML `<img>` and MDX `<img src>`. Relative paths and URLs are left alone. Each breach is a `missing-asset-prefix`.
+   */
+  requiredAssetPrefix?: string | string[]
+  /**
+   * The callout types a document may use, as `[!NOTE]`, a host's
+   * `:::note` or its callout component writes them; `info` and `note` are
+   * one type, as collection reads them. `{ exact: [...] }` compares the
+   * spelling as written instead: `[!NOTE]` passes `NOTE` and not `note` or
+   * `INFO`. Any other is a `disallowed-callout`.
+   */
+  allowedCallouts?: string[] | { exact: string[] }
+  /**
+   * Component names, or raw HTML tag names, no document may use. Each use is
+   * a `forbidden-component`.
+   */
+  forbiddenComponents?: string[]
+  /**
+   * Report each bare MDX expression, `{...}` in the text or on a line of
+   * its own, as an `mdx-expression`. Expressions inside a JSX tag, such as
+   * `style={{...}}` or `{...props}`, are attribute values and are never
+   * reported. A comment-only expression is not reported. Default false.
+   */
+  mdxExpressions?: boolean
 }
 
 /** The shape of a heading id a slugger disambiguated, such as `overview-1`. */
@@ -952,8 +980,9 @@ export function checkReferences(
     withoutBase: options.withoutBase,
     externalPaths: options.externalPaths,
   }
+  const severities = validateSourceOptions(options)
   const ignore = new Set(options.ignore ?? [])
-  const severities = resolveSeverities(options.severity)
+  const sourceChecks = resolveSourceChecks(options)
   const sourceRules = resolveEmbedSources(options.embedSources)
   /**
    * The rules that keep `source` out of `into`, none when it may land there.
@@ -2861,6 +2890,28 @@ export function checkReferences(
           }
   }
 
+  // What the source text and the project's own rules say, found the same
+  // way when collection failed and only the files on disk could be read.
+  if (sourceChecks.active) {
+    for (const doc of library.documents)
+      if (sourceChecks.sourceStage && doc.source)
+        issues.push(
+          ...sourceFindings(
+            {
+              id: doc.id,
+              sourcePath: doc.sourcePath,
+              format: doc.source.format,
+              private: doc.private === true,
+              text: doc.source.text,
+            },
+            sourceChecks,
+            library.options,
+            ignore,
+          ),
+        )
+    issues.push(...libraryRuleFindings(library, sourceChecks, ignore))
+  }
+
   // Without roots no reference was resolved to a file, so every file
   // would look unused.
   if (unusedAssets.length && roots && !ignore.has("unused-asset")) {
@@ -2906,8 +2957,6 @@ const privateSource = (
 ): string =>
   `this embed ${verb} ${target.id}, which is private, into ${doc.id}, which is not, so the published page shows content its source keeps out of exports and datasets. Embed from a public document, or make ${doc.id} private too.`
 
-const KNOWN_CODES: ReadonlySet<string> = new Set(REFERENCE_ISSUE_CODES)
-
 /**
  * The codes that say why an embed stops resolving, as the resolver throws for
  * the same reasons. One of them at error on a block's page stands in for the
@@ -2943,30 +2992,6 @@ const failureCode = (message: string): ReferenceIssueCode => {
   )
     return "missing-embed-source"
   return "invalid-embed-spec"
-}
-
-/** `severity`, checked: known codes, each `error` or `warning`. */
-const resolveSeverities = (
-  value: CheckOptions["severity"],
-): Map<ReferenceIssueCode, "error" | "warning"> => {
-  if (value === undefined) return new Map()
-  if (!value || typeof value !== "object" || Array.isArray(value))
-    throw new TypeError(
-      "cudoc: check severity must map diagnostic codes to error or warning",
-    )
-  for (const [code, level] of Object.entries(value)) {
-    if (!KNOWN_CODES.has(code))
-      throw new TypeError(
-        `cudoc: check severity names an unknown diagnostic code "${code}"`,
-      )
-    if (level !== "error" && level !== "warning")
-      throw new TypeError(
-        `cudoc: check severity for ${code} must be error or warning`,
-      )
-  }
-  return new Map(
-    Object.entries(value) as [ReferenceIssueCode, "error" | "warning"][],
-  )
 }
 
 /** A rule of `embedSources` with its patterns compiled. */
