@@ -548,6 +548,7 @@ Each `ReferenceIssue` carries these fields:
 | `code`, `severity`, `message` | The code, `"error"` or `"warning"`, and the message                                                                                                                                                                                                                                         |
 | `documentId`, `sourcePath`    | The document carrying the reference. `unused-asset` names a file rather than a document: its `documentId` is empty and its `sourcePath` and `reference` are the file's path from the working directory, without a position                                                                  |
 | `reference`                   | The author's own text: a URL in the first form `sourceForms` finds in the source, so a link a host stored as `guide` is reported as the `guide.md` the author wrote                                                                                                                         |
+| `rule`                        | On `custom-rule`, the `name` of the rule in `check.rules` that reported it                                                                                                                                                                                                                  |
 | `position`                    | Optional                                                                                                                                                                                                                                                                                    |
 | `available`                   | On `missing-anchor` and `missing-embed-anchor`, the anchors the target document really has; for `missing-embed-anchor` its heading ids only, since an id raw HTML declares can be linked to but starts no section to embed. On `unmatched-tree-order`, the titles on the tree's first level |
 | `suggestions`                 | On `missing-document`, `missing-asset`, `missing-anchor`, `path-case-mismatch`, `undefined-variable` and `undefined-link-reference`, up to three corrections nearest first; absent when nothing is close enough                                                                             |
@@ -566,65 +567,79 @@ A path made from a file's name has the white space, `#`, `?`, `%`, `\`, `&`, `<`
 
 This table lists each code and its severity; the paragraphs below give the rules in full. → [What it reports](../check.md#what-it-reports)
 
-| Code                          | Severity |
-| ----------------------------- | -------- |
-| `missing-document`            | error    |
-| `missing-anchor`              | error    |
-| `missing-asset`               | error    |
-| `missing-embed-source`        | error    |
-| `missing-embed-anchor`        | error    |
-| `invalid-embed-spec`          | error    |
-| `duplicate-anchor`            | error    |
-| `empty-anchor`                | error    |
-| `unstable-anchor-link`        | warning  |
-| `unmatched-embed-replacement` | warning  |
-| `unreplaceable-embed-section` | error    |
-| `empty-embed-cell`            | warning  |
-| `unportable-embed-component`  | warning  |
-| `imported-embed-component`    | error    |
-| `private-embed-source`        | warning  |
-| `excluded-embed-source`       | error    |
-| `embed-crosses-tabs`          | error    |
-| `disallowed-embed-component`  | error    |
-| `duplicate-embed-section`     | warning  |
-| `cyclic-embed`                | error    |
-| `unmatched-tree-order`        | warning  |
-| `table-column-count`          | error    |
-| `table-unclosed-code`         | error    |
-| `path-case-mismatch`          | error    |
-| `missing-translation`         | warning  |
-| `translation-anchor-mismatch` | warning  |
-| `translation-visibility`      | warning  |
-| `invalid-anchor-format`       | warning  |
-| `missing-title`               | warning  |
-| `empty-alt`                   | warning  |
-| `unused-asset`                | warning  |
-| `undefined-variable`          | error    |
-| `undefined-link-reference`    | warning  |
-| `unmatched-table-note`        | warning  |
+| Code                          | Severity           |
+| ----------------------------- | ------------------ |
+| `missing-document`            | error              |
+| `missing-anchor`              | error              |
+| `missing-asset`               | error              |
+| `missing-embed-source`        | error              |
+| `missing-embed-anchor`        | error              |
+| `invalid-embed-spec`          | error              |
+| `duplicate-anchor`            | error              |
+| `empty-anchor`                | error              |
+| `unstable-anchor-link`        | warning            |
+| `unmatched-embed-replacement` | warning            |
+| `unreplaceable-embed-section` | error              |
+| `empty-embed-cell`            | warning            |
+| `unportable-embed-component`  | warning            |
+| `imported-embed-component`    | error              |
+| `private-embed-source`        | warning            |
+| `excluded-embed-source`       | error              |
+| `embed-crosses-tabs`          | error              |
+| `disallowed-embed-component`  | error              |
+| `duplicate-embed-section`     | warning            |
+| `cyclic-embed`                | error              |
+| `unmatched-tree-order`        | warning            |
+| `table-column-count`          | error              |
+| `table-unclosed-code`         | error              |
+| `path-case-mismatch`          | error              |
+| `missing-translation`         | warning            |
+| `translation-anchor-mismatch` | warning            |
+| `translation-visibility`      | warning            |
+| `invalid-anchor-format`       | warning            |
+| `missing-title`               | warning            |
+| `empty-alt`                   | warning            |
+| `unused-asset`                | warning            |
+| `undefined-variable`          | error              |
+| `undefined-link-reference`    | warning            |
+| `unmatched-table-note`        | warning            |
+| `forbidden-host`              | error              |
+| `forbidden-asset-prefix`      | error              |
+| `missing-asset-prefix`        | error              |
+| `disallowed-callout`          | error              |
+| `forbidden-component`         | error              |
+| `mdx-expression`              | warning            |
+| `custom-rule`                 | error (the rule's) |
 
 Links and images are checked as the tree stores them. A reference-style one, which a remark host stores as `linkReference` or `imageReference`, is checked as the address of the first definition of its label, as a markdown-it host stores the link or image it resolved. It is placed where that definition spells the address.
 
 `CheckOptions` accepts these fields; each is described below:
 
-| Option                | Meaning                                                                                                                                                                                                                                                |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `ignore`              | Codes dropped from the result                                                                                                                                                                                                                          |
-| `sourceRoot`, `roots` | Where documents live on disk, defaulting to the library's own roots. Without any roots the file pass is skipped and only document links, anchors and embeds are checked, and `unusedAssets` reports nothing, since no reference was resolved to a file |
-| `assetDirs`           | Directories a local target is also looked up under at its library path, after the roots                                                                                                                                                                |
-| `withoutBase`         | The deployment base a root-relative path is looked up once more without                                                                                                                                                                                |
-| `externalPaths`       | Root-relative prefixes another application serves on the same host; links into them are not checked                                                                                                                                                    |
-| `siteOrigins`         | Origins as URLs; an absolute URL on one is checked as the root-relative path after it                                                                                                                                                                  |
-| `translations`        | At least two `{ code, prefix?, suffix? }` languages whose documents are compared                                                                                                                                                                       |
-| `translationGroups`   | Independent named groups of languages to compare, exclusive with `translations`                                                                                                                                                                        |
-| `anchorPattern`       | A regular expression source every explicit heading anchor must match whole                                                                                                                                                                             |
-| `requireTitle`        | Reports `missing-title`                                                                                                                                                                                                                                |
-| `requireAlt`          | Reports `empty-alt`                                                                                                                                                                                                                                    |
-| `unusedAssets`        | Glob patterns, from the working directory, for files every one of which some document should reference                                                                                                                                                 |
-| `severity`            | A severity per code, `"error"` or `"warning"`, in place of the code's own                                                                                                                                                                              |
-| `embedSources`        | `EmbedSourceRule[]`, each `{ sources: string[]; from?: string[] }`: which documents may be embedded into which                                                                                                                                         |
-| `embedTabs`           | `"any"` (default) or `"single"`, which keeps one copy to one tab's content                                                                                                                                                                             |
-| `embedComponents`     | The component names a copied section may carry                                                                                                                                                                                                         |
+| Option                   | Meaning                                                                                                                                                                                                                                                |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `ignore`                 | Diagnostic codes to omit. Both source and full checks reject unknown codes                                                                                                                                                                             |
+| `sourceRoot`, `roots`    | Where documents live on disk, defaulting to the library's own roots. Without any roots the file pass is skipped and only document links, anchors and embeds are checked, and `unusedAssets` reports nothing, since no reference was resolved to a file |
+| `assetDirs`              | Directories a local target is also looked up under at its library path, after the roots                                                                                                                                                                |
+| `withoutBase`            | The deployment base a root-relative path is looked up once more without                                                                                                                                                                                |
+| `externalPaths`          | Root-relative prefixes another application serves on the same host; links into them are not checked                                                                                                                                                    |
+| `siteOrigins`            | Origins as URLs; an absolute URL on one is checked as the root-relative path after it                                                                                                                                                                  |
+| `translations`           | At least two `{ code, prefix?, suffix? }` languages whose documents are compared                                                                                                                                                                       |
+| `translationGroups`      | Independent named groups of languages to compare, exclusive with `translations`                                                                                                                                                                        |
+| `anchorPattern`          | A regular expression source every explicit heading anchor must match whole                                                                                                                                                                             |
+| `requireTitle`           | Reports `missing-title`                                                                                                                                                                                                                                |
+| `requireAlt`             | Reports `empty-alt`                                                                                                                                                                                                                                    |
+| `unusedAssets`           | Glob patterns, from the working directory, for files every one of which some document should reference                                                                                                                                                 |
+| `severity`               | A severity per code, `"error"` or `"warning"`, in place of the code's own                                                                                                                                                                              |
+| `embedSources`           | `EmbedSourceRule[]`, each `{ sources: string[]; from?: string[] }`: which documents may be embedded into which                                                                                                                                         |
+| `embedTabs`              | `"any"` (default) or `"single"`, which keeps one copy to one tab's content                                                                                                                                                                             |
+| `embedComponents`        | The component names a copied section may carry                                                                                                                                                                                                         |
+| `forbiddenHosts`         | Host names no link, image, definition, raw HTML or component address may point at; `example.com` covers subdomains, `*.example.com` only them                                                                                                          |
+| `forbiddenAssetPrefixes` | Site paths, starting with `/`, no local address may start with after resolving it                                                                                                                                                                      |
+| `requiredAssetPrefix`    | A path prefix, or a list of them, every image written as an absolute path must start with                                                                                                                                                              |
+| `allowedCallouts`        | The callout types a document may use, as `string[]` compared by canonical type or `{ exact: string[] }` compared as written                                                                                                                            |
+| `forbiddenComponents`    | MDX component names and raw HTML tag names no document may use                                                                                                                                                                                         |
+| `mdxExpressions`         | `true` reports bare MDX expressions as `mdx-expression`                                                                                                                                                                                                |
+| `rules`                  | `CheckRule[]`: synchronous rules of your own                                                                                                                                                                                                           |
 
 A document link resolves in library coordinates: a relative path against the document's library path and a root-relative path as a library path directly. When `withoutBase` is given, a root-relative path is looked up once more with the deployment base removed, the way the exporter looks a route up. A relative path that climbs above the top of the library names no document.
 
@@ -817,6 +832,36 @@ A copy and a table are judged by their sources. A tree is judged by every docume
 
 `unstable-anchor-link` fires for a link to a generated anchor ending in `-<digits>` only when the same id without the suffix is also in the document. `#overview-1` beside `#overview` is a slugger's disambiguation that moves when another heading of that title is inserted, while `## Version 2`, whose own text makes `version-2`, is left alone.
 
+### Content rules
+
+The content rules read each document's source text and need no collected library. Source: [source-rules.ts](../../packages/cudoc/src/node/source-rules.ts), whose `checkSources` and rule types `@cudoment/cudoc/node/check` re-exports; the other helpers of the file are internal.
+
+`checkReferences` checks source snapshots and `checkSources` checks files on disk. Both run the six content checks and `source` rules in the same order. The parser reads GFM and front matter and enables MDX for `.mdx` files. Built-in rules skip code, HTML comments and comment-only MDX expressions.
+
+If MDX parsing fails, a Markdown parse recovers links and raw tags. The fallback scan excludes addresses inside comment-only MDX expressions and inline code spans, including in recovered indented text.
+
+`checkSources(config, options?): CheckResult` takes the collection configuration, of which it reads the roots, `exclude`, `private`, `host`, `syntax`, `calloutTypes`, `components` and `componentUrlAttributes`, and the `CheckOptions`. Its roots are `options.roots` or `options.sourceRoot` when given, otherwise the configuration's. A missing folder, duplicate output or id containing `#` raises the same error as collection. It reads files without compiling, skips `library` rules and returns 0 for `checkedReferences`. A malformed option throws a `TypeError` naming it.
+
+Address checks cover links, images, reference definitions, HTML `href` and `src` attributes and MDX attributes listed in `componentUrlAttributes`. `forbiddenHosts` ignores the port, case and trailing host dot in absolute and protocol-relative URLs. Local checks resolve relative paths from the document folder, strip queries and fragments and apply `decodeURI`. Prefixes ending in `/` match literally and others match at segment boundaries. `requiredAssetPrefix` covers root-relative Markdown images, definitions used by images, and HTML and MDX `<img src>` paths.
+
+The raw HTML scanner reads complete attribute names and values. A quoted value can contain `>` and text that looks like another attribute. The scanner checks opening attributes of elements such as `script` and `textarea` and treats their contents as text.
+
+For an HTML address attribute, the policy decodes character references once and trims surrounding whitespace. The diagnostic keeps the attribute value as written and covers its original range.
+
+`allowedCallouts` follows `syntax.callout`. Both cudoc and VitePress use `> [!TYPE]`. Host syntax also covers `:::type` directives in Docusaurus and Starlight and the `typeAttribute` of callout components. Types are compared after `canonicalCalloutType`, or exactly as written with `{ exact }`.
+
+Host callout components use `typeAttribute`, which defaults to `type`. A missing or null value means `note`, and the check skips components with dynamic attributes. Suggestions for component types require a quoted attribute value whose source text matches the diagnostic reference. The edit replaces that value alone.
+
+`mdxExpressions` checks `mdxFlowExpression` and `mdxTextExpression` nodes. If MDX parsing fails, it scans the source for expressions, including unclosed ones. Both paths skip JSX attributes and expressions that contain only comments or whitespace. Code between comments still counts as an expression.
+
+A `CheckRule` is `{ name, severity?, source }` or `{ name, severity?, library }`, with a unique non-empty name and exactly one function. `source(file)` receives `{ id, sourcePath, format, private, text, visibleText, tree? }` and `library(library)` the `Library`.
+
+Both functions return `CheckRuleFinding[]` or nothing synchronously. A promise, malformed finding or exception fails the check with the rule name. Each finding has `{ message, position?, reference?, suggestions?, severity? }`. Library rules add `documentId` or, for a file outside the collection, a working-directory-relative `sourcePath` without a position.
+
+Each finding produces a `custom-rule` issue. Text and GitHub reports show the rule name and JSON carries it in `rule`. The default `reference` is `""`. Severity comes from the finding, then the rule, then `error`, subject to `check.severity`.
+
+`isSourceStageIssue` identifies the six content diagnostics and `custom-rule` issues from `source` rules. `hasSourceChecks(options)` returns false if no checks need source text, including when only `library` rules run. In that case dev and the language server skip the fallback scan and its log. `checkReferences` skips the extra parse.
+
 ## Datasets
 
 `generateDataset` publishes the projected ASTs of a collected library as a dataset. Source/import: [node/dataset.ts](../../packages/cudoc/src/node/dataset.ts), `@cudoment/cudoc/node/dataset`.
@@ -900,19 +945,20 @@ The `cudoc` command runs collection, checking, dataset generation, the language 
 
 ```sh
 cudoc collect --config cudoc.config.mjs [--watch]
-cudoc check --config cudoc.config.mjs [--format text|json|github] [--strict] [--only <glob>]...
+cudoc check --config cudoc.config.mjs [--format text|json|github] [--strict] [--only <glob>]... [--source]
 cudoc dataset --config dataset.config.json
 cudoc lsp --config cudoc.config.mjs
 cudoc dev --config cudoc.config.mjs [--check] -- <command> [arguments]
 cudoc init [--host <host>] [--agents [file]] [--dry-run] [--yes]
 ```
 
-Only these commands are accepted, each but `init` with the `--config <path>` argument form, and everything after the first `--` is the command `dev` runs, not read as cudoc's. Each of these prints `Usage: cudoc <collect|check|dataset|lsp> --config config.mjs [--watch] [--format text|json|github] [--strict] [--only <glob>] | cudoc dev --config config.mjs [--check] -- <command> | cudoc init [--host <host>] [--agents [file]] [--dry-run] [--yes]` and exits 1:
+All commands except `init` take `--config <path>`. `dev` passes everything after the first `--` to the host. Each of these prints `Usage: cudoc <collect|check|dataset|lsp> --config config.mjs [--watch] [--format text|json|github] [--strict] [--only <glob>] [--source] | cudoc dev --config config.mjs [--check] -- <command> | cudoc init [--host <host>] [--agents [file]] [--dry-run] [--yes]` and exits 1:
 
 - another command, or a missing `--config` value
 - a `--format` other than `text`, `json` or `github`, or an `--only` without a pattern
 - `--format github` or `--only` on a command other than `check`
 - `--check` on a command other than `dev`
+- `--source` on a command other than `check`
 - `dev` without a command, or a command after `--` on anything but `dev`
 - for `init`, an argument other than `--host <host>`, `--agents [file]`, `--dry-run` and `--yes`, a `--host` without a value, `--host` or `--agents` given twice, or anything after `--`
 
@@ -931,6 +977,8 @@ A root folder that does not exist fails `collect` with `cudoc: no documents fold
 `dev` runs [`watchDocuments`](#watching) like `collect --watch` and prints `cudoc dev: <n> documents, <n> compiled, <n> reused, <n> ms` for each pass. After the first pass succeeds it starts the command once, with the terminal's streams and its arguments as given. On Windows the command line goes through `cmd.exe`, which finds a `.cmd` such as `next` but parses the arguments again, so quote any that hold spaces or shell characters.
 
 With `--check`, each successful collection schedules `checkReferences` with the same `config.check` (or `{}`), library and prepared embeds. A newly scheduled check replaces a pending one, and shutdown cancels a pending check. Diagnostics and check errors do not stop the command or change its exit code; errors go to stderr.
+
+When a pass fails, `cudoc dev --check` runs `checkSources` with the collection configuration and prints `cudoc dev check: collection failed; source rules only` and the text report of its result, after the pass's error. A failure of that check is reported as an error too. It does so for the first pass as well, before the command is given up on. The next completed check compares with the last complete one, so what changed meanwhile counts as new or resolved.
 
 The first completed check prints `cudoc dev check:` and the full text report, even when clean. Later checks print `cudoc dev check: <n> new, <n> resolved; errors: <n>, warnings: <n>`, including when nothing changed. Counts compare the complete serialized issues with the previous completed check, including duplicates; changed issue fields count as a resolved issue and a new one. The error and warning totals cover the current result, and a text report follows only when there are new issues, containing those new issues alone.
 
@@ -1028,11 +1076,13 @@ Running init again on its unchanged output writes nothing. When it writes, it pr
 
 `roots` or `sourceRoot` at the top level of the configuration are handed to `loadLibrary`, so they must carry the bases the library was collected with. They tell the check where documents live on disk. Without them, at the top level or under `check`, a path is checked only against the collected documents: an image with no file and a link that names neither a document nor a file are not reported. Without a collected library it fails with `cudoc: no collected library in <outDir>; collect documents before checking them`.
 
+`check --source` calls [`checkSources`](#content-rules) with the configuration and its `check` options. It needs neither a library nor `embeds.json`. It uses `check.roots`, `check.sourceRoot` or the configured collection roots. Without `--source`, a missing library fails with a message that names the flag.
+
 `--format text`, the default, prints what `formatCheckResult` renders; `--format json` prints the whole result, and `--format github` what `formatGithubAnnotations` writes. Each `--only <glob>` adds a pattern, and the result passes through `selectDocuments` with them before it is printed. `selectDocuments` and `--format github` find a document's file through the roots the check read, `check.sourceRoot` or `check.roots` when set. Its exit code is 1 when any error is reported, or when `--strict` is given and anything at all is, counting only what is printed.
 
 `lsp` serves the [language server](#language-server) on stdin and stdout with the configuration, destroys stdin when the editor exits so the process ends, and exits with the code the server returns. `dataset` passes its configuration to `generateDataset`, so `library` there names the collected library to read scopes and private documents from, and prints its JSON summary. The export CLI is documented in [adapters](./adapters.md#export).
 
-`runDev(config: CollectConfig, command: string[], options?: DevOptions): Promise<number>` is an internal function in `dev.ts`, not a package entry point. `DevOptions` accepts `onPass`, `onError`, `signals`, and optional `check: { options: CheckOptions; onResult: (result: CheckResult) => void }`. It calls `onResult` for a completed check and `onError` for a check error. The first successful pass starts the command before scheduling the check.
+`runDev(config: CollectConfig, command: string[], options?: DevOptions): Promise<number>` is an internal function in `dev.ts`, not a package entry point. `DevOptions` accepts `onPass`, `onError`, `signals`, and optional `check: { options: CheckOptions; onResult: (result: CheckResult) => void; onSourceResult?: (result: CheckResult) => void }`, whose `onSourceResult` receives `checkSources` of a failed pass. It calls `onResult` for a completed check and `onError` for a check error. The first successful pass starts the command before scheduling the check.
 
 ## Language server
 
@@ -1053,7 +1103,7 @@ It reads JSON-RPC 2.0 messages framed by `Content-Length` headers from `input`, 
 | `initialized`, `textDocument/didSave`           | `initialized` first sends the request `client/registerCapability` for `workspace/didChangeWatchedFiles` with the watcher `**/*` when the client registers dynamically. Both then run a pass: `collectDocuments(config without check, previous)`, starting from `previousCollection(outDir)`, then `checkReferences(library, config.check, prepared)`. One pass runs at a time; saves during it ask for one more after |
 | `workspace/didChangeWatchedFiles`               | Runs a pass when a change names a file outside `outDir`, the lock and the staging, backup and committed directories named after it, `.git` and `node_modules`. A checkout or another tool's write reaches the check this way, without a save                                                                                                                                                                          |
 | `textDocument/didOpen`, `didChange`, `didClose` | Keeps the editor's text of each open document (full sync), which code actions read                                                                                                                                                                                                                                                                                                                                    |
-| `textDocument/codeAction`                       | Offers, for each diagnostic carrying suggestions, one `quickfix` per suggestion, the first preferred, replacing the first occurrence of the diagnostic's `reference` within its range with the suggestion                                                                                                                                                                                                             |
+| `textDocument/codeAction`                       | Offers, for each diagnostic carrying suggestions, one `quickfix` per suggestion, the first preferred, replacing the first occurrence of the diagnostic's `reference` within its range with the suggestion; a `custom-rule` diagnostic whose `reference` stands twice in its range gets none                                                                                                                           |
 | `cudoc/counterpart`                             | Answers `{ textDocument: { uri } }` with `{ language, uri }[]`, the existing counterparts in the document’s `check.translations` set or `check.translationGroups` group; `[]` without a matching language                                                                                                                                                                                                             |
 | `shutdown`                                      | Replies `null` once a pass in progress has published                                                                                                                                                                                                                                                                                                                                                                  |
 | `exit`, or the end of `input`                   | Stops reading `input` and resolves with 0 after `shutdown`, 1 without it                                                                                                                                                                                                                                                                                                                                              |
@@ -1062,6 +1112,8 @@ Any other request is answered with error `-32601`; any other notification, and t
 
 A pass publishes `textDocument/publishDiagnostics` for every file with issues and an empty list for each file the previous pass published and this one does not. An issue's file is its document's source file through the library's roots, or for `unused-asset` its path from the working directory. Its range is the issue's position converted to 0-based lines and characters, or the start of the file when it has none.
 
-A diagnostic carries `severity` 1 for an error and 2 for a warning, `code`, `source: "cudoc"`, `message` and `data: { reference, suggestions }`. Each pass also sends `window/logMessage` with type 3 naming the documents checked and compiled and the issue count; a pass that throws sends type 1 with the error's message and leaves the published diagnostics as they were. Collection writes its compile diagnostics to stderr, never to `output`.
+A pass that fails, whether collection, preparation or the compiler check, logs its message with type 1 and then runs `checkSources` over the files. It publishes those issues together with the previous successful pass's issues that are not source-stage, which stay as they were, and clears the files of source-stage issues that are gone. A path of an issue without a document is sent only when it is relative and stays inside the working directory.
+
+A diagnostic carries `severity` (1 for errors, 2 for warnings), `code`, `source: "cudoc"`, `message` and `data: { reference, suggestions, rule? }`. The server sends `window/logMessage` with type 3 for counts and type 1 for errors. On collection failure it refreshes source diagnostics and keeps earlier diagnostics that require a collection. Compilation writes diagnostics to stderr.
 
 Before each pass the server reads `manifest.json` in `outDir`. When the library there was collected with another `compilerId` or for another `host` than the configuration names, the pass collects nothing and sends type 1 naming both, since writing would replace the library the site's build reads. A configuration or manifest without `compilerId` counts as the standalone compiler, and one without `host` as `markdown`. Without a readable `manifest.json` the pass collects as configured.

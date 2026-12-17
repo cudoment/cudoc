@@ -14,6 +14,9 @@ import { sourceFileOf, type ResolvedRoot } from "./roots.js"
 /** How many real anchor names to show before summarising the rest. */
 const SHOWN_ANCHORS = 4
 
+const label = (issue: ReferenceIssue) =>
+  issue.rule ? `${issue.code} (${issue.rule})` : issue.code
+
 const location = (issue: ReferenceIssue) =>
   issue.position
     ? `${issue.position.start.line}:${issue.position.start.column}`
@@ -37,6 +40,11 @@ export function formatCheckResult(result: CheckResult): string {
     (widest, issue) => Math.max(widest, location(issue).length),
     0,
   )
+  const codeWidth = result.issues.reduce(
+    (width, issue) =>
+      issue.rule ? Math.max(width, label(issue).length) : width,
+    20,
+  )
   // In the order they appear in the file; an issue about the whole document
   // or about a file has no place and comes first.
   const place = (issue: ReferenceIssue) =>
@@ -53,7 +61,7 @@ export function formatCheckResult(result: CheckResult): string {
     })
     for (const issue of ordered) {
       lines.push(
-        `  ${location(issue).padStart(width)}  ${issue.severity.padEnd(7)} ${issue.code.padEnd(20)} ${issue.reference}`,
+        `  ${location(issue).padStart(width)}  ${issue.severity.padEnd(7)} ${label(issue).padEnd(codeWidth)} ${issue.reference}`,
       )
       lines.push(`  ${" ".repeat(width)}  ${issue.message}`)
       if (issue.available?.length) {
@@ -220,7 +228,7 @@ export function formatGithubAnnotations(
             `endColumn=${issue.position.end.column}`,
           ]
         : []),
-      `title=${escapeProperty(`cudoc ${issue.code}`)}`,
+      `title=${escapeProperty(`cudoc ${label(issue)}`)}`,
     ]
     const message = issue.suggestions?.length
       ? `${issue.message.replace(/[.\s]*$/, "")}. Did you mean: ${issue.suggestions.join(", ")}`

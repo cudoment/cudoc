@@ -37,7 +37,7 @@ export default {
 }
 ```
 
-오류가 있으면 `1`로 종료합니다. 경고는 `--strict`를 붙이지 않는 한 종료 코드를 바꾸지 않습니다. 수집된 라이브러리가 없으면 검사는 실패하고 먼저 수집하라고 안내합니다.
+오류가 있으면 `1`로 종료합니다. 경고는 `--strict`를 붙이지 않는 한 종료 코드를 바꾸지 않습니다. 수집된 라이브러리가 없으면 검사는 실패하고 먼저 수집하거나 `--source`를 붙이라고 안내합니다.
 
 해석할 수 없는 임베드는 검사가 보기 전에 `cudoc collect`를 멈춥니다. 수집은 무엇이든 출력하기 전에 모든 임베드를 해석하므로, 없는 원본이나 절, 파싱되지 않는 블록, 순환이 있으면 멈춥니다. 그런 임베드를 파일과 블록 번호와 함께 한 메시지에 모두 적은 뒤 아무것도 출력하지 않으며, 검사는 마지막으로 출력에 성공한 라이브러리를 읽습니다. 아래 표의 임베드 오류는 `buildDocuments`가 출력하는 것처럼 임베드 없이 수집한 라이브러리와 [`checkReferences`](#프로그래밍-방식)에 넘긴 라이브러리에서 검사가 보고하는 항목입니다.
 
@@ -50,6 +50,8 @@ cudoc dev --config cudoc.config.mjs --check -- next dev
 ```
 
 수집이 성공하면 해당 수집의 `config.check`, 라이브러리와 준비된 임베드로 검사합니다. 검사를 실행하기 전에 재수집이 끝나면 마지막 수집 결과만 검사합니다. 진단이나 검사 오류가 발생해도 개발 서버는 종료하지 않습니다. `--check`가 없으면 기존처럼 동작합니다.
+
+수집에 실패하면 개발 서버가 디스크에 있는 원문을 검사합니다. 이때 검사 결과는 `collection failed; source rules only`로 시작합니다. 다음 수집에 성공하면 전체 검사를 다시 실행하고 변경된 항목 수를 표시합니다.
 
 처음 완료한 검사는 문제가 없어도 전체 텍스트 보고서를 출력합니다. 이후에는 새 문제와 해결된 문제의 수, 현재 오류와 경고의 총수를 출력합니다. 상세 내용은 새 문제만 출력하며, 바뀐 문제가 없어도 요약을 출력합니다.
 
@@ -93,6 +95,13 @@ cudoc dev --config cudoc.config.mjs --check -- next dev
 | `undefined-variable`          | 오류   | `variables`를 쓸 때, `(=이름)` 표지가 수집에 정의된 어떤 변수도 가리키지 않아 쓴 그대로 보임                       |
 | `undefined-link-reference`    | 경고   | `linkReferences`를 쓸 때, 전체 참조나 축약 참조가 아무도 정의하지 않은 레이블을 가리켜 글자로 보임                 |
 | `unmatched-table-note`        | 경고   | 셀의 표지에 맞는 주석이 없거나 주석을 참조한 셀이 없음. 셀에 표지가 없고 주석 기호가 한 종류면 표 전체 안내로 처리 |
+| `forbidden-host`              | 오류   | `forbiddenHosts`가 있을 때, 링크, 이미지, 정의의 주소가 목록의 호스트에 있음                                       |
+| `forbidden-asset-prefix`      | 오류   | `forbiddenAssetPrefixes`가 있을 때, 로컬 주소가 목록의 경로 아래로 해석됨                                          |
+| `missing-asset-prefix`        | 오류   | `requiredAssetPrefix`가 있을 때, 절대 경로로 쓴 이미지가 접두사 밖에 있음                                          |
+| `disallowed-callout`          | 오류   | `allowedCallouts`가 있을 때, 콜아웃의 유형이 목록에 없음                                                           |
+| `forbidden-component`         | 오류   | `forbiddenComponents`가 있을 때, 문서가 목록의 MDX 컴포넌트나 HTML 태그를 씀                                       |
+| `mdx-expression`              | 경고   | `mdxExpressions`가 있을 때, 문서에 단독 MDX 표현식이 있음                                                          |
+| `custom-rule`                 | 오류   | `rules`의 규칙이 결과를 보고함. 심각도는 규칙이 정함                                                               |
 
 외부 URL은 범위 밖입니다. `https://example.com`에 도달할 수 있는지 확인하는 것은 실패 양상이 다른 네트워크 작업이고, 별도 도구가 담당할 일입니다.
 
@@ -401,32 +410,134 @@ check: {
 
 `embedComponents`는 복사한 절이 담을 수 있는 컴포넌트를 `["Infobox", "Chart"]`처럼 이름으로 나열합니다. 이 옵션을 주면 다른 컴포넌트를 담은 복사는 그 이름을 밝힌 `disallowed-embed-component` 오류입니다. 이름은 `unportable-embed-component`가 보고하는 이름이며, 그 경고도 함께 보고됩니다. 복사본 안에 중첩된 임베드가 가져오는 컴포넌트도 셉니다. 표 임베드는 컴포넌트를 복사하지 않으므로 검사하지 않습니다.
 
+## 내용 규칙
+
+사이트 정책에 맞는지 문서의 호스트, 자산 경로, 콜아웃, 컴포넌트, MDX 표현식을 검사하며 직접 만든 규칙도 더할 수 있습니다. 모든 규칙이 소스 텍스트를 읽으므로 수집한 라이브러리와 디스크의 파일에서 같은 문제가 나옵니다.
+
+| 옵션                     | 코드                     | 보고 대상                         |
+| ------------------------ | ------------------------ | --------------------------------- |
+| `forbiddenHosts`         | `forbidden-host`         | 목록의 호스트에 있는 주소         |
+| `forbiddenAssetPrefixes` | `forbidden-asset-prefix` | 목록의 경로 아래에 있는 로컬 주소 |
+| `requiredAssetPrefix`    | `missing-asset-prefix`   | 접두사 밖에 있는 절대 이미지 경로 |
+| `allowedCallouts`        | `disallowed-callout`     | 목록에 없는 콜아웃 유형           |
+| `forbiddenComponents`    | `forbidden-component`    | 목록의 MDX 컴포넌트나 HTML 태그   |
+| `mdxExpressions`         | `mdx-expression`         | `true`일 때 단독 MDX 표현식       |
+| `rules`                  | `custom-rule`            | 직접 만든 규칙이 보고한 결과      |
+
+문법으로 읽은 것만 대상입니다. 코드 블록, 코드 스팬, HTML 주석, MDX 주석은 어떤 규칙에도 걸리지 않으며, MDX로 파싱되지 않는 파일은 Markdown으로 읽으므로 주소와 태그는 그대로 찾습니다.
+
+### 호스트와 자산 경로
+
+`forbiddenHosts: ["example.com"]`은 그 호스트와 모든 하위 도메인의 주소를 보고하고, `"*.example.com"`은 하위 도메인만 보고합니다. 포트나 스킴이 없는 `//` 주소도 같은 결과입니다. 링크, 이미지, 정의, 원시 HTML의 `href`와 `src`, MDX 컴포넌트의 주소 속성을 읽습니다.
+
+HTML 주소에서는 문자 참조를 해석하고 양끝 공백을 제거한 뒤 검사합니다. 결과에는 원문 값을 표시합니다. → [내용 규칙](api-reference/node.ko.md#내용-규칙)
+
+`forbiddenAssetPrefixes`는 `/internal/`처럼 `/`로 시작하는 경로를 나열합니다. 상대 경로는 해석된 사이트 경로로 판정하므로 `guide/a.md`의 `../internal/a.png`는 `/internal/a.png`입니다.
+
+`requiredAssetPrefix: "/public/"`을 지정하면 이미지 절대 경로가 `/public/`으로 시작해야 합니다. Markdown 이미지와 HTML, MDX의 `<img>`에 적용하며 상대 경로와 외부 URL은 제외합니다. 접두사를 여러 개 지정하면 하나만 일치해도 됩니다.
+
+### 콜아웃과 컴포넌트
+
+`allowedCallouts`에 유형 목록을 지정하면 `info`와 `note`, `danger`와 `caution`을 각각 같은 유형으로 봅니다. `allowedCallouts: { exact: ["NOTE", "CAUTION"] }`은 대소문자와 철자까지 비교하므로 `[!note]`와 `[!INFO]`를 허용하지 않습니다. 편집기는 비슷한 유형을 빠른 수정으로 제안합니다. 콜아웃 문법을 `off`로 설정하면 검사하지 않습니다.
+
+콜아웃 컴포넌트에 유형이 없으면 `note`로 검사합니다. 편집기는 따옴표로 감싼 유형 값을 바꿀 수 있을 때만 빠른 수정을 제안합니다. → [내용 규칙](api-reference/node.ko.md#내용-규칙)
+
+`forbiddenComponents: ["Legacy", "iframe"]`은 MDX 컴포넌트와 원시 HTML 태그를 이름으로 지정합니다. 사용할 때마다 해당 태그 위치에 한 번씩 보고합니다.
+
+### MDX 표현식
+
+`mdxExpressions: true`는 본문에 쓴 `{...}` 표현식을 찾습니다. JSX 속성값과 전개 속성, 주석만 있는 표현식은 제외합니다. `{/* a */ x /* b */}`처럼 주석 사이에 코드가 있으면 보고합니다. MDX 구문 오류로 문서를 읽을 수 없을 때는 닫히지 않은 표현식도 찾습니다.
+
+### 직접 만든 규칙
+
+`rules`는 동기 함수를 받으므로 `.mjs` 설정이 필요합니다. 규칙마다 `name`이 있고 `source`나 `library` 중 함수가 정확히 하나 있어야 합니다.
+
+```js
+export default {
+  // ...
+  check: {
+    rules: [
+      {
+        name: "no-todo",
+        source: ({ text, visibleText }) => {
+          const at = visibleText.indexOf("TODO")
+          if (at < 0) return []
+          const lines = text.slice(0, at).split("\n")
+          const column = lines.at(-1).length + 1
+          const line = lines.length
+          return [
+            {
+              message: "게시하기 전에 TODO를 끝내야 합니다",
+              reference: "TODO",
+              position: {
+                start: { line, column },
+                end: { line, column: column + 4 },
+              },
+            },
+          ]
+        },
+      },
+      {
+        name: "korean-page",
+        library: ({ documents }) =>
+          documents.flatMap((doc) =>
+            doc.id.startsWith("en/") &&
+            !documents.some((other) => other.id === `ko/${doc.id.slice(3)}`)
+              ? [
+                  {
+                    sourcePath: `docs/ko/${doc.id.slice(3)}.md`,
+                    message: `${doc.id}의 한국어 문서를 작성해야 합니다`,
+                  },
+                ]
+              : [],
+          ),
+      },
+    ],
+  },
+}
+```
+
+`source(file)`은 문서 하나의 `id`, `sourcePath`, `format`, `private`, `text`, `visibleText`, `tree`를 읽으며 수집이 실패해도 실행됩니다. `visibleText`는 코드, 원시 HTML, 표현식을 공백으로 지우고 위치는 유지한 텍스트이고, 파일이 전혀 파싱되지 않으면 `tree`가 없습니다. `library(library)`는 수집한 라이브러리를 읽고, 결과마다 `documentId`로 문서를, 문서가 없는 파일은 작업 디렉터리 기준 `sourcePath`로 가리킵니다.
+
+결과에는 `message`가 필요하고 `position`, `reference`, `suggestions`, `severity`는 선택입니다. `reference`와 `suggestions`가 있으면 편집기의 빠른 수정이 됩니다. 결과에 `severity`가 없으면 규칙의 `severity`를, 그것도 없으면 `error`를 쓰며, `severity: { "custom-rule": ... }`는 모든 규칙을 덮어씁니다. 규칙이 Promise를 반환하거나 예외를 던지면 규칙 이름과 함께 검사가 실패합니다.
+
+### 수집 없이 검사
+
+`cudoc check --config cudoc.config.mjs --source`는 디스크에 저장된 파일을 직접 검사합니다. 내용 규칙과 `source` 규칙을 실행하고 수집 결과가 필요한 검사는 건너뜁니다. 수집에 실패하면 언어 서버도 원문 검사 결과만 갱신하고 나머지 진단은 유지합니다.
+
 ## 옵션
 
 수집 설정 안의 `check`는 다음 옵션을 받습니다.
 
-| 옵션                | 효과                                                                                                          |
-| ------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `ignore`            | 결과에서 아예 제외할 코드 목록                                                                                |
-| `severity`          | 코드마다 원래 심각도 대신 쓸 심각도(`{ "unmatched-embed-replacement": "error" }` 등). 모르는 코드는 검사 실패 |
-| `embedSources`      | 어떤 문서를 어디에 임베드할 수 있는지 정하는 `{ sources, from? }` 규칙. [위](#출처-규칙) 참고                 |
-| `embedTabs`         | `"single"`이면 복사 하나가 탭 하나의 내용만 담음. [위](#복사-하나에-탭-하나) 참고. 기본값 `"any"`             |
-| `embedComponents`   | 복사한 절이 담을 수 있는 컴포넌트. [위](#허용-컴포넌트) 참고                                                  |
-| `assetDirs`         | 이미지 탐색 경로 추가. 호스트의 `public`이나 `static`에 맞춤                                                  |
-| `externalPaths`     | 같은 도메인에서 다른 앱이 담당하는 루트 상대 접두어(`/sdk` 등). 그 아래 링크는 검사하지 않음                  |
-| `siteOrigins`       | 사이트를 제공하는 출처(`https://docs.example.com` 등). 그 출처의 절대 URL도 검사함                            |
-| `translations`      | `{ code, prefix?, suffix? }` 형태의 언어 목록. [위](#번역)처럼 번역 문서를 비교함                             |
-| `translationGroups` | 이름을 붙인 독립적인 언어 그룹. [위](#번역) 참고                                                              |
-| `anchorPattern`     | 모든 명시 앵커가 전체로 맞아야 하는 정규식(`[a-z0-9]+(?:-[a-z0-9]+)*` 등)                                     |
-| `requireTitle`      | 글자가 있는 `#` 제목도 frontmatter `title`도 없는 문서를 보고함                                               |
-| `requireAlt`        | 대체 텍스트가 없는 이미지를 보고함                                                                            |
-| `unusedAssets`      | 작업 디렉터리 기준 글롭 패턴(`public/img/**` 등). 아무것도 참조하지 않는 파일을 보고함                        |
-| `withoutBase`       | 루트 상대 경로에서 배포 기준 경로를 떼는 함수. 함수이므로 `.mjs` 설정에서만 줄 수 있음                        |
-| `sourceRoot`        | 라이브러리 자체의 루트를 덮어씀. 디렉터리가 여럿이면 `roots`가 같은 역할                                      |
+| 옵션                     | 효과                                                                                                          |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| `ignore`                 | 결과에서 제외할 진단 코드 목록. 원문 검사와 전체 검사 모두 알 수 없는 코드를 지정하면 실패함                  |
+| `severity`               | 코드마다 원래 심각도 대신 쓸 심각도(`{ "unmatched-embed-replacement": "error" }` 등). 모르는 코드는 검사 실패 |
+| `embedSources`           | 어떤 문서를 어디에 임베드할 수 있는지 정하는 `{ sources, from? }` 규칙. [위](#출처-규칙) 참고                 |
+| `embedTabs`              | `"single"`이면 복사 하나가 탭 하나의 내용만 담음. [위](#복사-하나에-탭-하나) 참고. 기본값 `"any"`             |
+| `embedComponents`        | 복사한 절이 담을 수 있는 컴포넌트. [위](#허용-컴포넌트) 참고                                                  |
+| `assetDirs`              | 이미지 탐색 경로 추가. 호스트의 `public`이나 `static`에 맞춤                                                  |
+| `externalPaths`          | 같은 도메인에서 다른 앱이 담당하는 루트 상대 접두어(`/sdk` 등). 그 아래 링크는 검사하지 않음                  |
+| `siteOrigins`            | 사이트를 제공하는 출처(`https://docs.example.com` 등). 그 출처의 절대 URL도 검사함                            |
+| `translations`           | `{ code, prefix?, suffix? }` 형태의 언어 목록. [위](#번역)처럼 번역 문서를 비교함                             |
+| `translationGroups`      | 이름을 붙인 독립적인 언어 그룹. [위](#번역) 참고                                                              |
+| `anchorPattern`          | 모든 명시 앵커가 전체로 맞아야 하는 정규식(`[a-z0-9]+(?:-[a-z0-9]+)*` 등)                                     |
+| `requireTitle`           | 글자가 있는 `#` 제목도 frontmatter `title`도 없는 문서를 보고함                                               |
+| `requireAlt`             | 대체 텍스트가 없는 이미지를 보고함                                                                            |
+| `unusedAssets`           | 작업 디렉터리 기준 글롭 패턴(`public/img/**` 등). 아무것도 참조하지 않는 파일을 보고함                        |
+| `forbiddenHosts`         | 주소가 가리키면 안 되는 호스트. [위](#호스트와-자산-경로) 참고                                                |
+| `forbiddenAssetPrefixes` | 로컬 주소가 시작하면 안 되는 사이트 경로. [위](#호스트와-자산-경로) 참고                                      |
+| `requiredAssetPrefix`    | 절대 이미지 경로가 시작해야 하는 접두사. [위](#호스트와-자산-경로) 참고                                       |
+| `allowedCallouts`        | 문서가 쓸 수 있는 콜아웃 유형. [위](#콜아웃과-컴포넌트) 참고                                                  |
+| `forbiddenComponents`    | 문서가 쓰면 안 되는 MDX 컴포넌트와 HTML 태그. [위](#콜아웃과-컴포넌트) 참고                                   |
+| `mdxExpressions`         | `true`면 단독 MDX 표현식을 보고. [위](#mdx-표현식) 참고                                                       |
+| `rules`                  | 직접 만든 동기 규칙. [위](#직접-만든-규칙) 참고                                                               |
+| `withoutBase`            | 루트 상대 경로에서 배포 기준 경로를 떼는 함수. 함수이므로 `.mjs` 설정에서만 줄 수 있음                        |
+| `sourceRoot`             | 라이브러리 자체의 루트를 덮어씀. 디렉터리가 여럿이면 `roots`가 같은 역할                                      |
 
 `severity`로 정한 심각도는 명령줄, `--strict`, 언어 서버가 모두 그대로 봅니다.
 
-명령줄에는 플래그 네 개가 더 있습니다.
+명령줄에는 플래그 다섯 개가 더 있습니다.
 
 | 플래그            | 효과                                                                        |
 | ----------------- | --------------------------------------------------------------------------- |
@@ -434,6 +545,7 @@ check: {
 | `--strict`        | 경고도 `1`로 종료                                                           |
 | `--format github` | GitHub Actions 주석을 출력. → [GitHub Actions에서](#github-actions에서)     |
 | `--only <glob>`   | 파일이 패턴에 맞는 문서만 보고. → [GitHub Actions에서](#github-actions에서) |
+| `--source`        | 수집 없이 파일을 검사. → [수집 없이 검사](#수집-없이-검사)                  |
 
 ## GitHub Actions에서
 
@@ -576,7 +688,7 @@ VS Code처럼 서버 대신 파일을 감시하는 편집기에서는 체크아�
 
 ### VS Code에서
 
-cudoc 확장 프로그램 `cudoment.cudoc`은 프로젝트에 설치된 언어 서버를 실행합니다. 패키지 `cudoc-<version>.vsix`는 `vscode-v<version>` [릴리스](https://github.com/cudoment/cudoc/releases)마다 붙어 있습니다. **Extensions: Install from VSIX…** 명령이나 `code --install-extension cudoc-1.7.0.vsix`로 설치하며, Cursor에서도 같은 방법으로 설치합니다.
+cudoc 확장 프로그램 `cudoment.cudoc`은 프로젝트에 설치된 언어 서버를 실행합니다. 패키지 `cudoc-<version>.vsix`는 `vscode-v<version>` [릴리스](https://github.com/cudoment/cudoc/releases)마다 붙어 있습니다. **Extensions: Install from VSIX…** 명령이나 `code --install-extension cudoc-1.8.0.vsix`로 설치하며, Cursor에서도 같은 방법으로 설치합니다.
 
 설정 파일이 있는 작업 영역 폴더마다 서버를 하나씩, 그 파일의 폴더에서 프로젝트가 설치한 `@cudoment/cudoc`로 실행합니다. 이 패키지는 1.2.0 이상이어야 하며, 서버는 Node.js 22 이상으로 실행합니다. 찾을 위치는 두 설정이 정합니다.
 

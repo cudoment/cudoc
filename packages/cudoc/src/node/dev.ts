@@ -11,6 +11,7 @@ import {
   type CheckOptions,
   type CheckResult,
 } from "./check.js"
+import { checkSources, hasSourceChecks } from "./source-rules.js"
 import {
   watchDocuments,
   type CollectConfig,
@@ -23,7 +24,15 @@ export type DevOptions = {
   /** A failed pass. After the server started, the last good library stays. */
   onError?: (error: unknown) => void
   /** Check each successful collection without affecting the server's exit code. */
-  check?: { options: CheckOptions; onResult: (result: CheckResult) => void }
+  check?: {
+    options: CheckOptions
+    onResult: (result: CheckResult) => void
+    /**
+     * A pass failed. The rules that read source text have run over the
+     * files on disk instead, since no library came out of the pass.
+     */
+    onSourceResult?: (result: CheckResult) => void
+  }
   /** Where SIGINT and SIGTERM arrive, to be passed on to the server. Default: the process. */
   signals?: Pick<NodeJS.Process, "on" | "off">
 }
@@ -137,7 +146,25 @@ export function runDev(
         })
       }
     },
-    ...(options.onError ? { onError: options.onError } : {}),
+    ...(options.onError || options.check?.onSourceResult
+      ? {
+          onError: (error: unknown) => {
+            const report = options.onError ?? console.error
+            report(error)
+            if (!options.check?.onSourceResult) return
+            try {
+              // Nothing reads source text: no files to rescan, nothing to add.
+              if (!hasSourceChecks(options.check.options)) return
+              options.check.onSourceResult(
+                checkSources(config, options.check.options),
+              )
+            } catch (sourceError) {
+              // The files themselves cannot be listed or a rule threw.
+              report(sourceError)
+            }
+          },
+        }
+      : {}),
   })
   const done = async () => {
     const succeeded = await watcher.first
