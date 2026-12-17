@@ -638,6 +638,35 @@ for (const host of HOST_CASES) {
       ).toEqual([["unmatched-table-note", "Token†", 8]])
     })
 
+    it("checks distinct note markers but allows a general note", async () => {
+      const attempted = await collect({
+        "reference.md": TARGET,
+        "subject.md": [
+          "# A (#a)",
+          "",
+          "| Field | Quota |",
+          "| ----- | ----- |",
+          "| Free  | 100   |",
+          "",
+          "\\* Subject to change.",
+          "",
+          "| Field | Quota |",
+          "| ----- | ----- |",
+          "| Pro   | 200   |",
+          "",
+          "\\* Applies to apps.",
+          "",
+          "\\*\\* Applies to APIs.",
+          "",
+        ].join("\n"),
+      })
+      expect(
+        attempted.result.issues
+          .filter((issue) => issue.code === "unmatched-table-note")
+          .map((issue) => issue.reference),
+      ).toEqual(["*", "**"])
+    })
+
     it("reports nothing for a document whose references all resolve", () => {
       expect(clean.issues).toEqual([])
       expect(clean.documentCount).toBe(2)

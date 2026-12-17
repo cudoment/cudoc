@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.0
+
+Released with `@cudoment/cudoc` 1.7.0, which reports unreferenced table notes when several distinct markers appear below a table with no references.
+
 ## 1.6.0
 
 Works with `@cudoment/cudoc` 1.6.0, which checks translations within independent language groups, supports editor navigation between translations, and allows optional reference checking during development.

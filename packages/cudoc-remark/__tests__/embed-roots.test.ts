@@ -10,6 +10,8 @@ import os from "node:os"
 import path from "node:path"
 import { afterEach, expect, it } from "vitest"
 import { compile } from "@mdx-js/mdx"
+import { unified } from "unified"
+import remarkParse from "remark-parse"
 import remarkGfm from "remark-gfm"
 import { buildDocuments } from "@cudoment/cudoc/node/library"
 import { prepareEmbeds } from "@cudoment/cudoc/node/prepare-embeds"
@@ -52,6 +54,10 @@ it("finds prepared blocks for a file under a based root and refuses one outside 
     "elsewhere/page.mdx",
     "# Page\n\n```cudoc-embed\nsources: [/terms/ko/token.md]\n```\n",
   )
+  const plain =
+    "# Plain\n\n```cudoc-embed\nsources: [/terms/ko/anchor.mdx#quota]\n```\n"
+  write("content/ko/plain.md", plain)
+  write("glossary/ko/anchor.mdx", '# Quota (#quota)\n\n<a name="quota"></a>\n')
   const roots = [
     { dir: path.join(root, "content"), base: "docs" },
     { dir: path.join(root, "glossary"), base: "terms" },
@@ -75,6 +81,23 @@ it("finds prepared blocks for a file under a based root and refuses one outside 
   expect(code).not.toContain("embeds.json")
   expect(code).toContain("embed-1-1-token")
   expect(code).toContain("A token.")
+
+  // A plain Markdown host passes hName to remark-rehype without JSX support.
+  const processor = unified()
+    .use(remarkParse)
+    .use(remarkGfm)
+    .use(cudocPrepare)
+    .use(embed, { outDir, roots })
+  const file = { value: plain, path: path.join(root, "content/ko/plain.md") }
+  const markdown = await processor.run(processor.parse(file), file)
+  expect(markdown.children).toContainEqual(
+    expect.objectContaining({
+      data: expect.objectContaining({
+        hName: "a",
+        hProperties: { name: "quota" },
+      }),
+    }),
+  )
 
   const spliced = String(
     await compile(

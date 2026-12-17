@@ -108,7 +108,9 @@ Docusaurus는 `@site/static/img/logo.png`를 사이트 디렉터리에서 읽어
 
 블록을 하나라도 넣은 페이지는 cudoc의 정규화 플러그인이 페이지를 표현할 때 `file.data.cudocPresentation`에 남긴 대상으로, 없으면 `<outDir>/manifest.json`에 기록된 호스트로(읽을 수 없으면 `markdown`) [표현](./document.ko.md#표현)합니다. 그래서 임베드된 코드 제목과 탭 그룹도 페이지 자신의 것과 같은 모양으로 그려집니다.
 
-저장된 블록에는 `estree`가 없으므로(AST 내보내기가 제거) `restoreExpressions(node, documentId)`가 내보내기가 남긴 표현식 글자에서 다시 파싱합니다. 블록 안의 모든 `mdxFlowExpression`, `mdxTextExpression`, `mdxJsxAttributeValueExpression`, `mdxJsxExpressionAttribute`가 대상이며 acorn과 JSX 확장을 씁니다. 값, 흐름, 텍스트 표현식은 `(값)`으로, 전개 속성은 MDX 파서가 만드는 것과 같은 `({값})`으로, 주석만 있는 표현식은 빈 프로그램으로 파싱합니다. 파싱되지 않는 글자는 문서와 표현식을 알리는 오류입니다.
+저장된 블록에는 `estree`가 없으므로(AST 내보내기가 제거) `restoreExpressions(node, documentId, mdx = true)`가 내보내기가 남긴 표현식 글자에서 다시 파싱합니다. 블록 안의 모든 `mdxFlowExpression`, `mdxTextExpression`, `mdxJsxAttributeValueExpression`, `mdxJsxExpressionAttribute`가 대상이며 acorn과 JSX 확장을 씁니다. 값, 흐름, 텍스트 표현식은 `(값)`으로, 전개 속성은 MDX 파서가 만드는 것과 같은 `({값})`으로, 주석만 있는 표현식은 빈 프로그램으로 파싱합니다. 파싱되지 않는 글자는 문서와 표현식을 알리는 오류입니다.
+
+임베드를 받는 페이지에서 MDX를 해석할 때만 작성자가 직접 넣은 `href` 없는 `<a>`를 JSX로 복원합니다. 저장된 CSS 문자열은 React 스타일 객체로 바꿉니다. 일반 마크다운에서는 저장한 요소와 HTML 속성을 유지합니다.
 
 임베드된 제목은 `hProperties.id`를 유지해 앵커로 렌더링됩니다. `cudoc-remark`가 이 플러그인보다 먼저 계산하는 자체 `toc` export에는 들어가지 않습니다. 호스트의 목차에 들어가는지는 호스트가 트리를 읽는 시점에 달려 있습니다. Docusaurus는 이 플러그인을 설치하는 `docs.remarkPlugins`보다 먼저 실행되는 기본 remark 플러그인에서 목차를 계산하므로 임베드된 제목이 목차에 없고, Nextra는 최종 트리에서 목차를 만들므로 그 제목들을 나열합니다.
 

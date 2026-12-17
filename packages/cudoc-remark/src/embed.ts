@@ -112,6 +112,7 @@ const commentOnly = (value: string) =>
 export function restoreExpressions(
   node: DocumentNode,
   documentId: string,
+  mdx = true,
 ): void {
   const estreeFor = (value: string, wrap: (v: string) => string) => {
     try {
@@ -129,6 +130,7 @@ export function restoreExpressions(
     // Storage lowers a named anchor to a portable element. Put the JSX back
     // after id rewriting, before restoring its attribute expressions below.
     if (
+      mdx &&
       current.data?._mdxExplicitJsx === true &&
       current.data.hName === "a" &&
       current.data.cudoc?.kind === "element" &&
@@ -205,9 +207,17 @@ const collectedHost = (outDir: string): Host => {
 }
 
 /** Splice prepared embeds into the current host compilation. */
-const embed: Plugin<[EmbedPluginOptions?], Root> =
-  (options = {}) =>
-  (tree, file) => {
+const embed: Plugin<[EmbedPluginOptions?], Root> = function (options = {}) {
+  return (tree, file) => {
+    // A .md route can use either compiler. Inspect the active parser instead
+    // of guessing from the path or from the source document's syntax.
+    type Extension = { enter?: { mdxJsxFlowTag?: unknown } }
+    const { fromMarkdownExtensions: extensions = [] } = this.data() as {
+      fromMarkdownExtensions?: Array<Extension | Extension[]>
+    }
+    const mdx = extensions
+      .flat()
+      .some((extension) => extension.enter?.mdxJsxFlowTag !== undefined)
     let spliced = false
     const links = localLinkContext(options, file.path)
     // The page's own links first, before any copy is in the tree: a copy's
@@ -241,7 +251,7 @@ const embed: Plugin<[EmbedPluginOptions?], Root> =
       },
       (block, documentId) => {
         spliced = true
-        restoreExpressions(block as unknown as DocumentNode, documentId)
+        restoreExpressions(block as unknown as DocumentNode, documentId, mdx)
         if (links)
           rewriteLocalLinks(block as unknown as DocumentNode, links, true)
       },
@@ -256,4 +266,5 @@ const embed: Plugin<[EmbedPluginOptions?], Root> =
         },
       )
   }
+}
 export default embed

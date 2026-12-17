@@ -57,42 +57,42 @@ cudoc dev --config cudoc.config.mjs --check -- next dev
 
 각 문제에는 다음 코드와 심각도가 붙습니다.
 
-| 코드                          | 심각도 | 의미                                                                                                                           |
-| ----------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------ |
-| `missing-document`            | 오류   | 로컬 링크가 수집된 문서도 파일도 가리키지 않음                                                                                 |
-| `missing-anchor`              | 오류   | 문서는 있으나 그 앵커가 없음                                                                                                   |
-| `missing-asset`               | 오류   | 이미지 파일이 어느 수집 루트에도 자산 디렉터리에도 없음                                                                        |
-| `missing-embed-source`        | 오류   | 임베드가 수집되지 않은 문서를, 또는 트리가 나열할 문서가 없는 폴더를 가리킴                                                    |
-| `missing-embed-anchor`        | 오류   | 임베드 대상 문서는 있으나 그 절이나 선택한 절이 없음                                                                           |
-| `duplicate-anchor`            | 오류   | 한 문서의 제목 둘이 같은 앵커를 선언함                                                                                         |
-| `empty-anchor`                | 오류   | id 없는 앵커 표기가 제목 글자에 남음                                                                                           |
-| `invalid-embed-spec`          | 오류   | 임베드 블록이 파싱되지 않거나 없는 키를 씀                                                                                     |
-| `cyclic-embed`                | 오류   | 임베드가 자신을 다시 임베드하는 내용을 복사해 끝나지 않음                                                                      |
-| `unmatched-embed-replacement` | 경고   | `replace` 규칙이 바꿀 대상을 찾지 못함                                                                                         |
-| `unreplaceable-embed-section` | 오류   | 다른 블록 안의 절 가운데 원문만 따로 읽으면 그 절이 아닌 절에 `replace` 규칙을 씀                                              |
-| `empty-embed-cell`            | 경고   | 정의한 표 열이 어느 행에서 아무것도 찾지 못함                                                                                  |
-| `imported-embed-component`    | 오류   | 원본 파일이 스스로 import한 컴포넌트를 임베드가 복사함                                                                         |
-| `private-embed-source`        | 경고   | 공개 페이지가 비공개 문서를 복사하거나 표 행으로 가져오거나 트리에 나열함                                                      |
-| `excluded-embed-source`       | 오류   | `embedSources`를 쓸 때, 규칙이 그 페이지에 두지 못하게 한 문서에서 임베드가 내용을 가져옴                                      |
-| `embed-crosses-tabs`          | 오류   | `embedTabs: "single"`일 때, 복사 하나가 탭 묶음이나 여러 탭의 제목을 담음                                                      |
-| `duplicate-embed-section`     | 경고   | 한 페이지에 같은 절이 두 번 있음. 페이지 자체의 절과 복사본, 또는 두 복사본                                                    |
-| `disallowed-embed-component`  | 오류   | `embedComponents`를 쓸 때, 목록에 없는 컴포넌트를 복사가 담음                                                                  |
-| `unstable-anchor-link`        | 경고   | 문서 순서에 따라 움직이는 자동 생성 앵커를 링크가 가리킴                                                                       |
-| `unportable-embed-component`  | 경고   | HTML 내보내기가 렌더링할 수 없는 컴포넌트를 임베드가 복사함                                                                    |
-| `unmatched-tree-order`        | 경고   | 트리의 `order`가 첫 층의 어느 줄도 가리키지 않음                                                                               |
-| `table-column-count`          | 오류   | 표의 행이 구분 행보다 셀이 많거나 적음. 머리 행이 다르면 아예 표가 되지 않음                                                   |
-| `table-unclosed-code`         | 오류   | 표 셀의 코드 스팬이 닫히지 않음. 대개 그 안의 `\|`가 셀을 나눈 경우                                                            |
-| `path-case-mismatch`          | 오류   | 링크나 이미지가 문서나 파일을 다른 대소문자로 가리켜 대소문자를 무시하는 디스크에서만 찾아짐                                   |
-| `missing-translation`         | 경고   | 번역 설정을 쓸 때, 다른 언어로 된 대응 문서가 없음                                                                             |
-| `translation-anchor-mismatch` | 경고   | 번역 설정을 쓸 때, 번역 문서에 있는 명시 앵커가 이 문서에 없음                                                                 |
-| `translation-visibility`      | 경고   | 번역 설정을 쓸 때, 공개 문서의 번역 문서가 비공개임                                                                            |
-| `invalid-anchor-format`       | 경고   | `anchorPattern`을 쓸 때, 명시 앵커가 그 패턴에 맞지 않음                                                                       |
-| `missing-title`               | 경고   | `requireTitle`을 쓸 때, 문서에 글자가 있는 `#` 제목도 frontmatter `title`도 없음                                               |
-| `empty-alt`                   | 경고   | `requireAlt`를 쓸 때, 이미지에 대체 텍스트가 없음                                                                              |
-| `unused-asset`                | 경고   | `unusedAssets`를 쓸 때, 어느 문서도 링크하거나 보여 주지 않는 파일                                                             |
-| `undefined-variable`          | 오류   | `variables`를 쓸 때, `(=이름)` 표지가 수집에 정의된 어떤 변수도 가리키지 않아 쓴 그대로 보임                                   |
-| `undefined-link-reference`    | 경고   | `linkReferences`를 쓸 때, 전체 참조나 축약 참조가 아무도 정의하지 않은 레이블을 가리켜 글자로 보임                             |
-| `unmatched-table-note`        | 경고   | 표 주석을 읽을 때, `X*` 같은 셀 표지에 맞는 주석이 표 아래에 없거나, 표지를 쓰는 표 아래에 어느 셀도 가리키지 않는 주석이 있음 |
+| 코드                          | 심각도 | 의미                                                                                                               |
+| ----------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------ |
+| `missing-document`            | 오류   | 로컬 링크가 수집된 문서도 파일도 가리키지 않음                                                                     |
+| `missing-anchor`              | 오류   | 문서는 있으나 그 앵커가 없음                                                                                       |
+| `missing-asset`               | 오류   | 이미지 파일이 어느 수집 루트에도 자산 디렉터리에도 없음                                                            |
+| `missing-embed-source`        | 오류   | 임베드가 수집되지 않은 문서를, 또는 트리가 나열할 문서가 없는 폴더를 가리킴                                        |
+| `missing-embed-anchor`        | 오류   | 임베드 대상 문서는 있으나 그 절이나 선택한 절이 없음                                                               |
+| `duplicate-anchor`            | 오류   | 한 문서의 제목 둘이 같은 앵커를 선언함                                                                             |
+| `empty-anchor`                | 오류   | id 없는 앵커 표기가 제목 글자에 남음                                                                               |
+| `invalid-embed-spec`          | 오류   | 임베드 블록이 파싱되지 않거나 없는 키를 씀                                                                         |
+| `cyclic-embed`                | 오류   | 임베드가 자신을 다시 임베드하는 내용을 복사해 끝나지 않음                                                          |
+| `unmatched-embed-replacement` | 경고   | `replace` 규칙이 바꿀 대상을 찾지 못함                                                                             |
+| `unreplaceable-embed-section` | 오류   | 다른 블록 안의 절 가운데 원문만 따로 읽으면 그 절이 아닌 절에 `replace` 규칙을 씀                                  |
+| `empty-embed-cell`            | 경고   | 정의한 표 열이 어느 행에서 아무것도 찾지 못함                                                                      |
+| `imported-embed-component`    | 오류   | 원본 파일이 스스로 import한 컴포넌트를 임베드가 복사함                                                             |
+| `private-embed-source`        | 경고   | 공개 페이지가 비공개 문서를 복사하거나 표 행으로 가져오거나 트리에 나열함                                          |
+| `excluded-embed-source`       | 오류   | `embedSources`를 쓸 때, 규칙이 그 페이지에 두지 못하게 한 문서에서 임베드가 내용을 가져옴                          |
+| `embed-crosses-tabs`          | 오류   | `embedTabs: "single"`일 때, 복사 하나가 탭 묶음이나 여러 탭의 제목을 담음                                          |
+| `duplicate-embed-section`     | 경고   | 한 페이지에 같은 절이 두 번 있음. 페이지 자체의 절과 복사본, 또는 두 복사본                                        |
+| `disallowed-embed-component`  | 오류   | `embedComponents`를 쓸 때, 목록에 없는 컴포넌트를 복사가 담음                                                      |
+| `unstable-anchor-link`        | 경고   | 문서 순서에 따라 움직이는 자동 생성 앵커를 링크가 가리킴                                                           |
+| `unportable-embed-component`  | 경고   | HTML 내보내기가 렌더링할 수 없는 컴포넌트를 임베드가 복사함                                                        |
+| `unmatched-tree-order`        | 경고   | 트리의 `order`가 첫 층의 어느 줄도 가리키지 않음                                                                   |
+| `table-column-count`          | 오류   | 표의 행이 구분 행보다 셀이 많거나 적음. 머리 행이 다르면 아예 표가 되지 않음                                       |
+| `table-unclosed-code`         | 오류   | 표 셀의 코드 스팬이 닫히지 않음. 대개 그 안의 `\|`가 셀을 나눈 경우                                                |
+| `path-case-mismatch`          | 오류   | 링크나 이미지가 문서나 파일을 다른 대소문자로 가리켜 대소문자를 무시하는 디스크에서만 찾아짐                       |
+| `missing-translation`         | 경고   | 번역 설정을 쓸 때, 다른 언어로 된 대응 문서가 없음                                                                 |
+| `translation-anchor-mismatch` | 경고   | 번역 설정을 쓸 때, 번역 문서에 있는 명시 앵커가 이 문서에 없음                                                     |
+| `translation-visibility`      | 경고   | 번역 설정을 쓸 때, 공개 문서의 번역 문서가 비공개임                                                                |
+| `invalid-anchor-format`       | 경고   | `anchorPattern`을 쓸 때, 명시 앵커가 그 패턴에 맞지 않음                                                           |
+| `missing-title`               | 경고   | `requireTitle`을 쓸 때, 문서에 글자가 있는 `#` 제목도 frontmatter `title`도 없음                                   |
+| `empty-alt`                   | 경고   | `requireAlt`를 쓸 때, 이미지에 대체 텍스트가 없음                                                                  |
+| `unused-asset`                | 경고   | `unusedAssets`를 쓸 때, 어느 문서도 링크하거나 보여 주지 않는 파일                                                 |
+| `undefined-variable`          | 오류   | `variables`를 쓸 때, `(=이름)` 표지가 수집에 정의된 어떤 변수도 가리키지 않아 쓴 그대로 보임                       |
+| `undefined-link-reference`    | 경고   | `linkReferences`를 쓸 때, 전체 참조나 축약 참조가 아무도 정의하지 않은 레이블을 가리켜 글자로 보임                 |
+| `unmatched-table-note`        | 경고   | 셀의 표지에 맞는 주석이 없거나 주석을 참조한 셀이 없음. 셀에 표지가 없고 주석 기호가 한 종류면 표 전체 안내로 처리 |
 
 외부 URL은 범위 밖입니다. `https://example.com`에 도달할 수 있는지 확인하는 것은 실패 양상이 다른 네트워크 작업이고, 별도 도구가 담당할 일입니다.
 
@@ -576,7 +576,7 @@ VS Code처럼 서버 대신 파일을 감시하는 편집기에서는 체크아�
 
 ### VS Code에서
 
-cudoc 확장 프로그램 `cudoment.cudoc`은 프로젝트에 설치된 언어 서버를 실행합니다. 패키지 `cudoc-<version>.vsix`는 `vscode-v<version>` [릴리스](https://github.com/cudoment/cudoc/releases)마다 붙어 있습니다. **Extensions: Install from VSIX…** 명령이나 `code --install-extension cudoc-1.6.0.vsix`로 설치하며, Cursor에서도 같은 방법으로 설치합니다.
+cudoc 확장 프로그램 `cudoment.cudoc`은 프로젝트에 설치된 언어 서버를 실행합니다. 패키지 `cudoc-<version>.vsix`는 `vscode-v<version>` [릴리스](https://github.com/cudoment/cudoc/releases)마다 붙어 있습니다. **Extensions: Install from VSIX…** 명령이나 `code --install-extension cudoc-1.7.0.vsix`로 설치하며, Cursor에서도 같은 방법으로 설치합니다.
 
 설정 파일이 있는 작업 영역 폴더마다 서버를 하나씩, 그 파일의 폴더에서 프로젝트가 설치한 `@cudoment/cudoc`로 실행합니다. 이 패키지는 1.2.0 이상이어야 하며, 서버는 Node.js 22 이상으로 실행합니다. 찾을 위치는 두 설정이 정합니다.
 
