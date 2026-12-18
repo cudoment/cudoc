@@ -359,3 +359,52 @@ describe("cudoc lsp", () => {
     expect(await editor.served).toBe(1)
   })
 })
+
+describe("the configured cache file", () => {
+  it("starts no pass when it changes, as the library does not", async () => {
+    const space = workspace()
+    const cache = path.join(space.root, "check-cache.json")
+    const editor = client({
+      ...space.config,
+      check: { ...space.config.check, cache },
+    })
+    await editor.request("initialize", {})
+    const checked = () =>
+      editor.wait(
+        (m) =>
+          m.method === "window/logMessage" &&
+          String((m.params as { message?: string }).message).startsWith(
+            "cudoc: checked",
+          ),
+      )
+    const first = checked()
+    editor.notify("initialized")
+    await first
+    // The pass wrote the cache; the editor reports the change back.
+    let passes = 0
+    const counting = (async () => {
+      for (;;) {
+        await checked()
+        passes++
+      }
+    })()
+    void counting
+    editor.notify("workspace/didChangeWatchedFiles", {
+      changes: [
+        { uri: pathToFileURL(cache).href, type: 2 },
+        { uri: pathToFileURL(`${cache}.0123abcd.tmp`).href, type: 1 },
+      ],
+    })
+    await new Promise((resolve) => setTimeout(resolve, 600))
+    expect(passes).toBe(0)
+    // A document's change still starts one.
+    editor.notify("workspace/didChangeWatchedFiles", {
+      changes: [{ uri: space.uri("docs/en/install.md"), type: 2 }],
+    })
+    for (let i = 0; i < 100 && passes === 0; i++)
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(passes).toBe(1)
+    editor.notify("exit")
+    await editor.served
+  })
+})

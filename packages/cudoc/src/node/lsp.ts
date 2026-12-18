@@ -225,14 +225,20 @@ export function serveLanguageServer(
    */
   const written = (() => {
     const outDir = path.resolve(collectConfig.outDir ?? ".cudoc/documents")
-    const prefixes = new Set([outDir])
-    try {
-      prefixes.add(
-        path.join(fs.realpathSync(path.dirname(outDir)), path.basename(outDir)),
-      )
-    } catch {
-      // A parent that does not exist yet has no other spelling.
-    }
+    // The check's cache, wherever it is named, and its temporary files,
+    // which every pass may write too.
+    const owned = [outDir]
+    if (typeof checkOptions.cache === "string")
+      owned.push(path.resolve(checkOptions.cache))
+    const prefixes = new Set(owned)
+    for (const file of owned)
+      try {
+        prefixes.add(
+          path.join(fs.realpathSync(path.dirname(file)), path.basename(file)),
+        )
+      } catch {
+        // A parent that does not exist yet has no other spelling.
+      }
     return [...prefixes]
   })()
   /** Whether a change on disk is one a pass should read. */
