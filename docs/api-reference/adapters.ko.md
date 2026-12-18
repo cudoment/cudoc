@@ -38,19 +38,19 @@ Markdown 파일은 항상 공통 정규화를 사용하므로 컴포넌트 전�
 
 `cudoc-remark`의 각 하위 경로는 어댑터의 한 부분을 내보냅니다.
 
-| Import                             | Export, 역할                                                                                                                                                                            |
-| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `cudoc-remark`                     | 기본, 이름 export `cudocPrepare`, 옵션 타입, 해석, 변환, TOC 도우미, 제목 ID 반영, 호스트 팩토리, `createCompilerCapture`, `CompilerCaptureOptions`                                     |
-| `cudoc-remark/prepare`             | 준비 플러그인, 변환, 소스 도우미                                                                                                                                                        |
-| `cudoc-remark/heading-ids`         | 기본, 이름 export `promoteAnchorIds`; 설정된 앵커 ID를 제목 HTML 데이터로 복사                                                                                                          |
-| `cudoc-remark/host-plugins`        | `createHostPlugins`, `HostPluginOptions`                                                                                                                                                |
-| `cudoc-remark/badge`               | 배지 변환, 해석, 기본값                                                                                                                                                                 |
-| `cudoc-remark/table-cell-list`     | 셀 목록 변환과 파싱. `@cudoment/cudoc/transforms/table-cell-list`를 다시 내보냅니다                                                                                                     |
-| `cudoc-remark/table-column-layout` | 배치 변환, 옵션, 표 생성, 분할. `@cudoment/cudoc/transforms/table-column-layout`을 다시 내보냅니다                                                                                      |
-| `cudoc-remark/toc`                 | `createToc`, `resolveTocOptions`, `collectHeadingToc`, `addTocExport`, TOC 타입, 기본 export 이름                                                                                       |
-| `cudoc-remark/embed`               | 준비된 임베드 접합 플러그인(`localLinks` 포함), `restoreExpressions`                                                                                                                    |
-| `cudoc-remark/loader`              | 문서를 준비된 라이브러리에 묶는 번들러 로더(기본 export). `libraryLoader`, `libraryFingerprint`, `stripLibraryMarker`, `LIBRARY_LOADER`, `LIBRARY_MARKER_LABEL`, `LibraryLoaderOptions` |
-| `cudoc-remark/components`          | 하위 컴포넌트 출력용 `Anchor`, `Badge`, `cudocComponents`                                                                                                                               |
+| Import                             | Export, 역할                                                                                                                                                                                                             |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `cudoc-remark`                     | 기본, 이름 export `cudocPrepare`, 옵션 타입, 해석, 변환, TOC 도우미, 제목 ID 반영, 호스트 팩토리, `createCompilerCapture`, `CompilerCaptureOptions`                                                                      |
+| `cudoc-remark/prepare`             | 준비 플러그인, 변환, 소스 도우미                                                                                                                                                                                         |
+| `cudoc-remark/heading-ids`         | 기본, 이름 export `promoteAnchorIds`; 설정된 앵커 ID를 제목 HTML 데이터로 복사                                                                                                                                           |
+| `cudoc-remark/host-plugins`        | `createHostPlugins`, `HostPluginOptions`                                                                                                                                                                                 |
+| `cudoc-remark/badge`               | 배지 변환, 해석, 기본값                                                                                                                                                                                                  |
+| `cudoc-remark/table-cell-list`     | 셀 목록 변환과 파싱. `@cudoment/cudoc/transforms/table-cell-list`를 다시 내보냅니다                                                                                                                                      |
+| `cudoc-remark/table-column-layout` | 배치 변환, 옵션, 표 생성, 분할. `@cudoment/cudoc/transforms/table-column-layout`을 다시 내보냅니다                                                                                                                       |
+| `cudoc-remark/toc`                 | `createToc`, `resolveTocOptions`, `collectHeadingToc`, `addTocExport`, TOC 타입, 기본 export 이름                                                                                                                        |
+| `cudoc-remark/embed`               | 준비된 임베드 접합 플러그인(`localLinks` 포함), `restoreExpressions`                                                                                                                                                     |
+| `cudoc-remark/loader`              | 문서를 준비된 라이브러리에 묶는 번들러 로더(기본 export). `libraryLoader`, `libraryFingerprint`, `stripLibraryMarker`, `hasEmbedFence`, `hasLocalLink`, `LIBRARY_LOADER`, `LIBRARY_MARKER_LABEL`, `LibraryLoaderOptions` |
+| `cudoc-remark/components`          | 하위 컴포넌트 출력용 `Anchor`, `Badge`, `cudocComponents`                                                                                                                                                                |
 
 변환 함수는 프로세스 안에서 실행할 수 있지만 함수 옵션은 JSON 전용 번들러 worker 경계를 통과하지 못합니다. Next.js Turbopack에는 패키지 이름 문자열과 직렬화 가능한 옵션을 전달합니다.
 
@@ -108,7 +108,7 @@ Docusaurus는 `@site/static/img/logo.png`를 사이트 디렉터리에서 읽어
 
 `waitForPrepared`는 밀리초 단위의 숫자이며 기본값은 0입니다. 수집기가 공개하기 전에 페이지가 컴파일될 수 있는 개발 서버가 설정합니다. 0보다 크면 플러그인이 프로미스를 반환하고, 위 세 코드 중 하나로 실패할 때 시간이 다할 때까지 약 250ms마다 다시 시도한 뒤 마지막 오류를 던집니다. 다른 오류는 바로 던집니다.
 
-실패한 시도는 트리를 바꾸지 않으므로 반복해도 안전합니다. 빌드는 0으로 두고 첫 오류에서 실패합니다. 0 이상의 유한한 숫자가 아닌 값은 플러그인을 설정할 때 `cudoc: waitForPrepared must be a number of milliseconds, 0 or more`를 던집니다.
+시도마다 트리의 사본에 접합하므로 실패한 시도는 아무것도 바꾸지 않습니다. 한 시도가 성공하면 그때 읽은 경로로 페이지 자신의 링크를 바꾸고 블록을 페이지에 접합합니다. 빌드는 0으로 두고 첫 오류에서 실패합니다. 0 이상의 유한한 숫자가 아닌 값은 플러그인을 설정할 때 `cudoc: waitForPrepared must be a number of milliseconds, 0 or more`를 던집니다.
 
 접합된 노드는 그때부터 보통의 mdast입니다. 호스트의 나머지 remark 플러그인, remark-rehype, 컴포넌트 매핑이 문서 자신의 내용과 똑같이 다루므로, 임베드된 절 안의 컴포넌트는 호스트의 컴포넌트로 렌더링되고 코드 블록은 호스트의 강조기에 닿습니다. HTML 문자열로 렌더링하지 않고, 감싸는 요소를 넣지 않으며, 런타임 컴포넌트나 데이터 import를 생성하지 않습니다. 작성자는 cudoc 컴포넌트를 등록하지 않습니다.
 
@@ -128,7 +128,9 @@ Docusaurus는 `@site/static/img/logo.png`를 사이트 디렉터리에서 읽어
 - 원문 끝에 빈 줄을 두고 `[cudoc-library]: #<지문>` 한 줄을 덧붙입니다. Markdown에서도 MDX에서도 아무것도 렌더링하지 않는 링크 참조 정의이며, 그 덕에 라이브러리가 바뀔 때마다 MDX 로더의 입력이 바뀝니다. Turbopack은 작업의 출력을 비교해 캐시하므로 원문을 건드리지 않는 로더로는 그 뒤의 컴파일에 닿을 수 없습니다.
 - 번들러 설정을 평가하는 시점에 계산한 라이브러리의 `fingerprint`를 옵션에 담습니다. 이것이 Turbopack의 영구 빌드 캐시가 두 빌드 사이에 이 로더를 다시 실행하게 만드는 조건입니다.
 
-소스에 `cudoc-embed` 코드 블록이 없는 페이지에는 의존성도 표식도 붙이지 않으며, 앞선 실행이 남긴 표식은 떼어 냅니다. 코드 블록은 파싱하지 않고 텍스트로 찾습니다. 백틱이나 물결표 세 개 이상으로 열고 `cudoc-embed`를 이름으로 쓴 줄이며, 인용문이나 목록 항목 안도 포함합니다. 그래서 아무것도 임베드하지 않는 페이지는 재수집해도 다시 컴파일되지 않습니다. `localLinks`를 쓰면 이런 페이지도 `pages.json`에서 경로를 읽지만 의존하지는 않으므로, 바뀐 경로는 재수집 때가 아니라 그 페이지를 다음에 컴파일할 때 반영됩니다.
+소스에 `cudoc-embed` 코드 블록이 없는 페이지는 `embeds.json`에 의존하지 않으므로, 아무것도 임베드하지 않는 페이지는 재수집해도 다시 컴파일되지 않습니다. `hasEmbedFence(source)`는 코드 블록을 파싱하지 않고 텍스트로 찾습니다. 백틱이나 물결표 세 개 이상으로 열고 `cudoc-embed`를 이름으로 쓴 줄이며, 깊이와 관계없이 인용문이나 목록 항목 안도 포함합니다.
+
+이런 페이지가 `hasLocalLink(source)`가 텍스트에서 찾듯 상대 경로로 `.md`나 `.mdx` 파일에 링크하면 `pages.json`에만 의존하고, 그 해시를 표식으로 씁니다. `localLinks`가 그 페이지에 경로를 쓰므로, 경로를 바꾼 재수집이 그 페이지에도 닿습니다. 둘 다 없는 페이지에는 의존성도 표식도 붙이지 않으며, 앞선 실행이 남긴 표식은 떼어 냅니다.
 
 임베드 플러그인은 원문을 라이브러리 스냅숏과 비교하기 전에 `stripLibraryMarker`로 표식을 떼어 내므로 최신 상태 검사는 파일을 쓴 그대로 봅니다. 로더를 두 번 거쳐도 표식이 쌓이지 않습니다. `libraryFingerprint(outDir?)`는 `embeds.json`에 `pages.json`(있을 때)을 이어 계산한 SHA-256이며, `embeds.json`이 없으면 `""`입니다. 두 파일의 크기와 수정 시각을 키로 캐시합니다.
 

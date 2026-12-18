@@ -78,25 +78,29 @@ it("codes the missing, stale and block-missing errors", async () => {
   expect(await codeOf(compile({}, `${PAGE}\nEdited.\n`))).toBe(
     "CUDOC_EMBED_STALE",
   )
-  // A block the preparation lacks.
+  // A block the preparation lacks, after one it has, which holds a list
+  // the splice would clone in.
+  const two = `${PAGE}\n\`\`\`cudoc-embed\nsources: [/list.md]\n\`\`\`\n`
+  fs.writeFileSync(path.join(docs, "guide.md"), two)
+  fs.writeFileSync(path.join(docs, "list.md"), "# List\n\n- a\n- b\n")
+  await publish()
   const file = path.join(outDir, "embeds.json")
   const prepared = JSON.parse(fs.readFileSync(file, "utf8"))
-  prepared.blocks = {}
+  const keys = Object.keys(prepared.blocks).sort()
+  expect(keys).toHaveLength(2)
+  delete prepared.blocks[keys.find((key) => key.startsWith("guide:2:"))!]
   fs.writeFileSync(file, JSON.stringify(prepared))
-  const tree = unified().use(remarkParse).parse(PAGE)
+  const tree = unified().use(remarkParse).parse(two)
+  const before = JSON.stringify(tree)
   let thrown: { code?: string } | undefined
   try {
-    expandPreparedEmbeds(tree, {
-      outDir,
-      documentId: "guide",
-      source: fs.readFileSync(path.join(docs, "guide.md"), "utf8"),
-    })
+    expandPreparedEmbeds(tree, { outDir, documentId: "guide", source: two })
   } catch (error) {
     thrown = error as { code?: string }
   }
   expect(thrown?.code).toBe("CUDOC_EMBED_BLOCK_MISSING")
-  // The tree is untouched by the failed call.
-  expect(JSON.stringify(tree)).toContain("cudoc-embed")
+  // The first block was found, yet the failed call leaves the tree whole.
+  expect(JSON.stringify(tree)).toBe(before)
 })
 
 it("fails at once by default", async () => {
@@ -136,6 +140,33 @@ it("waits out stale embeds too, and gives up with the error after the time", asy
   )
   expect(code).toBe("CUDOC_EMBED_STALE")
   expect(Date.now() - started).toBeGreaterThanOrEqual(550)
+})
+
+it("rewrites the page's own links with the routes of the library it splices from", async () => {
+  const { docs, outDir, compile } = workspace()
+  const page = `${PAGE}\n[Token](token.md)\n`
+  const guide = path.join(docs, "guide.md")
+  fs.writeFileSync(guide, page)
+  const publish = (routeBase: string) =>
+    prepareEmbeds(
+      buildDocuments({ sourceRoot: docs, outDir, routeBase }),
+      outDir,
+    )
+  await publish("/old/")
+  // The page is edited, so the embeds are stale until the next collection,
+  // which also moves every route.
+  const edited = `${page}\nEdited.\n`
+  fs.writeFileSync(guide, edited)
+  const running = compile(
+    { waitForPrepared: 5000, sourceFromFile: true, localLinks: true },
+    edited,
+  )
+  await new Promise((resolve) => setTimeout(resolve, 400))
+  await publish("/new/")
+  const tree = JSON.stringify(await running)
+  expect(tree).toContain("A token.")
+  expect(tree).toContain('"url":"/new/token')
+  expect(tree).not.toContain("/old/")
 })
 
 it("rejects a waitForPrepared that is not a number of milliseconds", () => {

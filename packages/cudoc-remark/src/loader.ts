@@ -53,10 +53,21 @@ export const stripLibraryMarker = (source: string): string =>
 /**
  * Whether the source holds a `cudoc-embed` fence, found by its opening line
  * as text rather than by parsing: a fence of three or more backticks or
- * tildes, in a quote or a list item too, naming `cudoc-embed`.
+ * tildes, in quotes and list items to any depth too, naming `cudoc-embed`.
  */
 export const hasEmbedFence = (source: string): boolean =>
-  /^[ \t>]*(?:[-*+]|\d+[.)])?[ \t>]*(?:`{3,}|~{3,})[ \t]*cudoc-embed(?=[\s{]|$)/m.test(
+  /^(?:[ \t>]|[-*+](?=[ \t])|\d{1,9}[.)](?=[ \t]))*(?:`{3,}|~{3,})[ \t]*cudoc-embed(?=[\s{]|$)/m.test(
+    source,
+  )
+
+/**
+ * Whether the source may link to another document by a relative path, a
+ * link or definition whose address ends in `.md` or `.mdx` before any query
+ * or fragment, which the embed plugin's `localLinks` points at the
+ * document's collected route. Found as text, so it errs toward yes.
+ */
+export const hasLocalLink = (source: string): boolean =>
+  /(?:\]\(|\]:)[ \t]*<?(?![a-zA-Z][\w+.-]*:|\/|#)[^\s)>?#]*\.mdx?(?=[\s)>?#]|$)/m.test(
     source,
   )
 
@@ -74,7 +85,12 @@ const LIBRARY_FILES = ["embeds.json", "pages.json"]
  * modification times.
  */
 export function libraryFingerprint(outDir = ".cudoc/documents"): string {
-  const files = LIBRARY_FILES.map((name) => path.resolve(outDir, name))
+  return fingerprintOf(LIBRARY_FILES, outDir)
+}
+
+/** The hash of `names` in `outDir`, `""` before the first exists. */
+function fingerprintOf(names: readonly string[], outDir: string): string {
+  const files = names.map((name) => path.resolve(outDir, name))
   if (!fs.existsSync(files[0]!)) return ""
   const key = files
     .map((file) => {
@@ -83,13 +99,13 @@ export function libraryFingerprint(outDir = ".cudoc/documents"): string {
       return `${stat.size}:${stat.mtimeMs}`
     })
     .join("|")
-  const cached = cache.get(files[0]!)
+  const cached = cache.get(files.join("|"))
   if (cached?.key === key) return cached.hash
   const hash = crypto.createHash("sha256")
   for (const file of files)
     if (fs.existsSync(file)) hash.update(fs.readFileSync(file))
   const digest = hash.digest("hex")
-  cache.set(files[0]!, { key, hash: digest })
+  cache.set(files.join("|"), { key, hash: digest })
   return digest
 }
 
@@ -120,10 +136,17 @@ export default function cudocLibraryLoader(
     options.outDir ?? ".cudoc/documents",
   )
   const text = typeof source === "string" ? source : source.toString("utf8")
-  // A page with no embed fence splices nothing, so a new library changes
-  // nothing in it: it gets neither the dependency nor the marker, and a
-  // recollection does not compile it again.
-  if (!hasEmbedFence(text)) return stripLibraryMarker(text)
-  for (const name of LIBRARY_FILES) this.addDependency(path.join(outDir, name))
-  return `${stripLibraryMarker(text)}\n\n[${LIBRARY_MARKER_LABEL}]: #${libraryFingerprint(outDir)}\n`
+  // A page with no embed fence splices nothing, so new embeds change
+  // nothing in it, and a recollection does not compile it again. One that
+  // links to a document by a relative path depends on the routes alone,
+  // which `localLinks` writes into it; any other gets neither the
+  // dependency nor the marker.
+  const names = hasEmbedFence(text)
+    ? LIBRARY_FILES
+    : hasLocalLink(text)
+      ? ["pages.json"]
+      : []
+  if (!names.length) return stripLibraryMarker(text)
+  for (const name of names) this.addDependency(path.join(outDir, name))
+  return `${stripLibraryMarker(text)}\n\n[${LIBRARY_MARKER_LABEL}]: #${fingerprintOf(names, outDir)}\n`
 }

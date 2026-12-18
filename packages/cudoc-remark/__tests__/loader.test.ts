@@ -116,12 +116,49 @@ it("leaves a page with no embed fence alone: no dependency, no marker", () => {
   expect(run("# Title\n\nBody.\n", outDir).output).toBe(plain.output)
 })
 
+it("ties a page with a relative document link to the routes alone", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cudoc-loader-"))
+  temporary.push(root)
+  const outDir = path.join(root, ".cudoc/documents")
+  fs.mkdirSync(outDir, { recursive: true })
+  fs.writeFileSync(path.join(outDir, "embeds.json"), '{"blocks":{}}')
+  fs.writeFileSync(path.join(outDir, "pages.json"), '{"pages":[]}')
+  const page = "# Title\n\nSee [the guide](./guide.md#start).\n"
+  const linked = run(page, outDir)
+  // localLinks writes the routes into it, so a route change reaches it.
+  expect(linked.dependencies).toEqual([path.join(outDir, "pages.json")])
+  expect(stripLibraryMarker(linked.output)).toBe(page)
+  expect(linked.output).toMatch(/\[cudoc-library\]: #[0-9a-f]{64}\n$/)
+  // New embeds change nothing in it; new routes do.
+  fs.writeFileSync(path.join(outDir, "embeds.json"), '{"blocks":{"a":1}}')
+  expect(run(page, outDir).output).toBe(linked.output)
+  fs.writeFileSync(path.join(outDir, "pages.json"), '{"pages":[{"id":"x"}]}')
+  fs.utimesSync(
+    path.join(outDir, "pages.json"),
+    new Date(),
+    new Date(Date.now() + 5000),
+  )
+  expect(run(page, outDir).output).not.toBe(linked.output)
+  // A definition counts; an absolute, external or fragment link does not.
+  expect(run("[g]: ../guide.mdx\n", outDir).dependencies).toHaveLength(1)
+  for (const other of [
+    "[a](/guide.md)",
+    "[a](https://x.example/a.md)",
+    "[a](#top)",
+    "[a](./image.png)",
+  ])
+    expect(run(`${other}\n`, outDir).dependencies).toEqual([])
+})
+
 it("finds an embed fence by its opening line, in a quote or a list too", () => {
   expect(hasEmbedFence("a\n\n```cudoc-embed\nx\n```\n")).toBe(true)
   expect(hasEmbedFence("~~~~ cudoc-embed\nx\n~~~~\n")).toBe(true)
   expect(hasEmbedFence("> ```cudoc-embed\n> x\n> ```\n")).toBe(true)
   expect(hasEmbedFence("- item\n\n  ```cudoc-embed\n  x\n  ```\n")).toBe(true)
   expect(hasEmbedFence("1. ```cudoc-embed\n   x\n   ```\n")).toBe(true)
+  // Containers inside containers, each with its own marker.
+  expect(hasEmbedFence("- - ~~~cudoc-embed\n    x\n    ~~~\n")).toBe(true)
+  expect(hasEmbedFence("> - 1. ```cudoc-embed\n")).toBe(true)
   expect(hasEmbedFence("```js\nconst a = 1\n```\n")).toBe(false)
   expect(hasEmbedFence("Write cudoc-embed fences like this.\n")).toBe(false)
   expect(hasEmbedFence("```cudoc-embedded\n```\n")).toBe(false)

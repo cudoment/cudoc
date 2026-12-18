@@ -244,48 +244,47 @@ const embed: Plugin<[EmbedPluginOptions?], Root> = function (options = {}) {
     const mdx = extensions
       .flat()
       .some((extension) => extension.enter?.mdxJsxFlowTag !== undefined)
-    let spliced = false
-    const links = localLinkContext(options, file.path)
-    // The page's own links first, before any copy is in the tree: a copy's
-    // links are written for this page already.
-    if (links) rewriteLocalLinks(tree as unknown as DocumentNode, links, false)
-    const expand = () => {
-      spliced = false
-      expandPreparedEmbeds(
-        tree,
-        // Resolved only when a fence is met: a file outside every root is fine
-        // as long as it embeds nothing.
-        () => {
-          const roots = resolveRoots(
-            options.roots === undefined && options.sourceRoot === undefined
-              ? { sourceRoot: "docs" }
-              : options,
-          )
-          const documentId = documentIdOf(roots, file.path)
-          if (documentId === undefined)
-            throw new Error(
-              `cudoc: ${file.path} is outside every collection root, so its embeds have no prepared data`,
-            )
-          return {
-            outDir: options.outDir ?? ".cudoc/documents",
-            documentId,
-            // The loader may have appended its marker line; the snapshot was
-            // taken from the file itself.
-            source:
-              options.sourceFromFile && file.path
-                ? fs.readFileSync(file.path, "utf8")
-                : stripLibraryMarker(String(file.value)),
-          }
-        },
-        (block, documentId) => {
-          spliced = true
-          restoreExpressions(block as unknown as DocumentNode, documentId, mdx)
-          if (links)
-            rewriteLocalLinks(block as unknown as DocumentNode, links, true)
-        },
+    /** Where the embeds come from, resolved only when a fence is met. */
+    const context = () => {
+      // A file outside every root is fine as long as it embeds nothing.
+      const roots = resolveRoots(
+        options.roots === undefined && options.sourceRoot === undefined
+          ? { sourceRoot: "docs" }
+          : options,
       )
+      const documentId = documentIdOf(roots, file.path)
+      if (documentId === undefined)
+        throw new Error(
+          `cudoc: ${file.path} is outside every collection root, so its embeds have no prepared data`,
+        )
+      return {
+        outDir: options.outDir ?? ".cudoc/documents",
+        documentId,
+        // The loader may have appended its marker line; the snapshot was
+        // taken from the file itself.
+        source:
+          options.sourceFromFile && file.path
+            ? fs.readFileSync(file.path, "utf8")
+            : stripLibraryMarker(String(file.value)),
+      }
     }
-    const finish = () => {
+    /**
+     * Rewrites the page's links with the routes as they are now, splices
+     * the prepared blocks and presents the page.
+     */
+    const run = () => {
+      let spliced = false
+      const links = localLinkContext(options, file.path)
+      // The page's own links first, before any copy is in the tree: a
+      // copy's links are written for this page already.
+      if (links)
+        rewriteLocalLinks(tree as unknown as DocumentNode, links, false)
+      expandPreparedEmbeds(tree, context, (block, documentId) => {
+        spliced = true
+        restoreExpressions(block as unknown as DocumentNode, documentId, mdx)
+        if (links)
+          rewriteLocalLinks(block as unknown as DocumentNode, links, true)
+      })
       if (links) addImageImports(tree, links)
       if (spliced)
         presentDocument(
@@ -297,17 +296,17 @@ const embed: Plugin<[EmbedPluginOptions?], Root> = function (options = {}) {
         )
     }
     if (wait === 0) {
-      expand()
-      finish()
+      run()
       return
     }
-    // Expanding changes nothing in the tree until every block is found, so
-    // a try that failed on missing or stale embeds is simply made again.
+    // Each try splices into a copy, which a failed try leaves as it found
+    // it; once one succeeds the page is done for real, its links rewritten
+    // with the routes of the library that try found.
     const deadline = Date.now() + wait
     const attempt = async (): Promise<void> => {
       for (;;) {
         try {
-          expand()
+          expandPreparedEmbeds(structuredClone(tree), context)
           break
         } catch (error) {
           const left = deadline - Date.now()
@@ -315,7 +314,7 @@ const embed: Plugin<[EmbedPluginOptions?], Root> = function (options = {}) {
           await sleep(Math.min(POLL_MS, left))
         }
       }
-      finish()
+      run()
     }
     return attempt()
   }
