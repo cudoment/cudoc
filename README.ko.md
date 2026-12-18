@@ -202,7 +202,7 @@ cudoc이 해석한 결과에는 실제 내용이 들어 있으므로, 모든 출
 
 ### 원본을 고치면 글을 쓰는 동안 모든 사본이 따라옵니다
 
-개발 서버와 함께 `cudoc collect --watch`를 실행하면 저장한 문서를 해당 파일 하나를 컴파일하는 시간 안에 다시 수집합니다. Next.js, Docusaurus, Nextra, Starlight에서는 `cudoc dev`가 이 수집과 개발 서버를 한 명령으로 실행합니다. 원문이 바뀐 문서만 컴파일하고, 그 문서를 읽는 임베드만 다시 해석하며, 나머지는 재사용합니다.
+개발 서버와 함께 `cudoc collect --watch`를 실행하면 저장한 문서를 해당 파일 하나를 컴파일하는 시간 안에 다시 수집합니다. Next.js, Docusaurus, Nextra, Starlight에서는 `cudoc dev`가 이 수집과 개발 서버를 한 명령으로 실행하며, VitePress와 Eleventy에서는 `cudoc dev --restart`가 수집할 때마다 서버도 다시 시작합니다. 원문이 바뀐 문서만 컴파일하고, 그 문서를 읽는 임베드만 다시 해석하며, 나머지는 재사용합니다.
 
 ```sh
 cudoc collect --watch --config cudoc.config.mjs

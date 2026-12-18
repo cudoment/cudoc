@@ -202,7 +202,7 @@ The source document never changes. → [Document embedding](./docs/embedding.md)
 
 ### Edit the source, and every copy follows while you write
 
-`cudoc collect --watch` beside your dev server collects a saved document again in the time it takes to compile that one file. On Next.js, Docusaurus, Nextra and Starlight, `cudoc dev` runs it and the dev server as one command. Only the documents whose text changed are compiled, only the embeds that read one of them are resolved again, and everything else is reused.
+`cudoc collect --watch` beside your dev server collects a saved document again in the time it takes to compile that one file. On Next.js, Docusaurus, Nextra and Starlight, `cudoc dev` runs it and the dev server as one command; on VitePress and Eleventy, `cudoc dev --restart` also restarts the server after each collection. Only the documents whose text changed are compiled, only the embeds that read one of them are resolved again, and everything else is reused.
 
 ```sh
 cudoc collect --watch --config cudoc.config.mjs

@@ -522,6 +522,9 @@ describe("usage", () => {
     [["dev", "--config", "x.json"]],
     [["dev", "--config", "x.json", "--"]],
     [["collect", "--config", "x.json", "--", "next", "dev"]],
+    // `--restart` belongs to dev.
+    [["check", "--config", "x.json", "--restart"]],
+    [["collect", "--config", "x.json", "--restart"]],
     // `--only` takes a pattern and, like `--format github`, belongs to check.
     [["check", "--config", "x.json", "--only"]],
     [["check", "--config", "x.json", "--only", "--strict"]],
@@ -637,6 +640,120 @@ describe("cudoc dev", () => {
     )
     try {
       await waitFor(() => fs.existsSync(ready) && errors.length > 0)
+    } finally {
+      fs.writeFileSync(stop, "")
+      expect(await code).toBe(0)
+    }
+  })
+
+  it("restarts the command after each later successful pass and ends only when the command itself exits", async () => {
+    const { configFile, docs, root } = project({ "a.md": "# A\n" })
+    const starts = path.join(root, "starts")
+    const stop = path.join(root, "stop")
+    const out: string[] = []
+    const errors: unknown[] = []
+    // Each start appends its process id; the command lives until `stop`
+    // exists, and exits 7 then. Stopped by a signal, it exits by itself.
+    const code = runCommand(
+      [
+        "dev",
+        "--config",
+        configFile,
+        "--restart",
+        "--",
+        ...node(
+          `const fs = require("fs"); fs.appendFileSync(process.argv[1], process.pid + "\\n"); setInterval(() => fs.existsSync(process.argv[2]) && process.exit(7), 20)`,
+          starts,
+          stop,
+        ),
+      ],
+      { out: (text) => out.push(text), error: (error) => errors.push(error) },
+    )
+    const started = () =>
+      fs.existsSync(starts)
+        ? fs.readFileSync(starts, "utf8").split("\n").filter(Boolean)
+        : []
+    const alive = (pid: number) => {
+      try {
+        process.kill(pid, 0)
+        return true
+      } catch {
+        return false
+      }
+    }
+    try {
+      await waitFor(() => started().length === 1)
+      const first = Number(started()[0])
+      // The first pass starts the command and does not restart it.
+      await new Promise((resolve) => setTimeout(resolve, 300))
+      expect(started()).toHaveLength(1)
+
+      fs.writeFileSync(path.join(docs, "a.md"), "# A\n\nChanged.\n")
+      await waitFor(() => started().length === 2)
+      // The earlier command is gone before the next one runs.
+      expect(alive(first)).toBe(false)
+      expect(
+        out.some((line) => line.startsWith("cudoc dev: restarting ")),
+      ).toBe(true)
+      fs.writeFileSync(path.join(docs, "a.md"), "# A\n\nChanged again.\n")
+      await waitFor(() => started().length === 3)
+      expect(new Set(started()).size).toBe(3)
+      expect(errors).toEqual([])
+    } finally {
+      fs.writeFileSync(stop, "")
+      // The last command's own exit is the end, with its own code.
+      expect(await code).toBe(7)
+    }
+  })
+
+  it("passes a signal to a restarted command and ends with its exit", async () => {
+    const { configFile, docs, root } = project({ "a.md": "# A\n" })
+    const config = JSON.parse(fs.readFileSync(configFile, "utf8"))
+    const starts = path.join(root, "starts")
+    const signals = new EventEmitter()
+    const code = runDev(
+      config,
+      node(
+        `require("fs").appendFileSync(process.argv[1], "x"); setInterval(() => {}, 1000)`,
+        starts,
+      ),
+      { restart: true, signals, onError: () => {} },
+    )
+    const count = () =>
+      fs.existsSync(starts) ? fs.readFileSync(starts, "utf8").length : 0
+    await waitFor(() => count() === 1)
+    fs.writeFileSync(path.join(docs, "a.md"), "# A\n\nChanged.\n")
+    await waitFor(() => count() === 2)
+    signals.emit("SIGTERM")
+    // The restarted command ends by the signal, and nothing starts again.
+    expect(await code).toBe(143)
+    expect(count()).toBe(2)
+  })
+
+  it("does not restart without the flag", async () => {
+    const { configFile, docs, root } = project({ "a.md": "# A\n" })
+    const starts = path.join(root, "starts")
+    const stop = path.join(root, "stop")
+    const code = runCommand(
+      [
+        "dev",
+        "--config",
+        configFile,
+        "--",
+        ...node(
+          `const fs = require("fs"); fs.appendFileSync(process.argv[1], "x"); setInterval(() => fs.existsSync(process.argv[2]) && process.exit(0), 20)`,
+          starts,
+          stop,
+        ),
+      ],
+      { out: () => {}, error: () => {} },
+    )
+    try {
+      await waitFor(() => fs.existsSync(starts))
+      await new Promise((resolve) => setTimeout(resolve, 300))
+      fs.writeFileSync(path.join(docs, "a.md"), "# A\n\nChanged.\n")
+      await new Promise((resolve) => setTimeout(resolve, 800))
+      expect(fs.readFileSync(starts, "utf8")).toBe("x")
     } finally {
       fs.writeFileSync(stop, "")
       expect(await code).toBe(0)

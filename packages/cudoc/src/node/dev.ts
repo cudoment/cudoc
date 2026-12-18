@@ -33,6 +33,15 @@ export type DevOptions = {
      */
     onSourceResult?: (result: CheckResult) => void
   }
+  /**
+   * After each later successful pass, stop the command and start it again,
+   * for a host that reads the collected library only when it starts. The
+   * restart is deliberate, so the command's exit during it does not end
+   * `cudoc dev`. Default false.
+   */
+  restart?: boolean
+  /** Called when a restart begins, before the command is stopped. */
+  onRestart?: () => void
   /** Where SIGINT and SIGTERM arrive, to be passed on to the server. Default: the process. */
   signals?: Pick<NodeJS.Process, "on" | "off">
 }
@@ -70,13 +79,30 @@ function descendants(pid: number): number[] {
   return found
 }
 
+/** How long a stopped command gets to exit before it is killed. */
+const STOP_GRACE_MS = 5000
+
+const alive = (pid: number): boolean => {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch {
+    return false
+  }
+}
+
 /**
  * Starts the watcher and, after its first pass succeeds, runs `command` once
  * with the terminal's streams. Resolves with the command's exit code, after
  * closing the watcher; resolves with 1, starting nothing, when the first pass
  * fails. A later failed pass leaves the server running on the last good
  * library. SIGINT and SIGTERM are passed on to the command and every process
- * below it, and the command's exit then ends `cudoc dev`.
+ * below it, and the command's exit then ends `cudoc dev`. With `restart`,
+ * each later successful pass stops the command and every process below it,
+ * waits for them to go, and starts it again; that exit does not end
+ * `cudoc dev`, and a signal that arrives meanwhile ends it without starting
+ * the command again. A pass that changed nothing, with no document compiled,
+ * no block resolved again and the same documents, restarts nothing.
  */
 export function runDev(
   config: CollectConfig,
@@ -90,11 +116,14 @@ export function runDev(
   const exited = new Promise<number>((resolve) => {
     finish = resolve
   })
-  const forward = (signal: NodeJS.Signals) => () => {
-    if (!child?.pid) return
+  // Commands stopped on purpose, whose exit is not the end of `cudoc dev`.
+  const stopping = new WeakSet<ChildProcess>()
+  let interrupted: NodeJS.Signals | undefined
+  const signalTree = (target: ChildProcess, signal: NodeJS.Signals) => {
+    if (!target.pid) return []
     // Read before the child goes, since its children then lose their parent.
-    const below = descendants(child.pid)
-    child.kill(signal)
+    const below = descendants(target.pid)
+    target.kill(signal)
     for (const pid of below) {
       try {
         process.kill(pid, signal)
@@ -102,33 +131,109 @@ export function runDev(
         // Already gone.
       }
     }
+    return below
+  }
+  const forward = (signal: NodeJS.Signals) => () => {
+    interrupted ??= signal
+    if (child) signalTree(child, signal)
   }
   const forwarders = SIGNALS.map((signal) => [signal, forward(signal)] as const)
 
   const start = () => {
     // A Windows command such as `next` is a `.cmd` file, which only a shell
     // finds; elsewhere the arguments reach the command exactly as given.
-    child = spawn(command[0]!, command.slice(1), {
+    const current = spawn(command[0]!, command.slice(1), {
       stdio: "inherit",
       shell: process.platform === "win32",
     })
-    for (const [signal, handler] of forwarders) signals.on(signal, handler)
-    child.on("error", (error) => {
+    child = current
+    current.on("error", (error) => {
+      if (stopping.has(current)) return
       options.onError?.(error)
       finish(1)
     })
-    child.on("exit", (code, signal) =>
-      finish(code ?? (signal ? 128 + (os.constants.signals[signal] ?? 0) : 1)),
-    )
+    current.on("exit", (code, signal) => {
+      if (stopping.has(current)) return
+      finish(code ?? (signal ? 128 + (os.constants.signals[signal] ?? 0) : 1))
+    })
+  }
+  /** Stops the command and what it started, resolving once they are gone. */
+  const stop = async (target: ChildProcess) => {
+    stopping.add(target)
+    const gone = new Promise<void>((resolve) => {
+      if (target.exitCode !== null || target.signalCode !== null) resolve()
+      else target.once("exit", () => resolve())
+    })
+    const below = signalTree(target, "SIGTERM")
+    const deadline = Date.now() + STOP_GRACE_MS
+    const timer = setTimeout(() => {
+      signalTree(target, "SIGKILL")
+      for (const pid of below)
+        try {
+          process.kill(pid, "SIGKILL")
+        } catch {
+          // Already gone.
+        }
+    }, STOP_GRACE_MS)
+    await gone
+    clearTimeout(timer)
+    // A server that was started below the command may outlive it a moment,
+    // and the next start needs its port.
+    while (below.some(alive) && Date.now() < deadline + STOP_GRACE_MS)
+      await new Promise((resolve) => setTimeout(resolve, 50))
+  }
+  let restarting = false
+  let again = false
+  const restart = async () => {
+    if (restarting) {
+      again = true
+      return
+    }
+    restarting = true
+    try {
+      do {
+        again = false
+        options.onRestart?.()
+        if (child) await stop(child)
+        if (interrupted) {
+          finish(128 + (os.constants.signals[interrupted] ?? 0))
+          return
+        }
+        start()
+      } while (again)
+    } catch (error) {
+      options.onError?.(error)
+      finish(1)
+    } finally {
+      restarting = false
+    }
   }
   // Only the first pass may start the command: a pass a change queued
   // behind a failed first one starts nothing.
   let firstOver = false
+  let lastCount: number | undefined
   let checkPending: NodeJS.Immediate | undefined
   const watcher = watchDocuments(config, {
     onPass: (pass) => {
       options.onPass?.(pass)
-      if (!child && !firstOver) start()
+      // A pass that compiled nothing, resolved no block again and left the
+      // same documents wrote the same library; a restart would show nothing.
+      const changed =
+        pass.compiled.length > 0 ||
+        pass.reusedBlocks < pass.blocks ||
+        pass.documentCount !== lastCount
+      lastCount = pass.documentCount
+      if (!child && !firstOver) {
+        for (const [signal, handler] of forwarders) signals.on(signal, handler)
+        start()
+      } else if (
+        child &&
+        options.restart &&
+        changed &&
+        child.exitCode === null &&
+        child.signalCode === null
+      )
+        void restart()
       if (options.check) {
         if (checkPending) clearImmediate(checkPending)
         checkPending = setImmediate(() => {

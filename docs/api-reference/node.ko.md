@@ -969,16 +969,16 @@ cudoc collect --config cudoc.config.mjs [--watch]
 cudoc check --config cudoc.config.mjs [--format text|json|github] [--strict] [--only <glob>]... [--source]
 cudoc dataset --config dataset.config.json
 cudoc lsp --config cudoc.config.mjs
-cudoc dev --config cudoc.config.mjs [--check] -- <command> [arguments]
+cudoc dev --config cudoc.config.mjs [--check] [--restart] -- <command> [arguments]
 cudoc init [--host <host>] [--agents [file]] [--dry-run] [--yes]
 ```
 
-위 여섯 명령만 지원하고 `init`이 아닌 명령은 `--config <path>` 인자 형태를 쓰며, 첫 `--` 뒤의 인자는 모두 `dev`가 실행할 명령이라 cudoc의 인자로 읽지 않습니다. 다음 경우에는 `Usage: cudoc <collect|check|dataset|lsp> --config config.mjs [--watch] [--format text|json|github] [--strict] [--only <glob>] [--source] | cudoc dev --config config.mjs [--check] -- <command> | cudoc init [--host <host>] [--agents [file]] [--dry-run] [--yes]`를 출력하고 종료 코드 1로 끝납니다.
+위 여섯 명령만 지원하고 `init`이 아닌 명령은 `--config <path>` 인자 형태를 쓰며, 첫 `--` 뒤의 인자는 모두 `dev`가 실행할 명령이라 cudoc의 인자로 읽지 않습니다. 다음 경우에는 `Usage: cudoc <collect|check|dataset|lsp> --config config.mjs [--watch] [--format text|json|github] [--strict] [--only <glob>] [--source] | cudoc dev --config config.mjs [--check] [--restart] -- <command> | cudoc init [--host <host>] [--agents [file]] [--dry-run] [--yes]`를 출력하고 종료 코드 1로 끝납니다.
 
 - 다른 명령, 값이 빠진 `--config`
 - `text`, `json`, `github`가 아닌 `--format`, 패턴이 없는 `--only`
 - `check`가 아닌 명령의 `--format github`나 `--only`
-- `dev`가 아닌 명령의 `--check`
+- `dev`가 아닌 명령의 `--check`나 `--restart`
 - `check`가 아닌 명령의 `--source`
 - 명령이 없는 `dev`, `dev`가 아닌 명령 뒤의 `--` 명령
 - `init`에서 `--host <host>`, `--agents [file]`, `--dry-run`, `--yes`가 아닌 인자, 값이 없는 `--host`, 두 번 쓴 `--host`나 `--agents`, `--` 뒤의 인자
@@ -1007,7 +1007,13 @@ ESM은 설정 객체를 기본 export하고 `.json`은 직접 파싱합니다. �
 
 첫 회차가 실패하면 오류를 출력하고 아무것도 실행하지 않은 채 종료 코드 1로 끝납니다. 이후 실패한 회차는 오류를 출력하고, 명령은 마지막 성공 라이브러리로 계속 동작합니다.
 
-셸이나 `npm run`은 자신이 시작한 서버에 신호를 넘기지 않으므로, SIGINT와 SIGTERM은 명령과 그 아래의 모든 프로세스에 전달합니다. 그래서 터미널이 명령에도 보내는 Ctrl-C는 명령에 두 번 닿습니다. Windows에서는 `cmd.exe`에만 닿습니다. 명령이 끝나면 `dev`는 감시기를 닫고 명령의 종료 코드로 끝나며, 신호로 끝났으면 128에 신호 번호를 더한 코드로 끝납니다. 소스: [dev.ts](../../packages/cudoc/src/node/dev.ts).
+셸이나 `npm run`은 자신이 시작한 서버에 신호를 넘기지 않으므로, `--restart`를 지정하면, 첫 회차 뒤에 무언가 바꾼 성공한 회차마다 명령을 멈추고 다시 시작합니다. VitePress와 Eleventy처럼 수집한 라이브러리를 시작할 때만 읽는 호스트를 위한 것입니다. 문서를 컴파일했거나 임베드 블록을 다시 해석했거나 문서 수가 달라졌으면 바꾼 회차이며, 그렇지 않은 회차는 아무것도 다시 시작하지 않습니다.
+
+재시작은 `cudoc dev: restarting <command>`를 출력하고, 명령과 그 아래 모든 프로세스에 SIGTERM을 보낸 뒤 모두 끝나기를 기다리며, 5초 뒤에도 남은 것은 강제로 끝내고 명령을 다시 시작합니다. 이때의 종료는 의도한 것이므로 `dev`를 끝내지 않습니다.
+
+재시작 중에 도착한 회차는 그 뒤에 한 번 더 재시작하게 하고, 재시작 중에 도착한 신호는 명령을 다시 시작하지 않고 `dev`를 끝냅니다. 실패한 회차는 아무것도 다시 시작하지 않으며, 스스로 끝난 명령은 다시 시작하지 않습니다. 플래그가 없으면 명령은 한 번만 시작합니다.
+
+SIGINT와 SIGTERM은 명령과 그 아래의 모든 프로세스에 전달합니다. 그래서 터미널이 명령에도 보내는 Ctrl-C는 명령에 두 번 닿습니다. Windows에서는 `cmd.exe`에만 닿습니다. 명령이 끝나면 `dev`는 감시기를 닫고 명령의 종료 코드로 끝나며, 신호로 끝났으면 128에 신호 번호를 더한 코드로 끝납니다. 소스: [dev.ts](../../packages/cudoc/src/node/dev.ts).
 
 `init`은 작업 디렉터리의 사이트를 설정합니다. `--host`가 없으면 의존성에서 `@astrojs/starlight` → `nextra` → `@docusaurus/core` → `vitepress` → `@11ty/eleventy` → `next` 순으로 찾습니다. 호스트가 없으면 플래그와 내보내기 시작 가이드를 안내합니다. 패키지 관리자는 `packageManager`를 우선합니다. 그다음 pnpm, Yarn과 Bun의 잠금 파일을 찾고 없으면 npm을 씁니다.
 

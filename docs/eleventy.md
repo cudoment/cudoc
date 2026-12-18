@@ -20,7 +20,7 @@ Use `--dry-run` to preview the setup. With the blank-site guide's `eleventy.conf
 
 Apply the printed settings. Run `npm run dev` if init gives an example URL. Open `/cudoc-example/`.
 
-When init quotes the example sentence, edit the `Limits` section in `content/cudoc-example/reference.md`. Restart the server to see the change.
+When init quotes the example sentence, edit the `Limits` section in `content/cudoc-example/reference.md`. The server restarts after each collection; reload the page to see the change.
 
 When init gives no example URL, follow the steps below to check embedding in your site's documents.
 
@@ -177,7 +177,7 @@ Add the scripts to `package.json`:
   "scripts": {
     "collect": "cudoc collect --config cudoc.config.mjs",
     "check": "cudoc check --config cudoc.config.mjs",
-    "dev": "npm run collect && eleventy --serve",
+    "dev": "cudoc dev --config cudoc.config.mjs --restart -- eleventy --serve",
     "build": "npm run collect && npm run check && eleventy"
   }
 }
@@ -189,7 +189,7 @@ Run the site with these, not with the scripts it started Eleventy with before. `
 
 Root-relative images, such as `/img/logo.png`, are looked up under the collection root. If your passthrough copies them from a directory outside it, name that directory in `check: { assetDirs: [...] }` in `cudoc.config.mjs` and with `--asset-dir` in step 8.
 
-After editing a source document, run collection again **and restart the dev server**. `cudoc collect --config cudoc.config.mjs --watch` collects on every change. The restart is needed because the plugin holds the library it loaded when the configuration was evaluated, and reports a stale source until it is reloaded. → [Reference checking](./check.md)
+After editing a source document, `dev` collects again and restarts the server, then you reload the page. `cudoc dev --restart` does this after each successful collection that changed something: it stops the command and everything below it, waits for them to exit and starts it again. The restart is needed because the plugin holds the library it loaded when the configuration was evaluated, and reports a stale source until it is reloaded. A failed collection restarts nothing, and the server keeps the last good library. → [Reference checking](./check.md)
 
 Front matter does not count as a change: Eleventy hands the renderer the page without it, and a page whose text after the front matter is what was collected is current.
 

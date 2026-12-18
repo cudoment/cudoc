@@ -517,7 +517,7 @@ Add collection before both `dev` and `build` in your package scripts, so a build
 
 While you write, `cudoc collect --watch --config cudoc.config.mjs` beside the dev server collects again whenever a document under a root changes. Only the documents whose text changed are compiled, and only the embeds that read a changed document are resolved again. A document that does not compile, or an embed that does not resolve, is a message while the last good library and its embeds stay in place.
 
-Every host guide collects with this command, its configuration holding the host's compiler, so every host gets the same loop. On Next.js, Docusaurus, Nextra and Starlight, `cudoc dev --config cudoc.config.mjs -- <the host's dev command>` runs the loop and the dev server as one command, and their guides' scripts use it. → [CLI](./api-reference/node.md#cli)
+Every host guide collects with this command, its configuration holding the host's compiler, so every host gets the same loop. On Next.js, Docusaurus, Nextra and Starlight, `cudoc dev --config cudoc.config.mjs -- <the host's dev command>` runs the loop and the dev server as one command, and their guides' scripts use it. VitePress and Eleventy read the library only when they start, so their guides add `--restart`, which starts the server again after each collection. → [CLI](./api-reference/node.md#cli)
 
 Route settings make summary links and embedded document links target actual pages. Set `routeBase` to the host's document prefix, such as `/docs`; VitePress with `cleanUrls: false` needs `routeSuffix: ".html"`, and Eleventy's default directory URLs need `routeSuffix: "/"`. Custom host routes and front matter slugs are not inferred: supply them as `routes: { "guide/start": "/custom/start" }`.
 

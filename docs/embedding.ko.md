@@ -517,7 +517,7 @@ MDX 호스트에서는 임베드 플러그인과 같은 파일에 `cudoc-remark/
 
 글을 쓰는 동안에는 개발 서버 옆에서 `cudoc collect --watch --config cudoc.config.mjs`를 실행하면 루트 아래의 문서가 바뀔 때마다 다시 수집합니다. 원문이 바뀐 문서만 컴파일하고 바뀐 문서를 읽는 임베드만 다시 해석하며, 컴파일되지 않는 문서나 해석되지 않는 임베드는 메시지로 남고 마지막으로 성공한 라이브러리와 그 임베드가 그대로 유지됩니다.
 
-모든 호스트 가이드는 호스트의 컴파일러를 설정에 담아 이 명령으로 수집하므로, 어느 호스트에서나 같은 반복을 씁니다. Next.js, Docusaurus, Nextra, Starlight에서는 `cudoc dev --config cudoc.config.mjs -- <호스트의 개발 명령>`이 이 반복과 개발 서버를 한 명령으로 실행하며, 이 호스트들의 가이드 스크립트가 이 명령을 씁니다. → [CLI](./api-reference/node.ko.md#cli)
+모든 호스트 가이드는 호스트의 컴파일러를 설정에 담아 이 명령으로 수집하므로, 어느 호스트에서나 같은 반복을 씁니다. Next.js, Docusaurus, Nextra, Starlight에서는 `cudoc dev --config cudoc.config.mjs -- <호스트의 개발 명령>`이 이 반복과 개발 서버를 한 명령으로 실행하며, 이 호스트들의 가이드 스크립트가 이 명령을 씁니다. VitePress와 Eleventy는 시작할 때만 라이브러리를 읽으므로 가이드가 `--restart`를 더하며, 이 플래그는 수집할 때마다 서버를 다시 시작합니다. → [CLI](./api-reference/node.ko.md#cli)
 
 경로 설정은 요약 표와 임베드 안의 문서 링크를 실제 페이지에 맞춥니다. `routeBase`에는 `/docs` 같은 문서 경로 접두사를 지정하며, VitePress의 `cleanUrls: false`에는 `routeSuffix: ".html"`이, Eleventy의 기본 디렉터리 URL 규칙에는 `routeSuffix: "/"`가 필요합니다. 호스트의 사용자 경로와 frontmatter slug는 자동 추론하지 않으므로 `routes: { "guide/start": "/custom/start" }`로 지정합니다.
 

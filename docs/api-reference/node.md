@@ -969,16 +969,16 @@ cudoc collect --config cudoc.config.mjs [--watch]
 cudoc check --config cudoc.config.mjs [--format text|json|github] [--strict] [--only <glob>]... [--source]
 cudoc dataset --config dataset.config.json
 cudoc lsp --config cudoc.config.mjs
-cudoc dev --config cudoc.config.mjs [--check] -- <command> [arguments]
+cudoc dev --config cudoc.config.mjs [--check] [--restart] -- <command> [arguments]
 cudoc init [--host <host>] [--agents [file]] [--dry-run] [--yes]
 ```
 
-All commands except `init` take `--config <path>`. `dev` passes everything after the first `--` to the host. Each of these prints `Usage: cudoc <collect|check|dataset|lsp> --config config.mjs [--watch] [--format text|json|github] [--strict] [--only <glob>] [--source] | cudoc dev --config config.mjs [--check] -- <command> | cudoc init [--host <host>] [--agents [file]] [--dry-run] [--yes]` and exits 1:
+All commands except `init` take `--config <path>`. `dev` passes everything after the first `--` to the host. Each of these prints `Usage: cudoc <collect|check|dataset|lsp> --config config.mjs [--watch] [--format text|json|github] [--strict] [--only <glob>] [--source] | cudoc dev --config config.mjs [--check] [--restart] -- <command> | cudoc init [--host <host>] [--agents [file]] [--dry-run] [--yes]` and exits 1:
 
 - another command, or a missing `--config` value
 - a `--format` other than `text`, `json` or `github`, or an `--only` without a pattern
 - `--format github` or `--only` on a command other than `check`
-- `--check` on a command other than `dev`
+- `--check` or `--restart` on a command other than `dev`
 - `--source` on a command other than `check`
 - `dev` without a command, or a command after `--` on anything but `dev`
 - for `init`, an argument other than `--host <host>`, `--agents [file]`, `--dry-run` and `--yes`, a `--host` without a value, `--host` or `--agents` given twice, or anything after `--`
@@ -1006,6 +1006,12 @@ The first completed check prints `cudoc dev check:` and the full text report, ev
 Without the flag, `dev` does not run this check.
 
 When the first pass fails it prints the error, starts nothing and exits 1. A later failed pass prints its error, and the command keeps serving the last good library.
+
+With `--restart`, each successful pass after the first that changed something stops the command and starts it again, for a host that reads the collected library only when it starts, as VitePress and Eleventy do. A pass changed something when it compiled a document, resolved an embed block again or left a different number of documents; one that did not restarts nothing.
+
+A restart prints `cudoc dev: restarting <command>`, sends SIGTERM to the command and every process under it, waits for all of them to exit, killing what is left after 5 seconds, and then starts the command again. That exit is deliberate and does not end `dev`.
+
+A pass that arrives during a restart makes one more restart after it, and a signal that arrives during one ends `dev` without starting the command again. A failed pass restarts nothing, and a command that has exited on its own is not started again. Without the flag the command starts once.
 
 SIGINT and SIGTERM are passed on to the command and every process under it, since a shell or `npm run` passes no signal on to the server it starts. A Ctrl-C, which the terminal sends the command too, therefore reaches it twice. On Windows they reach `cmd.exe` alone. `dev` closes the watcher and exits with the command's exit code when it ends, or 128 plus the signal's number when a signal ended it. Source: [dev.ts](../../packages/cudoc/src/node/dev.ts).
 
