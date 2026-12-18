@@ -15,6 +15,7 @@
 - 변경: `allowedCallouts`가 인용문과 목록 안의 호스트 콜아웃, VitePress와 Eleventy의 `::: type` 컨테이너도 읽으므로 새로 보고되는 콜아웃이 있을 수 있습니다. 값은 목록이나 `{ exact: [...] }`만 받고, 다른 값이면 검사가 실패합니다.
 - 변경: `forbidden-component`와 MDX 속성 주소 진단이 여는 태그 이름과 속성값을 가리키고, `disallowed-callout`은 `[!TIP]` 전체가 아니라 유형 단어 `TIP`을 가리킵니다. Docusaurus와 Nextra도 반복한 `(#id)`를 `duplicate-anchor`로 보고합니다.
 - 변경: 위치나 수정 범위가 파일 밖에 있는 규칙 결과는 보고하지 않고, 규칙 이름을 담은 오류로 검사를 실패시킵니다.
+- 변경: 규칙의 `visibleText`는 이제 인라인 HTML 태그와 JSX 태그도 속성과 함께 지우며, 1.8.0은 HTML 블록만 지웠습니다. VitePress와 Eleventy에서는 호스트의 markdown-it처럼 블록을 읽으므로, Eleventy에서 들여쓴 줄을 더 이상 코드로 보지 않습니다. 속성 값이나 태그 안의 텍스트를 검사하던 규칙은 `text`나 `tree`를 읽어야 합니다. → [직접 만든 규칙](./check.ko.md#직접-만든-규칙)
 - 추가: 규칙 결과에 `fix`를 붙일 수 있습니다. `cudoc check --fix`는 설정의 원문 파일에만, 링크를 거치지 않고 쓰며, 언어 서버는 빠른 수정으로 제안합니다. 기본 수정안은 `{ exact }`에서 `[!type]` 콜아웃의 대소문자를 고치는 것 하나입니다. → [수정안](./check.ko.md#수정안)
 - 추가: 내용 규칙 결과를 `<outDir>.check-cache.json`에 캐시합니다. 다른 파일을 읽는 규칙에는 `check.cache: false`를, 설정 파일 밖의 값을 감싼 규칙에는 그 값과 함께 바뀌는 `cacheKey`를 지정해야 합니다. 수정안이 있는 결과를 낸 문서는 보관하지 않으므로 수정안은 항상 새로 찾습니다. → [캐시](./check.ko.md#캐시)
 - 추가: `embedPresets`가 `select`, `render`, `sources`, `replace`에 이름을 붙이고, 펜스는 `preset: 이름`으로 부릅니다. → [임베드](./embedding.ko.md)
