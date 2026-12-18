@@ -211,7 +211,22 @@ describe("tabs through @mdx-js/mdx", () => {
     )
     expect(output).toContain("Footnote} = _components")
     expect(output.match(/<Footnote>/g)).toHaveLength(2)
-    expect(output).toContain('className="cudoc-table-note"')
+    expect(output).toContain('className="cudoc-notes cudoc-table-note"')
+    // A note of one paragraph holds its words, as written on one line.
+    expect(output).toContain('<Footnote>{"* "}<_components.code>')
+  })
+
+  it("draws a Footnote of several blocks as one Footnote holding them all", async () => {
+    const output = await compileMdx(
+      "<Footnote>\n  First line\n  <br />\n  second line\n</Footnote>\n<Footnote>\n- one\n- two\n</Footnote>\n",
+      { host: "docs" },
+    )
+    // Not after a table, the notes are a group of their own; the line the
+    // `<br />` breaks stays one note, and the list stays in its note.
+    expect(output).toContain(
+      '<_components.div className="cudoc-notes">{"\\n"}<Footnote>{"First line"}<_components.br />{"\\n"}{"second line"}</Footnote>{"\\n"}<Footnote>{"\\n"}<_components.ul>',
+    )
+    expect(output.match(/<Footnote>/g)).toHaveLength(2)
   })
 
   it("rejects components a page could not name", () => {

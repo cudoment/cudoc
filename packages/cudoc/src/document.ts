@@ -458,20 +458,106 @@ const PHRASING = new Set([
   "mdxTextExpression",
 ])
 
-/** A note under a table: a container the stylesheet sets in small type. */
-const tableNote = (
-  children: DocumentNode[],
-  position?: Position,
-): DocumentNode => ({
+/**
+ * One note: the small print a `Footnote` component or a marked paragraph
+ * after a table gives, holding every block it was written with.
+ */
+const note = (children: DocumentNode[], position?: Position): DocumentNode => ({
   type: "blockquote",
   position,
   data: {
     hName: "div",
-    hProperties: { className: ["cudoc-table-note"] },
-    cudoc: { kind: "tableNote" },
+    hProperties: { className: ["cudoc-note"] },
+    cudoc: { kind: "note" },
   },
   children,
 })
+
+/**
+ * A group of consecutive notes: `notes` wherever it stands, and a table's
+ * note, marked `cudoc-table-note`, right after a table.
+ */
+const noteGroup = (
+  members: DocumentNode[],
+  afterTable: boolean,
+): DocumentNode => {
+  const start = members[0]?.position?.start
+  const end = members.at(-1)?.position?.end
+  return {
+    type: "blockquote",
+    position: start && end ? { start, end } : undefined,
+    data: {
+      hName: "div",
+      hProperties: {
+        className: afterTable
+          ? ["cudoc-notes", "cudoc-table-note"]
+          : ["cudoc-notes"],
+      },
+      cudoc: { kind: afterTable ? "tableNote" : "notes" },
+    },
+    children: members,
+  }
+}
+
+/** The kinds a group of notes carries. */
+const NOTE_GROUPS = new Set(["notes", "tableNote"])
+
+/** A `<br />` written on a line of its own, which MDX reads as a block. */
+const isLineBreakElement = (node: DocumentNode) =>
+  (node.type === "mdxJsxFlowElement" || node.type === "mdxJsxTextElement") &&
+  node.name === "br" &&
+  !node.children?.length &&
+  !(node.attributes as unknown[] | undefined)?.length
+
+/**
+ * A note component's children as the blocks of one note: words written on
+ * one line wrapped in a paragraph, and paragraphs a `<br />` on a line of
+ * its own joins made one paragraph broken where the element stands.
+ */
+const noteBlocks = (children: DocumentNode[]): DocumentNode[] => {
+  if (children.every((child) => PHRASING.has(child.type)))
+    return [{ type: "paragraph", children }]
+  const out: DocumentNode[] = []
+  for (let i = 0; i < children.length; i++) {
+    const child = children[i]!
+    const previous = out.at(-1)
+    if (
+      previous?.type === "paragraph" &&
+      isLineBreakElement(child) &&
+      children[i + 1]?.type === "paragraph"
+    ) {
+      const next = children[++i]!
+      out[out.length - 1] = {
+        ...previous,
+        children: [
+          ...(previous.children ?? []),
+          { ...child, type: "mdxJsxTextElement" },
+          ...(next.children ?? []),
+        ],
+        position:
+          previous.position && next.position
+            ? { start: previous.position.start, end: next.position.end }
+            : undefined,
+      }
+      continue
+    }
+    out.push(child)
+  }
+  return out
+}
+
+/** Whether a note holds nothing to show: no blocks, or empty paragraphs. */
+const isEmptyNote = (children: DocumentNode[]) =>
+  children.every(
+    (child) =>
+      child.type === "paragraph" &&
+      (child.children ?? []).every(
+        (word) => word.type === "text" && !/[^ \t\r\n]/.test(word.value ?? ""),
+      ),
+  )
+
+/** What an empty note component leaves until the notes are gathered. */
+const EMPTY_NOTE = "cudocEmptyNote"
 
 /** One tab, before it joins a group: its value is settled there. */
 const tab = (
@@ -563,41 +649,51 @@ function gatherTabs(children: DocumentNode[]): DocumentNode[] {
 }
 
 /**
- * Gathers what follows a table as its small print into that table's one
- * note: the notes the host form made, as consecutive `Footnote`s, and with
- * `marked` the paragraphs that start with a note marker.
+ * Gathers consecutive notes into one group, wherever they stand. Right
+ * after a table the group is that table's note, and with `marked` it also
+ * takes the paragraphs that start with a note marker, each a note of its
+ * own. An empty note component goes, so the notes around it join.
  */
-function gatherTableNotes(
+function gatherNotes(
   children: DocumentNode[],
   marked: boolean,
 ): DocumentNode[] {
   const out: DocumentNode[] = []
   for (let i = 0; i < children.length; i++) {
     const child = children[i]!
-    out.push(child)
-    if (child.type !== "table") continue
-    const notes: DocumentNode[] = []
-    let next = i + 1
+    if (child.data?.[EMPTY_NOTE]) continue
+    // A table written as elements counts, by the name it has by now.
+    const afterTable =
+      child.type === "table" ||
+      child.data?.hName === "table" ||
+      (child.type === "mdxJsxFlowElement" && child.name === "table")
+    if (afterTable) out.push(child)
+    else if (child.data?.cudoc?.kind !== "note") {
+      out.push(child)
+      continue
+    }
+    const members: DocumentNode[] = []
+    let next = afterTable ? i + 1 : i
     for (; next < children.length; next++) {
       const candidate = children[next]!
-      if (candidate.data?.cudoc?.kind === "tableNote") {
-        notes.push(...(candidate.children ?? []))
+      if (candidate.data?.[EMPTY_NOTE]) continue
+      if (candidate.data?.cudoc?.kind === "note") {
+        members.push(candidate)
         continue
       }
       const first = candidate.children?.[0]
       if (
+        !afterTable ||
         !marked ||
         candidate.type !== "paragraph" ||
         first?.type !== "text" ||
         !TABLE_NOTE_MARKER.test(first.value ?? "")
       )
         break
-      notes.push(candidate)
+      members.push(note([candidate], candidate.position))
     }
-    if (!notes.length) continue
-    const start = notes[0]!.position?.start
-    const end = notes.at(-1)!.position?.end
-    out.push(tableNote(notes, start && end ? { start, end } : undefined))
+    if (!members.length) continue
+    out.push(noteGroup(members, afterTable))
     i = next - 1
   }
   return out
@@ -2841,15 +2937,23 @@ function normalizeContent(
         node = badgeNode(nodeText(node))
       else if (map?.kind === "tabs" && isHost(syntax.tabs))
         node = tabsFromElement(node, attrs, map) ?? node
-      else if (map?.kind === "tableNote" && isHost(syntax.tableNote))
-        // A component written on one line holds its words directly.
-        node = tableNote(
-          (node.children ?? []).every((child) => PHRASING.has(child.type))
-            ? [{ type: "paragraph", children: node.children ?? [] }]
-            : (node.children ?? []),
-          node.position,
-        )
-      else if (host === "docs" && tableTags[node.name])
+      else if (map?.kind === "tableNote" && isHost(syntax.tableNote)) {
+        // One component is one note, whatever blocks it holds.
+        const blocks = noteBlocks(node.children ?? [])
+        if (isEmptyNote(blocks)) {
+          warn(
+            node,
+            "EMPTY_NOTE",
+            `<${node.name}> holds nothing, so the page leaves it out; write the note or remove the component`,
+          )
+          node = {
+            type: "blockquote",
+            children: [],
+            position: node.position,
+            data: { [EMPTY_NOTE]: true },
+          }
+        } else node = note(blocks, node.position)
+      } else if (host === "docs" && tableTags[node.name])
         node.name = tableTags[node.name]
     }
     if (
@@ -3014,8 +3118,9 @@ function normalizeContent(
     }
     if (node.children && node.data?.cudoc?.kind !== "tabs")
       node.children = gatherTabs(node.children)
-    if (node.children)
-      node.children = gatherTableNotes(node.children, isCudoc(syntax.tableNote))
+    // A group's members are notes already, never a group of their own.
+    if (node.children && !NOTE_GROUPS.has(node.data?.cudoc?.kind ?? ""))
+      node.children = gatherNotes(node.children, isCudoc(syntax.tableNote))
     return node
   }
   /**
@@ -3091,7 +3196,7 @@ function normalizeContent(
   tree.children = gatherTabs(
     tree.children as unknown as DocumentNode[],
   ) as unknown as Root["children"]
-  tree.children = gatherTableNotes(
+  tree.children = gatherNotes(
     tree.children as unknown as DocumentNode[],
     isCudoc(syntax.tableNote),
   ) as unknown as Root["children"]

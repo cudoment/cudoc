@@ -67,8 +67,8 @@ const HOST_CALLOUT_ELEMENTS: Partial<Record<Host, CalloutElement>> = {
 }
 
 /**
- * The component a host draws each paragraph of a table note with, where
- * its own table notes are a component: the `docs` profile's `Footnote`.
+ * The component a host draws each note with, where its own notes are a
+ * component: the `docs` profile's `Footnote`.
  */
 const HOST_NOTE_ELEMENTS: Partial<Record<Host, string>> = {
   docs: "Footnote",
@@ -287,18 +287,33 @@ const tabsAsRadios = (group: DocumentNode, name: string) => {
 }
 
 /**
- * A table note drawn as the site's own notes, one component a paragraph,
- * inside the note's own element.
+ * A note drawn as the site's own note component, holding the note's blocks;
+ * a note of one paragraph is that paragraph, the component holding its
+ * words as it does written on one line, with no white space put between
+ * them as between blocks. What it replaces is kept for
+ * `withoutPresentation`.
  */
-const noteAsElements = (note: DocumentNode, element: string) => {
+const noteAsElement = (note: DocumentNode, element: string) => {
+  const children = note.children ?? []
+  const single =
+    children.length === 1 && children[0]!.type === "paragraph"
+      ? children[0]
+      : undefined
   note.data = {
     ...note.data,
+    cudocNote: {
+      hName: note.data!.hName,
+      hProperties: note.data!.hProperties,
+      ...(single ? { paragraph: single } : {}),
+    },
+    hName: element,
+    hProperties: {},
     cudoc: { ...note.data!.cudoc!, presentation: true },
-    cudocNoteElement: element,
   }
-  for (const paragraph of note.children ?? [])
-    if (paragraph.type === "paragraph")
-      paragraph.data = { ...paragraph.data, hName: element }
+  if (single) {
+    note.type = "paragraph"
+    note.children = single.children ?? []
+  }
 }
 
 /** Whether a group of tabs was drawn already. */
@@ -363,10 +378,10 @@ export function presentDocument(tree: Root, target: PresentationTarget): void {
     }
     if (
       noteElement &&
-      node.data?.cudoc?.kind === "tableNote" &&
+      node.data?.cudoc?.kind === "note" &&
       !isPresentation(node)
     )
-      noteAsElements(node, noteElement)
+      noteAsElement(node, noteElement)
     node.children = node.children.map((child) => {
       if (child.type !== "code" || child.data?.cudoc?.kind !== "code") {
         if (!(isPresentation(child) && child.data?.cudoc?.kind === "codeFrame"))
@@ -465,17 +480,34 @@ export function withoutPresentation<Tree extends Root>(tree: Tree): Tree {
         visit(child)
         return [child]
       }
-      // A note drawn as the site's notes keeps its place too.
-      if (cudoc?.kind === "tableNote" && cudoc.presentation) {
-        const element = child.data!.cudocNoteElement
+      // A note drawn as the site's note keeps its place too, its paragraph
+      // around its words again.
+      if (cudoc?.kind === "note" && cudoc.presentation) {
         const { presentation: _drawn, ...semantic } = cudoc
-        const { cudocNoteElement: _element, ...data } = child.data!
-        child.data = { ...data, cudoc: semantic }
-        for (const paragraph of child.children ?? []) {
-          if (!paragraph.data || paragraph.data.hName !== element) continue
-          const { hName: _name, ...rest } = paragraph.data
-          if (Object.keys(rest).length) paragraph.data = rest
-          else delete paragraph.data
+        const {
+          cudocNote,
+          hName: _name,
+          hProperties: _props,
+          ...data
+        } = child.data!
+        const kept = cudocNote as {
+          hName?: string
+          hProperties?: Record<string, unknown>
+          paragraph?: DocumentNode
+        }
+        child.data = {
+          ...(kept.hName === undefined ? {} : { hName: kept.hName }),
+          ...(kept.hProperties === undefined
+            ? {}
+            : { hProperties: kept.hProperties }),
+          ...data,
+          cudoc: semantic,
+        }
+        if (kept.paragraph) {
+          child.type = "blockquote"
+          child.children = [
+            { ...kept.paragraph, children: child.children ?? [] },
+          ]
         }
         visit(child)
         return [child]

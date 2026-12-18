@@ -1150,16 +1150,17 @@ export function checkReferences(
         const from = lines?.start ?? after
         // Each note's mark, the mark as the note writes it, and the words it
         // opens with up to the first line break or formatting, which the
-        // source spells the same. Every note right after the table is read,
-        // since each `Footnote` of the docs profile is a note of its own.
+        // source spells the same. A note is one whatever blocks it holds,
+        // and its mark opens its first paragraph.
         const notes = new Map<string, { written: string; opening: string }>()
-        for (
-          let next = index + 1;
-          children[next]?.data?.cudoc?.kind === "tableNote";
-          next++
-        )
-          for (const paragraph of children[next]!.children ?? []) {
-            const first = paragraph.children?.[0]
+        const group = children[index + 1]
+        if (group?.data?.cudoc?.kind === "tableNote")
+          for (const note of group.children ?? []) {
+            const paragraph = note.children?.[0]
+            const first =
+              paragraph?.type === "paragraph"
+                ? paragraph.children?.[0]
+                : undefined
             const opening = first?.type === "text" ? (first.value ?? "") : ""
             const marker = noteMarker(opening)
             if (marker && !notes.has(marker))

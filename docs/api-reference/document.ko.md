@@ -155,9 +155,11 @@ markdown-it 호스트에서는 호스트가 인라인 파싱 전에 공유 참�
 
 규칙을 적용한 뒤에는 GFM 표로 남은 모든 표에서 덮인 셀을 행에서 지우고, 남은 셀은 각자 열의 정렬을 `hProperties.align`으로 받으며, 표의 `align`은 `null`이 됩니다. 그래야 mdast-util-to-hast가 짧아진 행을 빈 셀로 채우지 않습니다. 트리에는 `cudocCovered`가 남지 않습니다.
 
-표 주석은 `data.hName: "div"`, `hProperties.className: ["cudoc-table-note"]`, `data.cudoc.kind: "tableNote"`를 가진 `blockquote`이며 문단을 담습니다. `tableNote`가 호스트 문법을 받으면, `docs` 프로필이 `Footnote`를 대응시키듯 `tableNote`로 매핑한 정적 컴포넌트가 주석이 되며, 인라인 내용만 담고 있으면 문단으로 감쌉니다.
+주석은 `data.hName: "div"`, `hProperties.className: ["cudoc-note"]`, `data.cudoc.kind: "note"`를 가진 `blockquote`이며 작성한 블록을 모두 담습니다. `tableNote`가 호스트 문법을 받으면, `docs` 프로필이 `Footnote`를 대응시키듯 `tableNote`로 매핑한 정적 컴포넌트 하나가 주석 하나입니다. 문단, 목록, 요소를 몇 개 담든 마찬가지입니다. 한 줄에 쓴 내용은 문단으로 감싸고, 한 줄을 차지한 `<br />`로 이어진 문단들은 그 자리에서 줄을 바꾸는 한 문단으로 합칩니다.
 
-같은 부모 안에서 `table` 바로 뒤에 호스트 표기가 만든 주석(연속한 `Footnote`처럼)은 모드와 관계없이 하나의 주석으로 묶어 표 뒤에 둡니다. cudoc 문법을 받으면, 표 바로 뒤에 오고 첫 텍스트 노드가 주석 표지, 곧 `*`, `†`, `‡`의 연속이나 `⁾`가 붙을 수 있는 위첨자 숫자 뒤에 공백이 오는 글자로 시작하는 문단들도 그 주석에 묶습니다.
+아무것도 담지 않거나 빈 문단만 담은 컴포넌트는 빼고 `EMPTY_NOTE`로 보고하며, 그 앞뒤의 주석은 이어집니다. 같은 부모 안에서 이어진 주석은 위치와 관계없이 `data.hName: "div"`인 `blockquote` 그룹 하나로 묶습니다. 그룹은 `hProperties.className: ["cudoc-notes"]`와 `data.cudoc.kind: "notes"`를 가지며, 정규화를 다시 실행해도 그 구성원은 주석으로 남습니다.
+
+표 바로 뒤의 그룹은 그 표의 주석입니다. 표는 GFM `table`이나 `<table>`, `docs` 프로필의 `Table`로 쓴 표입니다. 이 그룹은 `className: ["cudoc-notes", "cudoc-table-note"]`와 `kind: "tableNote"`를 가집니다. cudoc 문법을 받으면, 표 바로 뒤에 오고 주석 표지로 시작하는 문단도 각각 주석 하나가 되어 그 그룹에 들어갑니다. 주석 표지는 `*`, `†`, `‡`의 연속이나 `⁾`가 붙을 수 있는 위첨자 숫자이며 뒤에 공백이 옵니다.
 
 `parseCodeMeta(meta, mode, host, inCodeGroup?) → { title?, lines?, rest }`는 펜스의 메타를 읽되 항목의 따옴표 안은 읽지 않으므로, `title="use {2}"`는 강조 줄을 정하지 않습니다. 모드가 허용하는 `title=`은 놓인 자리와 상관없이 `filename=`보다 먼저 제목이 되고, 그런 형식은 모두 `rest`에서 빼며, VitePress의 `[name]`은 제목이 될 때만 뺍니다.
 
@@ -182,7 +184,7 @@ markdown-it 호스트에서는 호스트가 인라인 파싱 전에 공유 참�
 
 탭의 값은 컴포넌트가 준 값이거나, 그룹마다 GitHub slugger로 쓰인 그대로의 제목을 slug한 값이므로 레이블의 변수는 표지 모양대로 slug됩니다. 주어진 값은 그 값을 가진 첫 탭에 남고, 같은 값이 다시 나오거나 slug가 주어진 값과 같아지면 `value-1`, `value-2`처럼 번호를 붙입니다. 같은 값에 응답하는 두 탭은 함께 보이거나 둘 다 보이지 않기 때문입니다.
 
-`DocumentDiagnostic`은 `code`, `message`, 선택적인 unist `position`을 가집니다. 현재 비치명적 코드는 `UNKNOWN_CALLOUT_TYPE`, `DYNAMIC_COMPONENT`, `DUPLICATE_HEADING_ID`, `UNDEFINED_VARIABLE`, `UNEVEN_CELL_SPAN`, `UNLABELED_TAB`입니다. 추가 콜아웃 타입은 `/^[a-z][\w-]*$/i`에 맞아야 합니다. 알 수 없는 cudoc 콜아웃 표기는 유지하고 동적 매핑, HTML JSX는 평가하지 않고 보존합니다.
+`DocumentDiagnostic`은 `code`, `message`, 선택적인 unist `position`을 가집니다. 현재 비치명적 코드는 `UNKNOWN_CALLOUT_TYPE`, `DYNAMIC_COMPONENT`, `DUPLICATE_HEADING_ID`, `UNDEFINED_VARIABLE`, `UNEVEN_CELL_SPAN`, `UNLABELED_TAB`, `EMPTY_NOTE`입니다. 추가 콜아웃 타입은 `/^[a-z][\w-]*$/i`에 맞아야 합니다. 알 수 없는 cudoc 콜아웃 표기는 유지하고 동적 매핑, HTML JSX는 평가하지 않고 보존합니다.
 
 컴파일 진단은 대문자와 밑줄로, [`cudoc check`](./node.ko.md#참조-검사)의 문제 코드는 소문자와 하이픈으로 씁니다. 그래서 `UNDEFINED_VARIABLE`은 컴파일이 페이지 하나에서 보고한 것이고, `undefined-variable`은 검사가 라이브러리 전체에서 보고한 것입니다.
 
@@ -269,7 +271,7 @@ Docusaurus가 `src`를 `require()` 호출로 적어 만드는 `img` JSX 요소�
 - 제목 ID는 `data.hProperties.id`에 있습니다. `headerLevel` 속성을 가진 `Anchor` 요소는 하위 컴포넌트 변환에만 존재하고 정규화가 내리므로 저장된 트리에는 나타나지 않습니다. 제목에 쓴 `Anchor`도 `headingAnchor`가 호스트 문법을 받는 동안 정규화가 내리지만, `badge: "off"`에서 배지를 가진 `Anchor`는 호스트의 컴포넌트로 남습니다.
 - 문서 ID는 확장자를 뗀 라이브러리 경로이므로 `roots`를 쓰면 루트의 기준 경로로 시작하고(`docs/guide/setup`), 모든 링크, 임베드 원본, 데이터셋 범위가 그 형태를 사용합니다.
 - `mdxjsEsm`, `position`, `estree`는 없고 표현식 노드는 `value` 글자를 유지합니다.
-- 콜아웃, 배지, permalink, 쪽 나누기, 표 주석(`tableNote`), 탭(`tabs`와 `tab`), 제목이나 강조 줄이 있는 코드 블록(`code`), 공유 참조로 만든 링크(`reference`), 변환한 HTML 태그(`element`)는 위의 `data.cudoc` 종류입니다. [표현](#표현) 단계가 화면용으로 더하는 종류(`codeFrame`, `codeTitle`, `tabInput`, `tabLabel`)는 수집 과정, 즉 컴파일러 캡처와 AST 내보내기에서 지우므로 저장되지 않습니다.
+- 콜아웃, 배지, permalink, 쪽 나누기, 주석(`note`, `notes`, `tableNote`), 탭(`tabs`와 `tab`), 제목이나 강조 줄이 있는 코드 블록(`code`), 공유 참조로 만든 링크(`reference`), 변환한 HTML 태그(`element`)는 위의 `data.cudoc` 종류입니다. [표현](#표현) 단계가 화면용으로 더하는 종류(`codeFrame`, `codeTitle`, `tabInput`, `tabLabel`)는 수집 과정, 즉 컴파일러 캡처와 AST 내보내기에서 지우므로 저장되지 않습니다.
 - `br`, `a`, `img`가 아닌 변환한 HTML 태그는 인라인이면 `strong`, 블록이면 `blockquote`이고, `hName`이 태그, `hProperties`가 그 속성이며 `kind: "element"`로 표시합니다. 따라서 그 노드는 타입보다 `hName`을 먼저 읽어야 합니다.
 - `private`와 `imports`는 트리가 아닌 manifest 항목에 있습니다.
 - 저장된 트리에는 `data.cudoc.embedded`가 없으며, 이 표시 `{ render: "section" | "table" | "tree" }`는 준비된 블록과 그 안에 중첩된 블록의 최상위 노드에만 있습니다. 표시는 노드 자체의 `data.cudoc` 옆에 붙고, 원래 `data.cudoc`이 없던 노드에서는 `kind`가 없습니다. → [준비된 임베드](./node.ko.md#준비된-임베드)
@@ -314,7 +316,7 @@ resolveCalloutElement(value: unknown): CalloutElement | false | undefined
 
 `N`은 트리에 이미 있는 가장 큰 그룹 이름 다음부터 셉니다. 어떤 라디오에도 `checked`를 두지 않습니다. React는 변경 처리기 없이 `checked`를 가진 라디오를 고정해 버리므로, 라디오가 선택되기 전까지는 스타일시트가 기본 탭을 보여 줍니다.
 
-`resolveTabElements(value)`는 이 옵션을 검증하며, `undefined`, `false`, 또는 두 항목이 모두 컴포넌트 이름(`/^[A-Za-z_$][\w$]*(\.[A-Za-z_$][\w$]*)*$/`)과 위에 나열한 prop만 가리키는 경우가 아니면 오류를 발생시킵니다. `docs` 호스트에서는 아직 그리지 않은 표 주석을 이 프로필의 주석 컴포넌트로 그립니다. 주석에 `presentation: true`를 표시하고, 각 문단에 `hName: "Footnote"`를 줍니다.
+`resolveTabElements(value)`는 이 옵션을 검증하며, `undefined`, `false`, 또는 두 항목이 모두 컴포넌트 이름(`/^[A-Za-z_$][\w$]*(\.[A-Za-z_$][\w$]*)*$/`)과 위에 나열한 prop만 가리키는 경우가 아니면 오류를 발생시킵니다. `docs` 호스트에서는 아직 그리지 않은 주석을 이 프로필의 `Footnote`로 그립니다. 주석은 `hName: "Footnote"`와 빈 `hProperties`를 받고 원래 값은 `data.cudocNote`에 두며, `presentation: true`로 표시합니다. 문단 하나인 주석은 그 문단이 되어 컴포넌트가 사이에 공백 없이 글자를 담고, 블록이 더 있는 주석은 블록을 모두 담습니다.
 
 아직 그리지 않은 콜아웃은 사이트의 콜아웃 요소가 있으면 그 요소로 그립니다. 요소는 `target.calloutElement`이고, `false`가 아니면 `docs` 호스트에서는 `Infobox`입니다. `hName`은 컴포넌트 이름이 되고, `hProperties`는 `{ [type]: cudoc.type }`이 되며 작성한 제목이 있으면 `{ [title]: cudoc.title }`도 더합니다. prop 이름의 기본값은 `type`과 `title`입니다.
 
@@ -322,7 +324,7 @@ resolveCalloutElement(value: unknown): CalloutElement | false | undefined
 
 `resolveCalloutElement(value)`는 `resolveTabElements`와 같은 방식으로 이 옵션을 검증합니다. 컴포넌트 이름 하나, 또는 prop이 속성 이름인 `{ name, type?, title? }`만 받습니다.
 
-`withoutPresentation`은 트리를 직접 변경해 `presentation: true`로 표시된 노드를 제거하고 반환합니다. 코드 프레임은 감싸고 있던 코드 블록으로 복원하고, 탭의 라디오와 레이블은 제거합니다. 탭 요소로 그린 그룹은 그룹과 탭의 데이터를 복원합니다. 콜아웃 요소는 `aside` 마크업과 제목 문단으로, 호스트의 주석 컴포넌트로 그린 표 주석은 원래 데이터로 복원합니다. 모든 코드 블록은 `data.cudocMeta`에서 작성한 그대로의 메타를 복원합니다.
+`withoutPresentation`은 트리를 직접 변경해 `presentation: true`로 표시된 노드를 제거하고 반환합니다. 코드 프레임은 감싸고 있던 코드 블록으로 복원하고, 탭의 라디오와 레이블은 제거합니다. 탭 요소로 그린 그룹은 그룹과 탭의 데이터를 복원합니다. 콜아웃 요소는 `aside` 마크업과 제목 문단으로, 호스트의 `Footnote`로 그린 주석은 원래 데이터와 문단으로 복원합니다. 모든 코드 블록은 `data.cudocMeta`에서 작성한 그대로의 메타를 복원합니다.
 
 `cudoc-remark`의 prepare 플러그인은 정규화한 뒤 설정한 호스트와 파일 형식으로 페이지를 표현합니다. [컴파일러 캡처](./adapters.ko.md#컴파일러-캡처)는 저장하기 전에 표현을 걷어 내고, remark 임베드 플러그인은 prepare 플러그인이 파일에 남긴 대상, 없으면 라이브러리 매니페스트에 기록된 호스트로 끼워 넣은 내용을 표현합니다. markdown-it 플러그인은 수집이 트리를 저장한 뒤, HTML을 조립하기 전에 페이지 트리를 표현합니다. `cudoc-export`는 각 문서의 사본을 `html`로 표현합니다. 따라서 저장된 라이브러리, 데이터셋, Word 파일에는 의미만 남습니다.
 
@@ -376,11 +378,11 @@ JavaScript 주석만 담은 MDX 표현식은 MDX처럼 아무것도 그리지 �
 
 ### 호스트 스타일시트
 
-소스: [styles.css](../../packages/cudoc/styles.css). `@cudoment/cudoc/styles.css`로 import합니다. 렌더러가 생성하는 `cudoc-callout`, `cudoc-callout-warning`, `cudoc-callout-caution`, `cudoc-callout-title`, `cudoc-badge`, `cudoc-page-break`, `cudoc-tree`, `cudoc-tree-leaf`, `cudoc-code`, `cudoc-code-title`, `cudoc-table-note`, `cudoc-tabs`, `cudoc-tab`, `cudoc-tab-input`, `cudoc-tab-label`, `cudoc-tab-default` 클래스만 처리하며 그 밖의 요소에는 관여하지 않습니다.
+소스: [styles.css](../../packages/cudoc/styles.css). `@cudoment/cudoc/styles.css`로 import합니다. 렌더러가 생성하는 `cudoc-callout`, `cudoc-callout-warning`, `cudoc-callout-caution`, `cudoc-callout-title`, `cudoc-badge`, `cudoc-page-break`, `cudoc-tree`, `cudoc-tree-leaf`, `cudoc-code`, `cudoc-code-title`, `cudoc-notes`, `cudoc-note`, `cudoc-tabs`, `cudoc-tab`, `cudoc-tab-input`, `cudoc-tab-label`, `cudoc-tab-default` 클래스만 처리하며 그 밖의 요소에는 관여하지 않습니다.
 
 [라디오 탭](#표현)은 레이블을 줄바꿈되는 한 줄에 두고 탭을 그 아래에 둡니다. `@supports selector(:has(*))` 아래에서는 선택된 라디오 뒤의 탭만 보이고, 선택된 라디오가 없으면 기본 탭이 보이며, `:has()`를 지원하지 않는 브라우저는 모든 탭을 보여 줍니다. 인쇄할 때는 모든 탭을 레이블과 함께 보여 줍니다. 탭 바로 안의 코드 블록은 VitePress처럼 휴대폰 폭에서 코드 블록을 본문 열 밖으로 넓히는 호스트에서도 탭의 안쪽 여백 안에 머뭅니다.
 
-코드 블록의 [제목 프레임](#표현)은 옅은 바탕의 막대에 제목을 넣어 호스트 코드 블록의 위쪽에 붙이고, 표 주석은 주변 글보다 작고 흐리게 표시합니다. 제목 아래 블록의 위쪽과 좌우 여백은 VitePress처럼 호스트가 코드 블록에 거는 규칙보다 우선하는 선택자로 없앱니다.
+코드 블록의 [제목 프레임](#표현)은 옅은 바탕의 막대에 제목을 넣어 호스트 코드 블록의 위쪽에 붙이고, 주석 그룹은 주변 글보다 작고 흐리게 표시합니다. 제목 아래 블록의 위쪽과 좌우 여백은 VitePress처럼 호스트가 코드 블록에 거는 규칙보다 우선하는 선택자로 없앱니다.
 
 [트리](../embedding.ko.md#문서-트리-그리기)는 개요 모양으로 그립니다. 아래에 다른 줄이 있는 항목은 잎 항목의 글머리표 자리에 펼침 삼각형을 보입니다. 이 항목의 `details`는 Docusaurus의 정보 알림이나 Nextra의 테두리 상자처럼 호스트가 직접 쓴 details에 입히는 상자 모양을 벗습니다. 이 `details`는 페이지의 글자 색과, Docusaurus 알림 안에서는 그 링크 색을 따릅니다.
 

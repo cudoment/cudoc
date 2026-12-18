@@ -155,9 +155,11 @@ A table a layout rule rebuilds leaves the covered cells out, header cells includ
 
 After the rules the covered cells are removed from every table still GFM's, each remaining cell takes its column's alignment as `hProperties.align`, and the table's `align` becomes `null`, so mdast-util-to-hast does not pad a shorter row with empty cells. No `cudocCovered` is left in the tree.
 
-A table note is a `blockquote` with `data.hName: "div"`, `hProperties.className: ["cudoc-table-note"]` and `data.cudoc.kind: "tableNote"`, holding paragraphs. Under `tableNote` taking host syntax, a static component mapped to `tableNote`, as the `docs` profile maps `Footnote`, becomes one, its words wrapped in a paragraph when it holds only phrasing content.
+A note is a `blockquote` with `data.hName: "div"`, `hProperties.className: ["cudoc-note"]` and `data.cudoc.kind: "note"`, holding every block it was written with. Under `tableNote` taking host syntax, a static component mapped to `tableNote`, as the `docs` profile maps `Footnote`, is one note, however many paragraphs, lists or elements it holds. Words written on one line are wrapped in a paragraph, and paragraphs joined by a `<br />` on a line of its own become one paragraph broken there.
 
-The notes the host form made directly after a `table` in the same parent, as consecutive `Footnote`s, are joined into one note after it in any mode. Under cudoc syntax, the paragraphs that directly follow the table and open with a note mark are gathered into it too. A note mark is a run of `*`, `†` or `‡`, or superscript digits with an optional `⁾`, followed by white space.
+A component that holds nothing, or only empty paragraphs, is left out and reported as `EMPTY_NOTE`, and the notes around it join. Consecutive notes in the same parent form one group, a `blockquote` with `data.hName: "div"`, wherever they stand. A group has `hProperties.className: ["cudoc-notes"]` and `data.cudoc.kind: "notes"`, and its members stay notes when normalization runs again.
+
+A group directly after a table, a GFM `table` or one written as `<table>` or the `docs` profile's `Table`, is that table's note instead. It has `className: ["cudoc-notes", "cudoc-table-note"]` and `kind: "tableNote"`. Under cudoc syntax, the paragraphs that directly follow the table and open with a note mark join that group, each a note of its own. A note mark is a run of `*`, `†` or `‡`, or superscript digits with an optional `⁾`, followed by white space.
 
 `parseCodeMeta(meta, mode, host, inCodeGroup?) → { title?, lines?, rest }` reads a fence's meta, never inside an entry's quoted value, so `title="use {2}"` names no lines. A `title=` the mode admits is the title before a `filename=`, wherever each stands, and every such form is taken out of `rest`; VitePress's `[name]` is taken out only when it is the title:
 
@@ -182,7 +184,7 @@ Under host syntax, a static component mapped to `tabs` becomes a group when ever
 
 A tab's value is the one its component gave, or its title as written slugged by a GitHub slugger for the group, so a variable in a label is slugged as its marker. A given value stays on the first tab that has it. A repeat of it, and a slug that would equal any given value, is numbered `value-1`, `value-2` and on, since two tabs answering to one value would show together or not at all.
 
-`DocumentDiagnostic` has `code`, `message` and an optional unist `position`. The current nonfatal codes are `UNKNOWN_CALLOUT_TYPE`, `DYNAMIC_COMPONENT`, `DUPLICATE_HEADING_ID`, `UNDEFINED_VARIABLE`, `UNEVEN_CELL_SPAN` and `UNLABELED_TAB`. Callout type registration requires names matching `/^[a-z][\w-]*$/i`. Unknown cudoc callout markers remain intact; dynamic mapped/native JSX is retained instead of evaluated.
+`DocumentDiagnostic` has `code`, `message` and an optional unist `position`. The current nonfatal codes are `UNKNOWN_CALLOUT_TYPE`, `DYNAMIC_COMPONENT`, `DUPLICATE_HEADING_ID`, `UNDEFINED_VARIABLE`, `UNEVEN_CELL_SPAN`, `UNLABELED_TAB` and `EMPTY_NOTE`. Callout type registration requires names matching `/^[a-z][\w-]*$/i`. Unknown cudoc callout markers remain intact; dynamic mapped/native JSX is retained instead of evaluated.
 
 A compile diagnostic is written in capitals and underscores, and a [`cudoc check`](./node.md#reference-checking) issue in lower case and hyphens, so `UNDEFINED_VARIABLE` is the compile reporting one page and `undefined-variable` the check reporting the library.
 
@@ -269,7 +271,7 @@ A consumer that reads stored trees, a search indexer, a dataset generator or a r
 - Heading IDs are in `data.hProperties.id`. The `Anchor` element with a `headerLevel` attribute exists only in the low-level component transforms and never in a stored tree, because normalization lowers it. An `Anchor` written in a heading is lowered too while `headingAnchor` takes host syntax, except one carrying a badge under `badge: "off"`, which stays the host's component.
 - Document IDs are library paths without the extension, so with `roots` they start with the root's base (`docs/guide/setup`), and every link, embed source and dataset scope uses that form.
 - `mdxjsEsm`, `position` and `estree` are absent; expression nodes keep their `value` text.
-- Callouts, badges, permalinks, page breaks, table notes (`tableNote`), tabs (`tabs` and `tab`), code blocks with a title or lines (`code`), links made from shared references (`reference`) and lowered native tags (`element`) are the `data.cudoc` kinds above.
+- Callouts, badges, permalinks, page breaks, notes (`note`, `notes`, `tableNote`), tabs (`tabs` and `tab`), code blocks with a title or lines (`code`), links made from shared references (`reference`) and lowered native tags (`element`) are the `data.cudoc` kinds above.
 - A lowered native tag other than `br`, `a` and `img` is a `strong` (inline) or `blockquote` (block) whose `hName` is the tag and whose `hProperties` are its attributes, marked `kind: "element"`, so read its `hName` before its type. The kinds [presentation](#presentation) adds for the screen (`codeFrame`, `codeTitle`, `tabInput`, `tabLabel`) are never stored, since collection takes them off, in the compiler capture and in the AST export.
 - `private` and `imports` live on the manifest entry, not in the tree.
 - A stored tree holds no `data.cudoc.embedded`. That mark, `{ render: "section" | "table" | "tree" }`, exists only on the nodes at the top of each prepared block and of each block nested in it. It sits beside the node's own `data.cudoc`, whose `kind` is then absent on a node that had none. → [Prepared embeds](./node.md#prepared-embeds)
@@ -314,7 +316,7 @@ Otherwise, before each tab it inserts a radio and its label, both marked `presen
 
 `N` counts on from the highest group name the tree holds already. No radio carries `checked`: React holds a `checked` radio without a change handler fixed, so the stylesheet shows the default tab until one is checked.
 
-`resolveTabElements(value)` validates the option, throwing for anything but `undefined`, `false` or both entries naming a component (`/^[A-Za-z_$][\w$]*(\.[A-Za-z_$][\w$]*)*$/`) with only the props listed above. On the `docs` host a table note not drawn yet is drawn with the profile's own notes: it is marked `presentation: true` and each of its paragraphs takes `hName: "Footnote"`.
+`resolveTabElements(value)` validates the option, throwing for anything but `undefined`, `false` or both entries naming a component (`/^[A-Za-z_$][\w$]*(\.[A-Za-z_$][\w$]*)*$/`) with only the props listed above. On the `docs` host a note not drawn yet is drawn with the profile's own `Footnote`: it takes `hName: "Footnote"` and empty `hProperties`, its own kept in `data.cudocNote`, and is marked `presentation: true`. A note of one paragraph becomes that paragraph, so the component holds its words with no white space put between them; a note of more blocks holds them all.
 
 A callout not drawn yet is drawn with the site's callout element when there is one: `target.calloutElement`, or `Infobox` on the `docs` host unless that is `false`. Its `hName` becomes the component's name and its `hProperties` become `{ [type]: cudoc.type }`, plus `{ [title]: cudoc.title }` when the callout has a written title. The prop names default to `type` and `title`.
 
@@ -322,7 +324,7 @@ The title paragraph leaves the children, so the component receives the body alon
 
 `resolveCalloutElement(value)` validates that option the way `resolveTabElements` does: a component name, or `{ name, type?, title? }` whose props are attribute names.
 
-`withoutPresentation` mutates and returns the tree with each node marked `presentation: true` taken off. A frame gives way to its code block, a tab's radio and label go altogether, and a group drawn with tab elements gets its group and tab data back. A callout drawn with a callout element gets its `aside` markup and title paragraph back, a table note drawn with the host's notes its own data, and every code block gets the meta it was written with back from `data.cudocMeta`.
+`withoutPresentation` mutates and returns the tree with each node marked `presentation: true` taken off. A frame gives way to its code block, a tab's radio and label go altogether, and a group drawn with tab elements gets its group and tab data back. A callout drawn with a callout element gets its `aside` markup and title paragraph back, and a note drawn with the host's `Footnote` its own data and paragraph. Every code block gets the meta it was written with back from `data.cudocMeta`.
 
 `cudoc-remark`'s prepare plugin presents a page after normalizing it, with the configured host and the file's format. The [compiler capture](./adapters.md#compiler-capture) takes the presentation off before storing, and the remark embed plugin presents spliced content with the target the prepare plugin left on the file, or else the host the library's manifest records. The markdown-it plugin presents the page's tree before composing its HTML, after collection has stored it. `cudoc-export` presents a copy of each document as `html`. A stored library, a dataset and the Word file therefore hold the semantics alone.
 
@@ -376,11 +378,11 @@ Use `getNodeText` below when block boundaries matter. It also respects normalize
 
 ### Host stylesheet
 
-Source: [styles.css](../../packages/cudoc/styles.css), imported as `@cudoment/cudoc/styles.css`. It styles the `cudoc-callout`, `cudoc-callout-warning`, `cudoc-callout-caution`, `cudoc-callout-title`, `cudoc-badge`, `cudoc-page-break`, `cudoc-tree`, `cudoc-tree-leaf`, `cudoc-code`, `cudoc-code-title`, `cudoc-table-note`, `cudoc-tabs`, `cudoc-tab`, `cudoc-tab-input`, `cudoc-tab-label` and `cudoc-tab-default` class names the renderer emits, and nothing else.
+Source: [styles.css](../../packages/cudoc/styles.css), imported as `@cudoment/cudoc/styles.css`. It styles the `cudoc-callout`, `cudoc-callout-warning`, `cudoc-callout-caution`, `cudoc-callout-title`, `cudoc-badge`, `cudoc-page-break`, `cudoc-tree`, `cudoc-tree-leaf`, `cudoc-code`, `cudoc-code-title`, `cudoc-notes`, `cudoc-note`, `cudoc-tabs`, `cudoc-tab`, `cudoc-tab-input`, `cudoc-tab-label` and `cudoc-tab-default` class names the renderer emits, and nothing else.
 
 [Radio tabs](#presentation) lay their labels in one wrapping row with the tabs below; under `@supports selector(:has(*))` only the tab after a checked radio shows, or the default one while none is checked, and a browser without `:has()` shows every tab. Printing shows every tab under its label. A code block placed directly in a tab keeps within the tab's padding, even on a host that pulls its blocks past the column's edges on a phone, as VitePress does.
 
-A code block's [title frame](#presentation) puts the title on a washed bar joined to the top of the host's own code block, and a table note is set smaller and fainter than the text around it. The block under a title loses its top and side margins, by a selector that outranks a host's own code block rules such as VitePress's.
+A code block's [title frame](#presentation) puts the title on a washed bar joined to the top of the host's own code block, and a group of notes is set smaller and fainter than the text around it. The block under a title loses its top and side margins, by a selector that outranks a host's own code block rules such as VitePress's.
 
 A [tree](../embedding.md#draw-a-tree-of-documents) is drawn as an outline: an item with lines below it shows its disclosure triangle where a leaf shows its bullet. Such an item's `details` loses the box a host gives an authored one, Docusaurus's info alert and Nextra's bordered panel among them. It inherits the page's text colour and, inside Docusaurus's alert, its link colour.
 
