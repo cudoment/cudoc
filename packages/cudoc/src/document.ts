@@ -17,7 +17,6 @@ import {
   LINE_RANGES,
   TABLE_NOTE_MARKER,
   TAB_MARKER,
-  VARIABLE_MARKER,
   matchMeta,
   metaAttribute,
   metaEntries,
@@ -427,20 +426,60 @@ export function resolveVariables(
 
 /**
  * The text with every `(=name)` that `variables` defines replaced by its
- * value; a marker naming nothing stays and is passed to `missing`.
+ * value; a marker naming nothing stays and is passed to `missing`. A marker
+ * after an odd run of backslashes, `\(=name)`, is escaped: it stays as
+ * text and loses one backslash, as code and attributes, which keep what a
+ * Markdown escape would take off, spell it.
  */
 export function replaceVariables(
   text: string,
   variables: Record<string, string>,
   missing?: (name: string) => void,
 ): string {
-  if (!text.includes("(=")) return text
-  return text.replace(VARIABLE_MARKER, (marker, name: string) => {
-    if (Object.hasOwn(variables, name)) return variables[name]!
-    missing?.(name)
-    return marker
-  })
+  return substituteMarkers(text, variables, missing, true)
 }
+
+/** A variable marker with the backslashes written right before it. */
+const ESCAPABLE_MARKER = /(\\*)(\(=([A-Za-z_][\w.-]*)\))/g
+
+/**
+ * `replaceVariables`, reading backslashes as escapes only with `escapes`:
+ * text a Markdown parser read has had its escapes taken off already, and
+ * a backslash left in it is one the source wrote as `\\`.
+ */
+function substituteMarkers(
+  text: string,
+  variables: Record<string, string>,
+  missing: ((name: string) => void) | undefined,
+  escapes: boolean,
+): string {
+  if (!text.includes("(=")) return text
+  return text.replace(
+    ESCAPABLE_MARKER,
+    (whole, slashes: string, marker: string, name: string) => {
+      if (escapes && slashes.length % 2 === 1)
+        return `${slashes.slice(1)}${marker}`
+      if (Object.hasOwn(variables, name)) return `${slashes}${variables[name]}`
+      missing?.(name)
+      return whole
+    },
+  )
+}
+
+/**
+ * What a text holds, while variables are replaced, in place of a `(` its
+ * source escapes before a variable marker, `\(=name)`: U+FDD0, a
+ * noncharacter, so the marker no longer reads as one. Normalization puts
+ * it in the text it can place in the source, and a converter whose text
+ * has no place, as the markdown-it conversion's, writes it itself; the
+ * `(` is put back once variables are replaced. A page whose source holds
+ * the character itself has no escapes read.
+ */
+export const ESCAPED_VARIABLE_PAREN = "\uFDD0"
+
+/** The `(` of a variable marker that `value` holds at `index`. */
+const opensMarker = (value: string, index: number) =>
+  /^\(=[A-Za-z_][\w.-]*\)/.test(value.slice(index))
 
 /**
  * The anchor element a host heading names its id and badge with, `Anchor`
@@ -1025,13 +1064,18 @@ function sliceText(
 function sideBySide(
   value: string,
   written: string,
+  /** Mark the `(` of each variable marker the source escapes instead. */
+  markers = false,
 ): { marked: string; at: number } | undefined {
   let out = ""
   let at = 0
   for (let index = 0; index < value.length;) {
     const char = String.fromCodePoint(value.codePointAt(index)!)
-    // A bracket marked already stands for one the source escapes.
-    const marked = MARKED_BRACKETS.get(char)
+    // A bracket or a marker's `(` marked already stands for one the source
+    // escapes.
+    const marked =
+      MARKED_BRACKETS.get(char) ??
+      (char === ESCAPED_VARIABLE_PAREN ? "(" : undefined)
     const plain = marked ?? char
     const bracket =
       plain === "[" || plain === "]" || plain === "!" ? plain : undefined
@@ -1043,7 +1087,15 @@ function sideBySide(
       ) {
         at += 2
         if (written[at - 1] !== plain) continue
-        out += bracket ? ESCAPED_BRACKETS[bracket] : plain
+        out += marked
+          ? char
+          : markers
+            ? plain === "(" && opensMarker(value, index)
+              ? ESCAPED_VARIABLE_PAREN
+              : plain
+            : bracket
+              ? ESCAPED_BRACKETS[bracket]
+              : plain
         index += char.length
         break
       }
@@ -1056,8 +1108,11 @@ function sideBySide(
         decoded &&
         (marked ? decoded === marked : value.startsWith(decoded, index))
       ) {
-        out +=
-          bracket && decoded === plain ? ESCAPED_BRACKETS[bracket] : decoded
+        out += marked
+          ? char
+          : !markers && bracket && decoded === plain
+            ? ESCAPED_BRACKETS[bracket]
+            : decoded
         index += marked ? char.length : decoded.length
         at += reference![0].length
         break
@@ -1082,6 +1137,76 @@ function sideBySide(
 }
 
 /** A numeric or named character reference, as CommonMark reads one. */
+
+/**
+ * Marks the `(` of every variable marker the source escapes, `\(=name)`,
+ * in each text node and image alternative text whose place in `source` is
+ * known: the parser has taken the backslash off, and the marker would be
+ * replaced.
+ */
+function markEscapedMarkers(tree: DocumentNode, source: string): void {
+  const visit = (node: DocumentNode) => {
+    const start = node.position?.start.offset
+    const end = node.position?.end.offset
+    if (start !== undefined && end !== undefined) {
+      if (node.type === "text" && node.value!.includes("(="))
+        node.value =
+          sideBySide(node.value!, source.slice(start, end), true)?.marked ??
+          node.value
+      // An image's alternative text is read against its label, past `![`.
+      if (
+        (node.type === "image" || node.type === "imageReference") &&
+        typeof node.alt === "string" &&
+        node.alt.includes("(=")
+      )
+        node.alt =
+          sideBySide(node.alt, source.slice(start + 2, end), true)?.marked ??
+          node.alt
+    }
+    node.children?.forEach(visit)
+  }
+  visit(tree)
+}
+
+/**
+ * Puts the `(` of each escaped variable marker back, in every string a node
+ * holds or normalization recorded from its text, once variables are
+ * replaced.
+ */
+function restoreEscapedMarkers(node: DocumentNode): void {
+  const restore = (value: unknown) =>
+    typeof value === "string" && value.includes(ESCAPED_VARIABLE_PAREN)
+      ? value.replaceAll(ESCAPED_VARIABLE_PAREN, "(")
+      : value
+  const fields = node as Record<string, unknown>
+  for (const key of ["value", "alt", "title", "url"])
+    if (typeof fields[key] === "string") fields[key] = restore(fields[key])
+  for (const record of [node.data?.cudoc, node.data?.hProperties])
+    if (record)
+      for (const [key, value] of Object.entries(record))
+        if (typeof value === "string")
+          (record as Record<string, unknown>)[key] = restore(value)
+  if (!node.children) return
+  // A converter that wrote the `(` as a text node of its own, having no
+  // place for it in the source, gets one text again, as a parser gives it.
+  const plain = (child?: DocumentNode) =>
+    child?.type === "text" && !child.position && !child.data
+  const children: DocumentNode[] = []
+  let joinNext = false
+  for (const child of node.children) {
+    const alone = plain(child) && child.value === ESCAPED_VARIABLE_PAREN
+    restoreEscapedMarkers(child)
+    const previous = children.at(-1)
+    if (plain(child) && plain(previous) && (alone || joinNext))
+      children[children.length - 1] = {
+        ...previous!,
+        value: previous!.value! + child.value!,
+      }
+    else children.push(child)
+    joinNext = alone
+  }
+  node.children = children
+}
 
 /**
  * Puts the escaped brackets and `!` back once shared references are
@@ -1865,16 +1990,20 @@ function substituteVariables(
     const replaced = typeof written === "string"
     const done = settled.get(node)
     const fields = node as Record<string, unknown>
+    // Text, an address, a title and alternative text were read by the
+    // parser, which took their escapes off; code, raw HTML and meta keep
+    // the backslash of an escaped marker as written.
     for (const key of ["value", "url", "title", "alt", "meta"])
       if (
         typeof fields[key] === "string" &&
         !(replaced && key === "url") &&
         !done?.has(key)
       )
-        fields[key] = replaceVariables(
+        fields[key] = substituteMarkers(
           fields[key] as string,
           variables,
           missing,
+          key === "meta" || (key === "value" && node.type !== "text"),
         )
     substituteAttributes(node, variables, missing, settled)
     const properties = node.data?.hProperties
@@ -1893,14 +2022,25 @@ function substituteVariables(
       typeof semantic.title === "string" &&
       !done?.has("cudoc.title")
     )
-      semantic.title = replaceVariables(semantic.title, variables, missing)
+      // A code block's title is read from its meta, other titles from text.
+      semantic.title = substituteMarkers(
+        semantic.title,
+        variables,
+        missing,
+        semantic.kind === "code",
+      )
     // A heading's badge, which its badge node shows and reports from.
     if (
       semantic &&
       typeof semantic.badge === "string" &&
       !done?.has("cudoc.badge")
     )
-      semantic.badge = replaceVariables(semantic.badge, variables)
+      semantic.badge = substituteMarkers(
+        semantic.badge,
+        variables,
+        undefined,
+        false,
+      )
     node.children?.forEach(visit)
   }
   visit(tree as unknown as DocumentNode)
@@ -2405,6 +2545,12 @@ function normalizeContent(
     ...options.components,
   }
   const variables = resolveVariables(options.variables)
+  // `\(=name)` is a marker kept as text. The parser took the backslash
+  // off, so the `(` is marked where the source places the text, the tree
+  // as parsed, and in each piece parsed again from the source.
+  const escapesRead =
+    variables !== undefined && !source.includes(ESCAPED_VARIABLE_PAREN)
+  if (escapesRead) markEscapedMarkers(tree as unknown as DocumentNode, source)
   // A page that leaves no stand-ins for its escaped brackets has its
   // shared references left unresolved, rather than its text changed.
   const shared = resolveLinkReferences(options.linkReferences)
@@ -3061,12 +3207,16 @@ function normalizeContent(
             parseTableCellList(
               raw,
               format,
-              references?.size
+              references?.size || escapesRead
                 ? (text) => {
                     const piece = {
                       type: "root",
                       children: parse(text) as unknown as DocumentNode[],
                     }
+                    if (escapesRead)
+                      markEscapedMarkers(piece as DocumentNode, text)
+                    if (!references?.size)
+                      return piece.children as unknown as PhrasingContent[]
                     if (isCudoc(syntax.badge))
                       piece.children = badgesIn(piece.children, text)
                     markEscapedBrackets(piece as unknown as Root, text)
@@ -3228,6 +3378,7 @@ function normalizeContent(
   }
   if (variables)
     substituteVariables(tree, variables, undefinedVariable, settled)
+  if (escapesRead) restoreEscapedMarkers(tree as unknown as DocumentNode)
   // Merged cells are found on the grid as written; a layout rule leaves the
   // cells they cover out, and they go from every other table afterwards.
   const visitTables = (

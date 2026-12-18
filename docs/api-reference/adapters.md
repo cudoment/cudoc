@@ -300,9 +300,11 @@ Four details keep the converted tree equivalent to the remark lineage's:
 - A native alert title that only repeats its own type, which a host may insert for an untitled `> [!TIP]`, is dropped, so the same Markdown produces the same callout on every host.
 - The paragraph VitePress leaves empty when it cuts an alert's `[!TYPE] Title` line out of it is dropped, so a title on a line of its own is not followed by an empty `<p>`.
 
-The plugin pushes its `md.core` rule last, so native anchors, links and containers are already tokens when cudoc reads them. Two earlier core rules prepare for it.
+The plugin pushes its `md.core` rule last, so native anchors, links and containers are already tokens when cudoc reads them. Earlier core rules prepare for it.
 
 `cudoc-fence-info`, after `block`, keeps each fence's info as written, before a plugin such as markdown-it-attrs takes `{2,4-5}` off it, so a code block's title and lines are read from that copy. With `linkReferences`, `cudoc-link-references`, before `inline`, adds each shared definition the page does not write itself to `env.references`, so the host reads `[text][label]` as a link and normalizes its address as it would its own, skipping one `validateLink` refuses.
+
+With `variables`, `cudoc-escaped-markers`, before `text_join`, finds each `\(` escape token followed by the rest of a variable marker. It gives the token the type `cudoc_escaped_paren` (`ESCAPED_PAREN_TOKEN`), so `text_join` leaves it out of the text, and a render rule draws it as `(`. The conversion reads that token, and the image alternative text holding it, as `ESCAPED_VARIABLE_PAREN`, so normalization keeps the marker as text ([document options](./document.md#document-options)). A page whose source holds U+FDD0 is left alone.
 
 The host slugged every heading before this rule without knowing the IDs cudoc settles from `(#id)`. The IDs it gave headings without an explicit one are therefore held aside during normalization, where the duplicate check sees only IDs written in the document. They are then put back numbered past any ID already taken: `## Intro (#setup)` followed by `## Setup` gives `setup` and `setup-1`, as on the other hosts.
 

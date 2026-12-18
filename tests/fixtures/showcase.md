@@ -97,6 +97,8 @@ No language on this fence.
 
 Version (=sdk.version) loads from [the CDN](<https://(=sdk.host)/js/(=sdk.version)/sdk.js>), as `sdk-(=sdk.version).js`.
 
+An escaped marker such as \(=sdk.version) or `\(=sdk.version)` stays as written.
+
 ```html
 <script src="https://(=sdk.host)/js/(=sdk.version)/sdk.js"></script>
 ```

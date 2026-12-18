@@ -44,6 +44,18 @@ describe("replaceVariables", () => {
     expect(missing).toEqual(["nope"])
   })
 
+  it("keeps a marker after an odd run of backslashes, one backslash fewer", () => {
+    const missing: string[] = []
+    expect(
+      replaceVariables(
+        "\\(=host) \\\\(=host) \\\\\\(=host) \\(=nope)",
+        variables,
+        (name) => missing.push(name),
+      ),
+    ).toBe("(=host) \\\\cdn.example.com \\\\(=host) (=nope)")
+    expect(missing).toEqual([])
+  })
+
   it("rejects names a marker cannot spell and values that are not text", () => {
     expect(() => resolveVariables({ "1x": "a" })).toThrow("variables must map")
     expect(() => resolveVariables({ ok: 1 })).toThrow("variables must map")
@@ -375,6 +387,86 @@ describe("variables in a compiled document", () => {
     expect(walk(link!).at(-1)!.value).toBe("cdn.example.com")
   })
 
+  it("keeps an escaped marker as text wherever it is written", () => {
+    const md = [
+      "# Escaped \\(=host) (#escaped)",
+      "",
+      "Text \\(=host) and (=host), but \\\\(=host) is a backslash and a value.",
+      "",
+      "Code `\\(=host)` and `(=host)`.",
+      "",
+      "```sh",
+      "echo \\(=host) (=host)",
+      "```",
+      "",
+      "![Logo \\(=host)](/logo.png)",
+      "",
+      "> [!NOTE] Title \\(=host)",
+      "> Body.",
+      "",
+      "| Name | Value |",
+      "| ---- | ----- |",
+      "| a    | \\(=host) (=host) |",
+      "| b    | - \\(=host)<br>- (=host) |",
+      "",
+      '<span title="\\(=host)">\\(=missing)</span>',
+      "",
+    ].join("\n")
+    const { tree, diagnostics } = compileDocument(md, {
+      format: "md",
+      variables,
+    })
+    const html = renderDocument(tree)
+    expect(html).toContain('<h1 id="escaped">Escaped (=host)</h1>')
+    expect(html).toContain(
+      "<p>Text (=host) and cdn.example.com, but \\cdn.example.com is a backslash and a value.</p>",
+    )
+    expect(html).toContain(
+      "<p>Code <code>(=host)</code> and <code>cdn.example.com</code>.</p>",
+    )
+    expect(html).toContain("echo (=host) cdn.example.com")
+    expect(html).toContain('alt="Logo (=host)"')
+    expect(html).toContain('<p class="cudoc-callout-title">Title (=host)</p>')
+    expect(html).toContain("<td>(=host) cdn.example.com</td>")
+    expect(html).toContain("<li>(=host)</li>\n<li>cdn.example.com</li>")
+    expect(html).toContain('<span title="(=host)">(=missing)</span>')
+    // The escaped marker naming nothing is text the author meant.
+    expect(diagnostics).toEqual([])
+    const callout = (tree.children as unknown as DocumentNode[]).find(
+      (node) => node.data?.cudoc?.kind === "callout",
+    )!
+    expect(callout.data!.cudoc!.title).toBe("Title (=host)")
+    // The tree holds the `(` itself, in one text as the parser gave it.
+    expect(JSON.stringify(tree)).not.toContain("\\ufdd0")
+    expect(
+      walk(tree as unknown as DocumentNode).filter(
+        (node) => node.type === "text" && node.value?.startsWith("Text "),
+      ),
+    ).toHaveLength(1)
+  })
+
+  it("keeps an escaped marker as text in MDX, attributes included", () => {
+    const { tree, diagnostics } = compileDocument(
+      'Text \\(=host) and (=host).\n\n<Infobox type="note" title="\\(=host)">Body \\(=host).</Infobox>\n',
+      { format: "mdx", host: "docs", syntax: { callout: "both" }, variables },
+    )
+    const html = renderDocument(tree)
+    expect(html).toContain("<p>Text (=host) and cdn.example.com.</p>")
+    expect(html).toContain('<p class="cudoc-callout-title">(=host)</p>')
+    expect(html).toContain("Body (=host).")
+    expect(diagnostics).toEqual([])
+  })
+
+  it("reads no escape in a page that spells the stand-in itself", () => {
+    const { tree } = compileDocument("Text \\(=host) \ufdd0.\n", {
+      format: "md",
+      variables,
+    })
+    expect(renderDocument(tree)).toContain(
+      "<p>Text cdn.example.com \ufdd0.</p>",
+    )
+  })
+
   it("replaces nothing without the option", () => {
     const { tree, diagnostics } = compileDocument("(=sdk.version)\n", {
       format: "md",
@@ -415,6 +507,27 @@ describe("undefined variables in the checker", () => {
     ).toEqual([
       ["undefined-variable", "(=sdk.versoin)", ["(=sdk.version)"], 3, 30],
     ])
+  })
+
+  it("does not report a marker the source only escapes", () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "cudoc-variables-"))
+    roots.push(root)
+    fs.mkdirSync(path.join(root, "docs"))
+    fs.writeFileSync(
+      path.join(root, "docs", "page.md"),
+      "# Page\n\nWrite \\(=name) or `\\(=name)`, not \\\\(=other).\n",
+    )
+    const library = buildDocuments({
+      sourceRoot: path.join(root, "docs"),
+      outDir: path.join(root, ".cudoc"),
+      variables,
+    })
+    expect(
+      checkReferences(library).issues.map((issue) => [
+        issue.code,
+        issue.reference,
+      ]),
+    ).toEqual([["undefined-variable", "(=other)"]])
   })
 
   it("reports a marker in a tab's label, which normalization moved out of the meta", () => {

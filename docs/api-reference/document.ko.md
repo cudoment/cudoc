@@ -90,6 +90,10 @@ type Host =
 
 `cudoc-embed`와 `cudoc-pagebreak` 코드 블록은 건너뛰며, 호스트가 실행하는 코드인 MDX 표현식, `import`, `export`도 건너뜁니다. 아무것도 가리키지 않는 표지는 쓴 그대로 두고 노드마다 한 번 `UNDEFINED_VARIABLE`로 보고합니다.
 
+홀수 개의 백슬래시 뒤에 오는 표지 `\(=이름)`는 이스케이프로 읽습니다. 이 표지는 글자로 남고 보고하지 않으며 백슬래시를 하나 지웁니다. `replaceVariables`가 이렇게 읽고, 정규화도 백슬래시를 쓴 그대로 두는 코드나 HTML 노드의 `value`, `meta`, 속성, `hProperties`에서 이렇게 읽습니다. 링크와 이미지의 주소, 링크 제목은 항상 치환합니다.
+
+텍스트와 대체 텍스트는 파서가 백슬래시를 지웠으므로, 정규화는 이스케이프를 원문에서 읽습니다. 다른 처리보다 먼저, 원문에서 위치를 찾은 텍스트 속 이스케이프한 표지의 `(`를 `ESCAPED_VARIABLE_PAREN`(U+FDD0)으로 바꾸고, 셀 목록을 다시 파싱한 조각에도 같은 처리를 합니다. 변수를 치환한 뒤 이 문자를 모두 `(`로 되돌립니다. 원문 위치가 없는 텍스트를 만드는 변환기는 markdown-it 변환처럼 이 문자를 직접 씁니다([markdown-it 호스트](./adapters.ko.md#markdown-it)). 원문에 U+FDD0이 있는 페이지는 이스케이프를 읽지 않습니다.
+
 markdown-it 어댑터가 호스트의 링크 규칙보다 먼저 주소를 치환한 링크나 이미지에는 작성자가 쓴 주소가 `data.cudocWrittenAddress`에 들어 있습니다([markdown-it 호스트](./adapters.ko.md#markdown-it)). 이런 노드는 그 주소에서 표지를 보고하고, `url`과 `data.hProperties`의 `href`, `src`는 다시 치환하지 않습니다. 그다음 이 속성을 지우므로 저장 트리에는 남지 않습니다.
 
 `componentUrlAttributes`는 컴포넌트 이름, 또는 모든 컴포넌트를 뜻하는 `*`를 문자열 값이 모두 주소인 속성 이름에 대응시킵니다. `COMPONENT_URL_ATTRIBUTES`가 나열하는 `href`, `src`, `poster`, `data`, `xlink:href`는 값이 주소처럼 보일 때만 주소입니다. `./`, `../`, `/`로 시작하는 경로, `guide/help`처럼 구분자가 있는 상대 경로, 조각, `?tab=2` 같은 쿼리, 스킴이 있는 URL이 그렇습니다. `setup.md`처럼 확장자가 있는 파일 이름도 주소이지만, `metrics.cpu` 같은 점이 든 이름을 자주 담는 `data`에서는 주소가 아닙니다.

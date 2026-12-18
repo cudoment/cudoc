@@ -2202,8 +2202,26 @@ export function checkReferences(
       })
 
     // A marker that names no variable is left in the stored tree as written.
+    // So is one the source escapes, `\(=name)`, after an odd run of
+    // backslashes, which the author meant as text and is not reported when
+    // the source writes it no other way.
     if (variables) {
       const reported = new Set<string>()
+      const written = doc.source?.text ?? ""
+      const escapedOnly = (marker: string) => {
+        let found = false
+        for (
+          let at = written.indexOf(marker);
+          at >= 0;
+          at = written.indexOf(marker, at + 1)
+        ) {
+          let slashes = 0
+          while (written[at - 1 - slashes] === "\\") slashes++
+          if (slashes % 2 === 0) return false
+          found = true
+        }
+        return found
+      }
       walkNodes(doc.tree as unknown as DocumentNode, (node) => {
         if (node.type === "code" && /^cudoc-/.test(String(node.lang ?? "")))
           return
@@ -2222,7 +2240,11 @@ export function checkReferences(
         for (const text of texts) {
           if (typeof text !== "string") continue
           for (const [marker, name] of text.matchAll(VARIABLE_MARKER)) {
-            if (Object.hasOwn(variables, name!) || reported.has(marker))
+            if (
+              Object.hasOwn(variables, name!) ||
+              reported.has(marker) ||
+              escapedOnly(marker)
+            )
               continue
             reported.add(marker)
             report(doc, {

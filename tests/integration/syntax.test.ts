@@ -264,6 +264,12 @@ for (const host of HOST_CASES) {
         .join("")
       expect(text).toContain("Version 2.8.3 loads")
       expect(text).toContain("sdk-2.8.3.js")
+      // A marker the source escapes is text, in a code span too, on every
+      // host: the remark hosts read the escape from the source, the
+      // markdown-it hosts from the escape token.
+      expect(text).toContain(
+        "An escaped marker such as (=sdk.version) or (=sdk.version) stays as written.",
+      )
       // VitePress and Eleventy put a permalink in every heading.
       const links = nodes.filter(
         (node) =>
@@ -275,7 +281,8 @@ for (const host of HOST_CASES) {
       expect(nodes.find((node) => node.type === "code")?.value).toBe(
         '<script src="https://cdn.example.com/js/2.8.3/sdk.js"></script>',
       )
-      expect(html).not.toContain("(=sdk.")
+      expect(html.match(/\(=sdk\./g)).toHaveLength(2)
+      expect(html).not.toContain("\\(=sdk.")
       expect(diagnostics.map((entry) => entry.code)).not.toContain(
         "UNDEFINED_VARIABLE",
       )
