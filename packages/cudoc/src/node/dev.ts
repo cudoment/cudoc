@@ -91,33 +91,45 @@ const SIGNALS: NodeJS.Signals[] =
     ? ["SIGINT", "SIGTERM", "SIGHUP"]
     : ["SIGINT", "SIGTERM", "SIGHUP", "SIGQUIT"]
 
-/** A process as `ps` lists it: its parent and when it started. */
+/**
+ * A process as `ps` lists it: its parent and when it started, which is
+ * empty from a `ps` that cannot say, as BusyBox's.
+ */
 type ProcessEntry = { pid: number; ppid: number; started: string }
 
 /**
  * Every process `ps` lists, or `undefined` when it cannot be read. When a
- * process started tells it from a later one given the same id.
+ * process started tells it from a later one given the same id; with
+ * `started: false` a `ps` that cannot say, as BusyBox's, lists processes
+ * without it.
  */
 function processTable(
   control: ProcessControl,
+  { started = true }: { started?: boolean } = {},
 ): Map<number, ProcessEntry> | undefined {
+  const ps =
+    control.execFileSync ??
+    ((file: string, args: string[]) =>
+      execFileSync(file, args, { encoding: "utf8" }))
   let table: string
   try {
-    table = (
-      control.execFileSync ??
-      ((file, args) => execFileSync(file, args, { encoding: "utf8" }))
-    )("ps", ["-A", "-o", "pid=,ppid=,lstart="])
+    table = ps("ps", ["-A", "-o", "pid=,ppid=,lstart="])
   } catch {
-    return undefined
+    if (started) return undefined
+    try {
+      table = ps("ps", ["-A", "-o", "pid=,ppid="])
+    } catch {
+      return undefined
+    }
   }
   const entries = new Map<number, ProcessEntry>()
   for (const line of table.split("\n")) {
-    const match = /^\s*(\d+)\s+(\d+)\s+(.*?)\s*$/.exec(line)
+    const match = /^\s*(\d+)\s+(\d+)(?:\s+(.*?))?\s*$/.exec(line)
     if (match)
       entries.set(Number(match[1]), {
         pid: Number(match[1]),
         ppid: Number(match[2]),
-        started: match[3]!,
+        started: match[3] ?? "",
       })
   }
   return entries
@@ -179,15 +191,19 @@ export function runDev(
    * Sends `signal` to the command and, outside Windows, every process
    * below it, which a shell or `npm run` does not pass a signal on to.
    * Returns those processes as `ps` listed them, or `undefined` when it
-   * could not be read.
+   * could not be read, with when each started where `started` asks.
    */
-  const signalTree = (target: ChildProcess, signal: NodeJS.Signals) => {
+  const signalTree = (
+    target: ChildProcess,
+    signal: NodeJS.Signals,
+    started = false,
+  ) => {
     if (!target.pid || windows) {
       target.kill(signal)
       return []
     }
     // Read before the child goes, since its children then lose their parent.
-    const table = processTable(control)
+    const table = processTable(control, { started })
     const found = table ? below(table, target.pid) : undefined
     target.kill(signal)
     for (const entry of found ?? []) {
@@ -255,7 +271,8 @@ export function runDev(
         fail(`process ${target.pid}`)
       return
     }
-    const listed = signalTree(target, "SIGTERM")
+    // A restart needs when each started, so a `ps` that cannot say fails it.
+    const listed = signalTree(target, "SIGTERM", true)
     if (!listed) fail("the command: ps could not list its processes")
     // Each process by when it started too, so one that took a stopped
     // process's id since is never killed.

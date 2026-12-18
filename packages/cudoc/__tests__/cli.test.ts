@@ -12,7 +12,7 @@ import { describeError, runCommand, USAGE } from "../src/node/command.js"
 import { readPreparedEmbeds } from "../src/node/prepare-embeds.js"
 import { runDev, taskkillTree } from "../src/node/dev.js"
 import { EventEmitter } from "node:events"
-import { execFileSync } from "node:child_process"
+import { execFileSync, spawnSync } from "node:child_process"
 
 const temporary: string[] = []
 afterEach(() => {
@@ -1103,8 +1103,13 @@ describe("cudoc dev", () => {
     )
     try {
       await waitFor(() => fs.existsSync(ready) && checks > 0)
+      // A late event for the files written before the watch began may
+      // start one more pass; the cache's own writes start none.
       await new Promise((resolve) => setTimeout(resolve, 1000))
-      expect(passes).toBe(1)
+      const settled = passes
+      await new Promise((resolve) => setTimeout(resolve, 1500))
+      expect(settled).toBeLessThanOrEqual(2)
+      expect(passes).toBe(settled)
     } finally {
       fs.writeFileSync(stop, "")
       expect(await code).toBe(0)
@@ -1185,33 +1190,62 @@ describe("cudoc dev", () => {
     expect(signals.listenerCount("SIGTERM")).toBe(0)
   })
 
+  /** A `ps` without the `lstart` column, as BusyBox has. */
+  const busybox = {
+    platform: process.platform,
+    spawnSync,
+    execFileSync: (file: string, args: string[]) => {
+      if (args.some((arg) => arg.includes("lstart")))
+        throw new Error("ps: bad -o argument 'lstart'")
+      return execFileSync(file, args, { encoding: "utf8" })
+    },
+  }
+
   it.skipIf(process.platform === "win32")(
-    "passes a signal on to the processes the command started too, which a shell does not",
+    "fails the restart, starting nothing, with a ps that cannot say when a process started",
     async () => {
-      const { configFile, root } = project(SOURCES)
-      const config = JSON.parse(fs.readFileSync(configFile, "utf8"))
-      const pidFile = path.join(root, "server.pid")
-      const signals = new EventEmitter()
-      // `sh` waits on a server it started and passes no signal on to it.
-      const server = `require("fs").writeFileSync(${JSON.stringify(pidFile)}, String(process.pid)); setInterval(() => {}, 1000)`
-      const code = runDev(
-        config,
-        ["sh", "-c", `"${process.execPath}" -e '${server}' & wait`],
-        { signals: signals as unknown as NodeJS.Process, onError: () => {} },
-      )
-      await waitFor(() => fs.existsSync(pidFile))
-      const pid = Number(fs.readFileSync(pidFile, "utf8"))
-      signals.emit("SIGTERM")
-      await code
-      const alive = () => {
-        try {
-          process.kill(pid, 0)
-          return true
-        } catch {
-          return false
-        }
-      }
-      await waitFor(() => !alive())
+      const result = await failedRestart(busybox)
+      expect(result.ended).toBe(1)
+      expect(result.started).toHaveLength(1)
+      expect(result.errors[0]).toMatch(/ps could not list/)
     },
   )
+
+  for (const [name, processes] of [
+    ["", undefined],
+    [" with a ps that cannot say when a process started", busybox],
+  ] as const)
+    it.skipIf(process.platform === "win32")(
+      `passes a signal on to the processes the command started too, which a shell does not${name}`,
+      async () => {
+        const { configFile, root } = project(SOURCES)
+        const config = JSON.parse(fs.readFileSync(configFile, "utf8"))
+        const pidFile = path.join(root, "server.pid")
+        const signals = new EventEmitter()
+        // `sh` waits on a server it started and passes no signal on to it.
+        const server = `require("fs").writeFileSync(${JSON.stringify(pidFile)}, String(process.pid)); setInterval(() => {}, 1000)`
+        const code = runDev(
+          config,
+          ["sh", "-c", `"${process.execPath}" -e '${server}' & wait`],
+          {
+            signals: signals as unknown as NodeJS.Process,
+            onError: () => {},
+            ...(processes ? { processes } : {}),
+          },
+        )
+        await waitFor(() => fs.existsSync(pidFile))
+        const pid = Number(fs.readFileSync(pidFile, "utf8"))
+        signals.emit("SIGTERM")
+        await code
+        const alive = () => {
+          try {
+            process.kill(pid, 0)
+            return true
+          } catch {
+            return false
+          }
+        }
+        await waitFor(() => !alive())
+      },
+    )
 })
