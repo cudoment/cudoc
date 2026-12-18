@@ -32,7 +32,7 @@ import {
   type SourceRoot,
 } from "@cudoment/cudoc/node/roots"
 import {
-  expandPreparedEmbeds,
+  planPreparedEmbeds,
   isPreparedEmbedsError,
 } from "@cudoment/cudoc/node/prepare-embeds"
 import {
@@ -269,22 +269,25 @@ const embed: Plugin<[EmbedPluginOptions?], Root> = function (options = {}) {
       }
     }
     /**
-     * Rewrites the page's links with the routes as they are now, splices
-     * the prepared blocks and presents the page.
+     * Reads the routes and finds every prepared block, without changing
+     * the tree, then rewrites the page's links with those routes, splices
+     * the blocks and presents the page. A missing or stale preparation
+     * throws before anything changes.
      */
     const run = () => {
       let spliced = false
       const links = localLinkContext(options, file.path)
-      // The page's own links first, before any copy is in the tree: a
-      // copy's links are written for this page already.
-      if (links)
-        rewriteLocalLinks(tree as unknown as DocumentNode, links, false)
-      expandPreparedEmbeds(tree, context, (block, documentId) => {
+      const plan = planPreparedEmbeds(tree, context, (block, documentId) => {
         spliced = true
         restoreExpressions(block as unknown as DocumentNode, documentId, mdx)
         if (links)
           rewriteLocalLinks(block as unknown as DocumentNode, links, true)
       })
+      // The page's own links before any copy is in the tree: a copy's
+      // links are written for this page already.
+      if (links)
+        rewriteLocalLinks(tree as unknown as DocumentNode, links, false)
+      plan.apply()
       if (links) addImageImports(tree, links)
       if (spliced)
         presentDocument(
@@ -299,22 +302,20 @@ const embed: Plugin<[EmbedPluginOptions?], Root> = function (options = {}) {
       run()
       return
     }
-    // Each try splices into a copy, which a failed try leaves as it found
-    // it; once one succeeds the page is done for real, its links rewritten
-    // with the routes of the library that try found.
+    // A try that finds a block missing or stale changes nothing, so it is
+    // made again until one finds them all, with the routes read then.
     const deadline = Date.now() + wait
     const attempt = async (): Promise<void> => {
       for (;;) {
         try {
-          expandPreparedEmbeds(structuredClone(tree), context)
-          break
+          run()
+          return
         } catch (error) {
           const left = deadline - Date.now()
           if (!isPreparedEmbedsError(error) || left <= 0) throw error
           await sleep(Math.min(POLL_MS, left))
         }
       }
-      run()
     }
     return attempt()
   }

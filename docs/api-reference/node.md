@@ -473,6 +473,11 @@ expandPreparedEmbeds(
   target: PreparedTarget | (() => PreparedTarget),
   onBlock?: (block: Root, documentId: string) => void,
 ): Root
+planPreparedEmbeds(
+  tree: Root,
+  target: PreparedTarget | (() => PreparedTarget),
+  onBlock?: (block: Root, documentId: string) => void,
+): { apply(): void }
 readExpandedDocument(outDir: string, documentId: string): Root
 type PreparedTarget = { outDir: string; documentId: string; source: string }
 ```
@@ -491,7 +496,7 @@ A take that stands on the page as copied text also carries `copy`, read after `r
 
 `embeds.json` and `manifest.json` are parsed once per resolved `outDir` and kept while neither file's inode, size and modification time change, so a host that asks once per page, or once per block, does not parse them again. Every publication replaces both, so the next call after a recollection reads the new files.
 
-`expandPreparedEmbeds` is the splice every host integration performs: it replaces each `cudoc-embed` fence in `tree`, in document order, with the children of a copy of its prepared block, and returns the same tree, modified in place. The remark embed plugin, the markdown-it adapter and `cudoc-export`'s `library` mode all splice through it.
+`expandPreparedEmbeds` is the splice every host integration performs: it replaces each `cudoc-embed` fence in `tree`, in document order, with the children of a copy of its prepared block, and returns the same tree, modified in place. `planPreparedEmbeds` finds every block the same way without changing the tree, throwing as `expandPreparedEmbeds` would, and its `apply()` then splices them. The remark embed plugin, the markdown-it adapter and `cudoc-export`'s `library` mode all splice through it.
 
 Each block marks its top-level nodes with `data.cudoc.embedded = { render }`, where `render` is `"section"`, `"table"` or `"tree"` as the block's fence says, merged beside the node's own `data.cudoc`.
 

@@ -294,6 +294,21 @@ export function expandPreparedEmbeds(
   target: PreparedTarget | (() => PreparedTarget),
   onBlock?: (block: Root, documentId: string) => void,
 ): Root {
+  planPreparedEmbeds(tree, target, onBlock).apply()
+  return tree
+}
+
+/**
+ * Finds every fence's prepared block, as `expandPreparedEmbeds` does,
+ * without changing `tree`, and returns how to splice them: `apply()` does
+ * it, once. A block that is missing or stale throws here, leaving the tree
+ * as it was, so a caller that waits for a preparation can plan again.
+ */
+export function planPreparedEmbeds(
+  tree: Root,
+  target: PreparedTarget | (() => PreparedTarget),
+  onBlock?: (block: Root, documentId: string) => void,
+): { apply(): void } {
   let resolved: PreparedTarget | undefined
   let prepared: PreparedEmbeds | undefined
   let index = 0
@@ -334,8 +349,7 @@ export function expandPreparedEmbeds(
     })
   }
   find(tree as unknown as DocumentNode)
-  splice(tree as unknown as DocumentNode)
-  return tree
+  return { apply: () => splice(tree as unknown as DocumentNode) }
 }
 
 /**

@@ -78,9 +78,10 @@ it("codes the missing, stale and block-missing errors", async () => {
   expect(await codeOf(compile({}, `${PAGE}\nEdited.\n`))).toBe(
     "CUDOC_EMBED_STALE",
   )
-  // A block the preparation lacks, after one it has, which holds a list
-  // the splice would clone in.
-  const two = `${PAGE}\n\`\`\`cudoc-embed\nsources: [/list.md]\n\`\`\`\n`
+  // A block the preparation lacks, after one it has inside a quote, which
+  // a splice made while the blocks are still being found would change.
+  const two =
+    "# Guide\n\n> ```cudoc-embed\n> sources: [/token.md]\n> ```\n\n```cudoc-embed\nsources: [/list.md]\n```\n"
   fs.writeFileSync(path.join(docs, "guide.md"), two)
   fs.writeFileSync(path.join(docs, "list.md"), "# List\n\n- a\n- b\n")
   await publish()
@@ -101,6 +102,29 @@ it("codes the missing, stale and block-missing errors", async () => {
   expect(thrown?.code).toBe("CUDOC_EMBED_BLOCK_MISSING")
   // The first block was found, yet the failed call leaves the tree whole.
   expect(JSON.stringify(tree)).toBe(before)
+})
+
+it("waits on a page whose tree holds what cannot be cloned", async () => {
+  const { docs, outDir, publish } = workspace()
+  await publish()
+  // An earlier plugin's function in the tree's data.
+  const mark = () => (tree: { data?: Record<string, unknown> }) => {
+    tree.data = { ...tree.data, render: () => "x" }
+  }
+  for (const value of [PAGE, "# Plain\n\nNo embed.\n"]) {
+    const processor = unified()
+      .use(remarkParse)
+      .use(mark)
+      .use(embed, { outDir, sourceRoot: docs, waitForPrepared: 1000 })
+    const file = {
+      path: path.join(docs, "guide.md"),
+      value,
+      data: {},
+      extname: ".md",
+    }
+    const tree = await processor.run(processor.parse(value), file as never)
+    expect(typeof (tree.data as { render?: unknown }).render).toBe("function")
+  }
 })
 
 it("fails at once by default", async () => {

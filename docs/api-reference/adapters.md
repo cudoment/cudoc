@@ -108,7 +108,7 @@ Data prepared from another source fails with `cudoc: stale prepared embeds for <
 
 `waitForPrepared` is a number of milliseconds, 0 by default, that a development server sets when a page can compile before the collector has published. With it above 0 the plugin returns a promise and, on one of the three codes above, tries again about every 250 ms until the time is up, then throws the last error; any other error is thrown at once.
 
-Each try splices into a copy of the tree, so a failed one changes nothing. Once one succeeds, the page's own links are rewritten with the routes read then and the blocks are spliced into the page. A build leaves it at 0 and fails at the first error. A value that is not a finite number of 0 or more throws `cudoc: waitForPrepared must be a number of milliseconds, 0 or more` when the plugin is set up.
+Each try reads the routes and finds every block with `planPreparedEmbeds` without changing the tree, so a failed one changes nothing. The try that finds them all rewrites the page's own links with those routes and splices the blocks. A build leaves it at 0 and fails at the first error. A value that is not a finite number of 0 or more throws `cudoc: waitForPrepared must be a number of milliseconds, 0 or more` when the plugin is set up.
 
 The spliced nodes are ordinary mdast from that point on. The host's remaining remark plugins, remark-rehype and its component mapping treat them exactly like the document's own content. A component in an embedded section therefore renders through the host's components, and a code block reaches the host's highlighter. Nothing is rendered to an HTML string, no wrapper element is added, and no runtime component or data import is generated. Authors register no cudoc components.
 
