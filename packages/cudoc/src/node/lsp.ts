@@ -227,25 +227,37 @@ export function serveLanguageServer(
     const outDir = path.resolve(collectConfig.outDir ?? ".cudoc/documents")
     // The check's cache, wherever it is named, and its temporary files,
     // which every pass may write too.
-    const owned = [outDir]
-    if (typeof checkOptions.cache === "string")
-      owned.push(path.resolve(checkOptions.cache))
-    const prefixes = new Set(owned)
-    for (const file of owned)
+    const spellings = (file: string) => {
+      const names = new Set([file])
       try {
-        prefixes.add(
+        names.add(
           path.join(fs.realpathSync(path.dirname(file)), path.basename(file)),
         )
       } catch {
         // A parent that does not exist yet has no other spelling.
       }
-    return [...prefixes]
+      return [...names]
+    }
+    // The library's own names start with outDir; the cache is the named file
+    // or one of its random temporary files, never a document sharing its stem.
+    const tests = spellings(outDir).map(
+      (prefix) => (file: string) => file.startsWith(prefix),
+    )
+    if (typeof checkOptions.cache === "string")
+      for (const cache of spellings(path.resolve(checkOptions.cache)))
+        tests.push(
+          (file) =>
+            file === cache ||
+            (file.startsWith(`${cache}.`) &&
+              /^\.[0-9a-f]{16}\.tmp$/.test(file.slice(cache.length))),
+        )
+    return tests
   })()
   /** Whether a change on disk is one a pass should read. */
   const readable = (uri: string) => {
     if (!uri.startsWith("file:")) return false
     const file = fileURLToPath(uri)
-    if (written.some((prefix) => file.startsWith(prefix))) return false
+    if (written.some((owns) => owns(file))) return false
     return !file
       .split(path.sep)
       .some((segment) => segment === ".git" || segment === "node_modules")

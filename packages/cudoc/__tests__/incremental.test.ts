@@ -810,6 +810,40 @@ describe("collectDocuments and watchDocuments", () => {
     }
   })
 
+  it("ignores only the named file and its temporary files, not a document sharing its stem", async () => {
+    const { docs, outDir } = workspace()
+    const record = watchRecord(docs)
+    let watcher: ReturnType<typeof watchDocuments> | undefined
+    try {
+      watcher = watchDocuments(
+        { sourceRoot: docs, outDir, extractors },
+        {
+          debounce: 50,
+          ignore: [path.join(docs, "b")],
+          onPass: record.onPass,
+          onError: record.onError,
+        },
+      )
+      await record.within(watcher.ready, "the first pass")
+      await record.settle()
+      record.note("write b.md")
+      fs.writeFileSync(
+        path.join(docs, "b.md"),
+        "# B (#b)\n\n## X (#x)\n\nstem\n",
+      )
+      const outcome = await record.next(
+        "the pass after b.md",
+        (outcome) => "pass" in outcome,
+      )
+      expect(
+        "pass" in outcome ? outcome.pass.compiled : undefined,
+        record.text(),
+      ).toEqual(["b"])
+    } finally {
+      watcher?.close()
+      record.close()
+    }
+  }, 15000)
   it("collects again after a source under the root changes", async () => {
     const { docs, outDir } = workspace()
     const record = watchRecord(docs)

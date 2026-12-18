@@ -150,6 +150,8 @@ Run the site with these, not with the `docs:dev` and `docs:build` scripts that `
 
 After editing a source document, `dev` collects again and restarts the server, then you reload the page. `cudoc dev --restart` does this after each successful collection that changed something: it stops the command and everything below it, waits for them to exit and starts it again. The restart is needed because the plugin holds the library it loaded when the configuration was evaluated, and reports a stale source until it is reloaded. A failed collection restarts nothing, and the server keeps the last good library. → [Reference checking](./check.md)
 
+On Alpine Linux, whose BusyBox `ps` cannot report when a process started, a restart cannot confirm the old server is gone, so it stops the server and ends `dev` with exit code 1. There, drop `--restart` from the script and restart the server yourself after a collection. → [CLI](./api-reference/node.md#cli)
+
 ## Step 7 — Optionally export HTML, PDF and Word
 
 Install `cudoc-export` and export the collected library as HTML:

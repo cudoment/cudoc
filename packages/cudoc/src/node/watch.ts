@@ -265,7 +265,14 @@ export function watchDocuments(
     if (closed || !isSource(root, filename)) return
     if (filename !== null) {
       const file = path.join(root, String(filename))
-      if (ignored.some((own) => file === own || file.startsWith(`${own}.`)))
+      if (
+        ignored.some(
+          (own) =>
+            file === own ||
+            (file.startsWith(`${own}.`) &&
+              /^\.[0-9a-f]{16}\.tmp$/.test(file.slice(own.length))),
+        )
+      )
         return
     }
     if (timer) clearTimeout(timer)

@@ -392,7 +392,7 @@ describe("the configured cache file", () => {
     editor.notify("workspace/didChangeWatchedFiles", {
       changes: [
         { uri: pathToFileURL(cache).href, type: 2 },
-        { uri: pathToFileURL(`${cache}.0123abcd.tmp`).href, type: 1 },
+        { uri: pathToFileURL(`${cache}.0123456789abcdef.tmp`).href, type: 1 },
       ],
     })
     await new Promise((resolve) => setTimeout(resolve, 600))
@@ -404,6 +404,34 @@ describe("the configured cache file", () => {
     for (let i = 0; i < 100 && passes === 0; i++)
       await new Promise((resolve) => setTimeout(resolve, 50))
     expect(passes).toBe(1)
+    editor.notify("exit")
+    await editor.served
+  })
+
+  it("still reads a document that shares the cache's name stem", async () => {
+    const space = workspace()
+    const cache = path.join(space.root, "docs/en/install")
+    const editor = client({
+      ...space.config,
+      check: { ...space.config.check, cache },
+    })
+    await editor.request("initialize", {})
+    const checked = () =>
+      editor.wait(
+        (m) =>
+          m.method === "window/logMessage" &&
+          String((m.params as { message?: string }).message).startsWith(
+            "cudoc: checked",
+          ),
+      )
+    const first = checked()
+    editor.notify("initialized")
+    await first
+    const next = checked()
+    editor.notify("workspace/didChangeWatchedFiles", {
+      changes: [{ uri: space.uri("docs/en/install.md"), type: 2 }],
+    })
+    await next
     editor.notify("exit")
     await editor.served
   })
