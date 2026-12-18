@@ -1239,7 +1239,10 @@ export function checkReferences(
         const group = children[index + 1]
         if (group?.data?.cudoc?.kind === "tableNote")
           for (const note of group.children ?? []) {
-            const paragraph = note.children?.[0]
+            // A library 1.8.0 collected holds each note's paragraph in the
+            // group itself, until it is collected again.
+            const paragraph =
+              note.type === "paragraph" ? note : note.children?.[0]
             const first =
               paragraph?.type === "paragraph"
                 ? paragraph.children?.[0]

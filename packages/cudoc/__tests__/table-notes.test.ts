@@ -288,6 +288,27 @@ describe("table notes in the checker", () => {
     ])
     // At the note's escape, where the author wrote it.
     expect(result.issues[1]!.position?.start.column).toBe(1)
+    // A library 1.8.0 collected holds each note's paragraph in the group
+    // itself, and is read the same until it is collected again.
+    const unwrap = (node: DocumentNode) => {
+      if (node.data?.cudoc?.kind === "tableNote")
+        node.children = (node.children ?? []).flatMap((note) =>
+          note.data?.cudoc?.kind === "note" ? (note.children ?? []) : [note],
+        )
+      node.children?.forEach(unwrap)
+    }
+    for (const doc of library.documents)
+      unwrap(doc.tree as unknown as DocumentNode)
+    expect(
+      checkReferences(library).issues.map((issue) => [
+        issue.code,
+        issue.reference,
+        issue.position?.start.line,
+      ]),
+    ).toEqual([
+      ["unmatched-table-note", "O†", 6],
+      ["unmatched-table-note", "**", 13],
+    ])
   })
 
   it("places a mark in its own table, and takes a note under an unmarked table as a remark", () => {

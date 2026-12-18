@@ -9,7 +9,7 @@
 주석이 나뉘지 않고, 검사가 호스트와 같은 방식으로 콜아웃을 읽고 찾은 문제를 고칠 수 있으며, 임베드에 이름 붙인 프리셋을 씁니다.
 
 - 변경: `docs` 프로필에서 `<Footnote>` 하나는 문단, 목록, `<br />` 줄을 몇 개 담든 주석 하나입니다. 이어진 주석은 위치와 관계없이 `div.cudoc-notes` 그룹이 되고, 표 바로 뒤의 그룹은 `cudoc-table-note`도 가집니다. 주석 스타일을 `.cudoc-notes`와 `.cudoc-note`로 옮겨야 합니다. → [표 주석](./syntax.ko.md#표-주석)
-- 변경: `tableNote: "cudoc"`나 `"both"`를 쓰는 모든 호스트에서 표 주석은 1.8.0의 `div.cudoc-table-note > p` 대신 `div.cudoc-notes.cudoc-table-note > div.cudoc-note > p`로 그립니다. 저장한 표 주석 그룹은 문단 대신 `note` 인용 블록을 담습니다. `.cudoc-table-note > p`를 고르는 스타일과 저장한 트리를 읽는 코드는 `.cudoc-note`를 거치도록 고쳐야 합니다.
+- 변경: `tableNote: "cudoc"`나 `"both"`를 쓰는 모든 호스트에서 표 주석은 1.8.0의 `div.cudoc-table-note > p` 대신 `div.cudoc-notes.cudoc-table-note > div.cudoc-note > p`로 그리고, 저장한 표 주석 그룹은 문단 대신 `note` 인용 블록을 담습니다. 업그레이드 뒤 첫 수집이 저장한 트리를 모두 다시 쓰며, 검사는 1.8.0이 수집한 라이브러리도 그대로 읽습니다. `.cudoc-table-note > p`를 고르는 스타일과 저장한 트리를 읽는 코드는 `.cudoc-note`를 거치도록 고쳐야 합니다.
 - 변경: 빈 `Footnote`는 빼고 `EMPTY_NOTE`로 보고합니다.
 - 변경: `docs` 호스트는 단계 2~5 제목을 정규화가 읽는 이름 그대로 `<Anchor headerLevel id badge>`로 그립니다. `Anchor` 컴포넌트를 제공하고, 제목 ID를 옮기던 자체 코드를 지워야 합니다.
 - 변경: `allowedCallouts`가 인용문과 목록 안의 호스트 콜아웃, VitePress와 Eleventy의 `::: type` 컨테이너도 읽으므로 새로 보고되는 콜아웃이 있을 수 있습니다. 값은 목록이나 `{ exact: [...] }`만 받고, 다른 값이면 검사가 실패합니다.
