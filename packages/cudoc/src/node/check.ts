@@ -1684,7 +1684,7 @@ export function checkReferences(
             return
           let nested: EmbedSpec
           try {
-            nested = parseEmbedSpec(node.value ?? "")
+            nested = parseEmbedSpec(node.value ?? "", library.embedPresets)
           } catch {
             return // reported where it is written
           }
@@ -1774,7 +1774,11 @@ export function checkReferences(
     const trace: EmbedProvenance = { fences: [], takes: [] }
     embedTraces.set(context, trace)
     try {
-      resolveEmbed(resolving, parseEmbedBlock(value, doc.id, number), context)
+      resolveEmbed(
+        resolving,
+        parseEmbedBlock(value, doc.id, number, library.embedPresets),
+        context,
+      )
     } catch (error) {
       // What it took before failing is still judged; the rest cannot be.
       const message = (error as Error).message.replace(/^cudoc: /, "")
@@ -1799,7 +1803,7 @@ export function checkReferences(
     withoutReplace = false,
   ): string | undefined {
     try {
-      const spec = parseEmbedBlock(value, doc.id, number)
+      const spec = parseEmbedBlock(value, doc.id, number, library.embedPresets)
       resolveEmbed(
         resolving,
         withoutReplace ? { ...spec, replace: undefined } : spec,
@@ -2623,7 +2627,7 @@ export function checkReferences(
       const fence = fences[blockNumber++]
       let spec: ReturnType<typeof parseEmbedSpec>
       try {
-        spec = parseEmbedSpec(node.value ?? "")
+        spec = parseEmbedSpec(node.value ?? "", library.embedPresets)
       } catch (error) {
         const position =
           fence &&

@@ -1,3 +1,4 @@
+import fs from "node:fs"
 import path from "node:path"
 import type { Root } from "mdast"
 import { fromHtml } from "hast-util-from-html"
@@ -22,6 +23,7 @@ import {
 import { TREE_CLASS, TREE_KIND, TREE_PRINT_ATTRIBUTE } from "../paged.js"
 import type { Library, StoredDocument } from "./library.js"
 import { sourceFileOf } from "./roots.js"
+import { hash } from "./storage.js"
 import {
   compareCodePoints,
   compareNames,
@@ -122,6 +124,13 @@ export type EmbedSpec = {
   render?: "section" | { type: "table"; columns?: TableColumn[] } | TreeRender
   replace?: Replacement[]
 }
+/**
+ * A named embed configuration a fence calls with `preset: name`. Every key
+ * is the fence's own, and any key a fence writes replaces the preset's whole.
+ */
+export type EmbedPreset = Partial<EmbedSpec>
+/** The presets a collection registers, by name. */
+export type EmbedPresets = Record<string, EmbedPreset>
 export type EmbedContext = { documentId: string; prefix?: string }
 /** How a spliced node was made: copied text, a table of rows, or a tree. */
 export type EmbeddedRender = "section" | "table" | "tree"
@@ -264,9 +273,11 @@ export type EmbedRow = {
   url: string
 }
 /**
- * A function the collection config registers to compute a cell. `version`
- * enters the library configuration, so changing what the function returns
- * for the same input invalidates prepared embeds.
+ * A function the collection config registers to compute a cell. Its
+ * identity enters the library configuration, so changing what the function
+ * returns for the same input invalidates prepared embeds. The identity is
+ * `version` when one is given, and otherwise a hash of the `extract`
+ * function's source together with the contents of the files in `sources`.
  *
  * In a tree, `node` is the line being computed. Its children are complete,
  * cells included, because a tree computes its deepest lines first, so a value
@@ -281,7 +292,17 @@ export type EmbedRow = {
  * changes.
  */
 export type TableExtractor = {
-  version: string
+  /**
+   * Names the extractor's behavior by hand, and when given is its whole
+   * identity: `sources` and the function's source are then not read. Optional.
+   */
+  version?: string
+  /**
+   * Paths of files the function reads or imports, relative to the working
+   * directory, whose contents are hashed into its identity so that editing
+   * one marks prepared embeds stale. Used when `version` is not given.
+   */
+  sources?: string[]
   extract: (
     row: EmbedRow,
     context: {
@@ -315,21 +336,15 @@ const ROW_EXTRACTOR = Symbol.for("@cudoment/cudoc/row-extractor")
  * the wrapper is called. The result has exactly the `TableExtractor` shape.
  */
 export function rowExtractor(extractor: {
-  version: string
+  version?: string
+  sources?: string[]
   extract: (
     row: EmbedRow,
     context: TableExtractorContext,
   ) => string | ExtractedCell | undefined
 }): TableExtractor {
-  if (
-    !extractor ||
-    typeof extractor.version !== "string" ||
-    !extractor.version ||
-    typeof extractor.extract !== "function"
-  )
-    throw new Error(
-      "cudoc: rowExtractor needs a version string and an extract function",
-    )
+  const problem = extractorProblem(extractor)
+  if (problem) throw new Error(`cudoc: rowExtractor needs ${problem}`)
   const callback = extractor.extract
   const extract: TableExtractor["extract"] = (row, context) => {
     const handed: TableExtractorContext = {
@@ -340,7 +355,63 @@ export function rowExtractor(extractor: {
     return callback(row, handed)
   }
   Object.defineProperty(extract, ROW_EXTRACTOR, { value: true })
-  return { version: extractor.version, extract }
+  // The wrapper's own text is the same for every extractor, so the identity
+  // reads the caller's function.
+  Object.defineProperty(extract, WRAPPED_EXTRACTOR, { value: callback })
+  return {
+    ...(extractor.version !== undefined ? { version: extractor.version } : {}),
+    ...(extractor.sources !== undefined ? { sources: extractor.sources } : {}),
+    extract,
+  }
+}
+
+const WRAPPED_EXTRACTOR = Symbol("@cudoment/cudoc/row-extractor-callback")
+
+/** What is wrong with an extractor's shape, or `undefined`. */
+export function extractorProblem(
+  extractor: TableExtractor,
+): string | undefined {
+  if (!extractor || typeof extractor.extract !== "function")
+    return "an extract function"
+  if (
+    extractor.version !== undefined &&
+    (typeof extractor.version !== "string" || !extractor.version)
+  )
+    return "version, when given, to be a non-empty string"
+  if (
+    extractor.sources !== undefined &&
+    (!Array.isArray(extractor.sources) ||
+      extractor.sources.some((file) => typeof file !== "string" || !file))
+  )
+    return "sources, when given, to be a list of file paths"
+  return undefined
+}
+
+/**
+ * What identifies an extractor in the library configuration: its `version`
+ * when it has one, and otherwise a hash of the source of its function and of
+ * the contents of the files in `sources`. A listed file that cannot be read
+ * is an error, since a fingerprint that skipped it could never go stale.
+ */
+export function extractorFingerprint(
+  name: string,
+  extractor: TableExtractor,
+): string {
+  if (extractor.version !== undefined) return extractor.version
+  const wrapped = (extractor.extract as unknown as Record<symbol, unknown>)[
+    WRAPPED_EXTRACTOR
+  ] as ((...args: never[]) => unknown) | undefined
+  const files = (extractor.sources ?? []).map((file) => {
+    try {
+      return [file, fs.readFileSync(file, "utf8")]
+    } catch (cause) {
+      throw new Error(
+        `cudoc: extractor "${name}" lists the source file ${file}, which cannot be read`,
+        { cause },
+      )
+    }
+  })
+  return `fn:${hash(JSON.stringify([String(wrapped ?? extractor.extract), files]))}`
 }
 
 /**
@@ -357,6 +428,7 @@ export function isRowExtractor(extractor: TableExtractor | undefined): boolean {
 }
 
 const SPEC_KEYS = ["sources", "select", "render", "replace"]
+const FENCE_KEYS = [...SPEC_KEYS, "preset"]
 const TABLE_KEYS = ["type", "columns"]
 const TREE_KEYS = [
   "type",
@@ -493,15 +565,78 @@ const validateTree = (render: Record<string, unknown>) => {
   }
 }
 
-export function parseEmbedSpec(value: string): EmbedSpec {
-  const spec = parseYaml(value, { maxAliasCount: 100 })
+/**
+ * Validates the presets a collection registers: each name is a non-empty
+ * string and each preset a mapping that, with `sources` filled in when it
+ * has none, is a valid embed. Returns them in name order, so the hash does
+ * not depend on how a configuration lists them.
+ */
+export function checkEmbedPresets(presets: unknown): EmbedPresets {
+  if (!presets || typeof presets !== "object" || Array.isArray(presets))
+    throw new Error("cudoc: embedPresets must map names to embed presets")
+  const checked: EmbedPresets = Object.create(null)
+  for (const name of Object.keys(presets).sort()) {
+    const preset = (presets as Record<string, unknown>)[name]
+    if (!name.trim())
+      throw new Error("cudoc: an embed preset needs a non-empty name")
+    if (!preset || typeof preset !== "object" || Array.isArray(preset))
+      throw new Error(`cudoc: embed preset "${name}" must be a mapping`)
+    for (const key of Object.keys(preset))
+      if (!SPEC_KEYS.includes(key))
+        throw new Error(
+          `cudoc: embed preset "${name}": unknown key "${key}". Known keys: ${SPEC_KEYS.join(", ")}`,
+        )
+    try {
+      parseEmbedSpec(
+        JSON.stringify({
+          sources: ["preset"],
+          ...(preset as object),
+        }),
+      )
+    } catch (cause) {
+      throw new Error(
+        `cudoc: embed preset "${name}" is not valid: ${(cause as Error).message.replace(/^cudoc: /, "")}`,
+        { cause },
+      )
+    }
+    checked[name] = preset as EmbedPreset
+  }
+  return checked
+}
+
+/**
+ * Parses a fence's YAML into an embed. A fence that writes `preset: name`
+ * starts from that preset in `presets`, and every key the fence writes
+ * replaces the preset's key as a whole; the merged result is then validated
+ * as any embed is, and carries no `preset` key.
+ */
+export function parseEmbedSpec(
+  value: string,
+  presets?: EmbedPresets,
+): EmbedSpec {
+  let spec = parseYaml(value, { maxAliasCount: 100 })
   if (!spec || typeof spec !== "object" || Array.isArray(spec))
     throw new Error("cudoc: embed must be a YAML mapping")
   for (const key of Object.keys(spec))
-    if (!SPEC_KEYS.includes(key))
+    if (!FENCE_KEYS.includes(key))
       throw new Error(
-        `cudoc: unknown embed option "${key}". Known options: ${SPEC_KEYS.join(", ")}`,
+        `cudoc: unknown embed option "${key}". Known options: ${FENCE_KEYS.join(", ")}`,
       )
+  if ("preset" in spec) {
+    const { preset: name, ...own } = spec
+    if (typeof name !== "string" || !name)
+      throw new Error("cudoc: preset must be the name of an embed preset")
+    const known = Object.keys(presets ?? {})
+    if (!presets || !Object.hasOwn(presets, name))
+      throw new Error(
+        `cudoc: unknown embed preset "${name}". ${
+          known.length
+            ? `Known presets: ${known.join(", ")}`
+            : "No embedPresets are configured"
+        }`,
+      )
+    spec = { ...structuredClone(presets[name]), ...own }
+  }
   if (
     !Array.isArray(spec.sources) ||
     !spec.sources.length ||
@@ -615,9 +750,10 @@ export function parseEmbedBlock(
   value: string,
   documentId: string,
   number?: number,
+  presets?: EmbedPresets,
 ): EmbedSpec {
   try {
-    return parseEmbedSpec(value)
+    return parseEmbedSpec(value, presets)
   } catch (cause) {
     const at = (cause as Located).linePos?.[0]
     const where = [
@@ -1749,7 +1885,7 @@ export function resolveTree(
   input: EmbedSpec,
   context: EmbedContext,
 ): TreeNode[] {
-  const spec = parseEmbedSpec(JSON.stringify(input))
+  const spec = parseEmbedSpec(JSON.stringify(input), library.embedPresets)
   if (typeof spec.render !== "object" || spec.render.type !== "tree")
     throw new Error("cudoc: resolveTree needs an embed whose render is a tree")
   return buildTree(
@@ -1854,7 +1990,10 @@ const marked = (root: Root, spec: EmbedSpec): Root => {
 
 /** The embeds a document's own fences state, leaving out any it cannot read. */
 const statedFences = new WeakMap<object, EmbedSpec[]>()
-const fencesIn = (document: StoredDocument): EmbedSpec[] => {
+const fencesIn = (
+  document: StoredDocument,
+  presets: EmbedPresets | undefined,
+): EmbedSpec[] => {
   const cached = statedFences.get(document.tree)
   if (cached) return cached
   const fences: EmbedSpec[] = []
@@ -1862,7 +2001,7 @@ const fencesIn = (document: StoredDocument): EmbedSpec[] => {
   visitNodes(document.tree as unknown as DocumentNode, (node) => {
     if (node.type !== "code" || node.lang !== "cudoc-embed") return
     try {
-      fences.push(parseEmbedSpec(node.value ?? ""))
+      fences.push(parseEmbedSpec(node.value ?? "", presets))
     } catch {
       // The fence fails where it is resolved.
     }
@@ -1876,7 +2015,7 @@ export function resolveEmbed(
   input: EmbedSpec,
   context: EmbedContext,
 ): Root {
-  const spec = parseEmbedSpec(JSON.stringify(input))
+  const spec = parseEmbedSpec(JSON.stringify(input), library.embedPresets)
   let occurrence = 0
   const reserved = new Set<string>()
   const destination = documentIndex(library).byId.get(context.documentId)
@@ -1948,12 +2087,15 @@ export function resolveEmbed(
           read.add(document.id)
           dependencies.add(document.id)
           reserveComponentIds(document.tree)
-          reserveCopies(fencesIn(document), document.id)
+          reserveCopies(fencesIn(document, library.embedPresets), document.id)
         }
       }
     }
     reserveCopies(
-      [spec, ...(destination ? fencesIn(destination) : [])],
+      [
+        spec,
+        ...(destination ? fencesIn(destination, library.embedPresets) : []),
+      ],
       context.documentId,
     )
   }
@@ -2120,7 +2262,12 @@ export function resolveEmbed(
             if (!node.children) return
             node.children = node.children.flatMap((child) => {
               if (child.type === "code" && child.lang === "cudoc-embed") {
-                const inner = parseEmbedBlock(child.value!, document.id)
+                const inner = parseEmbedBlock(
+                  child.value!,
+                  document.id,
+                  undefined,
+                  library.embedPresets,
+                )
                 return marked(
                   expand(
                     inner,
@@ -2236,7 +2383,12 @@ export function resolveDocumentEmbeds(
         const number = ++index
         return resolveEmbed(
           library,
-          parseEmbedBlock(child.value!, documentId, number),
+          parseEmbedBlock(
+            child.value!,
+            documentId,
+            number,
+            library.embedPresets,
+          ),
           { documentId, prefix: `embed-${number}` },
         ).children as unknown as DocumentNode[]
       }

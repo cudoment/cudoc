@@ -121,6 +121,8 @@ export type InitPlan = {
     source: string
     /** Whether the server reloads collected content without a restart. */
     refresh: boolean
+    /** Whether `cudoc dev --restart` restarts the server to show a change. */
+    restart?: boolean
   }
   /** What the reader still does by hand, one line each. */
   notes: string[]
@@ -420,9 +422,13 @@ type HostSetup = {
   hostFiles: HostFile[]
   /**
    * Whether `cudoc dev` runs the development server: the host shows a
-   * collection without a restart. Otherwise the script collects first.
+   * collection without a restart. Otherwise the script collects first, or,
+   * with `restart`, `cudoc dev --restart` starts the host again after each
+   * collection.
    */
   refresh: boolean
+  /** The host reads the collection only at start: `cudoc dev` restarts it. */
+  restart?: boolean
   /** Why the host's document paths must be set by hand. */
   pathsUnknown?: string
   /** Why init cannot verify the host's configuration. */
@@ -756,6 +762,7 @@ function setupFor(host: InitHost, cwd: string, manifest: Manifest): HostSetup {
           })(),
         ],
         refresh: false,
+        restart: true,
         frontMatter: false,
         pathsUnknown,
         page: (folder) => servedAt("", folder, true),
@@ -820,6 +827,7 @@ function setupFor(host: InitHost, cwd: string, manifest: Manifest): HostSetup {
             : `init cannot confirm the publishing paths from ${config.file}; Eleventy can publish Markdown from the site's top-level folder`),
         hostFiles: [config],
         refresh: false,
+        restart: true,
         frontMatter: false,
         page: (folder) => servedAt("", folder, true),
         port: 8080,
@@ -968,7 +976,9 @@ export function planInit(
   const collect = runScript(manager, "collect")
   const devValue = setup.refresh
     ? `cudoc dev --config cudoc.config.mjs -- ${command(dev)}`
-    : `${collect} && ${command(dev)}`
+    : setup.restart
+      ? `cudoc dev --config cudoc.config.mjs --restart -- ${command(dev)}`
+      : `${collect} && ${command(dev)}`
   const buildValue = `${collect} && ${runScript(manager, "check")} && ${command(build)}`
   const devChange = starterChange(
     dev,
@@ -1045,6 +1055,7 @@ export function planInit(
           // Only the original pair demonstrates the first embed as described.
           ...(automatic.templates ? { sentence: EXAMPLE_SENTENCE } : {}),
           refresh: setup.refresh,
+          ...(setup.restart ? { restart: true } : {}),
           source: automatic.files[0]!.file,
         }
       : undefined
@@ -1593,7 +1604,7 @@ export function describePlan(plan: InitPlan, written: boolean): string {
     )
   lines.push("", "Still to do:", ...plan.notes.map((note) => `  - ${note}`))
   if (plan.firstPage) {
-    const { script, url, sentence, source, refresh } = plan.firstPage
+    const { script, url, sentence, source, refresh, restart } = plan.firstPage
     const command = runScript(plan.packageManager, script)
     const run = plan.hostFiles.length
       ? "With the host files shown below in place, run"
@@ -1611,7 +1622,9 @@ export function describePlan(plan: InitPlan, written: boolean): string {
     } else {
       const result = refresh
         ? "The same page shows the change."
-        : `Run "${command}" again to see the change.`
+        : restart
+          ? "The server restarts after each collection; reload the page to see the change."
+          : `Run "${command}" again to see the change.`
       lines.push(
         `  It shows "${sentence}". To update it, change that sentence in ${source}. ${result}`,
       )

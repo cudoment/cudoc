@@ -235,6 +235,7 @@ const COLLECTION_KEYS = {
   exclude: true,
   private: true,
   extractors: true,
+  embedPresets: true,
   embedLinks: true,
   outDir: true,
   routeBase: true,

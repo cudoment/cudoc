@@ -130,7 +130,12 @@ export async function prepareEmbeds(
         try {
           result = await resolveEmbedAsync(
             library,
-            parseEmbedBlock(node.value!, document.id, number),
+            parseEmbedBlock(
+              node.value!,
+              document.id,
+              number,
+              library.embedPresets,
+            ),
             context,
           )
         } catch (error) {
@@ -187,6 +192,34 @@ type PreparedFiles = {
 }
 const readFiles = new Map<string, PreparedFiles>()
 
+/**
+ * The `code` of an error that says the prepared embeds are not usable yet or
+ * any more: `CUDOC_EMBEDS_MISSING` when `embeds.json` does not exist,
+ * `CUDOC_EMBED_STALE` when it was prepared from other sources or another
+ * configuration, and `CUDOC_EMBED_BLOCK_MISSING` when it has no block for a
+ * fence. A development server that compiles a page before the collector
+ * publishes waits on these; a build fails on them.
+ */
+export type PreparedEmbedsErrorCode =
+  "CUDOC_EMBEDS_MISSING" | "CUDOC_EMBED_STALE" | "CUDOC_EMBED_BLOCK_MISSING"
+
+const preparedError = (
+  code: PreparedEmbedsErrorCode,
+  message: string,
+): Error & { code: PreparedEmbedsErrorCode } =>
+  Object.assign(new Error(message), { code })
+
+/** Whether an error is one of the prepared-embeds errors, by its `code`. */
+export const isPreparedEmbedsError = (
+  error: unknown,
+): error is Error & { code: PreparedEmbedsErrorCode } =>
+  error instanceof Error &&
+  [
+    "CUDOC_EMBEDS_MISSING",
+    "CUDOC_EMBED_STALE",
+    "CUDOC_EMBED_BLOCK_MISSING",
+  ].includes((error as { code?: string }).code ?? "")
+
 /** What identifies a file's content without reading it: its inode, size and time. */
 const stampOf = (file: string) => {
   const stat = fs.statSync(file)
@@ -209,7 +242,8 @@ export function readPreparedEmbeds(
 ): PreparedEmbeds {
   const file = path.join(outDir, "embeds.json")
   if (!fs.existsSync(file))
-    throw new Error(
+    throw preparedError(
+      "CUDOC_EMBEDS_MISSING",
       "cudoc: prepared embeds not found; collect documents and run prepareEmbeds before building the host",
     )
   const manifestFile = path.join(outDir, "manifest.json")
@@ -231,7 +265,8 @@ export function readPreparedEmbeds(
     result.sourceHashes[documentId] !== hash(source) ||
     manifest.documents.some((doc) => result.sourceHashes[doc.id] !== doc.hash)
   )
-    throw new Error(
+    throw preparedError(
+      "CUDOC_EMBED_STALE",
       `cudoc: stale prepared embeds for ${documentId}; recollect documents`,
     )
   return result
@@ -262,12 +297,14 @@ export function expandPreparedEmbeds(
   let resolved: PreparedTarget | undefined
   let prepared: PreparedEmbeds | undefined
   let index = 0
-  const expand = (node: DocumentNode) => {
-    if (!node.children) return
-    node.children = node.children.flatMap((child) => {
+  // Every block is found before the first fence is replaced, so a block that
+  // is missing leaves the tree as it was and the call can be made again.
+  const blocks = new Map<DocumentNode, DocumentNode[]>()
+  const find = (node: DocumentNode) => {
+    for (const child of node.children ?? []) {
       if (child.type !== "code" || child.lang !== "cudoc-embed") {
-        expand(child)
-        return [child]
+        find(child)
+        continue
       }
       resolved ??= typeof target === "function" ? target() : target
       prepared ??= readPreparedEmbeds(
@@ -278,15 +315,26 @@ export function expandPreparedEmbeds(
       const block =
         prepared.blocks[embedKey(resolved.documentId, child.value!, ++index)]
       if (!block)
-        throw new Error(
+        throw preparedError(
+          "CUDOC_EMBED_BLOCK_MISSING",
           `cudoc: prepared embed missing in ${resolved.documentId}; recollect documents`,
         )
       const copy = structuredClone(block)
       onBlock?.(copy, resolved.documentId)
-      return copy.children as unknown as DocumentNode[]
+      blocks.set(child, copy.children as unknown as DocumentNode[])
+    }
+  }
+  const splice = (node: DocumentNode) => {
+    if (!node.children) return
+    node.children = node.children.flatMap((child) => {
+      const replacement = blocks.get(child)
+      if (replacement) return replacement
+      splice(child)
+      return [child]
     })
   }
-  expand(tree as unknown as DocumentNode)
+  find(tree as unknown as DocumentNode)
+  splice(tree as unknown as DocumentNode)
   return tree
 }
 

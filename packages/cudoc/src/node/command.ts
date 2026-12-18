@@ -30,7 +30,7 @@ import { applyInit, changesSomething, describePlan, planInit } from "./init.js"
 import readline from "node:readline/promises"
 
 export const USAGE =
-  "Usage: cudoc <collect|check|dataset|lsp> --config config.mjs [--watch] [--format text|json|github] [--strict] [--only <glob>] [--source] [--fix] | cudoc dev --config config.mjs [--check] -- <command> | cudoc init [--host <host>] [--agents [file]] [--dry-run] [--yes]"
+  "Usage: cudoc <collect|check|dataset|lsp> --config config.mjs [--watch] [--format text|json|github] [--strict] [--only <glob>] [--source] [--fix] | cudoc dev --config config.mjs [--check] [--restart] -- <command> | cudoc init [--host <host>] [--agents [file]] [--dry-run] [--yes]"
 
 /** Where the command writes: standard output and standard error. */
 export type CommandOutput = {
@@ -121,6 +121,7 @@ export async function runCommand(
       only.some((pattern) => !pattern || pattern.startsWith("--")) ||
       (only.length > 0 && command !== "check") ||
       (flags.has("--check") && command !== "dev") ||
+      (flags.has("--restart") && command !== "dev") ||
       (flags.has("--source") && command !== "check") ||
       (flags.has("--fix") && command !== "check") ||
       (format === "github" && command !== "check") ||
@@ -177,6 +178,7 @@ export async function runCommand(
         // A stored library keeps no functions: a table column that names an
         // extractor is checked with the one the same configuration registers.
         if (config.extractors) library.extractors = config.extractors
+        if (config.embedPresets) library.embedPresets = config.embedPresets
         // The embed policies are judged by what that collection's preparation
         // took; a library published without one is resolved here instead.
         const embeds = path.join(outDir, "embeds.json")
@@ -252,6 +254,13 @@ export async function runCommand(
             `cudoc dev: ${documentCount} documents, ${compiled.length} compiled, ${reused} reused, ${elapsed} ms`,
           ),
         onError: (error) => io.error(error),
+        ...(flags.has("--restart")
+          ? {
+              restart: true,
+              onRestart: () =>
+                io.out(`cudoc dev: restarting ${rest.join(" ")}`),
+            }
+          : {}),
         ...(flags.has("--check")
           ? {
               check: {

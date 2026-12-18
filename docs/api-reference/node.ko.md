@@ -57,6 +57,7 @@ globMatcher(patterns: readonly string[] | undefined, option: string): (libraryPa
 | `compilerId`     | `compiler` 사용 시 필수 | 호출자가 관리하는 컴파일러, 설정 식별자                                                                               |
 | `previous`       | 없음                    | 앞서 수집한 라이브러리. 원문이 바뀌지 않은 문서는 컴파일하지 않고 여기서 가져옴                                       |
 | `imageSizes`     | `false`                 | 문서마다 보여 주는 로컬 이미지의 픽셀 크기를 담은 `images.json`도 씀                                                  |
+| `embedPresets`   | 없음                    | 펜스가 `preset: 이름`으로 부르는, 이름 붙인 임베드 설정. [임베드](#임베드) 참고                                       |
 | `assetDirs`      | `[]`                    | `images.json`에서 이미지 주소를 그 라이브러리 경로로 한 번 더 찾는 디렉터리(`public`, `static` 등)                    |
 | `markdownFormat` | `"detect"`              | `"mdx"`면 `.md`도 MDX로 읽음. Docusaurus가 자체 기본값 `markdown.format: "mdx"`로 컴파일하는 방식이며 Docusaurus 전용 |
 
@@ -103,7 +104,7 @@ export가 위치를 제거하기 전의 위치 정보가 있는 트리를 반환
 
 `previous`를 주면 설정 해시가 같고 라이브러리 경로가 같고 원문의 해시가 저장된 해시와 같은 문서를 그 라이브러리에서 트리, 스냅샷, frontmatter, `private`, `imports`까지 그대로 가져옵니다. 나머지는 평소처럼 컴파일하고, 디스크에서 사라진 문서는 빠지며, 출력 디렉터리는 어느 경우에나 완전합니다. 재사용한 문서의 진단은 다시 출력하지 않습니다. 결과에는 양쪽 문서 id를 담은 `incremental: { compiled, reused }`가 붙습니다.
 
-설정이 바뀌면 기존 결과를 재사용하지 않습니다. 설정에는 옵션, 라우팅, 루트, 패턴, 추출기 버전과 `rowExtractor` 사용 여부가 포함됩니다. `compilerId`와 `@cudoment/cudoc` 버전도 포함됩니다. 해시는 컴파일러의 동작을 알 수 없으므로 호스트를 업그레이드할 때 `compilerId`를 바꿔야 합니다.
+설정이 바뀌면 기존 결과를 재사용하지 않습니다. 설정에는 옵션, 라우팅, 루트, 패턴, 임베드 프리셋, 추출기 식별값과 `rowExtractor` 사용 여부가 포함됩니다. `compilerId`와 `@cudoment/cudoc` 버전도 포함됩니다. 해시는 컴파일러의 동작을 알 수 없으므로 호스트를 업그레이드할 때 `compilerId`를 바꿔야 합니다.
 
 `Library`는 `documents: StoredDocument[]`, `options`, `configuration`(해시), `bases: string[]`(수집 당시 루트들의 기준 경로, 맨 위 루트 하나면 `[""]`), 선택적 런타임 `roots: ResolvedRoot[]`(절대 `dir`, 정규화한 `base`), `compiler`, `asyncCompiler`를 가집니다. 컴파일러 함수와 절대 루트 디렉터리는 직렬화하지 않고, manifest에는 각 루트의 `base`만 기록합니다.
 
@@ -114,6 +115,10 @@ export가 위치를 제거하기 전의 위치 정보가 있는 트리를 반환
 `loadLibrary`의 기본 경로는 `.cudoc/documents`이며 manifest 버전, AST 계약, 저장 해시를 검증해 라이브러리를 복원합니다. 현재 소스 파일이나 컴파일러 설정과 비교하지는 않습니다. 최신화하려면 다시 수집합니다.
 
 문서가 디스크의 어디에 있는지 복원하려면 `roots`를 전달합니다. 단일 루트 축약형이면 디렉터리 하나, 아니면 수집에 쓴 것과 같은 `{ dir, base }` 목록이며, 치환 컴파일과 자산 해석이 이 정보를 필요로 합니다. 전달한 기준 경로는 manifest에 기록된 것과 같아야 하는데 ID가 거기서 파생되었기 때문이며, 다르면 기록된 기준 경로를 알리는 오류가 납니다.
+
+`@cudoment/cudoc/node/reader`([reader.ts](../../packages/cudoc/src/node/reader.ts))는 Markdown이나 MDX 컴파일러를 불러오지 않고 공개된 라이브러리를 읽습니다. 파일만 읽는 로더, 데이터셋 스크립트, 사이트가 씁니다. `readManifest(outDir?)`는 검증한 `manifest.json`을, `readPages(outDir?)`는 `pages.json` 항목을 라이브러리 순서로, `readStoredDocuments(outDir?, manifest?)`는 manifest가 기록한 해시를 확인한 모든 `StoredDocument`를, `readLibrary(outDir?, roots?)`는 컴파일러를 붙이지 않은 `Library` 전체를 반환합니다.
+
+`LIBRARY_SCHEMA_VERSION`, `PAGES_SCHEMA_VERSION`, `PageEntry`, `resolveRoots`, `documentIdOf`, `libraryPathOf`, `sourceFileOf`도 여기서 내보냅니다. `pages.json`이 없으면 `cudoc: <file> does not exist; run cudoc collect first` 오류가 나고, 스키마가 다른 manifest나 `pages.json`은 호환되지 않는 것으로 거부합니다. `loadLibrary`는 이 읽기에 `compiler` 인자와 `cache` 옵션을 더한 것입니다.
 
 치환에는 원래 동기 컴파일러를 전달하거나 `library.asyncCompiler`에 원래 콜백을 연결하고 비동기 API를 사용합니다. 준비된 임베드만 소비하는 라이브러리는 컴파일러가 필요하지 않습니다.
 
@@ -134,18 +139,18 @@ export가 위치를 제거하기 전의 위치 정보가 있는 트리를 반환
   embeds.json              # prepareEmbeds와 collectDocuments가 추가
 ```
 
-| 파일                  | 계약                                                                                                                            |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `manifest.json`       | `schemaVersion: 2`, 설정 해시, 문서 옵션, 선택적 `embedLinks`, 선택적 컴파일러 ID, `roots: [{ base }]`, 문서별 메타데이터, 해시 |
-| `documents/<id>.json` | 버전 있는 mdast 루트; `data.cudocAstVersion: 1`; `position`/`estree` 속성과 `mdxjsEsm`, `yaml`, `toml` 노드 제거                |
-| `sources/<id>.json`   | 원문, SHA-256 해시, 형식, 섹션 offset                                                                                           |
-| `embeds.json`         | `schemaVersion: 3`; 준비된 임베드 AST 블록, 블록마다 읽은 문서 목록, 블록마다 가져온 내용, 최신 상태 확인용 메타데이터          |
-| `pages.json`          | `schemaVersion: 1`; 사이트의 제목, 설명, 탐색에 쓰는 `pages`, 라이브러리 순서대로 문서마다 항목 하나                            |
-| `images.json`         | `schemaVersion: 1`; `documents`, 문서마다 작성한 주소별 로컬 이미지의 `type`, `width`, `height`                                 |
+| 파일                  | 계약                                                                                                                                                   |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `manifest.json`       | `schemaVersion: 2`, 설정 해시, 문서 옵션, 선택적 `embedLinks`, 선택적 컴파일러 ID, 선택적 `embedPresets`, `roots: [{ base }]`, 문서별 메타데이터, 해시 |
+| `documents/<id>.json` | 버전 있는 mdast 루트; `data.cudocAstVersion: 1`; `position`/`estree` 속성과 `mdxjsEsm`, `yaml`, `toml` 노드 제거                                       |
+| `sources/<id>.json`   | 원문, SHA-256 해시, 형식, 섹션 offset                                                                                                                  |
+| `embeds.json`         | `schemaVersion: 3`; 준비된 임베드 AST 블록, 블록마다 읽은 문서 목록, 블록마다 가져온 내용, 최신 상태 확인용 메타데이터                                 |
+| `pages.json`          | `schemaVersion: 1`; 사이트의 제목, 설명, 탐색에 쓰는 `pages`, 라이브러리 순서대로 문서마다 항목 하나                                                   |
+| `images.json`         | `schemaVersion: 1`; `documents`, 문서마다 작성한 주소별 로컬 이미지의 `type`, `width`, `height`                                                        |
 
 manifest 문서 항목은 `id`, `sourcePath`, `route`, `frontmatter`, `hash`, `astHash`, `snapshotHash`이고, 비공개 문서에는 `private: true`가, 무엇이든 import하는 문서에는 그 `import` 문이 묶는 지역 이름 목록 `imports`가 있습니다. AST, 스냅샷 해시는 객체의 `JSON.stringify`, 원문 해시는 원본 텍스트를 대상으로 합니다.
 
-`configuration`은 옵션, 경로, 루트 기준 경로, `exclude`, `private` 패턴, 추출기 버전과 `rowExtractor` 사용 여부, 컴파일러 식별자, `@cudoment/cudoc` 버전을 해시하므로 이 중 무엇이든 바뀌면 준비된 임베드가 무효가 됩니다. 라이브러리와 `embeds.json`은 항상 같은 해시로 함께 기록되므로 업그레이드한 뒤에도 다음 수집 전까지는 서로 일치하며, 다음 수집은 아무것도 재사용하지 않고 둘을 모두 교체합니다. 라이브러리를 읽을 때 이 해시를 실행 중인 릴리스와 비교하지는 않습니다.
+`configuration`은 옵션, 경로, 루트 기준 경로, `exclude`, `private` 패턴, 임베드 프리셋, 추출기 식별값과 `rowExtractor` 사용 여부, 컴파일러 식별자, `@cudoment/cudoc` 버전을 해시하므로 이 중 무엇이든 바뀌면 준비된 임베드가 무효가 됩니다. 라이브러리와 `embeds.json`은 항상 같은 해시로 함께 기록되므로 업그레이드한 뒤에도 다음 수집 전까지는 서로 일치하며, 다음 수집은 아무것도 재사용하지 않고 둘을 모두 교체합니다. 라이브러리를 읽을 때 이 해시를 실행 중인 릴리스와 비교하지는 않습니다.
 
 `LIBRARY_SCHEMA_VERSION`이 현재 버전을 export하며 다른 버전의 manifest는 "incompatible document manifest" 오류로 거부합니다. 공개 함수로 생성하고 파일을 직접 수정하지 않습니다.
 
@@ -260,7 +265,8 @@ type TreeSource =
   | { folder: string; documents: StoredDocument[] }
   | { document: StoredDocument; anchor?: string }
 
-parseEmbedSpec(value: string): EmbedSpec
+parseEmbedSpec(value: string, presets?: EmbedPresets): EmbedSpec
+checkEmbedPresets(presets: unknown): EmbedPresets
 resolveDocumentReference(library: Library, reference: string, from: string): {
   document: StoredDocument; anchor?: string
 }
@@ -276,7 +282,8 @@ resolveTreeSource(library: Library, reference: string, from: string, page?: stri
 buildEmbedTree(nodes: TreeNode[], render: TreeRender): Root
 namesTreeNode(entry: string, node: Pick<TreeNode, "name" | "title">): boolean
 rowExtractor(extractor: {
-  version: string
+  version?: string
+  sources?: string[]
   extract(row: EmbedRow, context: TableExtractorContext): string | ExtractedCell | undefined
 }): TableExtractor
 isRowExtractor(extractor: TableExtractor | undefined): boolean
@@ -286,6 +293,12 @@ isRowExtractor(extractor: TableExtractor | undefined): boolean
 ```
 
 `parseEmbedSpec`은 YAML을 읽고 최상위 키와 선택 조건 키, 치환 규칙 키, 소스 목록, 출력 형식, 치환 규칙을 검증합니다. 모르는 키는 세 계층 모두에서 거부하며 메시지에 알려진 키 목록을 함께 보여 줍니다. `regex: true` 없이 쓴 `flags`는 조용히 무시하지 않고 오류로 처리합니다. `sources`는 비어 있으면 안 됩니다. 선택 동작은 [문서 쿼리](./document.ko.md#섹션과-쿼리)에 정의되어 있습니다.
+
+펜스는 `preset: 이름`을 쓸 수 있습니다. `parseEmbedSpec`은 수집의 `EmbedPresets`(`{ [이름]: { sources?, select?, render?, replace? } }`)인 `presets`를 받을 때에만 이 키를 압니다. 프리셋을 복사하고 펜스에 적은 키가 그 키를 통째로 바꾸며, 합친 매핑을 다른 임베드처럼 검증하므로 결과에는 `preset`이 없습니다. `presets`의 고유 키가 아닌 이름은 `cudoc: unknown embed preset "<name>". Known presets: <names>`를, 프리셋이 하나도 없으면 `No embedPresets are configured`를 던지며, `cudoc check`는 이를 `invalid-embed-spec`으로 보고합니다.
+
+`BuildDocumentsOptions.embedPresets`는 옵션을 읽을 때 `checkEmbedPresets`가 검사합니다. 이름은 비어 있지 않아야 하고, 프리셋은 네 키로 이루어진 매핑이어야 하며, `sources`가 없으면 채워 넣은 값이 올바른 임베드여야 합니다.
+
+검사한 프리셋을 이름순으로 담은 것이 `Library.embedPresets`와 manifest의 `embedPresets`이므로, 불러온 라이브러리도 프리셋 펜스를 해석하고 `cudoc check`는 설정에 있는 프리셋을 씁니다. 프리셋은 모든 수준의 키를 정렬해 설정 해시에 들어가므로, 프리셋을 바꾸면 준비된 임베드가 오래된 것으로 표시되고 모든 문서를 다시 수집하지만 순서만 바꾸면 그렇지 않습니다. `resolveEmbed`, `resolveTree`, `prepareEmbeds`, 검사기, markdown-it 어댑터는 `library.embedPresets`에서 읽으며, 코드에서 `resolveEmbed`에 주는 스펙도 같은 방식으로 프리셋을 부를 수 있습니다.
 
 `parseEmbedBlock(value, documentId, number?)`은 이 함수를 감싸서, 실패했을 때 문서와 블록 번호를, 파서 오류라면 줄과 열까지 함께 알려 줍니다.
 
@@ -327,9 +340,15 @@ isRowExtractor(extractor: TableExtractor | undefined): boolean
 
 추출기는 비어 있지 않은 `text`와 함께 `nodes`를 반환할 수 있습니다. 표는 셀 좌표와 같은 규칙으로 서식을 복사하고 행의 원본 문서를 기준으로 링크를 옮깁니다. 서식이 없거나 노드의 글자가 비어 있으면 `text`를 씁니다. 추출기의 `url`이나 열의 `link`를 지정하면 셀 전체에 링크를 걸기 위해 `nodes`를 생략합니다. 트리 줄도 글자와 셀 링크만 씁니다.
 
-추출기는 `BuildDocumentsOptions.extractors`에 이름과 `{ version, extract }`의 쌍으로 등록합니다. `version`은 비어 있지 않은 문자열이어야 하며 이름순으로 정렬한 `{ 이름: version }`으로 설정 해시에 들어가므로, 추출기가 바뀌면 컴파일러가 바뀔 때처럼 다시 수집합니다. `rowExtractor`로 만든 추출기는 대신 `{ 이름: { version, scope: "row" } }`로 들어가므로 감싸거나 감싸기를 해제하면 다시 수집합니다. 추출기 객체의 다른 속성은 자체 `scope`를 포함해 판정에 쓰지 않습니다.
+추출기는 `BuildDocumentsOptions.extractors`에 이름과 `{ version?, sources?, extract }`의 쌍으로 등록합니다. 추출기마다 식별값이 있고 이름순으로 정렬한 `{ 이름: 식별값 }`으로 설정 해시에 들어가므로, 추출기가 바뀌면 컴파일러가 바뀔 때처럼 다시 수집합니다. 식별값은 `version`을 주면 그 문자열이며 비어 있지 않아야 하고 다른 것을 모두 대신합니다.
 
-`rowExtractor`는 셀이 행, 열, 페이지의 `documentId`, 트리의 `node`에만 의존한다고 선언합니다. 인자가 없거나 `version`이 비어 있지 않은 문자열이 아니거나 `extract`가 함수가 아니면 호출 즉시 오류를 던집니다. 이 함수는 `library`가 없는 `TableExtractorContext`로 `extract`의 타입을 검사합니다. 반환하는 `TableExtractor`의 `extract`는 직접 호출해도 콜백에 `documentId`, `column`, `node`만 넘기는 새 래퍼 함수입니다. `isRowExtractor`는 래퍼의 `Symbol.for` 표식으로 행 추출기를 식별하며, 수집과 해석에 이 판정을 사용합니다.
+`version`을 주지 않으면 `fn:`에 `extract` 함수 원문과 `sources`의 각 파일 내용(수집할 때 작업 디렉터리 기준 경로로 읽음)의 SHA-256을 붙인 값입니다. 목록의 파일을 읽을 수 없으면 `cudoc: extractor "<name>" lists the source file <path>, which cannot be read`를 던집니다. `rowExtractor`로 만든 함수는 래퍼가 아니라 받은 콜백의 원문으로 식별합니다.
+
+`rowExtractor`로 만든 추출기는 대신 `{ 이름: { version: 식별값, scope: "row" } }`로 들어가므로 감싸거나 감싸기를 해제하면 다시 수집합니다. 추출기 객체의 다른 속성은 자체 `scope`를 포함해 판정에 쓰지 않습니다.
+
+`rowExtractor`는 셀이 행, 열, 페이지의 `documentId`, 트리의 `node`에만 의존한다고 선언합니다. 인자가 없거나 `extract`가 함수가 아니거나, `version`을 주었는데 비어 있지 않은 문자열이 아니거나, `sources`를 주었는데 경로 목록이 아니면 호출 즉시 오류를 던집니다.
+
+이 함수는 `library`가 없는 `TableExtractorContext`로 `extract`의 타입을 검사합니다. 반환하는 `TableExtractor`의 `extract`는 직접 호출해도 콜백에 `documentId`, `column`, `node`만 넘기는 새 래퍼 함수입니다. `isRowExtractor`는 래퍼의 `Symbol.for` 표식으로 행 추출기를 식별하며, 수집과 해석에 이 판정을 사용합니다.
 
 블록은 중첩된 임베드를 포함해 실행하는 추출기가 모두 행 추출기일 때만 재사용합니다. 그래도 페이지, 블록이 읽는 문서, 문서 집합, 설정이 바뀌면 [증분 준비](#준비된-임베드)의 조건대로 다시 해석합니다. 다른 추출기는 `library`를 받으며, 해당 블록은 변경이 생길 때마다 다시 해석합니다. 행 추출기 객체를 펼쳐 복사하면 래퍼가 유지되고, `extract`를 바꾸거나 원래 함수를 다시 등록하면 일반 추출기가 됩니다.
 
@@ -476,7 +495,9 @@ type PreparedTarget = { outDir: string; documentId: string; source: string }
 
 `readExpandedDocument`는 `outDir` 라이브러리의 `documents/<id>.json`을 읽고, `sources/<id>.json`의 원문을 대상의 `source`로 삼아 `expandPreparedEmbeds`로 준비된 블록을 끼웁니다. 그래서 오래된 `embeds.json`은 호스트 빌드에서처럼 오류를 던집니다. 비공개 문서도 다른 문서처럼 읽고, manifest에 없는 id는 `cudoc: missing document <id> in <outDir>` 오류입니다. 새 트리를 반환합니다.
 
-`target`은 출력된 라이브러리(`outDir`), 임베드하는 문서와 수집 당시의 원문이며, 첫 펜스를 만났을 때에만 읽으므로 임베드가 없는 문서에는 라이브러리가 필요하지 않고, 함수를 넘기면 대상을 찾는 작업을 그때까지 미룹니다. `onBlock`은 각 복사본을 접합하기 전에 받습니다. 준비된 블록이 없는 펜스는 `cudoc: prepared embed missing in <id>; recollect documents` 오류입니다.
+`target`은 출력된 라이브러리(`outDir`), 임베드하는 문서와 수집 당시의 원문이며, 첫 펜스를 만났을 때에만 읽으므로 임베드가 없는 문서에는 라이브러리가 필요하지 않고, 함수를 넘기면 대상을 찾는 작업을 그때까지 미룹니다. `onBlock`은 각 복사본을 접합하기 전에 받습니다. 준비된 블록이 없는 펜스는 `cudoc: prepared embed missing in <id>; recollect documents` 오류입니다. 첫 펜스를 바꾸기 전에 모든 블록을 찾으므로, 실패한 호출은 트리를 그대로 둡니다.
+
+준비된 임베드를 읽을 때의 세 오류에는 `code` 속성이 있습니다. `CUDOC_EMBEDS_MISSING`(`embeds.json` 없음), `CUDOC_EMBED_STALE`(다른 원문이나 다른 설정으로 준비함), `CUDOC_EMBED_BLOCK_MISSING`(펜스의 블록 없음)입니다. `isPreparedEmbedsError(error)`로 확인하며, remark 플러그인의 [`waitForPrepared`](./adapters.ko.md#준비된-임베드-접합)가 이 코드에서 다시 시도합니다.
 
 `previous`를 주면 다음 네 조건이 모두 맞는 블록을 해석하지 않고 그 결과에서 가져옵니다.
 
@@ -994,16 +1015,16 @@ cudoc collect --config cudoc.config.mjs [--watch]
 cudoc check --config cudoc.config.mjs [--format text|json|github] [--strict] [--only <glob>]... [--source] [--fix]
 cudoc dataset --config dataset.config.json
 cudoc lsp --config cudoc.config.mjs
-cudoc dev --config cudoc.config.mjs [--check] -- <command> [arguments]
+cudoc dev --config cudoc.config.mjs [--check] [--restart] -- <command> [arguments]
 cudoc init [--host <host>] [--agents [file]] [--dry-run] [--yes]
 ```
 
-위 여섯 명령만 지원하고 `init`이 아닌 명령은 `--config <path>` 인자 형태를 쓰며, 첫 `--` 뒤의 인자는 모두 `dev`가 실행할 명령이라 cudoc의 인자로 읽지 않습니다. 다음 경우에는 `Usage: cudoc <collect|check|dataset|lsp> --config config.mjs [--watch] [--format text|json|github] [--strict] [--only <glob>] [--source] [--fix] | cudoc dev --config config.mjs [--check] -- <command> | cudoc init [--host <host>] [--agents [file]] [--dry-run] [--yes]`를 출력하고 종료 코드 1로 끝납니다.
+위 여섯 명령만 지원하고 `init`이 아닌 명령은 `--config <path>` 인자 형태를 쓰며, 첫 `--` 뒤의 인자는 모두 `dev`가 실행할 명령이라 cudoc의 인자로 읽지 않습니다. 다음 경우에는 `Usage: cudoc <collect|check|dataset|lsp> --config config.mjs [--watch] [--format text|json|github] [--strict] [--only <glob>] [--source] [--fix] | cudoc dev --config config.mjs [--check] [--restart] -- <command> | cudoc init [--host <host>] [--agents [file]] [--dry-run] [--yes]`를 출력하고 종료 코드 1로 끝납니다.
 
 - 다른 명령, 값이 빠진 `--config`
 - `text`, `json`, `github`가 아닌 `--format`, 패턴이 없는 `--only`
 - `check`가 아닌 명령의 `--format github`나 `--only`
-- `dev`가 아닌 명령의 `--check`
+- `dev`가 아닌 명령의 `--check`나 `--restart`
 - `check`가 아닌 명령의 `--source`나 `--fix`
 - 명령이 없는 `dev`, `dev`가 아닌 명령 뒤의 `--` 명령
 - `init`에서 `--host <host>`, `--agents [file]`, `--dry-run`, `--yes`가 아닌 인자, 값이 없는 `--host`, 두 번 쓴 `--host`나 `--agents`, `--` 뒤의 인자
@@ -1032,7 +1053,13 @@ ESM은 설정 객체를 기본 export하고 `.json`은 직접 파싱합니다. �
 
 첫 회차가 실패하면 오류를 출력하고 아무것도 실행하지 않은 채 종료 코드 1로 끝납니다. 이후 실패한 회차는 오류를 출력하고, 명령은 마지막 성공 라이브러리로 계속 동작합니다.
 
-셸이나 `npm run`은 자신이 시작한 서버에 신호를 넘기지 않으므로, SIGINT와 SIGTERM은 명령과 그 아래의 모든 프로세스에 전달합니다. 그래서 터미널이 명령에도 보내는 Ctrl-C는 명령에 두 번 닿습니다. Windows에서는 `cmd.exe`에만 닿습니다. 명령이 끝나면 `dev`는 감시기를 닫고 명령의 종료 코드로 끝나며, 신호로 끝났으면 128에 신호 번호를 더한 코드로 끝납니다. 소스: [dev.ts](../../packages/cudoc/src/node/dev.ts).
+셸이나 `npm run`은 자신이 시작한 서버에 신호를 넘기지 않으므로, `--restart`를 지정하면, 첫 회차 뒤에 무언가 바꾼 성공한 회차마다 명령을 멈추고 다시 시작합니다. VitePress와 Eleventy처럼 수집한 라이브러리를 시작할 때만 읽는 호스트를 위한 것입니다. 문서를 컴파일했거나 임베드 블록을 다시 해석했거나 문서 수가 달라졌으면 바꾼 회차이며, 그렇지 않은 회차는 아무것도 다시 시작하지 않습니다.
+
+재시작은 `cudoc dev: restarting <command>`를 출력하고, 명령과 그 아래 모든 프로세스에 SIGTERM을 보낸 뒤 모두 끝나기를 기다리며, 5초 뒤에도 남은 것은 강제로 끝내고 명령을 다시 시작합니다. 이때의 종료는 의도한 것이므로 `dev`를 끝내지 않습니다.
+
+재시작 중에 도착한 회차는 그 뒤에 한 번 더 재시작하게 하고, 재시작 중에 도착한 신호는 명령을 다시 시작하지 않고 `dev`를 끝냅니다. 실패한 회차는 아무것도 다시 시작하지 않으며, 스스로 끝난 명령은 다시 시작하지 않습니다. 플래그가 없으면 명령은 한 번만 시작합니다.
+
+SIGINT와 SIGTERM은 명령과 그 아래의 모든 프로세스에 전달합니다. 그래서 터미널이 명령에도 보내는 Ctrl-C는 명령에 두 번 닿습니다. Windows에서는 `cmd.exe`에만 닿습니다. 명령이 끝나면 `dev`는 감시기를 닫고 명령의 종료 코드로 끝나며, 신호로 끝났으면 128에 신호 번호를 더한 코드로 끝납니다. 소스: [dev.ts](../../packages/cudoc/src/node/dev.ts).
 
 `init`은 작업 디렉터리의 사이트를 설정합니다. `--host`가 없으면 의존성에서 `@astrojs/starlight` → `nextra` → `@docusaurus/core` → `vitepress` → `@11ty/eleventy` → `next` 순으로 찾습니다. 호스트가 없으면 플래그와 내보내기 시작 가이드를 안내합니다. 패키지 관리자는 `packageManager`를 우선합니다. 그다음 pnpm, Yarn과 Bun의 잠금 파일을 찾고 없으면 npm을 씁니다.
 

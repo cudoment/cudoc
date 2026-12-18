@@ -149,7 +149,6 @@ export default {
   sourceRoot: "docs",
   extractors: {
     sdkReference: rowExtractor({
-      version: "2026-09-21", // change it when the function's output changes
       extract(row) {
         const language = row.document.id.split("/")[1]
         return {
@@ -164,7 +163,9 @@ export default {
 
 To keep code formatting in a table, return `{ text: "GET", nodes: [{ type: "inlineCode", value: "GET" }] }` from the extractor. Leave the whole cell unlinked.
 
-`version` is part of the library configuration, so a changed extractor invalidates prepared embeds as a changed compiler does. A column that finds nothing renders an empty cell, and for a column written as a mapping `cudoc check` reports each such cell as an `empty-embed-cell` warning that says what the column asked for and what the section has. → [Reference checking](./check.md)
+An extractor's identity is part of the library configuration, so a changed extractor invalidates prepared embeds as a changed compiler does. The identity is a hash of the `extract` function's source, which needs nothing from you. List the files the function reads or imports in `sources: ["scripts/labels.mjs"]` (paths from the working directory) and their contents join the hash, so editing one marks the embeds stale. Give a `version` string instead to name the identity by hand: it then replaces both, and you change it when the function's output changes.
+
+A column that finds nothing renders an empty cell, and for a column written as a mapping `cudoc check` reports each such cell as an `empty-embed-cell` warning that says what the column asked for and what the section has. → [Reference checking](./check.md)
 
 An extractor may read the whole library through `context.library`, so its block resolves again after every change. Wrap it in `rowExtractor` from `@cudoment/cudoc/node/resolve-embed` when the value depends only on the row, its column and a tree's node; its context then has no `library`. A block is reused only when every extractor it runs has that scope, nested embeds included. It still resolves again when the page, a document it reads, the set of documents or the configuration changes. → [Embedding](./api-reference/node.md#embedding)
 
@@ -376,6 +377,37 @@ A prepared tree depends on every document a line was read from, so editing a doc
 
 A program that writes the tree in a form of its own, such as an outliner's blocks, reads the same lines through [`resolveTree`](./api-reference/node.md#tree-data).
 
+## Name a configuration once
+
+An embed that repeats the same `select` and `render` in many fences can name that configuration once as a preset. Register presets in the collection options under `embedPresets`, then call one from a fence with `preset: name`.
+
+```js
+// cudoc.config.mjs
+export default {
+  sourceRoot: "docs",
+  embedPresets: {
+    "api-list": {
+      select: { depth: 2 },
+      render: {
+        type: "table",
+        columns: [{ header: "Name", value: "title" }, "summary"],
+      },
+    },
+  },
+}
+```
+
+````md
+```cudoc-embed
+preset: api-list
+sources: [api/charge.md]
+```
+````
+
+A preset may hold any of `sources`, `select`, `render` and `replace`, validated as a fence is. A key the fence writes replaces that key of the preset whole, so `render: { type: table }` in the fence above drops the preset's columns instead of merging with them. An unknown preset name is an `invalid-embed-spec` error that lists the known names.
+
+Presets are part of the library configuration, so changing one marks every prepared embed stale and the next collection resolves them again. → [Collection options](./api-reference/node.md#collection)
+
 ## Find and replace
 
 `replace` rewords the copy with rules that run on the source; this block replaces one literal and one pattern:
@@ -485,7 +517,7 @@ Add collection before both `dev` and `build` in your package scripts, so a build
 
 While you write, `cudoc collect --watch --config cudoc.config.mjs` beside the dev server collects again whenever a document under a root changes. Only the documents whose text changed are compiled, and only the embeds that read a changed document are resolved again. A document that does not compile, or an embed that does not resolve, is a message while the last good library and its embeds stay in place.
 
-Every host guide collects with this command, its configuration holding the host's compiler, so every host gets the same loop. On Next.js, Docusaurus, Nextra and Starlight, `cudoc dev --config cudoc.config.mjs -- <the host's dev command>` runs the loop and the dev server as one command, and their guides' scripts use it. → [CLI](./api-reference/node.md#cli)
+Every host guide collects with this command, its configuration holding the host's compiler, so every host gets the same loop. On Next.js, Docusaurus, Nextra and Starlight, `cudoc dev --config cudoc.config.mjs -- <the host's dev command>` runs the loop and the dev server as one command, and their guides' scripts use it. VitePress and Eleventy read the library only when they start, so their guides add `--restart`, which starts the server again after each collection. → [CLI](./api-reference/node.md#cli)
 
 Route settings make summary links and embedded document links target actual pages. Set `routeBase` to the host's document prefix, such as `/docs`; VitePress with `cleanUrls: false` needs `routeSuffix: ".html"`, and Eleventy's default directory URLs need `routeSuffix: "/"`. Custom host routes and front matter slugs are not inferred: supply them as `routes: { "guide/start": "/custom/start" }`.
 

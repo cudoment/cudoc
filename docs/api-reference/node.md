@@ -57,6 +57,7 @@ The dialect is small, and patterns are matched against library paths:
 | `compilerId`     | Required with `compiler`   | Caller-managed compiler/configuration identity                                                                            |
 | `previous`       | none                       | A library collected earlier; documents whose text is unchanged are taken from it instead of compiled                      |
 | `imageSizes`     | `false`                    | Also write `images.json`, the pixel size of each local image every document shows                                         |
+| `embedPresets`   | none                       | Named embed configurations a fence calls with `preset: name`; see [Embedding](#embedding)                                 |
 | `assetDirs`      | `[]`                       | Directories, such as `public` or `static`, where an image address is also looked up at its library path for `images.json` |
 | `markdownFormat` | `"detect"`                 | `"mdx"` reads `.md` as MDX, as Docusaurus compiles it under its own default `markdown.format: "mdx"`; Docusaurus only     |
 
@@ -103,7 +104,7 @@ Nothing is written until every document has compiled; the library is then publis
 
 With `previous`, a document is taken from that library as it is (tree, snapshot, front matter, `private`, `imports`) when the configuration hash is the same, its library path is the same and its source text hashes to the stored hash. Everything else compiles as usual, a document that disappeared from disk is dropped, and the published directory is complete either way. A reused document's diagnostics are not printed again. The result carries `incremental: { compiled, reused }` naming the document ids each way.
 
-A configuration change reuses nothing: options, routing, roots, patterns, extractor versions and whether `rowExtractor` wraps them, `compilerId` or the `@cudoment/cudoc` version. That is also why a host upgrade must change `compilerId`: the hash cannot see what the compiler does.
+A configuration change reuses nothing: options, routing, roots, patterns, extractor identities and whether `rowExtractor` wraps them, `compilerId` or the `@cudoment/cudoc` version. That is also why a host upgrade must change `compilerId`: the hash cannot see what the compiler does.
 
 `Library` has `documents: StoredDocument[]`, `options`, `configuration` (hash), `bases: string[]` (the roots' bases as collected, `[""]` for one root at the top), optional runtime `roots: ResolvedRoot[]` (absolute `dir`, normalized `base`), `compiler` and `asyncCompiler`. Compiler functions and the absolute root directories are not serialized; the manifest records each root's `base` only.
 
@@ -114,6 +115,10 @@ Each `StoredDocument` has `id`, `sourcePath`, `route`, `tree`, `source: SourceSn
 `loadLibrary` defaults to `.cudoc/documents`, validates the manifest version, AST contract and stored hashes, and reconstructs the library. It does not compare files on disk with current source documents or infer current compiler settings. Recollect to refresh source/configuration.
 
 Supply `roots`, a directory for the single-root shorthand or the same `{ dir, base }` list collection used, to restore where documents live, which replacement compilation and asset resolution need. The bases given must be the ones recorded in the manifest, because the IDs were derived from them, and a mismatch is an error naming the recorded bases.
+
+`@cudoment/cudoc/node/reader` ([reader.ts](../../packages/cudoc/src/node/reader.ts)) reads a published library without loading a Markdown or MDX compiler, for a loader, a dataset script or a site that only reads the files. `readManifest(outDir?)` returns the validated `manifest.json`, `readPages(outDir?)` returns the `pages.json` entries in library order, `readStoredDocuments(outDir?, manifest?)` returns every `StoredDocument` after checking the hashes the manifest records, and `readLibrary(outDir?, roots?)` returns the whole `Library` with no compiler attached.
+
+`LIBRARY_SCHEMA_VERSION`, `PAGES_SCHEMA_VERSION`, `PageEntry`, `resolveRoots`, `documentIdOf`, `libraryPathOf` and `sourceFileOf` are exported from it too. A missing `pages.json` throws `cudoc: <file> does not exist; run cudoc collect first`, and a manifest or `pages.json` of another schema is rejected as incompatible. `loadLibrary` is this reading plus the `compiler` argument and the `cache` option.
 
 Pass the original sync compiler for replacement, or attach the original callback to `library.asyncCompiler` and use async APIs. A preloaded library used only with prepared embeds needs no compiler.
 
@@ -134,18 +139,18 @@ A published library is one directory, `outDir`, holding these files:
   embeds.json              # Added by prepareEmbeds and collectDocuments
 ```
 
-| File                  | Contract                                                                                                                                                     |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `manifest.json`       | `schemaVersion: 2`, configuration hash, document options, optional `embedLinks`, optional compiler ID, `roots: [{ base }]`, per-document metadata and hashes |
-| `documents/<id>.json` | Versioned mdast root; `data.cudocAstVersion: 1`; export strips `position`/`estree` and drops `mdxjsEsm`, `yaml` and `toml`                                   |
-| `sources/<id>.json`   | Original text, SHA-256 hash, format and section offsets                                                                                                      |
-| `embeds.json`         | `schemaVersion: 3`; prepared embedded AST blocks, the documents each block read, what each block took, and freshness metadata                                |
-| `pages.json`          | `schemaVersion: 1`; `pages`, one entry per document in library order, for a site's titles, descriptions and navigation                                       |
-| `images.json`         | `schemaVersion: 1`; `documents`, each document's local images by the address it writes, with `type`, `width` and `height`                                    |
+| File                  | Contract                                                                                                                                                                              |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `manifest.json`       | `schemaVersion: 2`, configuration hash, document options, optional `embedLinks`, optional compiler ID, optional `embedPresets`, `roots: [{ base }]`, per-document metadata and hashes |
+| `documents/<id>.json` | Versioned mdast root; `data.cudocAstVersion: 1`; export strips `position`/`estree` and drops `mdxjsEsm`, `yaml` and `toml`                                                            |
+| `sources/<id>.json`   | Original text, SHA-256 hash, format and section offsets                                                                                                                               |
+| `embeds.json`         | `schemaVersion: 3`; prepared embedded AST blocks, the documents each block read, what each block took, and freshness metadata                                                         |
+| `pages.json`          | `schemaVersion: 1`; `pages`, one entry per document in library order, for a site's titles, descriptions and navigation                                                                |
+| `images.json`         | `schemaVersion: 1`; `documents`, each document's local images by the address it writes, with `type`, `width` and `height`                                                             |
 
 Manifest document entries contain `id`, `sourcePath`, `route`, `frontmatter`, `hash`, `astHash`, `snapshotHash`, `private: true` for a private document, and `imports`, the local names the document's own `import` statements bind, when it has any. AST/snapshot hashes cover `JSON.stringify` of their objects; the source hash covers original text.
 
-`configuration` hashes options, routing, the root bases, the `exclude` and `private` patterns, the extractor versions and whether `rowExtractor` wraps them, the compiler identity and the `@cudoment/cudoc` version, so changing any of them invalidates prepared embeds. A library and its `embeds.json` are always written together with one hash, so they keep agreeing after an upgrade until the next collection, which reuses nothing and replaces both. Nothing compares the hash with the running release when a library is read.
+`configuration` hashes options, routing, the root bases, the `exclude` and `private` patterns, the extractor identities and whether `rowExtractor` wraps them, the compiler identity and the `@cudoment/cudoc` version, so changing any of them invalidates prepared embeds. A library and its `embeds.json` are always written together with one hash, so they keep agreeing after an upgrade until the next collection, which reuses nothing and replaces both. Nothing compares the hash with the running release when a library is read.
 
 `LIBRARY_SCHEMA_VERSION` exports the current version; a manifest with another version is rejected with "incompatible document manifest". Use public functions to produce these files; do not hand-edit them.
 
@@ -260,7 +265,8 @@ type TreeSource =
   | { folder: string; documents: StoredDocument[] }
   | { document: StoredDocument; anchor?: string }
 
-parseEmbedSpec(value: string): EmbedSpec
+parseEmbedSpec(value: string, presets?: EmbedPresets): EmbedSpec
+checkEmbedPresets(presets: unknown): EmbedPresets
 resolveDocumentReference(library: Library, reference: string, from: string): {
   document: StoredDocument; anchor?: string
 }
@@ -276,7 +282,8 @@ resolveTreeSource(library: Library, reference: string, from: string, page?: stri
 buildEmbedTree(nodes: TreeNode[], render: TreeRender): Root
 namesTreeNode(entry: string, node: Pick<TreeNode, "name" | "title">): boolean
 rowExtractor(extractor: {
-  version: string
+  version?: string
+  sources?: string[]
   extract(row: EmbedRow, context: TableExtractorContext): string | ExtractedCell | undefined
 }): TableExtractor
 isRowExtractor(extractor: TableExtractor | undefined): boolean
@@ -286,6 +293,12 @@ isRowExtractor(extractor: TableExtractor | undefined): boolean
 ```
 
 `parseEmbedSpec` parses YAML and validates supported top-level, selection and replacement keys, source lists, rendering choices and replacement rules. Unknown keys are rejected at all three levels and the message lists the known ones; `flags` without `regex: true` is an error rather than a silently ignored value. `sources` must be nonempty. Selection behavior is defined in [document queries](./document.md#sections-and-queries).
+
+A fence may write `preset: name`, a key `parseEmbedSpec` knows only with `presets`, the `EmbedPresets` (`{ [name]: { sources?, select?, render?, replace? } }`) of the collection. The preset is copied, every key the fence writes replaces that key whole, and the merged mapping is validated as any embed is, so the result carries no `preset`. A name that is not an own key of `presets` throws `cudoc: unknown embed preset "<name>". Known presets: <names>`, or `No embedPresets are configured` when there are none, which `cudoc check` reports as `invalid-embed-spec`.
+
+`BuildDocumentsOptions.embedPresets` is checked by `checkEmbedPresets` when the options are read: each name is non-empty, each preset is a mapping of the four keys, and with `sources` filled in when it has none it is a valid embed.
+
+The checked presets, in name order, are `Library.embedPresets` and the manifest's `embedPresets`, so a loaded library resolves preset fences, and `cudoc check` uses the ones in its configuration. They enter the configuration hash with their keys sorted at every level, so a changed preset marks prepared embeds stale and recollects every document, and a reordered one does not. `resolveEmbed`, `resolveTree`, `prepareEmbeds`, the checker and the markdown-it adapters read them from `library.embedPresets`, and a spec given to `resolveEmbed` in code may name a preset the same way.
 
 `parseEmbedBlock(value, documentId, number?)` wraps it so a failure names the document, the block and, for a parser error, its line and column.
 
@@ -327,9 +340,15 @@ A cell mapping also returns `nodes`, a copy of the cell's inline nodes, when the
 
 An extractor can return `nodes` alongside nonempty `text`. A table copies formatting under the same rules as a cell mapping and moves links from the row's source document. Unformatted nodes or nodes without visible text fall back to `text`. An extractor's `url` or a column's `link` suppresses `nodes` to avoid nesting links. Tree lines use only text and the cell link.
 
-Extractors come from `BuildDocumentsOptions.extractors`, a name-to-`{ version, extract }` map. `version` must be a non-empty string and enters the configuration hash as `{ name: version }` sorted by name, so a changed extractor recollects like a changed compiler. An extractor made by `rowExtractor` enters as `{ name: { version, scope: "row" } }` instead, so wrapping or unwrapping one also recollects. Any other property of an extractor, a `scope` of its own included, plays no part.
+Extractors come from `BuildDocumentsOptions.extractors`, a name-to-`{ version?, sources?, extract }` map. Each extractor has an identity that enters the configuration hash as `{ name: identity }` sorted by name, so a changed extractor recollects like a changed compiler. The identity is `version` when it is given, a non-empty string that replaces everything else.
 
-`rowExtractor` declares that a cell depends only on the row, the column, the page's `documentId` and a tree's `node`. It throws immediately if its argument is missing, `version` is not a non-empty string, or `extract` is not a function. It type checks `extract` against `TableExtractorContext`, which has no `library`, and returns a `TableExtractor` whose `extract` is a new wrapper. The wrapper hands the callback only `documentId`, `column` and `node`, so a direct call leaves `library` out too. `isRowExtractor` recognises the wrapper by a `Symbol.for` mark, and collection and resolution both decide with it.
+Without a `version`, the identity is `fn:` and a SHA-256 of the `extract` function's source and of the contents of each file in `sources`, paths read from the working directory at collection time. A listed file that cannot be read throws `cudoc: extractor "<name>" lists the source file <path>, which cannot be read`. A function made by `rowExtractor` is identified by the source of the callback it was given, not of its wrapper.
+
+An extractor made by `rowExtractor` enters as `{ name: { version: identity, scope: "row" } }` instead, so wrapping or unwrapping one also recollects. Any other property of an extractor, a `scope` of its own included, plays no part.
+
+`rowExtractor` declares that a cell depends only on the row, the column, the page's `documentId` and a tree's `node`. It throws immediately if its argument is missing, `extract` is not a function, `version` is given and is not a non-empty string, or `sources` is given and is not a list of paths.
+
+It type checks `extract` against `TableExtractorContext`, which has no `library`, and returns a `TableExtractor` whose `extract` is a new wrapper. The wrapper hands the callback only `documentId`, `column` and `node`, so a direct call leaves `library` out too. `isRowExtractor` recognises the wrapper by a `Symbol.for` mark, and collection and resolution both decide with it.
 
 A block is reused only when every extractor it runs is a row extractor, those of nested embeds included. Even then it resolves again when the page, a document it reads, the document set or the configuration changes, as [incremental preparation](#prepared-embeds) lists. Any other extractor receives `library` and its block resolves again after every change. Spreading a row extractor keeps the wrapper, while replacing `extract` or registering the original function again gives an ordinary extractor.
 
@@ -476,7 +495,9 @@ A node a block nested in the copy spliced keeps that block's mark, so a table ne
 
 `readExpandedDocument` reads `documents/<id>.json` from the library in `outDir` and splices its prepared blocks through `expandPreparedEmbeds`, with the source text of `sources/<id>.json` as the target's `source`. A stale `embeds.json` therefore throws as it does for a host build. A private document is read like any other, and an id the manifest lacks throws `cudoc: missing document <id> in <outDir>`. It returns a new tree.
 
-`target` names the published library (`outDir`), the embedding document and its source as collected. It is read only when the first fence is met, so a document without embeds needs no library, and a function defers the work of finding the target until then. `onBlock` receives each copy before it is spliced in. A fence without a prepared block throws `cudoc: prepared embed missing in <id>; recollect documents`.
+`target` names the published library (`outDir`), the embedding document and its source as collected. It is read only when the first fence is met, so a document without embeds needs no library, and a function defers the work of finding the target until then. `onBlock` receives each copy before it is spliced in. A fence without a prepared block throws `cudoc: prepared embed missing in <id>; recollect documents`. Every block is found before the first fence is replaced, so a failed call leaves the tree as it was.
+
+The three errors of reading prepared embeds carry a `code` property: `CUDOC_EMBEDS_MISSING` (no `embeds.json`), `CUDOC_EMBED_STALE` (prepared from other sources or another configuration) and `CUDOC_EMBED_BLOCK_MISSING` (no block for a fence). `isPreparedEmbedsError(error)` tests for them, and the remark plugin's [`waitForPrepared`](./adapters.md#prepared-embed-splicing) retries on them.
 
 With `previous`, a block is taken from that result unresolved when four things hold:
 
@@ -994,16 +1015,16 @@ cudoc collect --config cudoc.config.mjs [--watch]
 cudoc check --config cudoc.config.mjs [--format text|json|github] [--strict] [--only <glob>]... [--source] [--fix]
 cudoc dataset --config dataset.config.json
 cudoc lsp --config cudoc.config.mjs
-cudoc dev --config cudoc.config.mjs [--check] -- <command> [arguments]
+cudoc dev --config cudoc.config.mjs [--check] [--restart] -- <command> [arguments]
 cudoc init [--host <host>] [--agents [file]] [--dry-run] [--yes]
 ```
 
-All commands except `init` take `--config <path>`. `dev` passes everything after the first `--` to the host. Each of these prints `Usage: cudoc <collect|check|dataset|lsp> --config config.mjs [--watch] [--format text|json|github] [--strict] [--only <glob>] [--source] [--fix] | cudoc dev --config config.mjs [--check] -- <command> | cudoc init [--host <host>] [--agents [file]] [--dry-run] [--yes]` and exits 1:
+All commands except `init` take `--config <path>`. `dev` passes everything after the first `--` to the host. Each of these prints `Usage: cudoc <collect|check|dataset|lsp> --config config.mjs [--watch] [--format text|json|github] [--strict] [--only <glob>] [--source] [--fix] | cudoc dev --config config.mjs [--check] [--restart] -- <command> | cudoc init [--host <host>] [--agents [file]] [--dry-run] [--yes]` and exits 1:
 
 - another command, or a missing `--config` value
 - a `--format` other than `text`, `json` or `github`, or an `--only` without a pattern
 - `--format github` or `--only` on a command other than `check`
-- `--check` on a command other than `dev`
+- `--check` or `--restart` on a command other than `dev`
 - `--source` or `--fix` on a command other than `check`
 - `dev` without a command, or a command after `--` on anything but `dev`
 - for `init`, an argument other than `--host <host>`, `--agents [file]`, `--dry-run` and `--yes`, a `--host` without a value, `--host` or `--agents` given twice, or anything after `--`
@@ -1031,6 +1052,12 @@ The first completed check prints `cudoc dev check:` and the full text report, ev
 Without the flag, `dev` does not run this check.
 
 When the first pass fails it prints the error, starts nothing and exits 1. A later failed pass prints its error, and the command keeps serving the last good library.
+
+With `--restart`, each successful pass after the first that changed something stops the command and starts it again, for a host that reads the collected library only when it starts, as VitePress and Eleventy do. A pass changed something when it compiled a document, resolved an embed block again or left a different number of documents; one that did not restarts nothing.
+
+A restart prints `cudoc dev: restarting <command>`, sends SIGTERM to the command and every process under it, waits for all of them to exit, killing what is left after 5 seconds, and then starts the command again. That exit is deliberate and does not end `dev`.
+
+A pass that arrives during a restart makes one more restart after it, and a signal that arrives during one ends `dev` without starting the command again. A failed pass restarts nothing, and a command that has exited on its own is not started again. Without the flag the command starts once.
 
 SIGINT and SIGTERM are passed on to the command and every process under it, since a shell or `npm run` passes no signal on to the server it starts. A Ctrl-C, which the terminal sends the command too, therefore reaches it twice. On Windows they reach `cmd.exe` alone. `dev` closes the watcher and exits with the command's exit code when it ends, or 128 plus the signal's number when a signal ended it. Source: [dev.ts](../../packages/cudoc/src/node/dev.ts).
 

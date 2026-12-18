@@ -318,7 +318,7 @@ describe("column definitions", () => {
     expect(other.configuration).not.toBe(library.configuration)
     expect(() =>
       build({ reference: { version: "", extract: () => "x" } }),
-    ).toThrow(/needs a version string/)
+    ).toThrow(/needs version, when given, to be a non-empty string/)
   })
 
   it("reads a cell an inner embed copied in once, as read from its own source", () => {

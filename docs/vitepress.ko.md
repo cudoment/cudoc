@@ -18,7 +18,7 @@ VitePress 사이트에 cudoc을 설정합니다. Markdown 문법 확장을 먼�
 
 출력한 설정을 적용합니다. Init이 예시 주소를 안내하면 `npm run dev`를 실행합니다. `/cudoc-example/`을 엽니다.
 
-Init이 예시 문장을 인용하면 `docs/cudoc-example/reference.md`의 `Limits` 절을 고칩니다. 서버를 재시작해 변경 내용을 확인합니다.
+Init이 예시 문장을 인용하면 `docs/cudoc-example/reference.md`의 `Limits` 절을 고칩니다. 서버는 수집할 때마다 다시 시작하므로 페이지를 새로 고쳐 변경 내용을 확인합니다.
 
 예시 주소가 나오지 않으면 아래 절차에 따라 사이트 문서에서 임베드를 확인합니다.
 
@@ -138,7 +138,7 @@ export default defineConfig({
   "scripts": {
     "collect": "cudoc collect --config cudoc.config.mjs",
     "check": "cudoc check --config cudoc.config.mjs",
-    "dev": "npm run collect && vitepress dev docs",
+    "dev": "cudoc dev --config cudoc.config.mjs --restart -- vitepress dev docs",
     "build": "npm run collect && npm run check && vitepress build docs"
   }
 }
@@ -148,7 +148,7 @@ export default defineConfig({
 
 `cudoc check`는 `collect` 다음에 같은 설정으로 실행합니다. `collect`가 게시한 라이브러리를 읽기만 하고 수집은 하지 않습니다. `cudoc lsp`와 VS Code 확장도 이 설정을 읽고, 저장할 때마다 수집합니다.
 
-원본 문서를 고친 뒤에는 수집을 다시 실행하고 **개발 서버도 재시작**해야 합니다. `cudoc collect --config cudoc.config.mjs --watch`는 변경마다 수집합니다. 재시작이 필요한 이유는 플러그인이 설정을 평가할 때 불러온 라이브러리를 계속 들고 있어서, 다시 불러오기 전까지는 원문이 오래되었다고 보고하기 때문입니다. → [참조 검사](./check.ko.md)
+원본 문서를 고치면 `dev`가 다시 수집하고 서버를 재시작하며, 그다음에 페이지를 새로 고칩니다. `cudoc dev --restart`는 무언가 바뀐 수집이 성공할 때마다 이 일을 합니다. 명령과 그 아래 프로세스를 멈추고, 모두 끝나기를 기다린 뒤 다시 시작합니다. 재시작이 필요한 이유는 플러그인이 설정을 평가할 때 불러온 라이브러리를 계속 들고 있어서, 다시 불러오기 전까지는 원문이 오래되었다고 보고하기 때문입니다. 수집이 실패하면 재시작하지 않고 서버는 마지막 성공 라이브러리를 그대로 씁니다. → [참조 검사](./check.ko.md)
 
 ## 7단계. HTML, PDF, Word로도 내보내기 (선택)
 

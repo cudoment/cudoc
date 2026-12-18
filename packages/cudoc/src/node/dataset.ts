@@ -3,7 +3,7 @@ import path from "node:path"
 import type { Root } from "mdast"
 import { validateAstContract } from "../internal/core/ast/validate.js"
 import { projectAst, type ProjectionOptions } from "../dataset.js"
-import { LIBRARY_SCHEMA_VERSION } from "./library.js"
+import { LIBRARY_SCHEMA_VERSION } from "./reader.js"
 import { expandPreparedEmbeds } from "./prepare-embeds.js"
 import { snapshotText } from "./snapshot-text.js"
 import {

@@ -16,7 +16,18 @@ import type { Heading, Root } from "mdast"
 import { visit } from "unist-util-visit"
 import { compileDocument, type CompiledDocument } from "../markdown.js"
 import type { DocumentNode, DocumentOptions } from "../document.js"
-import { isRowExtractor, type TableExtractor } from "./resolve-embed.js"
+import {
+  LIBRARY_SCHEMA_VERSION,
+  PAGES_SCHEMA_VERSION,
+  type PageEntry,
+} from "./reader.js"
+import {
+  checkEmbedPresets,
+  extractorFingerprint,
+  extractorProblem,
+  isRowExtractor,
+  type TableExtractor,
+} from "./resolve-embed.js"
 import {
   findSectionEnd,
   getHeadingAnchorId,
@@ -45,8 +56,8 @@ import type {
   StoredDocument,
 } from "./library.js"
 
-/** The manifest layout this build writes and `loadLibrary` accepts. */
-export const LIBRARY_SCHEMA_VERSION = 2
+export { LIBRARY_SCHEMA_VERSION, PAGES_SCHEMA_VERSION } from "./reader.js"
+export type { PageEntry } from "./reader.js"
 
 /** A compiled library and what publishing it needs. */
 export type Collection = {
@@ -99,6 +110,7 @@ function configurationHash(
     exclude,
     private: privatePatterns,
     extractors,
+    embedPresets,
     embedLinks,
     routeBase = "/",
     routeSuffix = "",
@@ -124,6 +136,9 @@ function configurationHash(
       exclude: exclude ?? [],
       private: privatePatterns ?? [],
       extractors: extractorIdentity(extractors),
+      ...(embedPresets === undefined
+        ? {}
+        : { embedPresets: canonical(checkEmbedPresets(embedPresets)) }),
       compilerId: compilerId ?? "cudoc-markdown-v1",
       cudoc: CUDOC_VERSION,
     }),
@@ -297,10 +312,26 @@ export function listSources(
   return entries
 }
 
+/** A value with its object keys sorted at every level, so its JSON does not depend on key order. */
+function canonical(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonical)
+  if (value && typeof value === "object")
+    return Object.fromEntries(
+      Object.keys(value)
+        .sort()
+        .map((key) => [
+          key,
+          canonical((value as Record<string, unknown>)[key]),
+        ]),
+    )
+  return value
+}
+
 /**
- * Extractors as the configuration sees them: names and versions, sorted, so
+ * Extractors as the configuration sees them: names and identities (the
+ * version, or the fingerprint of the function and its `sources`), sorted, so
  * the hash does not depend on the order a config object lists them in. An
- * unrestricted extractor is its version string, as it always was; one made by
+ * unrestricted extractor is its identity string; one made by
  * `rowExtractor` is `{ version, scope: "row" }`, which no version string
  * serializes to.
  */
@@ -313,27 +344,21 @@ function extractorIdentity(
     typeof extractors !== "object" ||
     Array.isArray(extractors)
   )
-    throw new Error("cudoc: extractors must map names to { version, extract }")
+    throw new Error("cudoc: extractors must map names to { extract }")
   // No prototype, so a name such as `__proto__` is an own key like any other
   // and reaches the hash instead of being swallowed by the assignment.
   const identity: Record<string, string | { version: string; scope: "row" }> =
     Object.create(null)
   for (const name of Object.keys(extractors).sort()) {
     const extractor = extractors[name]!
-    if (
-      !extractor ||
-      typeof extractor.version !== "string" ||
-      !extractor.version ||
-      typeof extractor.extract !== "function"
-    )
-      throw new Error(
-        `cudoc: extractor "${name}" needs a version string and an extract function`,
-      )
+    const problem = extractorProblem(extractor)
+    if (problem) throw new Error(`cudoc: extractor "${name}" needs ${problem}`)
+    const version = extractorFingerprint(name, extractor)
     // The same test resolution uses, so the hash and a block's dependencies
     // agree; a `scope` property on the extractor object is the caller's own.
     identity[name] = isRowExtractor(extractor)
-      ? { version: extractor.version, scope: "row" }
-      : extractor.version
+      ? { version, scope: "row" }
+      : version
   }
   return identity
 }
@@ -418,6 +443,7 @@ export function collectLibrary(
     exclude,
     private: privatePatterns,
     extractors,
+    embedPresets,
     embedLinks,
     outDir = ".cudoc/documents",
     compiler,
@@ -455,6 +481,7 @@ export function collectLibrary(
     exclude,
     private: privatePatterns,
     extractors,
+    embedPresets,
     compilerId,
   })
   const reusable = reusableDocuments(previous, configuration)
@@ -528,6 +555,7 @@ export function collectLibrary(
     roots,
     bases,
     ...(extractors ? { extractors } : {}),
+    ...(embedPresets ? { embedPresets: checkEmbedPresets(embedPresets) } : {}),
     ...(incremental ? { incremental } : {}),
   }
   return {
@@ -559,6 +587,9 @@ export function collectLibrary(
         options,
         embedLinks,
         compilerId,
+        ...(embedPresets
+          ? { embedPresets: checkEmbedPresets(embedPresets) }
+          : {}),
         roots: bases.map((base) => ({ base })),
         documents: documents.map(({ tree, source, ...doc }) => ({
           ...doc,
@@ -571,21 +602,8 @@ export function collectLibrary(
   }
 }
 
-/** The version of `pages.json`, raised when an entry's meaning changes. */
-export const PAGES_SCHEMA_VERSION = 1
 /** The version of `images.json`. */
 export const IMAGES_SCHEMA_VERSION = 1
-
-/** One document as `pages.json` lists it. */
-export type PageEntry = {
-  id: string
-  route: string
-  sourcePath: string
-  title: string
-  /** Front matter `description`, or the first paragraph cut to 160 characters. */
-  description?: string
-  private?: true
-}
 
 /** A document's entry in `pages.json`. */
 export function pageEntry(doc: StoredDocument): PageEntry {
@@ -674,6 +692,7 @@ export async function collectLibraryAsync(
     routes: _routes,
     compilerId: _compilerId,
     extractors: _extractors,
+    embedPresets: _embedPresets,
     embedLinks: _embedLinks,
     imageSizes: _imageSizes,
     assetDirs: _assetDirs,
