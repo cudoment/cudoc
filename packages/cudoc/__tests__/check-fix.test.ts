@@ -244,7 +244,11 @@ describe("cudoc check --fix", () => {
     expect(result.out).toContain('"/public/img/x.png"')
     // What has no fix is reported as before, and fails the check.
     expect(result.out).toContain("forbidden-host")
-    expect(result.out).not.toMatch(/^\s+3:\d+\s+missing-asset-prefix/m)
+    // A report row is location, severity and code; the fixed one is gone.
+    expect(result.out).toMatch(/^\s+5:1\s+error\s+forbidden-host/m)
+    expect(result.out).not.toMatch(
+      /^\s+\d+:\d+\s+(?:error|warning)\s+(?:missing-asset-prefix|custom-rule)/m,
+    )
     expect(result.code).toBe(1)
     // Nothing is left to fix the second time.
     const again = await run([

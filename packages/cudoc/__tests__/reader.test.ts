@@ -81,8 +81,15 @@ describe("node/reader", () => {
       const text = fs.readFileSync(file, "utf8")
       const pattern =
         /^(?:import|export)\s+(?!type\b)[^;]*?from\s+["']([^"']+)["']|^import\s+["']([^"']+)["']/gms
-      for (const match of text.matchAll(pattern)) {
-        const specifier = match[1] ?? match[2]
+      // A dynamic `import()` loads code at run time too; one whose
+      // specifier is not a literal could load anything.
+      const dynamic = [...text.matchAll(/\bimport\(\s*([^)]*?)\s*\)/g)].map(
+        (match) => /^["']([^"']+)["']$/.exec(match[1]!)?.[1] ?? match[0],
+      )
+      for (const specifier of [
+        ...[...text.matchAll(pattern)].map((match) => match[1] ?? match[2]!),
+        ...dynamic,
+      ]) {
         if (specifier.startsWith(".")) {
           walk(
             path.resolve(path.dirname(file), specifier.replace(/\.js$/, ".ts")),
