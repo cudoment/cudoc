@@ -112,6 +112,10 @@ type DocumentCompiler = (
 
 문서가 디스크의 어디에 있는지 복원하려면 `roots`를 전달합니다. 단일 루트 축약형이면 디렉터리 하나, 아니면 수집에 쓴 것과 같은 `{ dir, base }` 목록이며, 치환 컴파일과 자산 해석이 이 정보를 필요로 합니다. 전달한 기준 경로는 manifest에 기록된 것과 같아야 하는데 ID가 거기서 파생되었기 때문이며, 다르면 기록된 기준 경로를 알리는 오류가 납니다.
 
+`@cudoment/cudoc/node/reader`([reader.ts](../../packages/cudoc/src/node/reader.ts))는 Markdown이나 MDX 컴파일러를 불러오지 않고 공개된 라이브러리를 읽습니다. 파일만 읽는 로더, 데이터셋 스크립트, 사이트가 씁니다. `readManifest(outDir?)`는 검증한 `manifest.json`을, `readPages(outDir?)`는 `pages.json` 항목을 라이브러리 순서로, `readStoredDocuments(outDir?, manifest?)`는 manifest가 기록한 해시를 확인한 모든 `StoredDocument`를, `readLibrary(outDir?, roots?)`는 컴파일러를 붙이지 않은 `Library` 전체를 반환합니다.
+
+`LIBRARY_SCHEMA_VERSION`, `PAGES_SCHEMA_VERSION`, `PageEntry`, `resolveRoots`, `documentIdOf`, `libraryPathOf`, `sourceFileOf`도 여기서 내보냅니다. `pages.json`이 없으면 `cudoc: <file> does not exist; run cudoc collect first` 오류가 나고, 스키마가 다른 manifest나 `pages.json`은 호환되지 않는 것으로 거부합니다. `loadLibrary`는 이 읽기에 `compiler` 인자와 `cache` 옵션을 더한 것입니다.
+
 치환에는 원래 동기 컴파일러를 전달하거나 `library.asyncCompiler`에 원래 콜백을 연결하고 비동기 API를 사용합니다. 준비된 임베드만 소비하는 라이브러리는 컴파일러가 필요하지 않습니다.
 
 `{ cache: true }`를 주면 해석한 `outDir`별로 불러온 문서를 메모리에 유지하고, `manifest.json`이 바이트 단위로 같은 동안 같은 `documents` 배열을 반환합니다. 재수집은 항상 manifest를 바꾸므로 그때 새로 읽으며, 전달한 `roots`는 호출마다 기록된 기준 경로와 대조합니다. 옵션이 없으면 호출마다 파일을 다시 읽습니다. 요청마다 라이브러리를 불러오는 서버(임베드를 렌더링하는 라우트 핸들러, 검색 엔드포인트)는 캐시 형태를 쓰고, 한 번만 실행되는 빌드 단계에는 필요하지 않습니다.

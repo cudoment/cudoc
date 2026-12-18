@@ -112,6 +112,10 @@ Each `StoredDocument` has `id`, `sourcePath`, `route`, `tree`, `source: SourceSn
 
 Supply `roots`, a directory for the single-root shorthand or the same `{ dir, base }` list collection used, to restore where documents live, which replacement compilation and asset resolution need. The bases given must be the ones recorded in the manifest, because the IDs were derived from them, and a mismatch is an error naming the recorded bases.
 
+`@cudoment/cudoc/node/reader` ([reader.ts](../../packages/cudoc/src/node/reader.ts)) reads a published library without loading a Markdown or MDX compiler, for a loader, a dataset script or a site that only reads the files. `readManifest(outDir?)` returns the validated `manifest.json`, `readPages(outDir?)` returns the `pages.json` entries in library order, `readStoredDocuments(outDir?, manifest?)` returns every `StoredDocument` after checking the hashes the manifest records, and `readLibrary(outDir?, roots?)` returns the whole `Library` with no compiler attached.
+
+`LIBRARY_SCHEMA_VERSION`, `PAGES_SCHEMA_VERSION`, `PageEntry`, `resolveRoots`, `documentIdOf`, `libraryPathOf` and `sourceFileOf` are exported from it too. A missing `pages.json` throws `cudoc: <file> does not exist; run cudoc collect first`, and a manifest or `pages.json` of another schema is rejected as incompatible. `loadLibrary` is this reading plus the `compiler` argument and the `cache` option.
+
 Pass the original sync compiler for replacement, or attach the original callback to `library.asyncCompiler` and use async APIs. A preloaded library used only with prepared embeds needs no compiler.
 
 `{ cache: true }` keeps the loaded documents in memory per resolved `outDir` and returns the same `documents` array while `manifest.json` reads back byte for byte the same. A changed manifest, which every recollection produces, loads afresh, and the `roots` given are still checked against the recorded bases on every call. Without the option each call reads the files again. A server that loads the library on every request, a route handler rendering embeds or a search endpoint, uses the cached form; a build step that runs once does not need it.

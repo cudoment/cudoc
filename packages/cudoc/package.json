@@ -116,6 +116,10 @@
       "types": "./dist/dataset.d.ts",
       "default": "./dist/dataset.js"
     },
+    "./node/reader": {
+      "types": "./dist/node/reader.d.ts",
+      "default": "./dist/node/reader.js"
+    },
     "./node/library": {
       "types": "./dist/node/library.d.ts",
       "default": "./dist/node/library.js"

@@ -16,6 +16,11 @@ import type { Heading, Root } from "mdast"
 import { visit } from "unist-util-visit"
 import { compileDocument, type CompiledDocument } from "../markdown.js"
 import type { DocumentNode, DocumentOptions } from "../document.js"
+import {
+  LIBRARY_SCHEMA_VERSION,
+  PAGES_SCHEMA_VERSION,
+  type PageEntry,
+} from "./reader.js"
 import { isRowExtractor, type TableExtractor } from "./resolve-embed.js"
 import {
   findSectionEnd,
@@ -45,8 +50,8 @@ import type {
   StoredDocument,
 } from "./library.js"
 
-/** The manifest layout this build writes and `loadLibrary` accepts. */
-export const LIBRARY_SCHEMA_VERSION = 2
+export { LIBRARY_SCHEMA_VERSION, PAGES_SCHEMA_VERSION } from "./reader.js"
+export type { PageEntry } from "./reader.js"
 
 /** A compiled library and what publishing it needs. */
 export type Collection = {
@@ -553,21 +558,8 @@ export function collectLibrary(
   }
 }
 
-/** The version of `pages.json`, raised when an entry's meaning changes. */
-export const PAGES_SCHEMA_VERSION = 1
 /** The version of `images.json`. */
 export const IMAGES_SCHEMA_VERSION = 1
-
-/** One document as `pages.json` lists it. */
-export type PageEntry = {
-  id: string
-  route: string
-  sourcePath: string
-  title: string
-  /** Front matter `description`, or the first paragraph cut to 160 characters. */
-  description?: string
-  private?: true
-}
 
 /** A document's entry in `pages.json`. */
 export function pageEntry(doc: StoredDocument): PageEntry {
