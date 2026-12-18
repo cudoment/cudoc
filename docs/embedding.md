@@ -377,6 +377,37 @@ A prepared tree depends on every document a line was read from, so editing a doc
 
 A program that writes the tree in a form of its own, such as an outliner's blocks, reads the same lines through [`resolveTree`](./api-reference/node.md#tree-data).
 
+## Name a configuration once
+
+An embed that repeats the same `select` and `render` in many fences can name that configuration once as a preset. Register presets in the collection options under `embedPresets`, then call one from a fence with `preset: name`.
+
+```js
+// cudoc.config.mjs
+export default {
+  sourceRoot: "docs",
+  embedPresets: {
+    "api-list": {
+      select: { depth: 2 },
+      render: {
+        type: "table",
+        columns: [{ header: "Name", value: "title" }, "summary"],
+      },
+    },
+  },
+}
+```
+
+````md
+```cudoc-embed
+preset: api-list
+sources: [api/charge.md]
+```
+````
+
+A preset may hold any of `sources`, `select`, `render` and `replace`, validated as a fence is. A key the fence writes replaces that key of the preset whole, so `render: { type: table }` in the fence above drops the preset's columns instead of merging with them. An unknown preset name is an `invalid-embed-spec` error that lists the known names.
+
+Presets are part of the library configuration, so changing one marks every prepared embed stale and the next collection resolves them again. → [Collection options](./api-reference/node.md#collection)
+
 ## Find and replace
 
 `replace` rewords the copy with rules that run on the source; this block replaces one literal and one pattern:

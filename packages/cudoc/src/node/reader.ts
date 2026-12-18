@@ -53,6 +53,7 @@ export type LibraryManifest = {
   options: Library["options"]
   embedLinks?: Library["embedLinks"]
   compilerId?: string
+  embedPresets?: Library["embedPresets"]
   roots: { base: string }[]
   documents: ManifestDocument[]
 }
@@ -150,6 +151,7 @@ export function libraryOf(
     options: manifest.options,
     ...(manifest.embedLinks ? { embedLinks: manifest.embedLinks } : {}),
     configuration: manifest.configuration,
+    ...(manifest.embedPresets ? { embedPresets: manifest.embedPresets } : {}),
     bases: manifest.roots.map((root) => root.base),
   }
   const resolved =

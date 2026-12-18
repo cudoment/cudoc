@@ -124,6 +124,13 @@ export type EmbedSpec = {
   render?: "section" | { type: "table"; columns?: TableColumn[] } | TreeRender
   replace?: Replacement[]
 }
+/**
+ * A named embed configuration a fence calls with `preset: name`. Every key
+ * is the fence's own, and any key a fence writes replaces the preset's whole.
+ */
+export type EmbedPreset = Partial<EmbedSpec>
+/** The presets a collection registers, by name. */
+export type EmbedPresets = Record<string, EmbedPreset>
 export type EmbedContext = { documentId: string; prefix?: string }
 /** How a spliced node was made: copied text, a table of rows, or a tree. */
 export type EmbeddedRender = "section" | "table" | "tree"
@@ -421,6 +428,7 @@ export function isRowExtractor(extractor: TableExtractor | undefined): boolean {
 }
 
 const SPEC_KEYS = ["sources", "select", "render", "replace"]
+const FENCE_KEYS = [...SPEC_KEYS, "preset"]
 const TABLE_KEYS = ["type", "columns"]
 const TREE_KEYS = [
   "type",
@@ -557,15 +565,78 @@ const validateTree = (render: Record<string, unknown>) => {
   }
 }
 
-export function parseEmbedSpec(value: string): EmbedSpec {
-  const spec = parseYaml(value, { maxAliasCount: 100 })
+/**
+ * Validates the presets a collection registers: each name is a non-empty
+ * string and each preset a mapping that, with `sources` filled in when it
+ * has none, is a valid embed. Returns them in name order, so the hash does
+ * not depend on how a configuration lists them.
+ */
+export function checkEmbedPresets(presets: unknown): EmbedPresets {
+  if (!presets || typeof presets !== "object" || Array.isArray(presets))
+    throw new Error("cudoc: embedPresets must map names to embed presets")
+  const checked: EmbedPresets = Object.create(null)
+  for (const name of Object.keys(presets).sort()) {
+    const preset = (presets as Record<string, unknown>)[name]
+    if (!name.trim())
+      throw new Error("cudoc: an embed preset needs a non-empty name")
+    if (!preset || typeof preset !== "object" || Array.isArray(preset))
+      throw new Error(`cudoc: embed preset "${name}" must be a mapping`)
+    for (const key of Object.keys(preset))
+      if (!SPEC_KEYS.includes(key))
+        throw new Error(
+          `cudoc: embed preset "${name}": unknown key "${key}". Known keys: ${SPEC_KEYS.join(", ")}`,
+        )
+    try {
+      parseEmbedSpec(
+        JSON.stringify({
+          sources: ["preset"],
+          ...(preset as object),
+        }),
+      )
+    } catch (cause) {
+      throw new Error(
+        `cudoc: embed preset "${name}" is not valid: ${(cause as Error).message.replace(/^cudoc: /, "")}`,
+        { cause },
+      )
+    }
+    checked[name] = preset as EmbedPreset
+  }
+  return checked
+}
+
+/**
+ * Parses a fence's YAML into an embed. A fence that writes `preset: name`
+ * starts from that preset in `presets`, and every key the fence writes
+ * replaces the preset's key as a whole; the merged result is then validated
+ * as any embed is, and carries no `preset` key.
+ */
+export function parseEmbedSpec(
+  value: string,
+  presets?: EmbedPresets,
+): EmbedSpec {
+  let spec = parseYaml(value, { maxAliasCount: 100 })
   if (!spec || typeof spec !== "object" || Array.isArray(spec))
     throw new Error("cudoc: embed must be a YAML mapping")
   for (const key of Object.keys(spec))
-    if (!SPEC_KEYS.includes(key))
+    if (!FENCE_KEYS.includes(key))
       throw new Error(
-        `cudoc: unknown embed option "${key}". Known options: ${SPEC_KEYS.join(", ")}`,
+        `cudoc: unknown embed option "${key}". Known options: ${FENCE_KEYS.join(", ")}`,
       )
+  if ("preset" in spec) {
+    const { preset: name, ...own } = spec
+    if (typeof name !== "string" || !name)
+      throw new Error("cudoc: preset must be the name of an embed preset")
+    const known = Object.keys(presets ?? {})
+    if (!presets || !Object.hasOwn(presets, name))
+      throw new Error(
+        `cudoc: unknown embed preset "${name}". ${
+          known.length
+            ? `Known presets: ${known.join(", ")}`
+            : "No embedPresets are configured"
+        }`,
+      )
+    spec = { ...structuredClone(presets[name]), ...own }
+  }
   if (
     !Array.isArray(spec.sources) ||
     !spec.sources.length ||
@@ -679,9 +750,10 @@ export function parseEmbedBlock(
   value: string,
   documentId: string,
   number?: number,
+  presets?: EmbedPresets,
 ): EmbedSpec {
   try {
-    return parseEmbedSpec(value)
+    return parseEmbedSpec(value, presets)
   } catch (cause) {
     const at = (cause as Located).linePos?.[0]
     const where = [
@@ -1813,7 +1885,7 @@ export function resolveTree(
   input: EmbedSpec,
   context: EmbedContext,
 ): TreeNode[] {
-  const spec = parseEmbedSpec(JSON.stringify(input))
+  const spec = parseEmbedSpec(JSON.stringify(input), library.embedPresets)
   if (typeof spec.render !== "object" || spec.render.type !== "tree")
     throw new Error("cudoc: resolveTree needs an embed whose render is a tree")
   return buildTree(
@@ -1918,7 +1990,10 @@ const marked = (root: Root, spec: EmbedSpec): Root => {
 
 /** The embeds a document's own fences state, leaving out any it cannot read. */
 const statedFences = new WeakMap<object, EmbedSpec[]>()
-const fencesIn = (document: StoredDocument): EmbedSpec[] => {
+const fencesIn = (
+  document: StoredDocument,
+  presets: EmbedPresets | undefined,
+): EmbedSpec[] => {
   const cached = statedFences.get(document.tree)
   if (cached) return cached
   const fences: EmbedSpec[] = []
@@ -1926,7 +2001,7 @@ const fencesIn = (document: StoredDocument): EmbedSpec[] => {
   visitNodes(document.tree as unknown as DocumentNode, (node) => {
     if (node.type !== "code" || node.lang !== "cudoc-embed") return
     try {
-      fences.push(parseEmbedSpec(node.value ?? ""))
+      fences.push(parseEmbedSpec(node.value ?? "", presets))
     } catch {
       // The fence fails where it is resolved.
     }
@@ -1940,7 +2015,7 @@ export function resolveEmbed(
   input: EmbedSpec,
   context: EmbedContext,
 ): Root {
-  const spec = parseEmbedSpec(JSON.stringify(input))
+  const spec = parseEmbedSpec(JSON.stringify(input), library.embedPresets)
   let occurrence = 0
   const reserved = new Set<string>()
   const destination = documentIndex(library).byId.get(context.documentId)
@@ -2012,12 +2087,15 @@ export function resolveEmbed(
           read.add(document.id)
           dependencies.add(document.id)
           reserveComponentIds(document.tree)
-          reserveCopies(fencesIn(document), document.id)
+          reserveCopies(fencesIn(document, library.embedPresets), document.id)
         }
       }
     }
     reserveCopies(
-      [spec, ...(destination ? fencesIn(destination) : [])],
+      [
+        spec,
+        ...(destination ? fencesIn(destination, library.embedPresets) : []),
+      ],
       context.documentId,
     )
   }
@@ -2184,7 +2262,12 @@ export function resolveEmbed(
             if (!node.children) return
             node.children = node.children.flatMap((child) => {
               if (child.type === "code" && child.lang === "cudoc-embed") {
-                const inner = parseEmbedBlock(child.value!, document.id)
+                const inner = parseEmbedBlock(
+                  child.value!,
+                  document.id,
+                  undefined,
+                  library.embedPresets,
+                )
                 return marked(
                   expand(
                     inner,
@@ -2300,7 +2383,12 @@ export function resolveDocumentEmbeds(
         const number = ++index
         return resolveEmbed(
           library,
-          parseEmbedBlock(child.value!, documentId, number),
+          parseEmbedBlock(
+            child.value!,
+            documentId,
+            number,
+            library.embedPresets,
+          ),
           { documentId, prefix: `embed-${number}` },
         ).children as unknown as DocumentNode[]
       }

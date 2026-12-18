@@ -42,22 +42,23 @@ The dialect is small, and patterns are matched against library paths:
 
 `BuildDocumentsOptions` extends `DocumentOptions`:
 
-| Property      | Default                    | Meaning                                                                                                                   |
-| ------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `sourceRoot`  | One of the two is required | One input directory at the top of the library; shorthand for `roots: [{ dir: sourceRoot }]`                               |
-| `roots`       | One of the two is required | `{ dir, base? }[]`: directories to collect, each under its base. Giving both `sourceRoot` and `roots` is an error         |
-| `exclude`     | `[]`                       | Glob patterns for files and directories that are not documents; matched against library paths                             |
-| `private`     | `[]`                       | Glob patterns for documents collected and checked but never exported or put in a dataset                                  |
-| `outDir`      | `.cudoc/documents`         | Owned library output directory                                                                                            |
-| `routeBase`   | `/`                        | Prefix for default document routes                                                                                        |
-| `routeSuffix` | `""`                       | Suffix such as `.html`                                                                                                    |
-| `embedLinks`  | `"route"`                  | `"route"` or `"relative"` for document links in embeds                                                                    |
-| `routes`      | `{}`                       | Overrides keyed by extensionless document ID                                                                              |
-| `compiler`    | Standalone compiler        | Actual host compiler callback when supplied                                                                               |
-| `compilerId`  | Required with `compiler`   | Caller-managed compiler/configuration identity                                                                            |
-| `previous`    | none                       | A library collected earlier; documents whose text is unchanged are taken from it instead of compiled                      |
-| `imageSizes`  | `false`                    | Also write `images.json`, the pixel size of each local image every document shows                                         |
-| `assetDirs`   | `[]`                       | Directories, such as `public` or `static`, where an image address is also looked up at its library path for `images.json` |
+| Property       | Default                    | Meaning                                                                                                                   |
+| -------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `sourceRoot`   | One of the two is required | One input directory at the top of the library; shorthand for `roots: [{ dir: sourceRoot }]`                               |
+| `roots`        | One of the two is required | `{ dir, base? }[]`: directories to collect, each under its base. Giving both `sourceRoot` and `roots` is an error         |
+| `exclude`      | `[]`                       | Glob patterns for files and directories that are not documents; matched against library paths                             |
+| `private`      | `[]`                       | Glob patterns for documents collected and checked but never exported or put in a dataset                                  |
+| `outDir`       | `.cudoc/documents`         | Owned library output directory                                                                                            |
+| `routeBase`    | `/`                        | Prefix for default document routes                                                                                        |
+| `routeSuffix`  | `""`                       | Suffix such as `.html`                                                                                                    |
+| `embedLinks`   | `"route"`                  | `"route"` or `"relative"` for document links in embeds                                                                    |
+| `routes`       | `{}`                       | Overrides keyed by extensionless document ID                                                                              |
+| `compiler`     | Standalone compiler        | Actual host compiler callback when supplied                                                                               |
+| `compilerId`   | Required with `compiler`   | Caller-managed compiler/configuration identity                                                                            |
+| `previous`     | none                       | A library collected earlier; documents whose text is unchanged are taken from it instead of compiled                      |
+| `imageSizes`   | `false`                    | Also write `images.json`, the pixel size of each local image every document shows                                         |
+| `embedPresets` | none                       | Named embed configurations a fence calls with `preset: name`; see [Embedding](#embedding)                                 |
+| `assetDirs`    | `[]`                       | Directories, such as `public` or `static`, where an image address is also looked up at its library path for `images.json` |
 
 Every root scans `.md` and `.mdx` recursively, skipping dot entries and `node_modules` and rejecting symlinks. `resolveRoots` resolves the roots by these rules and is what every consumer calls:
 
@@ -135,14 +136,14 @@ A published library is one directory, `outDir`, holding these files:
   embeds.json              # Added by prepareEmbeds and collectDocuments
 ```
 
-| File                  | Contract                                                                                                                                                     |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `manifest.json`       | `schemaVersion: 2`, configuration hash, document options, optional `embedLinks`, optional compiler ID, `roots: [{ base }]`, per-document metadata and hashes |
-| `documents/<id>.json` | Versioned mdast root; `data.cudocAstVersion: 1`; export strips `position`/`estree` and drops `mdxjsEsm`, `yaml` and `toml`                                   |
-| `sources/<id>.json`   | Original text, SHA-256 hash, format and section offsets                                                                                                      |
-| `embeds.json`         | `schemaVersion: 3`; prepared embedded AST blocks, the documents each block read, what each block took, and freshness metadata                                |
-| `pages.json`          | `schemaVersion: 1`; `pages`, one entry per document in library order, for a site's titles, descriptions and navigation                                       |
-| `images.json`         | `schemaVersion: 1`; `documents`, each document's local images by the address it writes, with `type`, `width` and `height`                                    |
+| File                  | Contract                                                                                                                                                                              |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `manifest.json`       | `schemaVersion: 2`, configuration hash, document options, optional `embedLinks`, optional compiler ID, optional `embedPresets`, `roots: [{ base }]`, per-document metadata and hashes |
+| `documents/<id>.json` | Versioned mdast root; `data.cudocAstVersion: 1`; export strips `position`/`estree` and drops `mdxjsEsm`, `yaml` and `toml`                                                            |
+| `sources/<id>.json`   | Original text, SHA-256 hash, format and section offsets                                                                                                                               |
+| `embeds.json`         | `schemaVersion: 3`; prepared embedded AST blocks, the documents each block read, what each block took, and freshness metadata                                                         |
+| `pages.json`          | `schemaVersion: 1`; `pages`, one entry per document in library order, for a site's titles, descriptions and navigation                                                                |
+| `images.json`         | `schemaVersion: 1`; `documents`, each document's local images by the address it writes, with `type`, `width` and `height`                                                             |
 
 Manifest document entries contain `id`, `sourcePath`, `route`, `frontmatter`, `hash`, `astHash`, `snapshotHash`, `private: true` for a private document, and `imports`, the local names the document's own `import` statements bind, when it has any. AST/snapshot hashes cover `JSON.stringify` of their objects; the source hash covers original text.
 
@@ -261,7 +262,8 @@ type TreeSource =
   | { folder: string; documents: StoredDocument[] }
   | { document: StoredDocument; anchor?: string }
 
-parseEmbedSpec(value: string): EmbedSpec
+parseEmbedSpec(value: string, presets?: EmbedPresets): EmbedSpec
+checkEmbedPresets(presets: unknown): EmbedPresets
 resolveDocumentReference(library: Library, reference: string, from: string): {
   document: StoredDocument; anchor?: string
 }
@@ -288,6 +290,12 @@ isRowExtractor(extractor: TableExtractor | undefined): boolean
 ```
 
 `parseEmbedSpec` parses YAML and validates supported top-level, selection and replacement keys, source lists, rendering choices and replacement rules. Unknown keys are rejected at all three levels and the message lists the known ones; `flags` without `regex: true` is an error rather than a silently ignored value. `sources` must be nonempty. Selection behavior is defined in [document queries](./document.md#sections-and-queries).
+
+A fence may write `preset: name`, a key `parseEmbedSpec` knows only with `presets`, the `EmbedPresets` (`{ [name]: { sources?, select?, render?, replace? } }`) of the collection. The preset is copied, every key the fence writes replaces that key whole, and the merged mapping is validated as any embed is, so the result carries no `preset`. A name that is not an own key of `presets` throws `cudoc: unknown embed preset "<name>". Known presets: <names>`, or `No embedPresets are configured` when there are none, which `cudoc check` reports as `invalid-embed-spec`.
+
+`BuildDocumentsOptions.embedPresets` is checked by `checkEmbedPresets` when the options are read: each name is non-empty, each preset is a mapping of the four keys, and with `sources` filled in when it has none it is a valid embed.
+
+The checked presets, in name order, are `Library.embedPresets` and the manifest's `embedPresets`, so a loaded library resolves preset fences, and `cudoc check` uses the ones in its configuration. They enter the configuration hash with their keys sorted at every level, so a changed preset marks prepared embeds stale and recollects every document, and a reordered one does not. `resolveEmbed`, `resolveTree`, `prepareEmbeds`, the checker and the markdown-it adapters read them from `library.embedPresets`, and a spec given to `resolveEmbed` in code may name a preset the same way.
 
 `parseEmbedBlock(value, documentId, number?)` wraps it so a failure names the document, the block and, for a parser error, its line and column.
 

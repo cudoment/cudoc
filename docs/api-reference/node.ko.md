@@ -42,22 +42,23 @@ globMatcher(patterns: readonly string[] | undefined, option: string): (libraryPa
 
 `BuildDocumentsOptions`는 `DocumentOptions`를 확장합니다.
 
-| 속성          | 기본값                  | 의미                                                                                               |
-| ------------- | ----------------------- | -------------------------------------------------------------------------------------------------- |
-| `sourceRoot`  | 둘 중 하나 필수         | 라이브러리 최상위에 놓이는 입력 디렉터리 하나. `roots: [{ dir: sourceRoot }]`의 축약형             |
-| `roots`       | 둘 중 하나 필수         | `{ dir, base? }[]`: 수집할 디렉터리와 각각의 기준 경로. `sourceRoot`와 `roots`를 함께 주면 오류    |
-| `exclude`     | `[]`                    | 문서가 아닌 파일과 디렉터리를 고르는 글롭 패턴. 라이브러리 경로에 대조                             |
-| `private`     | `[]`                    | 수집, 검사는 하되 내보내기와 데이터셋에서는 제외하는 문서를 고르는 글롭 패턴                       |
-| `outDir`      | `.cudoc/documents`      | cudoc 전용 라이브러리 출력                                                                         |
-| `routeBase`   | `/`                     | 기본 문서 경로 접두사                                                                              |
-| `routeSuffix` | `""`                    | `.html` 같은 접미사                                                                                |
-| `embedLinks`  | `"route"`               | `"route"` 또는 `"relative"`. 임베드 안의 문서 링크 표기 방식                                       |
-| `routes`      | `{}`                    | 확장자 없는 문서 ID별 경로 재정의                                                                  |
-| `compiler`    | 독립 컴파일러           | 전달하면 실제 호스트 컴파일러 콜백 사용                                                            |
-| `compilerId`  | `compiler` 사용 시 필수 | 호출자가 관리하는 컴파일러, 설정 식별자                                                            |
-| `previous`    | 없음                    | 앞서 수집한 라이브러리. 원문이 바뀌지 않은 문서는 컴파일하지 않고 여기서 가져옴                    |
-| `imageSizes`  | `false`                 | 문서마다 보여 주는 로컬 이미지의 픽셀 크기를 담은 `images.json`도 씀                               |
-| `assetDirs`   | `[]`                    | `images.json`에서 이미지 주소를 그 라이브러리 경로로 한 번 더 찾는 디렉터리(`public`, `static` 등) |
+| 속성           | 기본값                  | 의미                                                                                               |
+| -------------- | ----------------------- | -------------------------------------------------------------------------------------------------- |
+| `sourceRoot`   | 둘 중 하나 필수         | 라이브러리 최상위에 놓이는 입력 디렉터리 하나. `roots: [{ dir: sourceRoot }]`의 축약형             |
+| `roots`        | 둘 중 하나 필수         | `{ dir, base? }[]`: 수집할 디렉터리와 각각의 기준 경로. `sourceRoot`와 `roots`를 함께 주면 오류    |
+| `exclude`      | `[]`                    | 문서가 아닌 파일과 디렉터리를 고르는 글롭 패턴. 라이브러리 경로에 대조                             |
+| `private`      | `[]`                    | 수집, 검사는 하되 내보내기와 데이터셋에서는 제외하는 문서를 고르는 글롭 패턴                       |
+| `outDir`       | `.cudoc/documents`      | cudoc 전용 라이브러리 출력                                                                         |
+| `routeBase`    | `/`                     | 기본 문서 경로 접두사                                                                              |
+| `routeSuffix`  | `""`                    | `.html` 같은 접미사                                                                                |
+| `embedLinks`   | `"route"`               | `"route"` 또는 `"relative"`. 임베드 안의 문서 링크 표기 방식                                       |
+| `routes`       | `{}`                    | 확장자 없는 문서 ID별 경로 재정의                                                                  |
+| `compiler`     | 독립 컴파일러           | 전달하면 실제 호스트 컴파일러 콜백 사용                                                            |
+| `compilerId`   | `compiler` 사용 시 필수 | 호출자가 관리하는 컴파일러, 설정 식별자                                                            |
+| `previous`     | 없음                    | 앞서 수집한 라이브러리. 원문이 바뀌지 않은 문서는 컴파일하지 않고 여기서 가져옴                    |
+| `imageSizes`   | `false`                 | 문서마다 보여 주는 로컬 이미지의 픽셀 크기를 담은 `images.json`도 씀                               |
+| `embedPresets` | 없음                    | 펜스가 `preset: 이름`으로 부르는, 이름 붙인 임베드 설정. [임베드](#임베드) 참고                    |
+| `assetDirs`    | `[]`                    | `images.json`에서 이미지 주소를 그 라이브러리 경로로 한 번 더 찾는 디렉터리(`public`, `static` 등) |
 
 모든 루트에서 `.md`와 `.mdx`를 재귀적으로 수집하며 숨김 항목과 `node_modules`는 건너뛰고 symlink는 거부합니다. `resolveRoots`가 다음 규칙으로 루트를 해석하며 모든 소비자가 이 함수를 호출합니다.
 
@@ -100,7 +101,7 @@ type DocumentCompiler = (
 
 `previous`를 주면 설정 해시가 같고 라이브러리 경로가 같고 원문의 해시가 저장된 해시와 같은 문서를 그 라이브러리에서 트리, 스냅샷, frontmatter, `private`, `imports`까지 그대로 가져옵니다. 나머지는 평소처럼 컴파일하고, 디스크에서 사라진 문서는 빠지며, 출력 디렉터리는 어느 경우에나 완전합니다. 재사용한 문서의 진단은 다시 출력하지 않습니다. 결과에는 양쪽 문서 id를 담은 `incremental: { compiled, reused }`가 붙습니다.
 
-설정이 바뀌면 기존 결과를 재사용하지 않습니다. 설정에는 옵션, 라우팅, 루트, 패턴, 추출기 식별값과 `rowExtractor` 사용 여부가 포함됩니다. `compilerId`와 `@cudoment/cudoc` 버전도 포함됩니다. 해시는 컴파일러의 동작을 알 수 없으므로 호스트를 업그레이드할 때 `compilerId`를 바꿔야 합니다.
+설정이 바뀌면 기존 결과를 재사용하지 않습니다. 설정에는 옵션, 라우팅, 루트, 패턴, 임베드 프리셋, 추출기 식별값과 `rowExtractor` 사용 여부가 포함됩니다. `compilerId`와 `@cudoment/cudoc` 버전도 포함됩니다. 해시는 컴파일러의 동작을 알 수 없으므로 호스트를 업그레이드할 때 `compilerId`를 바꿔야 합니다.
 
 `Library`는 `documents: StoredDocument[]`, `options`, `configuration`(해시), `bases: string[]`(수집 당시 루트들의 기준 경로, 맨 위 루트 하나면 `[""]`), 선택적 런타임 `roots: ResolvedRoot[]`(절대 `dir`, 정규화한 `base`), `compiler`, `asyncCompiler`를 가집니다. 컴파일러 함수와 절대 루트 디렉터리는 직렬화하지 않고, manifest에는 각 루트의 `base`만 기록합니다.
 
@@ -135,18 +136,18 @@ type DocumentCompiler = (
   embeds.json              # prepareEmbeds와 collectDocuments가 추가
 ```
 
-| 파일                  | 계약                                                                                                                            |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `manifest.json`       | `schemaVersion: 2`, 설정 해시, 문서 옵션, 선택적 `embedLinks`, 선택적 컴파일러 ID, `roots: [{ base }]`, 문서별 메타데이터, 해시 |
-| `documents/<id>.json` | 버전 있는 mdast 루트; `data.cudocAstVersion: 1`; `position`/`estree` 속성과 `mdxjsEsm`, `yaml`, `toml` 노드 제거                |
-| `sources/<id>.json`   | 원문, SHA-256 해시, 형식, 섹션 offset                                                                                           |
-| `embeds.json`         | `schemaVersion: 3`; 준비된 임베드 AST 블록, 블록마다 읽은 문서 목록, 블록마다 가져온 내용, 최신 상태 확인용 메타데이터          |
-| `pages.json`          | `schemaVersion: 1`; 사이트의 제목, 설명, 탐색에 쓰는 `pages`, 라이브러리 순서대로 문서마다 항목 하나                            |
-| `images.json`         | `schemaVersion: 1`; `documents`, 문서마다 작성한 주소별 로컬 이미지의 `type`, `width`, `height`                                 |
+| 파일                  | 계약                                                                                                                                                   |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `manifest.json`       | `schemaVersion: 2`, 설정 해시, 문서 옵션, 선택적 `embedLinks`, 선택적 컴파일러 ID, 선택적 `embedPresets`, `roots: [{ base }]`, 문서별 메타데이터, 해시 |
+| `documents/<id>.json` | 버전 있는 mdast 루트; `data.cudocAstVersion: 1`; `position`/`estree` 속성과 `mdxjsEsm`, `yaml`, `toml` 노드 제거                                       |
+| `sources/<id>.json`   | 원문, SHA-256 해시, 형식, 섹션 offset                                                                                                                  |
+| `embeds.json`         | `schemaVersion: 3`; 준비된 임베드 AST 블록, 블록마다 읽은 문서 목록, 블록마다 가져온 내용, 최신 상태 확인용 메타데이터                                 |
+| `pages.json`          | `schemaVersion: 1`; 사이트의 제목, 설명, 탐색에 쓰는 `pages`, 라이브러리 순서대로 문서마다 항목 하나                                                   |
+| `images.json`         | `schemaVersion: 1`; `documents`, 문서마다 작성한 주소별 로컬 이미지의 `type`, `width`, `height`                                                        |
 
 manifest 문서 항목은 `id`, `sourcePath`, `route`, `frontmatter`, `hash`, `astHash`, `snapshotHash`이고, 비공개 문서에는 `private: true`가, 무엇이든 import하는 문서에는 그 `import` 문이 묶는 지역 이름 목록 `imports`가 있습니다. AST, 스냅샷 해시는 객체의 `JSON.stringify`, 원문 해시는 원본 텍스트를 대상으로 합니다.
 
-`configuration`은 옵션, 경로, 루트 기준 경로, `exclude`, `private` 패턴, 추출기 식별값과 `rowExtractor` 사용 여부, 컴파일러 식별자, `@cudoment/cudoc` 버전을 해시하므로 이 중 무엇이든 바뀌면 준비된 임베드가 무효가 됩니다. 라이브러리와 `embeds.json`은 항상 같은 해시로 함께 기록되므로 업그레이드한 뒤에도 다음 수집 전까지는 서로 일치하며, 다음 수집은 아무것도 재사용하지 않고 둘을 모두 교체합니다. 라이브러리를 읽을 때 이 해시를 실행 중인 릴리스와 비교하지는 않습니다.
+`configuration`은 옵션, 경로, 루트 기준 경로, `exclude`, `private` 패턴, 임베드 프리셋, 추출기 식별값과 `rowExtractor` 사용 여부, 컴파일러 식별자, `@cudoment/cudoc` 버전을 해시하므로 이 중 무엇이든 바뀌면 준비된 임베드가 무효가 됩니다. 라이브러리와 `embeds.json`은 항상 같은 해시로 함께 기록되므로 업그레이드한 뒤에도 다음 수집 전까지는 서로 일치하며, 다음 수집은 아무것도 재사용하지 않고 둘을 모두 교체합니다. 라이브러리를 읽을 때 이 해시를 실행 중인 릴리스와 비교하지는 않습니다.
 
 `LIBRARY_SCHEMA_VERSION`이 현재 버전을 export하며 다른 버전의 manifest는 "incompatible document manifest" 오류로 거부합니다. 공개 함수로 생성하고 파일을 직접 수정하지 않습니다.
 
@@ -261,7 +262,8 @@ type TreeSource =
   | { folder: string; documents: StoredDocument[] }
   | { document: StoredDocument; anchor?: string }
 
-parseEmbedSpec(value: string): EmbedSpec
+parseEmbedSpec(value: string, presets?: EmbedPresets): EmbedSpec
+checkEmbedPresets(presets: unknown): EmbedPresets
 resolveDocumentReference(library: Library, reference: string, from: string): {
   document: StoredDocument; anchor?: string
 }
@@ -288,6 +290,12 @@ isRowExtractor(extractor: TableExtractor | undefined): boolean
 ```
 
 `parseEmbedSpec`은 YAML을 읽고 최상위 키와 선택 조건 키, 치환 규칙 키, 소스 목록, 출력 형식, 치환 규칙을 검증합니다. 모르는 키는 세 계층 모두에서 거부하며 메시지에 알려진 키 목록을 함께 보여 줍니다. `regex: true` 없이 쓴 `flags`는 조용히 무시하지 않고 오류로 처리합니다. `sources`는 비어 있으면 안 됩니다. 선택 동작은 [문서 쿼리](./document.ko.md#섹션과-쿼리)에 정의되어 있습니다.
+
+펜스는 `preset: 이름`을 쓸 수 있습니다. `parseEmbedSpec`은 수집의 `EmbedPresets`(`{ [이름]: { sources?, select?, render?, replace? } }`)인 `presets`를 받을 때에만 이 키를 압니다. 프리셋을 복사하고 펜스에 적은 키가 그 키를 통째로 바꾸며, 합친 매핑을 다른 임베드처럼 검증하므로 결과에는 `preset`이 없습니다. `presets`의 고유 키가 아닌 이름은 `cudoc: unknown embed preset "<name>". Known presets: <names>`를, 프리셋이 하나도 없으면 `No embedPresets are configured`를 던지며, `cudoc check`는 이를 `invalid-embed-spec`으로 보고합니다.
+
+`BuildDocumentsOptions.embedPresets`는 옵션을 읽을 때 `checkEmbedPresets`가 검사합니다. 이름은 비어 있지 않아야 하고, 프리셋은 네 키로 이루어진 매핑이어야 하며, `sources`가 없으면 채워 넣은 값이 올바른 임베드여야 합니다.
+
+검사한 프리셋을 이름순으로 담은 것이 `Library.embedPresets`와 manifest의 `embedPresets`이므로, 불러온 라이브러리도 프리셋 펜스를 해석하고 `cudoc check`는 설정에 있는 프리셋을 씁니다. 프리셋은 모든 수준의 키를 정렬해 설정 해시에 들어가므로, 프리셋을 바꾸면 준비된 임베드가 오래된 것으로 표시되고 모든 문서를 다시 수집하지만 순서만 바꾸면 그렇지 않습니다. `resolveEmbed`, `resolveTree`, `prepareEmbeds`, 검사기, markdown-it 어댑터는 `library.embedPresets`에서 읽으며, 코드에서 `resolveEmbed`에 주는 스펙도 같은 방식으로 프리셋을 부를 수 있습니다.
 
 `parseEmbedBlock(value, documentId, number?)`은 이 함수를 감싸서, 실패했을 때 문서와 블록 번호를, 파서 오류라면 줄과 열까지 함께 알려 줍니다.
 

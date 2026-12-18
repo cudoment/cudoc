@@ -22,6 +22,7 @@ import {
   type PageEntry,
 } from "./reader.js"
 import {
+  checkEmbedPresets,
   extractorFingerprint,
   extractorProblem,
   isRowExtractor,
@@ -109,6 +110,7 @@ function configurationHash(
     exclude,
     private: privatePatterns,
     extractors,
+    embedPresets,
     embedLinks,
     routeBase = "/",
     routeSuffix = "",
@@ -134,6 +136,9 @@ function configurationHash(
       exclude: exclude ?? [],
       private: privatePatterns ?? [],
       extractors: extractorIdentity(extractors),
+      ...(embedPresets === undefined
+        ? {}
+        : { embedPresets: canonical(checkEmbedPresets(embedPresets)) }),
       compilerId: compilerId ?? "cudoc-markdown-v1",
       cudoc: CUDOC_VERSION,
     }),
@@ -291,6 +296,21 @@ export function listSources(
   return entries
 }
 
+/** A value with its object keys sorted at every level, so its JSON does not depend on key order. */
+function canonical(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonical)
+  if (value && typeof value === "object")
+    return Object.fromEntries(
+      Object.keys(value)
+        .sort()
+        .map((key) => [
+          key,
+          canonical((value as Record<string, unknown>)[key]),
+        ]),
+    )
+  return value
+}
+
 /**
  * Extractors as the configuration sees them: names and identities (the
  * version, or the fingerprint of the function and its `sources`), sorted, so
@@ -407,6 +427,7 @@ export function collectLibrary(
     exclude,
     private: privatePatterns,
     extractors,
+    embedPresets,
     embedLinks,
     outDir = ".cudoc/documents",
     compiler,
@@ -444,6 +465,7 @@ export function collectLibrary(
     exclude,
     private: privatePatterns,
     extractors,
+    embedPresets,
     compilerId,
   })
   const reusable = reusableDocuments(previous, configuration)
@@ -515,6 +537,7 @@ export function collectLibrary(
     roots,
     bases,
     ...(extractors ? { extractors } : {}),
+    ...(embedPresets ? { embedPresets: checkEmbedPresets(embedPresets) } : {}),
     ...(incremental ? { incremental } : {}),
   }
   return {
@@ -546,6 +569,9 @@ export function collectLibrary(
         options,
         embedLinks,
         compilerId,
+        ...(embedPresets
+          ? { embedPresets: checkEmbedPresets(embedPresets) }
+          : {}),
         roots: bases.map((base) => ({ base })),
         documents: documents.map(({ tree, source, ...doc }) => ({
           ...doc,
@@ -648,6 +674,7 @@ export async function collectLibraryAsync(
     routes: _routes,
     compilerId: _compilerId,
     extractors: _extractors,
+    embedPresets: _embedPresets,
     embedLinks: _embedLinks,
     imageSizes: _imageSizes,
     assetDirs: _assetDirs,

@@ -377,6 +377,37 @@ render:
 
 아웃라이너의 블록처럼 트리를 자기 형식으로 쓰는 프로그램은 [`resolveTree`](./api-reference/node.ko.md#트리-데이터)로 같은 줄을 읽습니다.
 
+## 설정에 이름 붙이기
+
+같은 `select`와 `render`를 여러 펜스에 되풀이하는 임베드는 그 설정에 프리셋으로 이름을 붙일 수 있습니다. 수집 옵션의 `embedPresets`에 프리셋을 등록하고, 펜스에서 `preset: 이름`으로 부릅니다.
+
+```js
+// cudoc.config.mjs
+export default {
+  sourceRoot: "docs",
+  embedPresets: {
+    "api-list": {
+      select: { depth: 2 },
+      render: {
+        type: "table",
+        columns: [{ header: "Name", value: "title" }, "summary"],
+      },
+    },
+  },
+}
+```
+
+````md
+```cudoc-embed
+preset: api-list
+sources: [api/charge.md]
+```
+````
+
+프리셋은 `sources`, `select`, `render`, `replace`를 가질 수 있으며 펜스와 같은 방식으로 검증합니다. 펜스에 적은 키는 프리셋의 그 키를 통째로 바꾸므로, 위 펜스에 `render: { type: table }`을 적으면 프리셋의 열을 합치지 않고 버립니다. 없는 프리셋 이름은 알려진 이름을 나열한 `invalid-embed-spec` 오류입니다.
+
+프리셋은 라이브러리 설정에 들어가므로, 하나를 바꾸면 준비된 모든 임베드가 오래된 것으로 표시되고 다음 수집에서 다시 해석합니다. → [수집 옵션](./api-reference/node.ko.md#수집)
+
 ## 찾기와 바꾸기
 
 `replace`는 원문에 적용하는 규칙으로 복사본의 표현을 바꿉니다. 다음 블록은 일반 문자열 하나와 패턴 하나를 바꿉니다.

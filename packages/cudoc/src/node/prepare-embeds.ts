@@ -130,7 +130,12 @@ export async function prepareEmbeds(
         try {
           result = await resolveEmbedAsync(
             library,
-            parseEmbedBlock(node.value!, document.id, number),
+            parseEmbedBlock(
+              node.value!,
+              document.id,
+              number,
+              library.embedPresets,
+            ),
             context,
           )
         } catch (error) {

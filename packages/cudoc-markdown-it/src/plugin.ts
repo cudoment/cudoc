@@ -549,10 +549,14 @@ export function installHostPlugin(
         if (!node.children) return
         node.children = node.children.flatMap((child) => {
           if (child.type === "code" && child.lang === "cudoc-embed")
-            return resolveEmbed(library, parseEmbedSpec(child.value!), {
-              documentId,
-              prefix: `embed-${++index}`,
-            }).children as unknown as DocumentNode[]
+            return resolveEmbed(
+              library,
+              parseEmbedSpec(child.value!, library.embedPresets),
+              {
+                documentId,
+                prefix: `embed-${++index}`,
+              },
+            ).children as unknown as DocumentNode[]
           expand(child)
           return [child]
         })
