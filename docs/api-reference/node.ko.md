@@ -100,7 +100,7 @@ type DocumentCompiler = (
 
 `previous`를 주면 설정 해시가 같고 라이브러리 경로가 같고 원문의 해시가 저장된 해시와 같은 문서를 그 라이브러리에서 트리, 스냅샷, frontmatter, `private`, `imports`까지 그대로 가져옵니다. 나머지는 평소처럼 컴파일하고, 디스크에서 사라진 문서는 빠지며, 출력 디렉터리는 어느 경우에나 완전합니다. 재사용한 문서의 진단은 다시 출력하지 않습니다. 결과에는 양쪽 문서 id를 담은 `incremental: { compiled, reused }`가 붙습니다.
 
-설정이 바뀌면 기존 결과를 재사용하지 않습니다. 설정에는 옵션, 라우팅, 루트, 패턴, 추출기 버전과 `rowExtractor` 사용 여부가 포함됩니다. `compilerId`와 `@cudoment/cudoc` 버전도 포함됩니다. 해시는 컴파일러의 동작을 알 수 없으므로 호스트를 업그레이드할 때 `compilerId`를 바꿔야 합니다.
+설정이 바뀌면 기존 결과를 재사용하지 않습니다. 설정에는 옵션, 라우팅, 루트, 패턴, 추출기 식별값과 `rowExtractor` 사용 여부가 포함됩니다. `compilerId`와 `@cudoment/cudoc` 버전도 포함됩니다. 해시는 컴파일러의 동작을 알 수 없으므로 호스트를 업그레이드할 때 `compilerId`를 바꿔야 합니다.
 
 `Library`는 `documents: StoredDocument[]`, `options`, `configuration`(해시), `bases: string[]`(수집 당시 루트들의 기준 경로, 맨 위 루트 하나면 `[""]`), 선택적 런타임 `roots: ResolvedRoot[]`(절대 `dir`, 정규화한 `base`), `compiler`, `asyncCompiler`를 가집니다. 컴파일러 함수와 절대 루트 디렉터리는 직렬화하지 않고, manifest에는 각 루트의 `base`만 기록합니다.
 
@@ -146,7 +146,7 @@ type DocumentCompiler = (
 
 manifest 문서 항목은 `id`, `sourcePath`, `route`, `frontmatter`, `hash`, `astHash`, `snapshotHash`이고, 비공개 문서에는 `private: true`가, 무엇이든 import하는 문서에는 그 `import` 문이 묶는 지역 이름 목록 `imports`가 있습니다. AST, 스냅샷 해시는 객체의 `JSON.stringify`, 원문 해시는 원본 텍스트를 대상으로 합니다.
 
-`configuration`은 옵션, 경로, 루트 기준 경로, `exclude`, `private` 패턴, 추출기 버전과 `rowExtractor` 사용 여부, 컴파일러 식별자, `@cudoment/cudoc` 버전을 해시하므로 이 중 무엇이든 바뀌면 준비된 임베드가 무효가 됩니다. 라이브러리와 `embeds.json`은 항상 같은 해시로 함께 기록되므로 업그레이드한 뒤에도 다음 수집 전까지는 서로 일치하며, 다음 수집은 아무것도 재사용하지 않고 둘을 모두 교체합니다. 라이브러리를 읽을 때 이 해시를 실행 중인 릴리스와 비교하지는 않습니다.
+`configuration`은 옵션, 경로, 루트 기준 경로, `exclude`, `private` 패턴, 추출기 식별값과 `rowExtractor` 사용 여부, 컴파일러 식별자, `@cudoment/cudoc` 버전을 해시하므로 이 중 무엇이든 바뀌면 준비된 임베드가 무효가 됩니다. 라이브러리와 `embeds.json`은 항상 같은 해시로 함께 기록되므로 업그레이드한 뒤에도 다음 수집 전까지는 서로 일치하며, 다음 수집은 아무것도 재사용하지 않고 둘을 모두 교체합니다. 라이브러리를 읽을 때 이 해시를 실행 중인 릴리스와 비교하지는 않습니다.
 
 `LIBRARY_SCHEMA_VERSION`이 현재 버전을 export하며 다른 버전의 manifest는 "incompatible document manifest" 오류로 거부합니다. 공개 함수로 생성하고 파일을 직접 수정하지 않습니다.
 
@@ -277,7 +277,8 @@ resolveTreeSource(library: Library, reference: string, from: string, page?: stri
 buildEmbedTree(nodes: TreeNode[], render: TreeRender): Root
 namesTreeNode(entry: string, node: Pick<TreeNode, "name" | "title">): boolean
 rowExtractor(extractor: {
-  version: string
+  version?: string
+  sources?: string[]
   extract(row: EmbedRow, context: TableExtractorContext): string | ExtractedCell | undefined
 }): TableExtractor
 isRowExtractor(extractor: TableExtractor | undefined): boolean
@@ -328,9 +329,15 @@ isRowExtractor(extractor: TableExtractor | undefined): boolean
 
 추출기는 비어 있지 않은 `text`와 함께 `nodes`를 반환할 수 있습니다. 표는 셀 좌표와 같은 규칙으로 서식을 복사하고 행의 원본 문서를 기준으로 링크를 옮깁니다. 서식이 없거나 노드의 글자가 비어 있으면 `text`를 씁니다. 추출기의 `url`이나 열의 `link`를 지정하면 셀 전체에 링크를 걸기 위해 `nodes`를 생략합니다. 트리 줄도 글자와 셀 링크만 씁니다.
 
-추출기는 `BuildDocumentsOptions.extractors`에 이름과 `{ version, extract }`의 쌍으로 등록합니다. `version`은 비어 있지 않은 문자열이어야 하며 이름순으로 정렬한 `{ 이름: version }`으로 설정 해시에 들어가므로, 추출기가 바뀌면 컴파일러가 바뀔 때처럼 다시 수집합니다. `rowExtractor`로 만든 추출기는 대신 `{ 이름: { version, scope: "row" } }`로 들어가므로 감싸거나 감싸기를 해제하면 다시 수집합니다. 추출기 객체의 다른 속성은 자체 `scope`를 포함해 판정에 쓰지 않습니다.
+추출기는 `BuildDocumentsOptions.extractors`에 이름과 `{ version?, sources?, extract }`의 쌍으로 등록합니다. 추출기마다 식별값이 있고 이름순으로 정렬한 `{ 이름: 식별값 }`으로 설정 해시에 들어가므로, 추출기가 바뀌면 컴파일러가 바뀔 때처럼 다시 수집합니다. 식별값은 `version`을 주면 그 문자열이며 비어 있지 않아야 하고 다른 것을 모두 대신합니다.
 
-`rowExtractor`는 셀이 행, 열, 페이지의 `documentId`, 트리의 `node`에만 의존한다고 선언합니다. 인자가 없거나 `version`이 비어 있지 않은 문자열이 아니거나 `extract`가 함수가 아니면 호출 즉시 오류를 던집니다. 이 함수는 `library`가 없는 `TableExtractorContext`로 `extract`의 타입을 검사합니다. 반환하는 `TableExtractor`의 `extract`는 직접 호출해도 콜백에 `documentId`, `column`, `node`만 넘기는 새 래퍼 함수입니다. `isRowExtractor`는 래퍼의 `Symbol.for` 표식으로 행 추출기를 식별하며, 수집과 해석에 이 판정을 사용합니다.
+`version`을 주지 않으면 `fn:`에 `extract` 함수 원문과 `sources`의 각 파일 내용(수집할 때 작업 디렉터리 기준 경로로 읽음)의 SHA-256을 붙인 값입니다. 목록의 파일을 읽을 수 없으면 `cudoc: extractor "<name>" lists the source file <path>, which cannot be read`를 던집니다. `rowExtractor`로 만든 함수는 래퍼가 아니라 받은 콜백의 원문으로 식별합니다.
+
+`rowExtractor`로 만든 추출기는 대신 `{ 이름: { version: 식별값, scope: "row" } }`로 들어가므로 감싸거나 감싸기를 해제하면 다시 수집합니다. 추출기 객체의 다른 속성은 자체 `scope`를 포함해 판정에 쓰지 않습니다.
+
+`rowExtractor`는 셀이 행, 열, 페이지의 `documentId`, 트리의 `node`에만 의존한다고 선언합니다. 인자가 없거나 `extract`가 함수가 아니거나, `version`을 주었는데 비어 있지 않은 문자열이 아니거나, `sources`를 주었는데 경로 목록이 아니면 호출 즉시 오류를 던집니다.
+
+이 함수는 `library`가 없는 `TableExtractorContext`로 `extract`의 타입을 검사합니다. 반환하는 `TableExtractor`의 `extract`는 직접 호출해도 콜백에 `documentId`, `column`, `node`만 넘기는 새 래퍼 함수입니다. `isRowExtractor`는 래퍼의 `Symbol.for` 표식으로 행 추출기를 식별하며, 수집과 해석에 이 판정을 사용합니다.
 
 블록은 중첩된 임베드를 포함해 실행하는 추출기가 모두 행 추출기일 때만 재사용합니다. 그래도 페이지, 블록이 읽는 문서, 문서 집합, 설정이 바뀌면 [증분 준비](#준비된-임베드)의 조건대로 다시 해석합니다. 다른 추출기는 `library`를 받으며, 해당 블록은 변경이 생길 때마다 다시 해석합니다. 행 추출기 객체를 펼쳐 복사하면 래퍼가 유지되고, `extract`를 바꾸거나 원래 함수를 다시 등록하면 일반 추출기가 됩니다.
 

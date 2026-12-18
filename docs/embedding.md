@@ -149,7 +149,6 @@ export default {
   sourceRoot: "docs",
   extractors: {
     sdkReference: rowExtractor({
-      version: "2026-09-21", // change it when the function's output changes
       extract(row) {
         const language = row.document.id.split("/")[1]
         return {
@@ -164,7 +163,9 @@ export default {
 
 To keep code formatting in a table, return `{ text: "GET", nodes: [{ type: "inlineCode", value: "GET" }] }` from the extractor. Leave the whole cell unlinked.
 
-`version` is part of the library configuration, so a changed extractor invalidates prepared embeds as a changed compiler does. A column that finds nothing renders an empty cell, and for a column written as a mapping `cudoc check` reports each such cell as an `empty-embed-cell` warning that says what the column asked for and what the section has. → [Reference checking](./check.md)
+An extractor's identity is part of the library configuration, so a changed extractor invalidates prepared embeds as a changed compiler does. The identity is a hash of the `extract` function's source, which needs nothing from you. List the files the function reads or imports in `sources: ["scripts/labels.mjs"]` (paths from the working directory) and their contents join the hash, so editing one marks the embeds stale. Give a `version` string instead to name the identity by hand: it then replaces both, and you change it when the function's output changes.
+
+A column that finds nothing renders an empty cell, and for a column written as a mapping `cudoc check` reports each such cell as an `empty-embed-cell` warning that says what the column asked for and what the section has. → [Reference checking](./check.md)
 
 An extractor may read the whole library through `context.library`, so its block resolves again after every change. Wrap it in `rowExtractor` from `@cudoment/cudoc/node/resolve-embed` when the value depends only on the row, its column and a tree's node; its context then has no `library`. A block is reused only when every extractor it runs has that scope, nested embeds included. It still resolves again when the page, a document it reads, the set of documents or the configuration changes. → [Embedding](./api-reference/node.md#embedding)
 

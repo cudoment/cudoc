@@ -100,7 +100,7 @@ Nothing is written until every document has compiled; the library is then publis
 
 With `previous`, a document is taken from that library as it is (tree, snapshot, front matter, `private`, `imports`) when the configuration hash is the same, its library path is the same and its source text hashes to the stored hash. Everything else compiles as usual, a document that disappeared from disk is dropped, and the published directory is complete either way. A reused document's diagnostics are not printed again. The result carries `incremental: { compiled, reused }` naming the document ids each way.
 
-A configuration change reuses nothing: options, routing, roots, patterns, extractor versions and whether `rowExtractor` wraps them, `compilerId` or the `@cudoment/cudoc` version. That is also why a host upgrade must change `compilerId`: the hash cannot see what the compiler does.
+A configuration change reuses nothing: options, routing, roots, patterns, extractor identities and whether `rowExtractor` wraps them, `compilerId` or the `@cudoment/cudoc` version. That is also why a host upgrade must change `compilerId`: the hash cannot see what the compiler does.
 
 `Library` has `documents: StoredDocument[]`, `options`, `configuration` (hash), `bases: string[]` (the roots' bases as collected, `[""]` for one root at the top), optional runtime `roots: ResolvedRoot[]` (absolute `dir`, normalized `base`), `compiler` and `asyncCompiler`. Compiler functions and the absolute root directories are not serialized; the manifest records each root's `base` only.
 
@@ -146,7 +146,7 @@ A published library is one directory, `outDir`, holding these files:
 
 Manifest document entries contain `id`, `sourcePath`, `route`, `frontmatter`, `hash`, `astHash`, `snapshotHash`, `private: true` for a private document, and `imports`, the local names the document's own `import` statements bind, when it has any. AST/snapshot hashes cover `JSON.stringify` of their objects; the source hash covers original text.
 
-`configuration` hashes options, routing, the root bases, the `exclude` and `private` patterns, the extractor versions and whether `rowExtractor` wraps them, the compiler identity and the `@cudoment/cudoc` version, so changing any of them invalidates prepared embeds. A library and its `embeds.json` are always written together with one hash, so they keep agreeing after an upgrade until the next collection, which reuses nothing and replaces both. Nothing compares the hash with the running release when a library is read.
+`configuration` hashes options, routing, the root bases, the `exclude` and `private` patterns, the extractor identities and whether `rowExtractor` wraps them, the compiler identity and the `@cudoment/cudoc` version, so changing any of them invalidates prepared embeds. A library and its `embeds.json` are always written together with one hash, so they keep agreeing after an upgrade until the next collection, which reuses nothing and replaces both. Nothing compares the hash with the running release when a library is read.
 
 `LIBRARY_SCHEMA_VERSION` exports the current version; a manifest with another version is rejected with "incompatible document manifest". Use public functions to produce these files; do not hand-edit them.
 
@@ -277,7 +277,8 @@ resolveTreeSource(library: Library, reference: string, from: string, page?: stri
 buildEmbedTree(nodes: TreeNode[], render: TreeRender): Root
 namesTreeNode(entry: string, node: Pick<TreeNode, "name" | "title">): boolean
 rowExtractor(extractor: {
-  version: string
+  version?: string
+  sources?: string[]
   extract(row: EmbedRow, context: TableExtractorContext): string | ExtractedCell | undefined
 }): TableExtractor
 isRowExtractor(extractor: TableExtractor | undefined): boolean
@@ -328,9 +329,15 @@ A cell mapping also returns `nodes`, a copy of the cell's inline nodes, when the
 
 An extractor can return `nodes` alongside nonempty `text`. A table copies formatting under the same rules as a cell mapping and moves links from the row's source document. Unformatted nodes or nodes without visible text fall back to `text`. An extractor's `url` or a column's `link` suppresses `nodes` to avoid nesting links. Tree lines use only text and the cell link.
 
-Extractors come from `BuildDocumentsOptions.extractors`, a name-to-`{ version, extract }` map. `version` must be a non-empty string and enters the configuration hash as `{ name: version }` sorted by name, so a changed extractor recollects like a changed compiler. An extractor made by `rowExtractor` enters as `{ name: { version, scope: "row" } }` instead, so wrapping or unwrapping one also recollects. Any other property of an extractor, a `scope` of its own included, plays no part.
+Extractors come from `BuildDocumentsOptions.extractors`, a name-to-`{ version?, sources?, extract }` map. Each extractor has an identity that enters the configuration hash as `{ name: identity }` sorted by name, so a changed extractor recollects like a changed compiler. The identity is `version` when it is given, a non-empty string that replaces everything else.
 
-`rowExtractor` declares that a cell depends only on the row, the column, the page's `documentId` and a tree's `node`. It throws immediately if its argument is missing, `version` is not a non-empty string, or `extract` is not a function. It type checks `extract` against `TableExtractorContext`, which has no `library`, and returns a `TableExtractor` whose `extract` is a new wrapper. The wrapper hands the callback only `documentId`, `column` and `node`, so a direct call leaves `library` out too. `isRowExtractor` recognises the wrapper by a `Symbol.for` mark, and collection and resolution both decide with it.
+Without a `version`, the identity is `fn:` and a SHA-256 of the `extract` function's source and of the contents of each file in `sources`, paths read from the working directory at collection time. A listed file that cannot be read throws `cudoc: extractor "<name>" lists the source file <path>, which cannot be read`. A function made by `rowExtractor` is identified by the source of the callback it was given, not of its wrapper.
+
+An extractor made by `rowExtractor` enters as `{ name: { version: identity, scope: "row" } }` instead, so wrapping or unwrapping one also recollects. Any other property of an extractor, a `scope` of its own included, plays no part.
+
+`rowExtractor` declares that a cell depends only on the row, the column, the page's `documentId` and a tree's `node`. It throws immediately if its argument is missing, `extract` is not a function, `version` is given and is not a non-empty string, or `sources` is given and is not a list of paths.
+
+It type checks `extract` against `TableExtractorContext`, which has no `library`, and returns a `TableExtractor` whose `extract` is a new wrapper. The wrapper hands the callback only `documentId`, `column` and `node`, so a direct call leaves `library` out too. `isRowExtractor` recognises the wrapper by a `Symbol.for` mark, and collection and resolution both decide with it.
 
 A block is reused only when every extractor it runs is a row extractor, those of nested embeds included. Even then it resolves again when the page, a document it reads, the document set or the configuration changes, as [incremental preparation](#prepared-embeds) lists. Any other extractor receives `library` and its block resolves again after every change. Spreading a row extractor keeps the wrapper, while replacing `extract` or registering the original function again gives an ordinary extractor.
 

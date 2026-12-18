@@ -149,7 +149,6 @@ export default {
   sourceRoot: "docs",
   extractors: {
     sdkReference: rowExtractor({
-      version: "2026-09-21", // 함수의 출력이 바뀌면 함께 바꿉니다
       extract(row) {
         const language = row.document.id.split("/")[1]
         return {
@@ -164,7 +163,9 @@ export default {
 
 표에 코드 서식을 남기려면 추출기에서 `{ text: "GET", nodes: [{ type: "inlineCode", value: "GET" }] }`을 반환합니다. 이때 셀 전체에 링크를 지정하지 않습니다.
 
-`version`은 라이브러리 설정에 들어가므로, 추출기가 바뀌면 컴파일러가 바뀔 때처럼 준비된 임베드가 무효가 됩니다. 아무것도 찾지 못한 열은 빈 셀로 렌더링되며, 매핑으로 쓴 열에 대해서는 `cudoc check`가 그런 셀마다 열이 요구한 것과 절이 가진 것을 함께 적은 `empty-embed-cell` 경고를 보고합니다. → [참조 검사](./check.ko.md)
+추출기의 식별값은 라이브러리 설정에 들어가므로, 추출기가 바뀌면 컴파일러가 바뀔 때처럼 준비된 임베드가 무효가 됩니다. 식별값은 `extract` 함수 원문의 해시이며 따로 할 일이 없습니다. 함수가 읽거나 가져오는 파일은 `sources: ["scripts/labels.mjs"]`(작업 디렉터리 기준 경로)에 적으면 그 파일 내용이 해시에 더해져, 파일을 고칠 때 임베드가 오래된 것으로 표시됩니다. `version` 문자열을 주면 식별값을 직접 정하며, 그러면 이 둘을 대신하므로 함수의 출력이 바뀔 때 직접 바꿔야 합니다.
+
+아무것도 찾지 못한 열은 빈 셀로 렌더링되며, 매핑으로 쓴 열에 대해서는 `cudoc check`가 그런 셀마다 열이 요구한 것과 절이 가진 것을 함께 적은 `empty-embed-cell` 경고를 보고합니다. → [참조 검사](./check.ko.md)
 
 추출기는 `context.library`로 라이브러리 전체를 읽을 수 있으므로, 그 블록은 무엇이 바뀌든 다시 해석합니다. 값이 행, 그 열, 트리의 노드에만 의존하면 `@cudoment/cudoc/node/resolve-embed`의 `rowExtractor`로 감싸며, 이때 맥락에는 `library`가 없습니다. 블록은 중첩된 임베드를 포함해 실행하는 추출기가 모두 이 범위일 때만 재사용합니다. 그래도 페이지, 블록이 읽는 문서, 문서 집합, 설정이 바뀌면 다시 해석합니다. → [임베드](./api-reference/node.ko.md#임베드)
 

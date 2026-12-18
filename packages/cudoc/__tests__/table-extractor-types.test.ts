@@ -62,17 +62,26 @@ describe("TableExtractor types", () => {
       { version: "v1" },
       { version: "v1", extract: null },
       { version: "v1", extract: "function" },
-      { extract() {} },
-      { version: "", extract() {} },
-      { version: 1, extract() {} },
     ]
     for (const value of invalid) {
       expect(() =>
         rowExtractor(value as Parameters<typeof rowExtractor>[0]),
-      ).toThrow(
-        "cudoc: rowExtractor needs a version string and an extract function",
-      )
+      ).toThrow("cudoc: rowExtractor needs an extract function")
     }
+    for (const value of [
+      { version: "", extract() {} },
+      { version: 1, extract() {} },
+    ])
+      expect(() =>
+        rowExtractor(value as Parameters<typeof rowExtractor>[0]),
+      ).toThrow(
+        "cudoc: rowExtractor needs version, when given, to be a non-empty string",
+      )
+    expect(() =>
+      rowExtractor({ sources: "a.mjs", extract() {} } as never),
+    ).toThrow(
+      "cudoc: rowExtractor needs sources, when given, to be a list of file paths",
+    )
   })
 
   it("marks the wrapper and passes only the row context", () => {

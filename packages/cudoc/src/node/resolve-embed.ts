@@ -1,3 +1,4 @@
+import fs from "node:fs"
 import path from "node:path"
 import type { Root } from "mdast"
 import { fromHtml } from "hast-util-from-html"
@@ -22,6 +23,7 @@ import {
 import { TREE_CLASS, TREE_KIND, TREE_PRINT_ATTRIBUTE } from "../paged.js"
 import type { Library, StoredDocument } from "./library.js"
 import { sourceFileOf } from "./roots.js"
+import { hash } from "./storage.js"
 import {
   compareCodePoints,
   compareNames,
@@ -264,9 +266,11 @@ export type EmbedRow = {
   url: string
 }
 /**
- * A function the collection config registers to compute a cell. `version`
- * enters the library configuration, so changing what the function returns
- * for the same input invalidates prepared embeds.
+ * A function the collection config registers to compute a cell. Its
+ * identity enters the library configuration, so changing what the function
+ * returns for the same input invalidates prepared embeds. The identity is
+ * `version` when one is given, and otherwise a hash of the `extract`
+ * function's source together with the contents of the files in `sources`.
  *
  * In a tree, `node` is the line being computed. Its children are complete,
  * cells included, because a tree computes its deepest lines first, so a value
@@ -281,7 +285,17 @@ export type EmbedRow = {
  * changes.
  */
 export type TableExtractor = {
-  version: string
+  /**
+   * Names the extractor's behavior by hand, and when given is its whole
+   * identity: `sources` and the function's source are then not read. Optional.
+   */
+  version?: string
+  /**
+   * Paths of files the function reads or imports, relative to the working
+   * directory, whose contents are hashed into its identity so that editing
+   * one marks prepared embeds stale. Used when `version` is not given.
+   */
+  sources?: string[]
   extract: (
     row: EmbedRow,
     context: {
@@ -315,21 +329,15 @@ const ROW_EXTRACTOR = Symbol.for("@cudoment/cudoc/row-extractor")
  * the wrapper is called. The result has exactly the `TableExtractor` shape.
  */
 export function rowExtractor(extractor: {
-  version: string
+  version?: string
+  sources?: string[]
   extract: (
     row: EmbedRow,
     context: TableExtractorContext,
   ) => string | ExtractedCell | undefined
 }): TableExtractor {
-  if (
-    !extractor ||
-    typeof extractor.version !== "string" ||
-    !extractor.version ||
-    typeof extractor.extract !== "function"
-  )
-    throw new Error(
-      "cudoc: rowExtractor needs a version string and an extract function",
-    )
+  const problem = extractorProblem(extractor)
+  if (problem) throw new Error(`cudoc: rowExtractor needs ${problem}`)
   const callback = extractor.extract
   const extract: TableExtractor["extract"] = (row, context) => {
     const handed: TableExtractorContext = {
@@ -340,7 +348,63 @@ export function rowExtractor(extractor: {
     return callback(row, handed)
   }
   Object.defineProperty(extract, ROW_EXTRACTOR, { value: true })
-  return { version: extractor.version, extract }
+  // The wrapper's own text is the same for every extractor, so the identity
+  // reads the caller's function.
+  Object.defineProperty(extract, WRAPPED_EXTRACTOR, { value: callback })
+  return {
+    ...(extractor.version !== undefined ? { version: extractor.version } : {}),
+    ...(extractor.sources !== undefined ? { sources: extractor.sources } : {}),
+    extract,
+  }
+}
+
+const WRAPPED_EXTRACTOR = Symbol("@cudoment/cudoc/row-extractor-callback")
+
+/** What is wrong with an extractor's shape, or `undefined`. */
+export function extractorProblem(
+  extractor: TableExtractor,
+): string | undefined {
+  if (!extractor || typeof extractor.extract !== "function")
+    return "an extract function"
+  if (
+    extractor.version !== undefined &&
+    (typeof extractor.version !== "string" || !extractor.version)
+  )
+    return "version, when given, to be a non-empty string"
+  if (
+    extractor.sources !== undefined &&
+    (!Array.isArray(extractor.sources) ||
+      extractor.sources.some((file) => typeof file !== "string" || !file))
+  )
+    return "sources, when given, to be a list of file paths"
+  return undefined
+}
+
+/**
+ * What identifies an extractor in the library configuration: its `version`
+ * when it has one, and otherwise a hash of the source of its function and of
+ * the contents of the files in `sources`. A listed file that cannot be read
+ * is an error, since a fingerprint that skipped it could never go stale.
+ */
+export function extractorFingerprint(
+  name: string,
+  extractor: TableExtractor,
+): string {
+  if (extractor.version !== undefined) return extractor.version
+  const wrapped = (extractor.extract as unknown as Record<symbol, unknown>)[
+    WRAPPED_EXTRACTOR
+  ] as ((...args: never[]) => unknown) | undefined
+  const files = (extractor.sources ?? []).map((file) => {
+    try {
+      return [file, fs.readFileSync(file, "utf8")]
+    } catch (cause) {
+      throw new Error(
+        `cudoc: extractor "${name}" lists the source file ${file}, which cannot be read`,
+        { cause },
+      )
+    }
+  })
+  return `fn:${hash(JSON.stringify([String(wrapped ?? extractor.extract), files]))}`
 }
 
 /**

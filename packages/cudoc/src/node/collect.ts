@@ -21,7 +21,12 @@ import {
   PAGES_SCHEMA_VERSION,
   type PageEntry,
 } from "./reader.js"
-import { isRowExtractor, type TableExtractor } from "./resolve-embed.js"
+import {
+  extractorFingerprint,
+  extractorProblem,
+  isRowExtractor,
+  type TableExtractor,
+} from "./resolve-embed.js"
 import {
   findSectionEnd,
   getHeadingAnchorId,
@@ -287,9 +292,10 @@ export function listSources(
 }
 
 /**
- * Extractors as the configuration sees them: names and versions, sorted, so
+ * Extractors as the configuration sees them: names and identities (the
+ * version, or the fingerprint of the function and its `sources`), sorted, so
  * the hash does not depend on the order a config object lists them in. An
- * unrestricted extractor is its version string, as it always was; one made by
+ * unrestricted extractor is its identity string; one made by
  * `rowExtractor` is `{ version, scope: "row" }`, which no version string
  * serializes to.
  */
@@ -302,27 +308,21 @@ function extractorIdentity(
     typeof extractors !== "object" ||
     Array.isArray(extractors)
   )
-    throw new Error("cudoc: extractors must map names to { version, extract }")
+    throw new Error("cudoc: extractors must map names to { extract }")
   // No prototype, so a name such as `__proto__` is an own key like any other
   // and reaches the hash instead of being swallowed by the assignment.
   const identity: Record<string, string | { version: string; scope: "row" }> =
     Object.create(null)
   for (const name of Object.keys(extractors).sort()) {
     const extractor = extractors[name]!
-    if (
-      !extractor ||
-      typeof extractor.version !== "string" ||
-      !extractor.version ||
-      typeof extractor.extract !== "function"
-    )
-      throw new Error(
-        `cudoc: extractor "${name}" needs a version string and an extract function`,
-      )
+    const problem = extractorProblem(extractor)
+    if (problem) throw new Error(`cudoc: extractor "${name}" needs ${problem}`)
+    const version = extractorFingerprint(name, extractor)
     // The same test resolution uses, so the hash and a block's dependencies
     // agree; a `scope` property on the extractor object is the caller's own.
     identity[name] = isRowExtractor(extractor)
-      ? { version: extractor.version, scope: "row" }
-      : extractor.version
+      ? { version, scope: "row" }
+      : version
   }
   return identity
 }
