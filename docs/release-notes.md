@@ -4,6 +4,26 @@
 
 This page lists each version's changes, newest first. All nine packages share one version; [Supported versions](./README.md#supported-versions) says what each kind of release may change.
 
+## 1.9.0
+
+Notes stay whole, checks read callouts the way hosts do and can fix what they find, and embeds take named presets.
+
+- Changed: on the `docs` profile, one `<Footnote>` is one note whatever paragraphs, lists or `<br />` lines it holds. Consecutive notes form a `div.cudoc-notes` group wherever they stand, and a group right after a table also has `cudoc-table-note`. Move note styles to `.cudoc-notes` and `.cudoc-note`. → [Table notes](./syntax.md#table-notes)
+- Changed: an empty `Footnote` is dropped and reported as `EMPTY_NOTE`.
+- Changed: the `docs` host draws headings of depth 2 to 5 with `<Anchor headerLevel id badge>`, the names normalization reads. Provide an `Anchor` component and remove code that moved the heading id into it.
+- Changed: `allowedCallouts` reads host callouts inside quotes, list items and VitePress or Eleventy `::: type` containers, so more callouts may be reported. It accepts only a list or `{ exact: [...] }`; any other value fails the check.
+- Changed: `forbidden-component` and MDX attribute-address diagnostics point at the opening tag's name and the attribute value. Docusaurus and Nextra report a repeated `(#id)` as `duplicate-anchor`.
+- Added: a rule finding may carry `fix`. `cudoc check --fix` writes the fixes and the language server offers them as quick fixes. → [Fixes](./check.md#fixes)
+- Added: content-rule findings are cached in `<outDir>.check-cache.json`; set `check.cache: false` for rules that read other files. → [The cache](./check.md#the-cache)
+- Added: `embedPresets` names `select`, `render`, `sources` and `replace` once, and a fence calls one with `preset: name`. → [Embedding](./embedding.md)
+- Added: an extractor's `version` is optional; its identity hashes the `extract` source and the files in `sources`. Extractors without `version` cause one recollection after the upgrade.
+- Added: `\(=name)` shows a variable marker as text. → [Variables](./syntax.md#variables)
+- Added: `@cudoment/cudoc/node/reader` reads a collected library without loading a compiler. The prepared-embeds errors carry codes, and `cudoc-remark/embed` takes `waitForPrepared` for development servers.
+- Changed: `cudoc-remark/loader` leaves pages without a `cudoc-embed` fence alone, so a recollection no longer recompiles them.
+- Added: `cudoc dev --restart` restarts the host after each collection that changed something. `cudoc init` writes it for VitePress and Eleventy; existing sites change their `dev` script by hand.
+- Added: `markdownFormat: "mdx"` reads `.md` as MDX on a Docusaurus site that keeps `format: "mdx"`. `createLayoutTable` splits cells at `break` nodes and lowered lists.
+- Fixed: links in JSX blocks of MDX that fails to parse, text after unclosed braces, tags and raw blocks, `https:\\host` addresses and internationalized host names are checked.
+
 ## 1.8.0
 
 You can set writing rules for your project. Source checks still run when MDX compilation fails.
