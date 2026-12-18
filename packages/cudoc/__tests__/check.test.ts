@@ -769,7 +769,7 @@ describe("anchors a document declares", () => {
   it("reads no anchor in a heading's link or code", () => {
     const result = check({
       "links.md":
-        "# Links\n\n## Target (#target)\n\nOne.\n\n## See [target](#target)\n\n## Code `(#target)`\n\n## Last {#target}\n",
+        "# Links\n\n## Target (#target)\n\nOne.\n\n## See [target](#target)\n\n## See [literal (#target)](https://example.com)\n\n## See [ref (#target)][r]\n\n## Code `(#target)`\n\n## Last {#target}\n\n[r]: https://example.com\n",
     })
 
     expect(result.issues).toEqual([])

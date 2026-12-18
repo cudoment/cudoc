@@ -516,10 +516,14 @@ const writtenAnchors = (
     if (heading) {
       let last: RegExpExecArray | undefined
       marker.lastIndex = heading[0].length
-      // A link's destination, `[text](#id)`, is no marker, as
-      // normalization reads none in a link.
-      for (let match; (match = marker.exec(line));)
-        if (line[match.index - 1] !== "]") last = match
+      // A link, its text and its destination, `[text (#id)](#id)` or
+      // `[text][label]`, holds no marker, as normalization reads none in
+      // a link; it is blanked, offsets kept. Code is blank already.
+      const scanned = line.replace(
+        /!?\[(?:[^[\]\\]|\\.|\[(?:[^[\]\\]|\\.)*\])*\](?:\([^)]*\)|\[[^\]]*\])/g,
+        (link) => " ".repeat(link.length),
+      )
+      for (let match; (match = marker.exec(scanned));) last = match
       if (last) {
         const at = offset + last.index
         const column = last.index + 1
