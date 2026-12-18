@@ -331,14 +331,22 @@ const noteAsElement = (note: DocumentNode, element: string) => {
  * It takes the id off the heading and the last badge, whose words it
  * carries, out of the text, the text's end trimmed. An anchor the heading
  * holds already, one normalization did not read, takes the attributes
- * instead. The heading's own children and properties are kept for
+ * instead; one that gives its own id keeps it, and the heading keeps its
+ * id too. The heading's own children and properties are kept for
  * `withoutPresentation`.
  */
 const headingAsAnchor = (heading: DocumentNode) => {
   const anchor = DEFAULT_HEADING_METADATA.anchor
   const properties = heading.data?.hProperties
-  const id = typeof properties?.id === "string" ? properties.id : undefined
   const children = heading.children ?? []
+  const own = children.find(
+    (child) => child.type === "mdxJsxTextElement" && child.name === anchor.name,
+  )
+  const ownId = ((own?.attributes ?? []) as { name?: string }[]).some(
+    (attribute) => attribute.name === anchor.idAttribute,
+  )
+  const id =
+    typeof properties?.id === "string" && !ownId ? properties.id : undefined
   const badges = children.filter((child) => child.data?.cudoc?.kind === "badge")
   const label = badges.at(-1)?.children?.[0]
   const badge =

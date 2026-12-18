@@ -592,14 +592,17 @@ const noteBlocks = (children: DocumentNode[]): DocumentNode[] => {
   return out
 }
 
-/** Whether a note holds nothing to show: no blocks, or empty paragraphs. */
+/** Whether a note holds nothing to show: no blocks, or empty paragraphs and line breaks. */
 const isEmptyNote = (children: DocumentNode[]) =>
   children.every(
     (child) =>
-      child.type === "paragraph" &&
-      (child.children ?? []).every(
-        (word) => word.type === "text" && !/[^ \t\r\n]/.test(word.value ?? ""),
-      ),
+      isLineBreakElement(child) ||
+      (child.type === "paragraph" &&
+        (child.children ?? []).every(
+          (word) =>
+            isLineBreakElement(word) ||
+            (word.type === "text" && !/[^ \t\r\n]/.test(word.value ?? "")),
+        )),
   )
 
 /** What an empty note component leaves until the notes are gathered. */
@@ -1140,8 +1143,8 @@ function sideBySide(
 
 /**
  * Marks the `(` of every variable marker the source escapes, `\(=name)`,
- * in each text node and image alternative text whose place in `source` is
- * known: the parser has taken the backslash off, and the marker would be
+ * in each text node, image alternative text and fence meta whose place in
+ * `source` is known: the parser has taken the backslash off, and the marker would be
  * replaced.
  */
 function markEscapedMarkers(tree: DocumentNode, source: string): void {
@@ -1153,6 +1156,22 @@ function markEscapedMarkers(tree: DocumentNode, source: string): void {
         node.value =
           sideBySide(node.value!, source.slice(start, end), true)?.marked ??
           node.value
+      // A fence's meta, which CommonMark reads escapes in too, against its
+      // opening line; one that holds the backslash still is read as code.
+      if (
+        node.type === "code" &&
+        typeof node.meta === "string" &&
+        node.meta.includes("(=") &&
+        !node.meta.includes("\\(=")
+      ) {
+        const line = source.indexOf("\n", start)
+        node.meta =
+          sideBySide(
+            node.meta,
+            source.slice(start, line < 0 || line > end ? end : line),
+            true,
+          )?.marked ?? node.meta
+      }
       // An image's alternative text is read against its label, past `![`.
       if (
         (node.type === "image" || node.type === "imageReference") &&
@@ -1179,7 +1198,7 @@ function restoreEscapedMarkers(node: DocumentNode): void {
       ? value.replaceAll(ESCAPED_VARIABLE_PAREN, "(")
       : value
   const fields = node as Record<string, unknown>
-  for (const key of ["value", "alt", "title", "url"])
+  for (const key of ["value", "alt", "title", "url", "meta"])
     if (typeof fields[key] === "string") fields[key] = restore(fields[key])
   for (const record of [node.data?.cudoc, node.data?.hProperties])
     if (record)

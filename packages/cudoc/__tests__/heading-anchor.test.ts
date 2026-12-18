@@ -81,6 +81,36 @@ describe("headings on the docs host", () => {
     expect(JSON.stringify(tree)).toBe(stored)
   })
 
+  it("keeps the id an unread Anchor gives, and the heading its own", () => {
+    for (const written of ['id="written"', "id={written}"]) {
+      const tree = compileDocument(
+        `## Title <Anchor ${written} badge="B" />\n`,
+        {
+          format: "mdx",
+          host: "docs",
+          syntax: { headingAnchor: "both", badge: "off" },
+        },
+      ).tree
+      presentDocument(tree, { host: "docs", format: "mdx" })
+      const heading = tree.children[0] as unknown as DocumentNode
+      const anchor = heading.children!.find(
+        (child) => child.type === "mdxJsxTextElement",
+      )!
+      const names = (anchor.attributes as { name: string }[]).map(
+        (attribute) => attribute.name,
+      )
+      expect(names.filter((name) => name === "id")).toHaveLength(1)
+      expect(names).not.toContain("headerLevel")
+      expect(heading.data?.hProperties?.id).toBe("title")
+      if (written === 'id="written"')
+        expect(
+          (anchor.attributes as { name: string; value: unknown }[]).find(
+            (attribute) => attribute.name === "id",
+          )!.value,
+        ).toBe("written")
+    }
+  })
+
   it("leaves a title, a depth past five and every other host alone", () => {
     const source = "# Title\n\n###### Deep (#deep)\n\n## Two (#two)\n"
     const tree = docs(source)

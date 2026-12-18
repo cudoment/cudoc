@@ -90,9 +90,11 @@ type Host =
 
 `cudoc-embed`와 `cudoc-pagebreak` 코드 블록은 건너뛰며, 호스트가 실행하는 코드인 MDX 표현식, `import`, `export`도 건너뜁니다. 아무것도 가리키지 않는 표지는 쓴 그대로 두고 노드마다 한 번 `UNDEFINED_VARIABLE`로 보고합니다.
 
-홀수 개의 백슬래시 뒤에 오는 표지 `\(=이름)`는 이스케이프로 읽습니다. 이 표지는 글자로 남고 보고하지 않으며 백슬래시를 하나 지웁니다. `replaceVariables`가 이렇게 읽고, 정규화도 백슬래시를 쓴 그대로 두는 코드나 HTML 노드의 `value`, `meta`, 속성, `hProperties`에서 이렇게 읽습니다. 링크와 이미지의 주소, 링크 제목은 항상 치환합니다.
+홀수 개의 백슬래시 뒤에 오는 표지 `\(=이름)`는 이스케이프로 읽습니다. 이 표지는 글자로 남고 보고하지 않으며 백슬래시를 하나 지웁니다. `replaceVariables`가 이렇게 읽고, 정규화도 백슬래시를 쓴 그대로 두는 코드나 HTML 노드의 `value`, 속성, `hProperties`에서 이렇게 읽습니다. 링크와 이미지의 주소, 링크 제목은 항상 치환합니다.
 
-텍스트와 대체 텍스트는 파서가 백슬래시를 지웠으므로, 정규화는 이스케이프를 원문에서 읽습니다. 다른 처리보다 먼저, 원문에서 위치를 찾은 텍스트 속 이스케이프한 표지의 `(`를 `ESCAPED_VARIABLE_PAREN`(U+FDD0)으로 바꾸고, 셀 목록을 다시 파싱한 조각에도 같은 처리를 합니다. 변수를 치환한 뒤 이 문자를 모두 `(`로 되돌립니다. 원문 위치가 없는 텍스트를 만드는 변환기는 markdown-it 변환처럼 이 문자를 직접 씁니다([markdown-it 호스트](./adapters.ko.md#markdown-it)). 원문에 U+FDD0이 있는 페이지는 이스케이프를 읽지 않습니다.
+텍스트, 대체 텍스트, 펜스의 메타는 파서가 백슬래시를 지웠으므로, 정규화는 이스케이프를 원문에서 읽습니다. 다른 처리보다 먼저, 원문에서 위치를 찾은 이스케이프한 표지의 `(`를 `ESCAPED_VARIABLE_PAREN`(U+FDD0)으로 바꾸며, 셀 목록을 다시 파싱한 조각에도 같은 처리를 합니다. markdown-it처럼 백슬래시가 남은 메타는 코드로 읽습니다.
+
+변수를 치환한 뒤 이 문자를 모두 `(`로 되돌립니다. 원문 위치가 없는 텍스트를 만드는 변환기는 markdown-it 변환처럼 이 문자를 직접 씁니다([markdown-it 호스트](./adapters.ko.md#markdown-it)). 원문에 U+FDD0이 있는 페이지는 이스케이프를 읽지 않습니다.
 
 markdown-it 어댑터가 호스트의 링크 규칙보다 먼저 주소를 치환한 링크나 이미지에는 작성자가 쓴 주소가 `data.cudocWrittenAddress`에 들어 있습니다([markdown-it 호스트](./adapters.ko.md#markdown-it)). 이런 노드는 그 주소에서 표지를 보고하고, `url`과 `data.hProperties`의 `href`, `src`는 다시 치환하지 않습니다. 그다음 이 속성을 지우므로 저장 트리에는 남지 않습니다.
 
@@ -328,7 +330,7 @@ resolveCalloutElement(value: unknown): CalloutElement | false | undefined
 
 `resolveCalloutElement(value)`는 `resolveTabElements`와 같은 방식으로 이 옵션을 검증합니다. 컴포넌트 이름 하나, 또는 prop이 속성 이름인 `{ name, type?, title? }`만 받습니다.
 
-`docs` 호스트에서는 단계 2~5의 제목을 이 프로필의 `Anchor`로 그립니다. 정규화가 제목의 ID와 배지를 읽는 바로 그 요소입니다. 이름은 `HeadingMetadataOptions.anchor`의 기본값이므로 제목 끝에 `<Anchor headerLevel="h2" id="…" badge="…" />`가 붙습니다. ID는 `hProperties`에서 빠지고, 글자가 있는 마지막 배지는 본문에서 빠지며 본문의 끝 공백을 자릅니다. 제목에 아직 `Anchor`가 있으면 그 요소가 속성을 받고, 제목의 원래 자식과 속성은 `data.cudocHeading`에 둡니다.
+`docs` 호스트에서는 단계 2~5의 제목을, 정규화가 제목의 ID와 배지를 읽는 요소인 이 프로필의 `Anchor`로 그립니다. 이름은 `HeadingMetadataOptions.anchor`의 기본값이므로 제목 끝에 `<Anchor headerLevel="h2" id="…" badge="…" />`가 붙습니다. ID는 `hProperties`에서 빠지고, 글자가 있는 마지막 배지는 본문에서 빠지며 본문의 끝 공백을 자릅니다. 제목에 아직 `Anchor`가 있으면 그 요소가 속성을 받되, 자기 ID를 주는 요소는 그 ID와 제목의 ID를 모두 그대로 둡니다. 제목의 원래 자식과 속성은 `data.cudocHeading`에 둡니다.
 
 `withoutPresentation`은 트리를 직접 변경해 `presentation: true`로 표시된 노드를 제거하고 반환합니다. 코드 프레임은 감싸고 있던 코드 블록으로 복원하고, 탭의 라디오와 레이블은 제거합니다. 탭 요소로 그린 그룹은 그룹과 탭의 데이터를 복원합니다. 콜아웃 요소는 `aside` 마크업과 제목 문단으로, 호스트의 `Footnote`로 그린 주석은 원래 데이터와 문단으로, `Anchor`로 그린 제목은 자식과 ID로 복원합니다. 모든 코드 블록은 `data.cudocMeta`에서 작성한 그대로의 메타를 복원합니다.
 

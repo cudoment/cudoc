@@ -168,6 +168,7 @@ describe("table notes", () => {
       "<Footnote></Footnote>",
       "<Footnote>\n</Footnote>",
       "<Footnote> </Footnote>",
+      "<Footnote>\n<br />\n</Footnote>",
     ]) {
       const { tree, diagnostics } = docs(`Text.\n\n${empty}\n`)
       expect(outline(tree)).toEqual(["paragraph"])

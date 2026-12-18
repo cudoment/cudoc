@@ -445,6 +445,32 @@ describe("variables in a compiled document", () => {
     ).toHaveLength(1)
   })
 
+  it("keeps an escaped marker in a fence's meta, its title and its tab label", () => {
+    for (const format of ["md", "mdx"] as const) {
+      const { tree } = compileDocument(
+        [
+          '```js title="Title \\(=host)" other=\\(=host) x=(=host)',
+          "a",
+          "```",
+          "",
+          '```sh tab="Tab \\(=host)"',
+          "b",
+          "```",
+          "",
+        ].join("\n"),
+        { format, variables },
+      )
+      const nodes = walk(tree as unknown as DocumentNode)
+      const code = nodes.find((node) => node.type === "code")!
+      expect(code.data?.cudoc?.title).toBe("Title (=host)")
+      expect(code.meta).toBe(
+        'title="Title (=host)" other=(=host) x=cdn.example.com',
+      )
+      const tab = nodes.find((node) => node.data?.cudoc?.kind === "tab")!
+      expect(tab.data!.cudoc!.title).toBe("Tab (=host)")
+    }
+  })
+
   it("keeps an escaped marker as text in MDX, attributes included", () => {
     const { tree, diagnostics } = compileDocument(
       'Text \\(=host) and (=host).\n\n<Infobox type="note" title="\\(=host)">Body \\(=host).</Infobox>\n',
@@ -515,7 +541,7 @@ describe("undefined variables in the checker", () => {
     fs.mkdirSync(path.join(root, "docs"))
     fs.writeFileSync(
       path.join(root, "docs", "page.md"),
-      "# Page\n\nWrite \\(=name) or `\\(=name)`, not \\\\(=other).\n",
+      "# Page\n\nWrite \\(=name) or `\\(=name)`, not \\\\(=other).\n\n```cudoc-embed\nsources: [x.md] # (=name)\n```\n",
     )
     const library = buildDocuments({
       sourceRoot: path.join(root, "docs"),
@@ -523,10 +549,9 @@ describe("undefined variables in the checker", () => {
       variables,
     })
     expect(
-      checkReferences(library).issues.map((issue) => [
-        issue.code,
-        issue.reference,
-      ]),
+      checkReferences(library)
+        .issues.filter((issue) => issue.code === "undefined-variable")
+        .map((issue) => [issue.code, issue.reference]),
     ).toEqual([["undefined-variable", "(=other)"]])
   })
 

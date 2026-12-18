@@ -78,6 +78,17 @@ describe("createLayoutTable after normalization", () => {
     ).toEqual([["GET"], [["ol", "2", 3]], [["ol", "5", 2]]])
   })
 
+  it("splits a cell mixing breaks and a lowered list, and keeps a reversed list whole", () => {
+    expect(
+      bodyCells(tableWith("a<br />b<br /><ul><li>c</li><li>d</li></ul>")),
+    ).toEqual([["GET"], ["a", "break", "b"], [["ul", undefined, 2]]])
+    expect(
+      bodyCells(
+        tableWith("<ol reversed><li>a</li><li>b</li><li>c</li><li>d</li></ol>"),
+      ),
+    ).toEqual([["GET"], [["ol", undefined, 4]]])
+  })
+
   it("leaves a cell with too few lines whole", () => {
     expect(bodyCells(tableWith("a<br />b"))).toEqual([
       ["GET"],

@@ -2207,7 +2207,11 @@ export function checkReferences(
     // the source writes it no other way.
     if (variables) {
       const reported = new Set<string>()
-      const written = doc.source?.text ?? ""
+      // Outside cudoc's own fences, which the check skips too.
+      const written = (doc.source?.text ?? "").replace(
+        /^([ \t]*)(`{3,}|~{3,})[ \t]*cudoc-[^\n]*\n[\s\S]*?^\1?\2[ \t]*$/gm,
+        (fence) => fence.replace(/[^\n]/g, " "),
+      )
       const escapedOnly = (marker: string) => {
         let found = false
         for (
