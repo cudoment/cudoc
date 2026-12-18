@@ -329,7 +329,10 @@ export function runDev(
   let firstOver = false
   let lastCount: number | undefined
   let checkPending: NodeJS.Immediate | undefined
+  // The check's cache, which each check may write under a root.
+  const cache = options.check?.options.cache
   const watcher = watchDocuments(config, {
+    ...(typeof cache === "string" ? { ignore: [cache] } : {}),
     onPass: (pass) => {
       options.onPass?.(pass)
       // A pass that compiled nothing, resolved no block again and left the

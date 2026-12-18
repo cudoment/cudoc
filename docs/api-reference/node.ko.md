@@ -536,7 +536,7 @@ type CollectionPass = {
 collectDocuments(config: CollectConfig, previous?: CollectionState): Promise<CollectionPass>
 previousCollection(outDir?: string): CollectionState
 watchDocuments(config: CollectConfig, options?: {
-  debounce?: number; reuseOutput?: boolean
+  debounce?: number; reuseOutput?: boolean; ignore?: string[]
   onPass?(pass: CollectionPass): void; onError?(error: unknown): void
 }): { ready: Promise<void>; first: Promise<boolean>; close(): void }
 ```
@@ -545,7 +545,7 @@ watchDocuments(config: CollectConfig, options?: {
 
 회차 결과는 컴파일한 문서 id(전체 회차에서는 모든 id), 재사용한 문서와 블록의 수, 소요 시간을 담습니다. `previousCollection(outDir)`은 끝난 실행이 `outDir`에 남긴 것을 불러옵니다. 라이브러리는 `loadLibrary`로, 준비 결과는 스키마가 현재 것일 때 읽으므로 새 프로세스가 지난 실행에서 이어 갑니다. 라이브러리가 없거나 읽을 수 없거나 호환되지 않으면 `{}`를 반환하고, 준비 결과만 그렇다면 `{ library }`를 반환합니다.
 
-`watchDocuments`는 한 회차를 실행한 뒤, 어느 루트 아래에서든 `.md`, `.mdx` 파일이 생기거나 바뀌거나 이름이 바뀌거나 삭제되면 `debounce` 밀리초(기본 150)의 정지 후 다시 실행합니다. 각 루트 디렉터리에 `fs.watch`를 재귀로 겁니다. 회차 도중의 변경은 한 회차를 더 예약합니다. `reuseOutput: false`가 아니면 첫 회차는 `previousCollection(outDir)`에서 시작합니다.
+`watchDocuments`는 한 회차를 실행한 뒤, 어느 루트 아래에서든 `.md`, `.mdx` 파일이 생기거나 바뀌거나 이름이 바뀌거나 삭제되면 `debounce` 밀리초(기본 150)의 정지 후 다시 실행합니다. 각 루트 디렉터리에 `fs.watch`를 재귀로 겁니다. 회차 도중의 변경은 한 회차를 더 예약합니다. `reuseOutput: false`가 아니면 첫 회차는 `previousCollection(outDir)`에서 시작합니다. `ignore`의 파일이나 그 이름을 딴 `<file>.*` 파일이 바뀌면 회차를 시작하지 않으며, `cudoc dev --check`는 검사 캐시를 여기에 넘깁니다.
 
 디렉터리나 더는 없는 항목이 바뀌어도 회차를 시작하는데, 문서가 든 디렉터리의 이름이 바뀌었거나 옮겨졌거나 삭제되었을 수 있기 때문입니다. 항목은 이름으로 판단하지 않고 디스크에서 확인하므로 `v1.5/`도 해당합니다. 수집이 읽지 않는 숨김 항목과 `node_modules` 아래의 변경은 무시합니다.
 

@@ -1063,6 +1063,54 @@ describe("cudoc dev", () => {
     expect(fs.existsSync(started)).toBe(false)
   })
 
+  it("does not collect again for the check cache it writes under a source root", async () => {
+    const { configFile, docs, root } = project({ "a.md": "# A\n\nTODO\n" })
+    const config = JSON.parse(fs.readFileSync(configFile, "utf8"))
+    const ready = path.join(root, "ready")
+    const stop = path.join(root, "stop")
+    let passes = 0
+    let checks = 0
+    const code = runDev(
+      config,
+      node(
+        `const fs = require("fs")
+        fs.writeFileSync(process.argv[1], "")
+        setInterval(() => fs.existsSync(process.argv[2]) && process.exit(0), 20)`,
+        ready,
+        stop,
+      ),
+      {
+        onPass: () => passes++,
+        onError: () => {},
+        check: {
+          // A finding with a fix, which the cache never keeps, so each
+          // check writes the file again.
+          options: {
+            cache: path.join(docs, "check-cache.json"),
+            rules: [
+              {
+                name: "todo",
+                source: (file) =>
+                  file.text.includes("TODO")
+                    ? [{ message: "todo", fix: { text: "DONE" } }]
+                    : [],
+              },
+            ],
+          },
+          onResult: () => checks++,
+        },
+      },
+    )
+    try {
+      await waitFor(() => fs.existsSync(ready) && checks > 0)
+      await new Promise((resolve) => setTimeout(resolve, 1000))
+      expect(passes).toBe(1)
+    } finally {
+      fs.writeFileSync(stop, "")
+      expect(await code).toBe(0)
+    }
+  })
+
   it("keeps the command running on the last good library when a later pass fails", async () => {
     const { configFile, docs, root } = project(SOURCES)
     const config = JSON.parse(fs.readFileSync(configFile, "utf8"))

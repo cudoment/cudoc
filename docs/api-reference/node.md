@@ -536,7 +536,7 @@ type CollectionPass = {
 collectDocuments(config: CollectConfig, previous?: CollectionState): Promise<CollectionPass>
 previousCollection(outDir?: string): CollectionState
 watchDocuments(config: CollectConfig, options?: {
-  debounce?: number; reuseOutput?: boolean
+  debounce?: number; reuseOutput?: boolean; ignore?: string[]
   onPass?(pass: CollectionPass): void; onError?(error: unknown): void
 }): { ready: Promise<void>; first: Promise<boolean>; close(): void }
 ```
@@ -545,7 +545,7 @@ watchDocuments(config: CollectConfig, options?: {
 
 The pass reports the document ids it compiled (every id on a full pass), how many documents and blocks it reused, and its wall-clock time. `previousCollection(outDir)` loads what a finished run left in `outDir`, the library through `loadLibrary` and the preparation when its schema is current, so a new process continues from the last run. A library that is missing, unreadable or incompatible gives `{}`, and a preparation that is gives `{ library }` alone.
 
-`watchDocuments` runs a pass, then another whenever a `.md` or `.mdx` file under any root is created, changed, renamed or deleted, after `debounce` milliseconds of quiet (default 150). It uses `fs.watch` recursively on each root directory. A change during a pass queues one more pass. Unless `reuseOutput: false`, the first pass starts from `previousCollection(outDir)`.
+`watchDocuments` runs a pass, then another whenever a `.md` or `.mdx` file under any root is created, changed, renamed or deleted, after `debounce` milliseconds of quiet (default 150). It uses `fs.watch` recursively on each root directory. A change during a pass queues one more pass. Unless `reuseOutput: false`, the first pass starts from `previousCollection(outDir)`. A change to a file in `ignore`, or to one named after it as `<file>.*`, starts no pass; `cudoc dev --check` passes its check cache there.
 
 A change to a directory, or to an entry that is no longer there, starts a pass too, because it may be a directory renamed, moved or deleted with documents inside. The entry is looked at on disk rather than judged by its name, so `v1.5/` counts. Changes under dot entries and `node_modules`, which collection never reads, are ignored.
 
