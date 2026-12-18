@@ -1187,9 +1187,12 @@ function builtInFindings(
           )
         )
           return
-        const first = (node.children?.[0] as DocumentNode | undefined)
-          ?.children?.[0] as
-          (DocumentNode & { position?: Position }) | undefined
+        // The marker opens the quote's first paragraph, as normalization
+        // reads a callout; in a quoted heading it is text.
+        const opening = node.children?.[0] as DocumentNode | undefined
+        const first = (
+          opening?.type === "paragraph" ? opening.children?.[0] : undefined
+        ) as (DocumentNode & { position?: Position }) | undefined
         const match =
           first?.type === "text"
             ? String(first.value ?? "").match(

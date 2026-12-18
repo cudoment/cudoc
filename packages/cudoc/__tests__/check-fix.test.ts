@@ -110,7 +110,8 @@ describe("a finding's fix", () => {
 
   it("is known for a callout type spelled in another case under { exact }", () => {
     const root = workspace({
-      "a.md": "# T\n\n> [!note] x\n\n> [!NOTES] y\n",
+      "a.md":
+        "# T\n\n> [!note] x\n\n> [!NOTES] y\n\n> ## [!note] A quoted heading\n",
     })
     const issues = checkSources(
       { sourceRoot: path.join(root, "docs") },
@@ -132,8 +133,9 @@ describe("a finding's fix", () => {
     // The fix respells the type and leaves a callout the check allows.
     const file = path.join(root, "docs", "a.md")
     applyFixes(issues, () => file)
+    // A quoted heading is no callout, and is left as written.
     expect(fs.readFileSync(file, "utf8")).toBe(
-      "# T\n\n> [!NOTE] x\n\n> [!NOTES] y\n",
+      "# T\n\n> [!NOTE] x\n\n> [!NOTES] y\n\n> ## [!note] A quoted heading\n",
     )
     expect(
       checkSources(
