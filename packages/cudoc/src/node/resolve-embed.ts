@@ -1,3 +1,4 @@
+import crypto from "node:crypto"
 import fs from "node:fs"
 import path from "node:path"
 import type { Root } from "mdast"
@@ -365,7 +366,10 @@ export function rowExtractor(extractor: {
   Object.defineProperty(extract, WRAPPED_EXTRACTOR, { value: callback })
   return {
     ...(extractor.version !== undefined ? { version: extractor.version } : {}),
-    ...(extractor.sources !== undefined ? { sources: extractor.sources } : {}),
+    // With a version, `sources` is never read.
+    ...(extractor.version === undefined && extractor.sources !== undefined
+      ? { sources: extractor.sources }
+      : {}),
     extract,
   }
 }
@@ -416,7 +420,11 @@ export function extractorFingerprint(
   ] as ((...args: never[]) => unknown) | undefined
   const files = (extractor.sources ?? []).map((file) => {
     try {
-      return [file, fs.readFileSync(file, "utf8")]
+      // The bytes, which no decoding makes two files alike.
+      return [
+        file,
+        crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"),
+      ]
     } catch (cause) {
       throw new Error(
         `cudoc: extractor "${name}" lists the source file ${file}, which cannot be read`,

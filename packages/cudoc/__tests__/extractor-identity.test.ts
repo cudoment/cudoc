@@ -159,8 +159,34 @@ describe("extractor identity", () => {
     )
   })
 
-  it("keeps an extractor with a version working whatever else it carries", () => {
+  it("hashes a listed file's bytes, not the text they decode to", () => {
     const space = workspace()
+    const extractor: TableExtractor = {
+      sources: [space.helper],
+      extract: () => "x",
+    }
+    // Two bytes UTF-8 decodes to the same replacement character.
+    fs.writeFileSync(space.helper, Buffer.from([0x80]))
+    const first = configuration(space, extractor)
+    fs.writeFileSync(space.helper, Buffer.from([0x81]))
+    expect(configuration(space, extractor)).not.toBe(first)
+  })
+
+  it("keeps an extractor with a version working whatever else it carries", () => {
+    // A row extractor whose sources cannot even be read.
+    const space = workspace()
+    expect(() =>
+      configuration(
+        space,
+        rowExtractor({
+          version: "v1",
+          get sources(): string[] {
+            throw new Error("read")
+          },
+          extract: () => "x",
+        }),
+      ),
+    ).not.toThrow()
     // `sources` as some other metadata, which a version makes unread.
     expect(() =>
       configuration(space, {

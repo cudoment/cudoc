@@ -346,7 +346,7 @@ An extractor can return `nodes` alongside nonempty `text`. A table copies format
 
 Extractors come from `BuildDocumentsOptions.extractors`, a name-to-`{ version?, sources?, extract }` map. Each extractor has an identity that enters the configuration hash as `{ name: identity }` sorted by name, so a changed extractor recollects like a changed compiler. The identity is `version` when it is given, a non-empty string that replaces everything else.
 
-Without a `version`, the identity is `fn:` and a SHA-256 of the `extract` function's source and of the contents of each file in `sources`, paths read from the working directory at collection time. A listed file that cannot be read throws `cudoc: extractor "<name>" lists the source file <path>, which cannot be read`. A function made by `rowExtractor` is identified by the source of the callback it was given, not of its wrapper.
+Without a `version`, the identity is `fn:` and a SHA-256 of the `extract` function's source and of the bytes of each file in `sources`, paths read from the working directory at collection time. A listed file that cannot be read throws `cudoc: extractor "<name>" lists the source file <path>, which cannot be read`. A function made by `rowExtractor` is identified by the source of the callback it was given, not of its wrapper.
 
 An extractor made by `rowExtractor` enters as `{ name: { version: identity, scope: "row" } }` instead, so wrapping or unwrapping one also recollects. Any other property of an extractor, a `scope` of its own included, plays no part.
 

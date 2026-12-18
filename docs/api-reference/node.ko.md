@@ -346,7 +346,7 @@ isRowExtractor(extractor: TableExtractor | undefined): boolean
 
 추출기는 `BuildDocumentsOptions.extractors`에 이름과 `{ version?, sources?, extract }`의 쌍으로 등록합니다. 추출기마다 식별값이 있고 이름순으로 정렬한 `{ 이름: 식별값 }`으로 설정 해시에 들어가므로, 추출기가 바뀌면 컴파일러가 바뀔 때처럼 다시 수집합니다. 식별값은 `version`을 주면 그 문자열이며 비어 있지 않아야 하고 다른 것을 모두 대신합니다.
 
-`version`을 주지 않으면 `fn:`에 `extract` 함수 원문과 `sources`의 각 파일 내용(수집할 때 작업 디렉터리 기준 경로로 읽음)의 SHA-256을 붙인 값입니다. 목록의 파일을 읽을 수 없으면 `cudoc: extractor "<name>" lists the source file <path>, which cannot be read`를 던집니다. `rowExtractor`로 만든 함수는 래퍼가 아니라 받은 콜백의 원문으로 식별합니다.
+`version`을 주지 않으면 `fn:`에 `extract` 함수 원문과 `sources`의 각 파일 바이트(수집할 때 작업 디렉터리 기준 경로로 읽음)의 SHA-256을 붙인 값입니다. 목록의 파일을 읽을 수 없으면 `cudoc: extractor "<name>" lists the source file <path>, which cannot be read`를 던집니다. `rowExtractor`로 만든 함수는 래퍼가 아니라 받은 콜백의 원문으로 식별합니다.
 
 `rowExtractor`로 만든 추출기는 대신 `{ 이름: { version: 식별값, scope: "row" } }`로 들어가므로 감싸거나 감싸기를 해제하면 다시 수집합니다. 추출기 객체의 다른 속성은 자체 `scope`를 포함해 판정에 쓰지 않습니다.
 
