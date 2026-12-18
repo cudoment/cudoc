@@ -369,13 +369,65 @@ describe("cudoc check --fix", () => {
       },
     ])
     expect(json.issues).toEqual([json.notFixed[0].issue])
-    // Collected again, the fix lands.
+    expect(json.recollect).toBe(false)
+    // Collected again, the fix lands, and the library no longer holds the
+    // text the file has: the report says to collect before building.
     expect((await run(["collect", "--config", config])).code).toBe(0)
     const fixed = await run(["check", "--config", config, "--fix"])
     expect(fixed.code).toBe(0)
     expect(fs.readFileSync(path.join(root, "docs", "a.md"), "utf8")).toBe(
       "# A\n\nEdited color.\n",
     )
+    expect(fixed.out.split("\n").at(-1)).toBe(
+      "cudoc check --fix: the fixed files differ from the collected library; collect again before building",
+    )
+    expect(result.out).not.toMatch(/collect again before building/)
+  })
+
+  it("says to collect again in JSON, and gives the fix summary beside GitHub annotations", async () => {
+    const root = workspace({ "a.md": "# A\n\nThe colour.\n" })
+    const config = configWith(root, check)
+    expect((await run(["collect", "--config", config])).code).toBe(0)
+    const json = JSON.parse(
+      (await run(["check", "--config", config, "--fix", "--format", "json"]))
+        .out,
+    )
+    expect(json.fixed).toHaveLength(1)
+    expect(json.recollect).toBe(true)
+    fs.writeFileSync(path.join(root, "docs", "a.md"), "# A\n\nThe colour.\n")
+    expect((await run(["collect", "--config", config])).code).toBe(0)
+    fs.writeFileSync(path.join(root, "docs", "a.md"), "# A\n\nA colour.\n")
+    const github = await run([
+      "check",
+      "--config",
+      config,
+      "--fix",
+      "--format",
+      "github",
+    ])
+    // The annotations stay alone on stdout; the summary goes to stderr.
+    expect(github.out).toMatch(/^::error /)
+    expect(github.out).not.toContain("fixed 0 issues")
+    expect(github.errors).toContain("fixed 0 issues in 0 files")
+    expect(github.errors).toContain(
+      "not fixed, the file changed since it was collected; collect again",
+    )
+    // Under --source the files are what was read: nothing to collect.
+    const source = JSON.parse(
+      (
+        await run([
+          "check",
+          "--config",
+          config,
+          "--source",
+          "--fix",
+          "--format",
+          "json",
+        ])
+      ).out,
+    )
+    expect(source.fixed).toHaveLength(1)
+    expect(source.recollect).toBe(false)
   })
 
   it("finds the fixes again rather than taking them from the cache", async () => {

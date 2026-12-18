@@ -534,6 +534,8 @@ A finding whose right text is known carries a `fix`, `{ text, range? }`: the tex
 
 `--fix` finds every finding again, without the cache, and edits the text the check read. After `cudoc collect` a file edited since is left alone until the next collection, and under `--source` a file edited while the check ran is left alone. Of two fixes that change the same text only the first is made; run the check again for the rest. With `--format json` the result lists the fixes made in `fixed` and each one left, with its reason, in `notFixed`. → [CLI](api-reference/node.md#cli)
 
+A fix written after `cudoc collect` leaves the library behind its file, so collect again before building. Until then an embed of the fixed section shows the old text, and a page with a `cudoc-embed` fence fails the build as stale. The text report ends by saying so, and the JSON result sets `recollect: true`. With `--format github` the fix summary goes to stderr, beside the annotations.
+
 ### The cache
 
 The commands keep what the content rules found in `<outDir>.check-cache.json`, beside the library, so a document that has not changed is read but not parsed or checked again. A change to a document, an option, a rule's function text or the configuration file checks it anew, and a document with a finding that carries a fix is always checked anew. A rule that reads another file than the document it is given can keep a stale finding there, so set `cache: false` in `check` for such a rule. → [Content rules](api-reference/node.md#content-rules)

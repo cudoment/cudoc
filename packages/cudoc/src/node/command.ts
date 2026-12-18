@@ -259,11 +259,29 @@ export async function runCommand(
           issues: result.issues.filter((issue) => !fixed.has(issue)),
         }
       }
+      // Files fixed against a collected library differ from its snapshot,
+      // and its prepared embeds, until the next collection.
+      const recollect = !!library && !!fixes?.files.length
+      const recollectLine =
+        "cudoc check --fix: the fixed files differ from the collected library; collect again before building"
+      // GitHub annotations keep stdout to themselves.
+      if (fixes && format === "github")
+        io.error(
+          [
+            formatFixes(fixes, roots),
+            ...(recollect ? [recollectLine] : []),
+          ].join("\n"),
+        )
       io.out(
         format === "json"
           ? JSON.stringify(
               fixes
-                ? { ...result, fixed: fixes.fixed, notFixed: fixes.skipped }
+                ? {
+                    ...result,
+                    fixed: fixes.fixed,
+                    notFixed: fixes.skipped,
+                    recollect,
+                  }
                 : result,
               null,
               2,
@@ -280,6 +298,7 @@ export async function runCommand(
                   : []),
                 ...(fixes ? [formatFixes(fixes, roots)] : []),
                 formatCheckResult(result),
+                ...(recollect ? [recollectLine] : []),
               ].join("\n"),
       )
       const blocking = result.issues.filter(
