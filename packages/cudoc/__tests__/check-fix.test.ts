@@ -226,6 +226,17 @@ describe("applying fixes", () => {
       "its range is not in the file",
     ])
     expect(applied.files).toEqual([file])
+    // Insertions at one place: the same text once, another text not at all.
+    fs.writeFileSync(file, "ab\n")
+    const inserted = applyFixes(
+      [issue(2, 0, "A"), issue(2, 0, "B"), issue(2, 0, "A")],
+      () => file,
+    )
+    expect(fs.readFileSync(file, "utf8")).toBe("aAb\n")
+    expect(inserted.fixed.map((entry) => entry.fix!.text)).toEqual(["A", "A"])
+    expect(inserted.skipped.map((entry) => entry.reason)).toEqual([
+      "another fix changes the same text; run the check again",
+    ])
   })
 })
 
@@ -310,56 +321,130 @@ describe("cudoc check --fix", () => {
     )
   })
 
-  it("finds the fixes again rather than taking them from the cache, and writes only the document each was found in", async () => {
+  it("finds the fixes again rather than taking them from the cache", async () => {
     const root = workspace({
       "a.md": "# A\n\nThe colour.\n",
-      "b.md": "# B\n\nThe colour.\n",
+      "c.md": "# C\n\n[bad](https://bad.example)\n",
     })
-    const config = configWith(root, check)
-    expect((await run(["check", "--config", config, "--source"])).code).toBe(1)
-    // A cache that says a.md's fixes belong to b.md, with another text.
+    // The rule finds nothing until the test turns it on, past the cache:
+    // only a check that reads again sees it.
+    const state = globalThis as unknown as Record<string, boolean>
+    state.cudocFixTestOn = false
+    onTestFinished(() => {
+      delete state.cudocFixTestOn
+    })
+    const config = configWith(
+      root,
+      `{ forbiddenHosts: ["bad.example"], rules: [{ name: "spelling", source: (f) => !globalThis.cudocFixTestOn ? [] : [...f.text.matchAll(/colour/g)].map((m) => { const before = f.text.slice(0, m.index); const line = before.split("\\n").length; const column = m.index - before.lastIndexOf("\\n"); return { message: "color", position: { start: { line, column }, end: { line, column: column + 6 } }, fix: { text: "color" } } }) }] }`,
+    )
+    const json = async (argv: string[]) =>
+      JSON.parse(
+        (await run([...argv, "--config", config, "--format", "json"])).out,
+      )
+    expect(
+      (await json(["check", "--source"])).issues.map(
+        (issue: { code: string }) => issue.code,
+      ),
+    ).toEqual(["forbidden-host"])
+    state.cudocFixTestOn = true
+    // The cache still answers a check; --fix reads every document again.
+    expect((await json(["check", "--source"])).issues).toHaveLength(1)
+    // c.md's entry, same document and path, given a fix of its own.
     const cacheFile = path.join(root, "library.check-cache.json")
     const cache = JSON.parse(fs.readFileSync(cacheFile, "utf8"))
     for (const set of cache.sets)
       for (const issues of Object.values(set.documents) as {
         documentId: string
-        sourcePath: string
-        fix?: { text: string }
+        fix?: unknown
       }[][])
         for (const issue of issues)
-          if (issue.documentId === "a") {
-            issue.documentId = "b"
-            issue.sourcePath = "b.md"
-            if (issue.fix) issue.fix.text = "XXXXX"
-          }
+          if (issue.documentId === "c")
+            issue.fix = {
+              text: "XXXXX",
+              range: {
+                start: { line: 1, column: 1 },
+                end: { line: 1, column: 4 },
+              },
+            }
     fs.writeFileSync(cacheFile, JSON.stringify(cache))
-    // A check without --fix does not take such an entry either.
-    const listed = await run([
+    // A check does not take that entry either.
+    expect(
+      (await json(["check", "--source"])).issues.map(
+        (issue: { fix?: { text: string } }) => issue.fix?.text,
+      ),
+    ).not.toContain("XXXXX")
+    fs.writeFileSync(cacheFile, JSON.stringify(cache))
+    const fixed = await json(["check", "--source", "--fix"])
+    expect(fixed.fixed).toHaveLength(1)
+    expect(fs.readFileSync(path.join(root, "docs", "a.md"), "utf8")).toBe(
+      "# A\n\nThe color.\n",
+    )
+    expect(fs.readFileSync(path.join(root, "docs", "c.md"), "utf8")).toBe(
+      "# C\n\n[bad](https://bad.example)\n",
+    )
+  })
+
+  it("writes only a document the configuration lists, and never through a link", async () => {
+    const root = workspace({ "a.md": "The colour.\n" })
+    const docs = path.join(root, "docs")
+    // A file that is no document, with the same text, which a manifest
+    // edited to name it would otherwise send the fix to.
+    fs.writeFileSync(path.join(docs, "settings.json"), "The colour.\n")
+    const config = configWith(root, check)
+    expect((await run(["collect", "--config", config])).code).toBe(0)
+    const manifestFile = path.join(root, "library", "manifest.json")
+    const manifest = JSON.parse(fs.readFileSync(manifestFile, "utf8"))
+    manifest.documents[0].sourcePath = "settings.json"
+    fs.writeFileSync(manifestFile, JSON.stringify(manifest))
+    await run(["check", "--config", config, "--fix"])
+    expect(fs.readFileSync(path.join(docs, "settings.json"), "utf8")).toBe(
+      "The colour.\n",
+    )
+    // A document that is a hard link to a file elsewhere; collection
+    // refuses a symbolic one, and applyFixes skips both.
+    const linked = workspace({})
+    const outside = path.join(linked, "outside.md")
+    const shared = path.join(linked, "shared.md")
+    fs.writeFileSync(outside, "The colour.\n")
+    fs.writeFileSync(shared, "The colour.\n")
+    fs.mkdirSync(path.join(linked, "docs"))
+    fs.linkSync(shared, path.join(linked, "docs", "hard.md"))
+    const result = await run([
       "check",
       "--config",
-      config,
+      configWith(linked, check),
       "--source",
-      "--format",
-      "json",
+      "--fix",
     ])
-    expect(
-      JSON.parse(listed.out).issues.map(
-        (issue: { sourcePath: string; fix: { text: string } }) => [
-          issue.sourcePath,
-          issue.fix.text,
-        ],
-      ),
-    ).toEqual([
-      ["a.md", "color"],
-      ["b.md", "color"],
+    expect(result.out).toContain("fixed 0 issues in 0 files")
+    expect(result.out).toContain("not fixed, the file is a link")
+    expect(fs.readFileSync(shared, "utf8")).toBe("The colour.\n")
+    const soft = path.join(linked, "soft.md")
+    fs.symlinkSync(outside, soft)
+    const applied = applyFixes(
+      [
+        {
+          code: "custom-rule",
+          severity: "error",
+          documentId: "soft",
+          sourcePath: "soft.md",
+          message: "m",
+          reference: "",
+          fix: {
+            text: "color",
+            range: {
+              start: { line: 1, column: 5 },
+              end: { line: 1, column: 11 },
+            },
+          },
+        },
+      ],
+      () => soft,
+    )
+    expect(applied.skipped.map((entry) => entry.reason)).toEqual([
+      "the file is a link, which a fix does not write through",
     ])
-    fs.writeFileSync(cacheFile, JSON.stringify(cache))
-    const result = await run(["check", "--config", config, "--source", "--fix"])
-    expect(result.code).toBe(0)
-    for (const name of ["a.md", "b.md"])
-      expect(fs.readFileSync(path.join(root, "docs", name), "utf8")).toMatch(
-        /^# [AB]\n\nThe color\.\n$/,
-      )
+    expect(fs.readFileSync(outside, "utf8")).toBe("The colour.\n")
   })
 
   it("leaves a file that changed while --source read the others", async () => {

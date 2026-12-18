@@ -72,7 +72,7 @@ import {
   type LocalTargetRoots,
 } from "./local-target.js"
 import { localCandidates } from "./local-candidates.js"
-import { resolveRoots, type SourceRoot } from "./roots.js"
+import { resolveRoots, sourceFileOf, type SourceRoot } from "./roots.js"
 import {
   EXTERNAL_URL,
   componentId,
@@ -3061,7 +3061,18 @@ export function checkReferences(
       ...library.options,
       from: [...(roots ?? []).map((root) => root.dir), process.cwd()],
     }
-    const cache = sourceCacheFor(options, sourceChecks, settings, ignore)
+    const cache = sourceCacheFor(
+      options,
+      sourceChecks,
+      settings,
+      ignore,
+      roots
+        ? library.documents.flatMap((doc) => {
+            const file = sourceFileOf(roots, doc.sourcePath)
+            return file ? [file] : []
+          })
+        : [],
+    )
     for (const doc of library.documents)
       if (sourceChecks.sourceStage && doc.source)
         issues.push(

@@ -58,6 +58,23 @@ export function applyFixes(
     byFile.set(file, [...(byFile.get(file) ?? []), issue])
   }
   for (const [file, list] of byFile) {
+    // A link, symbolic or hard, shares its text with a file elsewhere,
+    // which a fix to the document must not reach.
+    let linked = false
+    try {
+      const stat = fs.lstatSync(file)
+      linked = stat.isSymbolicLink() || !stat.isFile() || stat.nlink > 1
+    } catch {
+      // Read below, which says it cannot be.
+    }
+    if (linked) {
+      for (const issue of list)
+        applied.skipped.push({
+          issue,
+          reason: "the file is a link, which a fix does not write through",
+        })
+      continue
+    }
     let text: string
     try {
       text = fs.readFileSync(file, "utf8")
@@ -90,18 +107,27 @@ export function applyFixes(
         })
         continue
       }
-      const before = made.at(-1)
-      // The same edit twice, as two rules may find, is made once.
+      // The same edit, range and text, as two rules may find, is made
+      // once wherever it stands among the others.
       if (
-        before &&
-        before.from === edit.from &&
-        before.to === edit.to &&
-        before.issue.fix!.text === edit.issue.fix!.text
+        made.some(
+          (other) =>
+            other.from === edit.from &&
+            other.to === edit.to &&
+            other.issue.fix!.text === edit.issue.fix!.text,
+        )
       ) {
         applied.fixed.push(edit.issue)
         continue
       }
-      if (before && edit.from < before.to) {
+      // Another edit of text a made one changes, or another insertion at
+      // the place of one, waits for the next check.
+      const before = made.at(-1)
+      if (
+        before &&
+        (edit.from < before.to ||
+          (edit.from === before.from && edit.to === before.to))
+      ) {
         applied.skipped.push({
           issue: edit.issue,
           reason: "another fix changes the same text; run the check again",

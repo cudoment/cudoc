@@ -228,7 +228,11 @@ describe("the source-stage cache", () => {
     const cache = path.join(root, "check-cache.json")
     fs.writeFileSync(
       cache,
-      JSON.stringify({ version: "0.0.1", sets: [{ settings: "x" }] }),
+      JSON.stringify({
+        format: "cudoc-check-cache",
+        version: "0.0.1",
+        sets: [{ settings: "x", documents: {} }],
+      }),
     )
     const { read, rule } = counting()
     checkSources(settings, { cache, rules: [rule] })
@@ -237,15 +241,25 @@ describe("the source-stage cache", () => {
     expect(
       fs.readdirSync(root).filter((name) => name.endsWith(".tmp")),
     ).toEqual([])
-    // A document, or any file that is not a cache, is left as it is.
+    // A document, even one that looks like a cache, or any file that is
+    // not a cache, is left as it is.
     const document = path.join(root, "docs", "a.md")
+    const shaped = path.join(root, "docs", "c.md")
+    fs.writeFileSync(shaped, '{"version":"1","sets":[]}')
     const other = path.join(root, "notes.txt")
     fs.writeFileSync(other, "not json")
-    for (const file of [document, other]) {
+    const lookalike = path.join(root, "lookalike.json")
+    fs.writeFileSync(lookalike, '{"version":"1","sets":[]}')
+    for (const [file, refusal] of [
+      [document, /is a document's file/],
+      [shaped, /is a document's file/],
+      [other, /is a file the cache did not write/],
+      [lookalike, /is a file the cache did not write/],
+    ] as const) {
       const before = fs.readFileSync(file, "utf8")
       expect(() =>
         checkSources(settings, { cache: file, rules: [rule] }),
-      ).toThrow(/is a file the cache did not write/)
+      ).toThrow(refusal)
       expect(fs.readFileSync(file, "utf8")).toBe(before)
     }
     expect(() =>
@@ -264,6 +278,37 @@ describe("the source-stage cache", () => {
         rules: [rule],
       }),
     ).toThrow(/cacheKey must be a string/)
+  })
+
+  it("refuses a cacheKey that is no string from a configuration too", async () => {
+    const root = workspace(files)
+    const file = path.join(root, "cudoc.config.mjs")
+    fs.writeFileSync(
+      file,
+      `export default { sourceRoot: ${JSON.stringify(path.join(root, "docs"))}, outDir: ${JSON.stringify(path.join(root, "library"))}, check: { forbiddenHosts: ["bad.example"], cacheKey: 42 } }\n`,
+    )
+    const errors: string[] = []
+    const code = await runCommand(["check", "--config", file, "--source"], {
+      out: () => {},
+      error: (error) => errors.push(String(error)),
+    })
+    expect(code).toBe(1)
+    expect(errors.join("\n")).toMatch(/cacheKey must be a string/)
+  })
+
+  it("keeps no finding that carries a fix, and takes no entry that holds one", () => {
+    const root = workspace({ "a.md": "# A\n\n![x](/img/a.png)\n" })
+    const settings = { sourceRoot: path.join(root, "docs") }
+    const cache = path.join(root, "check-cache.json")
+    const { read, rule } = counting()
+    const options = { cache, rules: [rule], requiredAssetPrefix: "/public/" }
+    expect(checkSources(settings, options).issues[0]!.fix).toBeDefined()
+    checkSources(settings, options)
+    // Read each time: the finding's fix is never taken from the file.
+    expect(read).toHaveLength(2)
+    const stored = JSON.parse(fs.readFileSync(cache, "utf8"))
+    expect(stored.format).toBe("cudoc-check-cache")
+    expect(Object.keys(stored.sets[0].documents)).toEqual([])
   })
 
   it("is kept beside the library by the command, unless turned off", async () => {

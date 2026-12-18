@@ -27,7 +27,8 @@ import {
 import { collectDocuments, watchDocuments } from "./watch.js"
 import { serveLanguageServer } from "./lsp.js"
 import { runDev } from "./dev.js"
-import { resolveRoots, sourceFileOf } from "./roots.js"
+import { resolveRoots } from "./roots.js"
+import { listSources } from "./collect.js"
 import { applyInit, changesSomething, describePlan, planInit } from "./init.js"
 import readline from "node:readline/promises"
 
@@ -228,18 +229,25 @@ export async function runCommand(
       if (flags.has("--fix")) {
         // A fix is an edit of the text the check read, the collected
         // snapshot or the file as `--source` read it, of the document it
-        // was found in: a file edited since is left alone, and a fix names
-        // no file but its own document's.
+        // was found in: a file edited since is left alone. It goes only
+        // into a file the configuration lists now, whatever a stored
+        // library names.
+        const listed = new Map(
+          listSources(roots, sourceConfig).map((entry) => [entry.id, entry]),
+        )
         const documentOf = (issue: ReferenceIssue) => {
           const doc = read.get(issue.documentId)
-          return doc && doc.sourcePath === issue.sourcePath ? doc : undefined
+          const entry = listed.get(issue.documentId)
+          return doc &&
+            entry &&
+            doc.sourcePath === issue.sourcePath &&
+            entry.sourcePath === issue.sourcePath
+            ? { ...doc, file: entry.file }
+            : undefined
         }
         fixes = applyFixes(
           result.issues,
-          (issue) => {
-            const doc = documentOf(issue)
-            return doc ? sourceFileOf(roots, doc.sourcePath) : undefined
-          },
+          (issue) => documentOf(issue)?.file,
           (issue) => documentOf(issue)?.text ?? "",
           library
             ? "the file changed since it was collected; collect again"

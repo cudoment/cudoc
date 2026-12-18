@@ -1645,9 +1645,45 @@ export type SourceCache = {
   save(): void
 }
 
+/** What a cache file names itself, so no other file is taken for one. */
+const CACHE_FORMAT = "cudoc-check-cache"
+
 type CacheFile = {
+  format: typeof CACHE_FORMAT
   version: string
   sets: { settings: string; documents: Record<string, ReferenceIssue[]> }[]
+}
+
+/** Whether a parsed file is a cache, of any version, with its sets. */
+const isCacheFile = (value: unknown): value is CacheFile =>
+  !!value &&
+  typeof value === "object" &&
+  (value as CacheFile).format === CACHE_FORMAT &&
+  typeof (value as CacheFile).version === "string" &&
+  Array.isArray((value as CacheFile).sets) &&
+  (value as CacheFile).sets.every(
+    (set) =>
+      !!set &&
+      typeof set === "object" &&
+      typeof set.settings === "string" &&
+      !!set.documents &&
+      typeof set.documents === "object",
+  )
+
+/** Whether the cache may put its file at `file`: nothing there, or a cache file. */
+const replaceable = (file: string): boolean => {
+  let stat: fs.Stats
+  try {
+    stat = fs.lstatSync(file)
+  } catch {
+    return true
+  }
+  if (!stat.isFile()) return false
+  try {
+    return isCacheFile(JSON.parse(fs.readFileSync(file, "utf8")))
+  } catch {
+    return false
+  }
 }
 
 const isPoint = (value: unknown): boolean =>
@@ -1680,11 +1716,8 @@ const cachedIssueOf =
       typeof issue.message === "string" &&
       typeof issue.reference === "string" &&
       (issue.position === undefined || isPosition(issue.position)) &&
-      (issue.fix === undefined ||
-        (typeof issue.fix === "object" &&
-          issue.fix !== null &&
-          typeof issue.fix.text === "string" &&
-          isPosition(issue.fix.range)))
+      // The cache keeps no fix, so an entry holding one was not written by it.
+      issue.fix === undefined
     )
   }
 
@@ -1755,17 +1788,12 @@ export function openSourceCache(
     } catch {
       parsed = undefined
     }
-    const shaped =
-      !!parsed &&
-      typeof parsed === "object" &&
-      typeof (parsed as CacheFile).version === "string" &&
-      Array.isArray((parsed as CacheFile).sets)
-    if (!shaped)
+    if (!isCacheFile(parsed))
       throw new Error(
         `cudoc: check cache ${file} is a file the cache did not write; name another file, or false`,
       )
     // One another version wrote is read afresh.
-    if ((parsed as CacheFile).version === VERSION) stored = parsed as CacheFile
+    if (parsed.version === VERSION) stored = parsed
   }
   const known = stored?.sets.find((set) => set.settings === fingerprint)
   const documents: Record<string, ReferenceIssue[]> = Object.create(null)
@@ -1792,8 +1820,12 @@ export function openSourceCache(
       return issues
     },
     set(source, issues) {
-      documents[keyOf(source)] = issues
+      // A finding with a fix is an edit of the file, which nothing read
+      // back from a file is trusted to make: such a document is not kept
+      // and is read again each time.
       changed = true
+      if (issues.some((issue) => issue.fix)) return
+      documents[keyOf(source)] = issues
     },
     save() {
       // Unchanged, and already the set used last: nothing to write.
@@ -1814,9 +1846,16 @@ export function openSourceCache(
         fs.mkdirSync(path.dirname(file), { recursive: true })
         fs.writeFileSync(
           temporary,
-          JSON.stringify({ version: VERSION, sets } satisfies CacheFile),
+          JSON.stringify({
+            format: CACHE_FORMAT,
+            version: VERSION,
+            sets,
+          } satisfies CacheFile),
           { flag: "wx" },
         )
+        // Whatever came to stand at the name while the check ran, other
+        // than a cache, stays.
+        if (!replaceable(file)) throw new Error("not a cache")
         fs.renameSync(temporary, file)
       } catch {
         // A cache that cannot be written leaves the next check to read
@@ -1851,10 +1890,15 @@ export const withConfigKey = (
   configText: string | Buffer,
 ): CheckOptions => {
   const key = crypto.createHash("sha256").update(configText).digest("hex")
+  // A key that is no string is left for the check to refuse.
   return {
     ...options,
     cacheKey:
-      options?.cacheKey === undefined ? key : `${key}:${options.cacheKey}`,
+      options?.cacheKey === undefined
+        ? key
+        : typeof options.cacheKey === "string"
+          ? `${key}:${options.cacheKey}`
+          : options.cacheKey,
   }
 }
 
@@ -1864,6 +1908,8 @@ export const sourceCacheFor = (
   checks: ResolvedSourceChecks,
   settings: Settings,
   ignore: ReadonlySet<string>,
+  /** The files of the documents checked, which the cache may never be. */
+  sources: readonly string[] = [],
 ): SourceCache | undefined => {
   if (options.cache === undefined || options.cache === false) return undefined
   if (typeof options.cache !== "string" || !options.cache)
@@ -1872,14 +1918,13 @@ export const sourceCacheFor = (
     )
   if (options.cacheKey !== undefined && typeof options.cacheKey !== "string")
     throw new TypeError("cudoc: check cacheKey must be a string")
+  const file = path.resolve(options.cache)
+  if (sources.some((source) => path.resolve(source) === file))
+    throw new Error(
+      `cudoc: check cache ${file} is a document's file; name another file, or false`,
+    )
   return checks.sourceStage
-    ? openSourceCache(
-        path.resolve(options.cache),
-        checks,
-        settings,
-        ignore,
-        options.cacheKey,
-      )
+    ? openSourceCache(file, checks, settings, ignore, options.cacheKey)
     : undefined
 }
 
@@ -2063,7 +2108,13 @@ export function readSources(
     componentUrlAttributes: config.componentUrlAttributes,
     from: [...roots.map((root) => root.dir), process.cwd()],
   }
-  const cache = sourceCacheFor(options, checks, settings, ignore)
+  const cache = sourceCacheFor(
+    options,
+    checks,
+    settings,
+    ignore,
+    entries.map((entry) => entry.file),
+  )
   const issues: ReferenceIssue[] = []
   for (const entry of entries) {
     const text = fs.readFileSync(entry.file, "utf8")
