@@ -435,20 +435,42 @@ const loadMarkdownIt = (
 }
 
 /**
- * Which markdown-it the first of `from` that has one would load: its
- * resolved file and when that changed, or `none` when no directory has
- * one. What the site's parser finds depends on it.
+ * Which markdown-it the first of `from` that has one loads: its resolved
+ * file and package version, that file marked `failed:` when it does not
+ * load, or `none` when no directory has one. What the site's parser finds
+ * depends on it. A markdown-it replaced in place, at the same path and
+ * version, is not told apart; a running server is restarted for it.
  */
 export const markdownItIdentity = (from: readonly string[]): string => {
   for (const dir of from) {
+    const load = createRequire(path.join(dir, "package.json"))
+    let file: string
     try {
-      const file = createRequire(path.join(dir, "package.json")).resolve(
-        "markdown-it",
-      )
-      return `${file}:${fs.statSync(file).mtimeMs}`
+      file = load.resolve("markdown-it")
     } catch {
-      // Not installed there.
+      continue // Not installed there.
     }
+    try {
+      load("markdown-it")
+    } catch {
+      return `failed:${file}`
+    }
+    let version = ""
+    for (let at = path.dirname(file); ; at = path.dirname(at)) {
+      try {
+        const manifest = JSON.parse(
+          fs.readFileSync(path.join(at, "package.json"), "utf8"),
+        ) as { name?: string; version?: string }
+        if (manifest.name === "markdown-it") {
+          version = String(manifest.version ?? "")
+          break
+        }
+      } catch {
+        // No manifest here.
+      }
+      if (path.dirname(at) === at) break
+    }
+    return `${file}@${version}`
   }
   return "none"
 }

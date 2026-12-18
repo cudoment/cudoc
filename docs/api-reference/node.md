@@ -928,7 +928,9 @@ One built-in code carries one: `disallowed-callout` in a `[!type]` marker, when 
 
 `cudoc check --fix` writes the fixes into the files and the language server offers each as a quick fix. → [CLI](#cli)
 
-`cache`, a file path, keeps each document's content findings by a hash of its text, id, library path, format and `private`. The settings enter as a hash of the resolved options, the host settings, `cacheKey`, each `source` rule's name, severity and function text, and on VitePress and Eleventy the markdown-it file the site loads. A document whose key is in the file is not parsed and no rule runs on it. The cache keeps no document with a finding that carries a fix, and takes no entry that holds one, so a fix is always found anew.
+`cache`, a file path, keeps each document's content findings by a hash of its text, id, library path, format and `private`. The settings enter as a hash of the resolved options, the host settings, `cacheKey`, and each `source` rule's name, severity and function text. On VitePress and Eleventy they also hold the file and version of the markdown-it the site loads, or that it fails to load; one replaced in place at the same path and version needs a running server restarted.
+
+A document whose key is in the file is not parsed and no rule runs on it. The cache keeps no document with a finding that carries a fix, and takes no entry that holds one, so a fix is always found anew.
 
 `severity` applies after the cache, so changing it checks nothing again. The file holds `format: "cudoc-check-cache"`, the two settings used last and the documents each last saw, and a different `@cudoment/cudoc` version starts it afresh. A `cache` path naming a directory, a checked document's file or a file without that format fails the check and the file stays as it is. A rule that reads anything besides the document it is given, such as another file, can keep a stale finding, so such a project sets `cache: false`.
 

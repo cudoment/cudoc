@@ -351,6 +351,32 @@ describe("the site's markdown-it, once loaded", () => {
       expect(
         (globalThis as { cudocOwnMarkdownIt?: number }).cudocOwnMarkdownIt,
       ).toBe(1)
+      // One that cannot be loaded, a file it needs missing, is used once
+      // that file is there.
+      const broken = path.join(root, "broken")
+      const brokenOwn = path.join(broken, "node_modules", "markdown-it")
+      fs.mkdirSync(path.join(broken, "docs"), { recursive: true })
+      fs.mkdirSync(brokenOwn, { recursive: true })
+      fs.writeFileSync(
+        path.join(brokenOwn, "package.json"),
+        '{"name":"markdown-it","version":"0.0.1","main":"index.js"}',
+      )
+      fs.writeFileSync(
+        path.join(brokenOwn, "index.js"),
+        'module.exports = require("./needed.js")\n',
+      )
+      const brokenFrom = [path.join(broken, "docs")]
+      expect(
+        readContainers(source, { host: "vitepress", from: brokenFrom }),
+      ).toBeUndefined()
+      fs.writeFileSync(
+        path.join(brokenOwn, "needed.js"),
+        fs.readFileSync(path.join(own, "index.js"), "utf8"),
+      )
+      readContainers(source, { host: "vitepress", from: brokenFrom })
+      expect(
+        (globalThis as { cudocOwnMarkdownIt?: number }).cudocOwnMarkdownIt,
+      ).toBe(2)
     } finally {
       delete (globalThis as { cudocOwnMarkdownIt?: number }).cudocOwnMarkdownIt
       fs.rmSync(root, { recursive: true, force: true })
