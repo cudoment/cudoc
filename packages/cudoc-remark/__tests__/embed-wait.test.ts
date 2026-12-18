@@ -10,6 +10,7 @@ import path from "node:path"
 import { afterEach, expect, it } from "vitest"
 import { unified } from "unified"
 import remarkParse from "remark-parse"
+import type { Root } from "mdast"
 import { buildDocuments } from "@cudoment/cudoc/node/library"
 import {
   expandPreparedEmbeds,
@@ -108,8 +109,8 @@ it("waits on a page whose tree holds what cannot be cloned", async () => {
   const { docs, outDir, publish } = workspace()
   await publish()
   // An earlier plugin's function in the tree's data.
-  const mark = () => (tree: { data?: Record<string, unknown> }) => {
-    tree.data = { ...tree.data, render: () => "x" }
+  const mark = () => (tree: Root) => {
+    tree.data = { ...tree.data, render: () => "x" } as Root["data"]
   }
   for (const value of [PAGE, "# Plain\n\nNo embed.\n"]) {
     const processor = unified()
@@ -122,8 +123,13 @@ it("waits on a page whose tree holds what cannot be cloned", async () => {
       data: {},
       extname: ".md",
     }
-    const tree = await processor.run(processor.parse(value), file as never)
-    expect(typeof (tree.data as { render?: unknown }).render).toBe("function")
+    const tree = (await processor.run(
+      processor.parse(value),
+      file as never,
+    )) as unknown as Root
+    expect(typeof (tree.data as { render?: unknown } | undefined)?.render).toBe(
+      "function",
+    )
   }
 })
 
