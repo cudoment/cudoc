@@ -173,6 +173,36 @@ describe("the source-stage cache", () => {
     expect(read).toHaveLength(8)
   })
 
+  it("reads everything again when the site's markdown-it changes", () => {
+    const root = workspace(files)
+    const settings = {
+      sourceRoot: path.join(root, "docs"),
+      host: "vitepress" as const,
+    }
+    const { read, rule } = counting()
+    const options = { cache: path.join(root, "cache.json"), rules: [rule] }
+    checkSources(settings, options)
+    checkSources(settings, options)
+    expect(read).toHaveLength(2)
+    // A markdown-it installed beside the documents is the one read now,
+    // and what the one before found, or a fallback without one, is not
+    // what it finds.
+    const own = path.join(root, "node_modules", "markdown-it")
+    fs.mkdirSync(own, { recursive: true })
+    fs.writeFileSync(
+      path.join(own, "package.json"),
+      '{"name":"markdown-it","version":"0.0.0","main":"index.js"}',
+    )
+    fs.writeFileSync(
+      path.join(own, "index.js"),
+      `module.exports = require(${JSON.stringify(require.resolve("markdown-it"))})\n`,
+    )
+    checkSources(settings, options)
+    expect(read).toHaveLength(4)
+    checkSources(settings, options)
+    expect(read).toHaveLength(4)
+  })
+
   it("keeps the two settings used last, not the two written first", () => {
     const root = workspace(files)
     const settings = { sourceRoot: path.join(root, "docs") }

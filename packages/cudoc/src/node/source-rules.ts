@@ -41,7 +41,7 @@ import { listSources } from "./collect.js"
 import type { Library } from "./library.js"
 import { resolveRoots } from "./roots.js"
 import { codeSpans, withoutCode } from "./source-tables.js"
-import { readContainers } from "./parsed-tables.js"
+import { markdownItIdentity, readContainers } from "./parsed-tables.js"
 import { closestNames } from "./suggest.js"
 import { validateFinding, validateSourceOptions } from "./rule-validation.js"
 
@@ -1725,6 +1725,12 @@ export function openSourceCache(
         componentUrlAttributes: settings.componentUrlAttributes,
         from: settings.from,
       },
+      // VitePress and Eleventy read containers with the site's markdown-it,
+      // or a line scan without one, which may find otherwise.
+      parser:
+        settings.host === "vitepress" || settings.host === "eleventy"
+          ? markdownItIdentity(settings.from ?? [process.cwd()])
+          : null,
       ignore: [...ignore].sort(),
     }),
   )

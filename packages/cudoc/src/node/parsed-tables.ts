@@ -13,6 +13,7 @@
  * cell count was all that kept it from being one.
  */
 
+import fs from "node:fs"
 import { createRequire } from "node:module"
 import path from "node:path"
 import { unified } from "unified"
@@ -429,6 +430,25 @@ const loadMarkdownIt = (
   }
   loaded.set(cacheKey, { md, at: Date.now() })
   return md
+}
+
+/**
+ * Which markdown-it the first of `from` that has one would load: its
+ * resolved file and when that changed, or `none` when no directory has
+ * one. What the site's parser finds depends on it.
+ */
+export const markdownItIdentity = (from: readonly string[]): string => {
+  for (const dir of from) {
+    try {
+      const file = createRequire(path.join(dir, "package.json")).resolve(
+        "markdown-it",
+      )
+      return `${file}:${fs.statSync(file).mtimeMs}`
+    } catch {
+      // Not installed there.
+    }
+  }
+  return "none"
 }
 
 /** The site's markdown-it set up as `host` reads tables. */
