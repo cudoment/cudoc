@@ -731,3 +731,94 @@ describe("the language server's fixes after a failed collection", () => {
     }
   })
 })
+
+describe("the language server's callout actions", () => {
+  it("offers a case respelling in a [!type] marker only, not in a host's directive", async () => {
+    const root = workspace({
+      "a.md": "# A\n\n:::note Take care\nx\n:::\n\n> [!note] Also\n> y\n",
+    })
+    const docs = path.join(root, "docs")
+    const uri = pathToFileURL(path.join(docs, "a.md")).href
+    const input = new PassThrough()
+    const output = new PassThrough()
+    const messages: {
+      method?: string
+      id?: number
+      params?: any
+      result?: any
+    }[] = []
+    let buffer = ""
+    output.on("data", (chunk: Buffer) => {
+      buffer += chunk.toString("utf8")
+      for (;;) {
+        const match = buffer.match(/^Content-Length: (\d+)\r\n\r\n/)
+        if (!match) return
+        const rest = Buffer.from(buffer.slice(match[0].length))
+        if (rest.length < Number(match[1])) return
+        messages.push(
+          JSON.parse(rest.subarray(0, Number(match[1])).toString("utf8")),
+        )
+        buffer = rest.subarray(Number(match[1])).toString("utf8")
+      }
+    })
+    const served = serveLanguageServer(
+      {
+        sourceRoot: docs,
+        outDir: path.join(root, ".cudoc"),
+        host: "docusaurus",
+        syntax: { callout: "both" },
+        check: { allowedCallouts: { exact: ["NOTE"] } },
+      } as never,
+      { input, output },
+    )
+    const send = (message: object) => {
+      const body = JSON.stringify({ jsonrpc: "2.0", ...message })
+      input.write(`Content-Length: ${Buffer.byteLength(body)}\r\n\r\n${body}`)
+    }
+    const waitFor = async (test: () => boolean) => {
+      for (let i = 0; i < 400 && !test(); i++)
+        await new Promise((resolve) => setTimeout(resolve, 25))
+      expect(test()).toBe(true)
+    }
+    const diagnostics = () =>
+      messages
+        .filter(
+          (m) =>
+            m.method === "textDocument/publishDiagnostics" &&
+            m.params.uri === uri,
+        )
+        .at(-1)?.params.diagnostics
+    try {
+      send({ id: 1, method: "initialize", params: {} })
+      send({ method: "initialized" })
+      await waitFor(() => diagnostics()?.length === 2)
+      const titles: string[][] = []
+      for (const [index, diagnostic] of (
+        diagnostics() as { range: unknown }[]
+      ).entries()) {
+        const id = 10 + index
+        send({
+          id,
+          method: "textDocument/codeAction",
+          params: {
+            textDocument: { uri },
+            range: diagnostic.range,
+            context: { diagnostics: [diagnostic] },
+          },
+        })
+        await waitFor(() => messages.some((m) => m.id === id))
+        titles.push(
+          (
+            messages.find((m) => m.id === id)!.result as { title: string }[]
+          ).map((action) => action.title),
+        )
+      }
+      // The directive keeps its name; the marker gets the respelling.
+      expect(titles).toEqual([[], ["Fix: replace with NOTE"]])
+    } finally {
+      send({ id: 99, method: "shutdown" })
+      send({ method: "exit" })
+      await served
+    }
+  })
+})

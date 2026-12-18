@@ -1047,7 +1047,17 @@ function builtInFindings(
       position,
       // A fix replaces the written type; where none is written, or the
       // range is not the value alone, there is nothing safe to replace.
-      ...(near.length && how.fix !== false ? { suggestions: near } : {}),
+      // A host's own directive, container or component knows its names in
+      // one case, so only a `[!type]` marker is offered the written type
+      // in another case.
+      ...((): { suggestions?: string[] } => {
+        const offered = how.respell
+          ? near
+          : near.filter((name) => name.toLowerCase() !== written.toLowerCase())
+        return offered.length && how.fix !== false
+          ? { suggestions: offered }
+          : {}
+      })(),
       ...(respelled.length === 1 && how.fix !== false
         ? { fix: { text: respelled[0]!, range: pointsOf(position) } }
         : {}),

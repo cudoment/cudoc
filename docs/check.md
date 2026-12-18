@@ -442,7 +442,7 @@ The check resolves character references and surrounding whitespace in HTML addre
 
 ### Callouts and components
 
-`allowedCallouts: ["note", "warning"]` reads callouts as collection reads them, so `info` is `note` and `danger` is `caution`. `{ exact: ["NOTE", "CAUTION"] }` compares the spelling as written instead, so `[!NOTE]` passes and `[!note]` and `[!INFO]` do not. An editor can offer a quick fix for a similar type, and `--fix` writes `[!note]` as `[!NOTE]`; a host's own directive, container or component knows its names in one case, so it gets no fix. Any other shape of the option, `{}` or a misspelt key included, fails the check rather than refuse every callout.
+`allowedCallouts: ["note", "warning"]` reads callouts as collection reads them, so `info` is `note` and `danger` is `caution`. `{ exact: ["NOTE", "CAUTION"] }` compares the spelling as written instead, so `[!NOTE]` passes and `[!note]` and `[!INFO]` do not. An editor can offer a quick fix for a similar type, and `--fix` writes `[!note]` as `[!NOTE]`. A host's own directive, container or component knows its names in one case, so neither `--fix` nor the editor offers it another case. Any other shape of the option, `{}` or a misspelt key included, fails the check rather than refuse every callout.
 
 The forms read follow `syntax.callout`, wherever they stand, in a quote or a list item too:
 
