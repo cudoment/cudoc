@@ -320,7 +320,16 @@ describe("the source-stage cache", () => {
       name: "todo",
       source: (file: { sourcePath: string; text: string }) => {
         read.push(file.sourcePath)
-        return [{ message: "todo", fix: { text: "DONE" } }]
+        return [
+          {
+            message: "todo",
+            position: {
+              start: { line: 3, column: 1 },
+              end: { line: 3, column: 5 },
+            },
+            fix: { text: "DONE" },
+          },
+        ]
       },
     }
     const options = { cache, rules: [rule] }

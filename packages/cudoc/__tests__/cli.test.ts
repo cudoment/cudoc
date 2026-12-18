@@ -1092,7 +1092,16 @@ describe("cudoc dev", () => {
                 name: "todo",
                 source: (file) =>
                   file.text.includes("TODO")
-                    ? [{ message: "todo", fix: { text: "DONE" } }]
+                    ? [
+                        {
+                          message: "todo",
+                          position: {
+                            start: { line: 3, column: 1 },
+                            end: { line: 3, column: 5 },
+                          },
+                          fix: { text: "DONE" },
+                        },
+                      ]
                     : [],
               },
             ],

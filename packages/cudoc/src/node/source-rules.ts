@@ -58,8 +58,9 @@ export type CheckRuleFinding = {
   severity?: "error" | "warning"
   /**
    * The edit that fixes the finding: `text` in place of `range`, or of
-   * `position` without one; an empty range inserts. `cudoc check --fix`
-   * writes it into the file and an editor offers it as a quick fix.
+   * `position` without one; an empty range inserts, and a fix with neither
+   * fails the check. `cudoc check --fix` writes it into the file and an
+   * editor offers it as a quick fix.
    */
   fix?: { text: string; range?: Position }
 }

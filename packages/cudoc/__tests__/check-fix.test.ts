@@ -188,6 +188,44 @@ describe("a finding's fix", () => {
       }),
     ).toThrow(/a fix needs a documentId/)
   })
+
+  it("needs a range or a position for a fix", () => {
+    const root = workspace({ "a.md": "# T\n" })
+    const settings = { sourceRoot: path.join(root, "docs") }
+    // Placed nowhere, it would land at the start of the file on every run.
+    const fix = { text: "y" }
+    expect(() =>
+      checkSources(settings, {
+        rules: [{ name: "file", source: () => [{ message: "m", fix }] }],
+      }),
+    ).toThrow(/rule "file" returned a finding with a fix that has no range/)
+    const library = buildDocuments({
+      ...settings,
+      outDir: path.join(root, ".cudoc"),
+    })
+    expect(() =>
+      checkReferences(library, {
+        rules: [
+          {
+            name: "whole",
+            library: () => [{ message: "m", documentId: "a", fix }],
+          },
+        ],
+      }),
+    ).toThrow(/rule "whole" returned a finding with a fix that has no range/)
+    // Either place will do.
+    const at = { start: { line: 1, column: 1 }, end: { line: 1, column: 2 } }
+    for (const finding of [
+      { message: "m", fix: { ...fix, range: at } },
+      { message: "m", position: at, fix },
+    ])
+      expect(
+        checkSources(settings, {
+          cache: false,
+          rules: [{ name: "file", source: () => [finding] }],
+        }).issues[0]!.fix,
+      ).toEqual({ text: "y", range: at })
+  })
 })
 
 describe("applying fixes", () => {

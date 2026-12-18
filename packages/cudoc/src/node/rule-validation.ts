@@ -138,4 +138,8 @@ export function validateFinding(finding: CheckRuleFinding, name: string): void {
       (fix.range !== undefined && !validRange(fix.range)))
   )
     invalid("with an invalid fix, which takes { text, range? }")
+  // Placed nowhere, a fix would be written at the start of the file, and
+  // again on every run.
+  if (fix !== undefined && fix.range === undefined && position === undefined)
+    invalid("with a fix that has no range and no position to stand in")
 }

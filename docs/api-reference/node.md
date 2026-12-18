@@ -922,7 +922,7 @@ Both functions return `CheckRuleFinding[]` or nothing synchronously. A promise, 
 
 A `position` or a fix's `range` outside the document's text throws: a line past its last, or a column more than one past its line's end.
 
-`fix: { text, range? }` is the edit that fixes a finding: `text` replaces `range`, or the finding's `position` without one, and an empty range inserts. The issue carries it as `fix: { text, range }` with 1-based lines and columns.
+`fix: { text, range? }` is the edit that fixes a finding: `text` replaces `range`, or the finding's `position` without one, and an empty range inserts. A fix with neither throws, naming the rule. The issue carries it as `fix: { text, range }` with 1-based lines and columns.
 
 One built-in code carries one: `disallowed-callout` in a `[!type]` marker, when `{ exact }` allows one type that differs only in letter case, gets that type on the written type alone. `missing-asset-prefix` carries none, since where an address is written, decoded or escaped, is not certain enough to edit.
 

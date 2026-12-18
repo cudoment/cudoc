@@ -922,7 +922,7 @@ MDX 요소의 `forbidden-component`는 원시 HTML 태그처럼 `<`와 요소 �
 
 `position`이나 수정안의 `range`가 문서 텍스트 밖이면 예외를 던지는데, 마지막 줄 뒤의 줄이나 줄 끝보다 두 칸 이상 뒤의 열이 그렇습니다.
 
-`fix: { text, range? }`는 결과를 고치는 편집입니다. `range`를, 없으면 결과의 `position`을 `text`로 바꾸며, 빈 범위면 삽입합니다. 문제에는 1부터 세는 줄과 열로 `fix: { text, range }`가 붙습니다.
+`fix: { text, range? }`는 결과를 고치는 편집입니다. `range`를, 없으면 결과의 `position`을 `text`로 바꾸며, 빈 범위면 삽입합니다. 둘 다 없으면 규칙 이름과 함께 예외를 던집니다. 문제에는 1부터 세는 줄과 열로 `fix: { text, range }`가 붙습니다.
 
 수정안을 내는 기본 코드는 하나입니다. `[!type]` 표지의 `disallowed-callout`은 `{ exact }`가 대소문자만 다른 유형 하나를 허용하면 쓴 유형만 그 유형으로 바꿉니다. `missing-asset-prefix`는 주소를 쓴 위치가 디코딩이나 이스케이프 때문에 확실하지 않으므로 수정안을 내지 않습니다.
 

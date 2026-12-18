@@ -516,7 +516,7 @@ A finding has a `message`, and optionally a `position`, a `reference`, `suggesti
 
 ### Fixes
 
-A finding whose right text is known carries a `fix`, `{ text, range? }`: the text that replaces the range, or the finding's `position` without one. `cudoc check --fix` writes every fix into its file and reports what it changed, and the editor offers each as a quick fix. A rule of yours gives one this way:
+A finding whose right text is known carries a `fix`, `{ text, range? }`: the text that replaces the range, or the finding's `position` without one. A fix with neither fails the check. `cudoc check --fix` writes every fix into its file and reports what it changed, and the editor offers each as a quick fix. A rule of yours gives one this way:
 
 ```js
 {
