@@ -1058,7 +1058,7 @@ When the first pass fails it prints the error, starts nothing and exits 1. A lat
 
 With `--restart`, each successful pass after the first that changed something stops the command and starts it again, for a host that reads the collected library only when it starts, as VitePress and Eleventy do. A pass changed something when it compiled a document, resolved an embed block again or left a different number of documents; one that did not restarts nothing.
 
-A restart prints `cudoc dev: restarting <command>`, sends SIGTERM to the command and every process under it, waits for all of them to exit, killing what is left after 5 seconds, and then starts the command again. That exit is deliberate and does not end `dev`.
+A restart prints `cudoc dev: restarting <command>`, sends SIGTERM to the command and every process under it, waits for all of them to exit, killing what is left after 5 seconds, and then starts the command again. On Windows it ends them at once with `taskkill /T /F`. That exit is deliberate and does not end `dev`.
 
 A pass that arrives during a restart makes one more restart after it, and a signal that arrives during one ends `dev` without starting the command again. A failed pass restarts nothing, and a command that has exited on its own is not started again. Without the flag the command starts once.
 

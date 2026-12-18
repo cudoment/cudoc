@@ -4,7 +4,12 @@
  * entry point; `command.ts` runs it.
  */
 
-import { execFileSync, spawn, type ChildProcess } from "node:child_process"
+import {
+  execFileSync,
+  spawn,
+  spawnSync,
+  type ChildProcess,
+} from "node:child_process"
 import os from "node:os"
 import {
   checkReferences,
@@ -44,7 +49,29 @@ export type DevOptions = {
   onRestart?: () => void
   /** Where SIGINT and SIGTERM arrive, to be passed on to the server. Default: the process. */
   signals?: Pick<NodeJS.Process, "on" | "off">
+  /**
+   * The platform a restart stops the command for, and how it runs
+   * `taskkill` there. Default: this process's. Tests give Windows's.
+   */
+  processes?: ProcessControl
 }
+
+/** How a restart stops the command, by platform. */
+export type ProcessControl = {
+  platform: NodeJS.Platform
+  spawnSync: typeof spawnSync
+}
+
+/**
+ * Ends `pid` and every process below it on Windows, where a command runs
+ * in `cmd.exe` and killing that leaves the server it started running.
+ * Whether `taskkill` ended them.
+ */
+export const taskkillTree = (pid: number, control: ProcessControl): boolean =>
+  control.spawnSync("taskkill", ["/T", "/F", "/PID", String(pid)], {
+    stdio: "ignore",
+    windowsHide: true,
+  }).status === 0
 
 const SIGNALS = ["SIGINT", "SIGTERM"] as const
 
@@ -52,7 +79,8 @@ const SIGNALS = ["SIGINT", "SIGTERM"] as const
  * The processes below `pid`, read from `ps`. A command such as `sh -c` or
  * `npm run` starts the server as its own child and does not pass a signal
  * on, so the server would outlive `cudoc dev` without this. Empty on
- * Windows, where the child alone is signalled.
+ * Windows, where a signal reaches the child alone and a restart stops the
+ * tree with `taskkill`.
  */
 function descendants(pid: number): number[] {
   if (process.platform === "win32") return []
@@ -111,6 +139,10 @@ export function runDev(
 ): Promise<number> {
   if (!command.length) throw new Error("cudoc: dev needs a command after --")
   const signals = options.signals ?? process
+  const control = options.processes ?? {
+    platform: process.platform,
+    spawnSync,
+  }
   let child: ChildProcess | undefined
   let finish: (code: number) => void = () => {}
   const exited = new Promise<number>((resolve) => {
@@ -164,6 +196,13 @@ export function runDev(
       if (target.exitCode !== null || target.signalCode !== null) resolve()
       else target.once("exit", () => resolve())
     })
+    if (control.platform === "win32") {
+      // `kill` would stop `cmd.exe` alone, and the server it started would
+      // keep the port the next start needs.
+      if (!target.pid || !taskkillTree(target.pid, control)) target.kill()
+      await gone
+      return
+    }
     const below = signalTree(target, "SIGTERM")
     const deadline = Date.now() + STOP_GRACE_MS
     const timer = setTimeout(() => {

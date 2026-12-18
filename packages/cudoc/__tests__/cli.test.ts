@@ -10,7 +10,7 @@ import os from "node:os"
 import path from "node:path"
 import { describeError, runCommand, USAGE } from "../src/node/command.js"
 import { readPreparedEmbeds } from "../src/node/prepare-embeds.js"
-import { runDev } from "../src/node/dev.js"
+import { runDev, taskkillTree } from "../src/node/dev.js"
 import { EventEmitter } from "node:events"
 
 const temporary: string[] = []
@@ -734,10 +734,59 @@ describe("cudoc dev", () => {
     expect(count()).toBe(2)
   })
 
+  it("stops the command and every process below it with taskkill on Windows", async () => {
+    const { configFile, docs, root } = project({ "a.md": "# A\n" })
+    const config = JSON.parse(fs.readFileSync(configFile, "utf8"))
+    const starts = path.join(root, "starts")
+    const signals = new EventEmitter()
+    const calls: [string, readonly string[]][] = []
+    // Stands in for taskkill: records the call and ends the process.
+    const spawnSync = ((file: string, args: readonly string[]) => {
+      calls.push([file, args])
+      process.kill(Number(args.at(-1)), "SIGKILL")
+      return { status: 0 }
+    }) as unknown as typeof import("node:child_process").spawnSync
+    const code = runDev(
+      config,
+      node(
+        `require("fs").appendFileSync(process.argv[1], process.pid + "\\n"); setInterval(() => {}, 1000)`,
+        starts,
+      ),
+      {
+        restart: true,
+        signals: signals as unknown as NodeJS.Process,
+        onError: () => {},
+        processes: { platform: "win32", spawnSync },
+      },
+    )
+    const started = () =>
+      fs.existsSync(starts)
+        ? fs.readFileSync(starts, "utf8").split("\n").filter(Boolean)
+        : []
+    await waitFor(() => started().length === 1)
+    fs.writeFileSync(path.join(docs, "a.md"), "# A\n\nChanged.\n")
+    await waitFor(() => started().length === 2)
+    expect(calls).toEqual([["taskkill", ["/T", "/F", "/PID", started()[0]]]])
+    signals.emit("SIGTERM")
+    expect(await code).toBe(143)
+    // A taskkill that fails, the process already gone, says so.
+    expect(
+      taskkillTree(1, {
+        platform: "win32",
+        spawnSync: (() => ({
+          status: 128,
+        })) as unknown as typeof import("node:child_process").spawnSync,
+      }),
+    ).toBe(false)
+  })
+
   it("does not restart without the flag", async () => {
     const { configFile, docs, root } = project({ "a.md": "# A\n" })
     const starts = path.join(root, "starts")
     const stop = path.join(root, "stop")
+    const out: string[] = []
+    const passes = () =>
+      out.filter((line) => /^cudoc dev: \d+ documents/.test(line)).length
     const code = runCommand(
       [
         "dev",
@@ -750,13 +799,17 @@ describe("cudoc dev", () => {
           stop,
         ),
       ],
-      { out: () => {}, error: () => {} },
+      { out: (text) => out.push(text), error: () => {} },
     )
     try {
       await waitFor(() => fs.existsSync(starts))
       await new Promise((resolve) => setTimeout(resolve, 300))
+      const before = passes()
+      expect(before).toBeGreaterThan(0)
       fs.writeFileSync(path.join(docs, "a.md"), "# A\n\nChanged.\n")
-      await new Promise((resolve) => setTimeout(resolve, 800))
+      // The change was collected, which with the flag would restart.
+      await waitFor(() => passes() > before)
+      await new Promise((resolve) => setTimeout(resolve, 300))
       expect(fs.readFileSync(starts, "utf8")).toBe("x")
     } finally {
       fs.writeFileSync(stop, "")
