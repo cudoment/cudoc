@@ -516,7 +516,10 @@ const writtenAnchors = (
     if (heading) {
       let last: RegExpExecArray | undefined
       marker.lastIndex = heading[0].length
-      for (let match; (match = marker.exec(line));) last = match
+      // A link's destination, `[text](#id)`, is no marker, as
+      // normalization reads none in a link.
+      for (let match; (match = marker.exec(line));)
+        if (line[match.index - 1] !== "]") last = match
       if (last) {
         const at = offset + last.index
         const column = last.index + 1
