@@ -438,7 +438,7 @@ The check resolves character references and surrounding whitespace in HTML addre
 
 `forbiddenAssetPrefixes` lists paths that start with `/`, such as `/internal/`. A relative target counts as the site path it resolves to, so `../internal/a.png` in `guide/a.md` is `/internal/a.png`.
 
-`requiredAssetPrefix: "/public/"` holds every image written as an absolute path to that prefix, whether it is a Markdown image, a raw HTML `<img>` or an MDX `<img src>`. A relative path and a URL are left alone. It takes a list of prefixes too, and any one of them satisfies it. With one prefix, the fix is known: [`--fix`](#fixes) writes `/img/a.png` as `/public/img/a.png`.
+`requiredAssetPrefix: "/public/"` holds every image written as an absolute path to that prefix, whether it is a Markdown image, a raw HTML `<img>` or an MDX `<img src>`. A relative path and a URL are left alone. It takes a list of prefixes too, and any one of them satisfies it.
 
 ### Callouts and components
 

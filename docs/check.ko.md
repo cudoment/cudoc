@@ -438,7 +438,7 @@ HTML 주소에서는 문자 참조를 해석하고 양끝 공백을 제거한 �
 
 `forbiddenAssetPrefixes`는 `/internal/`처럼 `/`로 시작하는 경로를 나열합니다. 상대 경로는 해석된 사이트 경로로 판정하므로 `guide/a.md`의 `../internal/a.png`는 `/internal/a.png`입니다.
 
-`requiredAssetPrefix: "/public/"`을 지정하면 이미지 절대 경로가 `/public/`으로 시작해야 합니다. Markdown 이미지와 HTML, MDX의 `<img>`에 적용하며 상대 경로와 외부 URL은 제외합니다. 접두사를 여러 개 지정하면 하나만 일치해도 됩니다. 접두사가 하나면 고칠 값이 정해지므로 [`--fix`](#수정안)가 `/img/a.png`를 `/public/img/a.png`로 고칩니다.
+`requiredAssetPrefix: "/public/"`을 지정하면 이미지 절대 경로가 `/public/`으로 시작해야 합니다. Markdown 이미지와 HTML, MDX의 `<img>`에 적용하며 상대 경로와 외부 URL은 제외합니다. 접두사를 여러 개 지정하면 하나만 일치해도 됩니다.
 
 ### 콜아웃과 컴포넌트
 

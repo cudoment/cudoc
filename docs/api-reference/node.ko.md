@@ -585,7 +585,7 @@ watchDocuments(config: CollectConfig, options?: {
 | `position`                    | 선택적                                                                                                                                                                                                                                                              |
 | `available`                   | `missing-anchor`와 `missing-embed-anchor`에서는 대상 문서가 실제로 가진 앵커. `missing-embed-anchor`에서는 제목 id만 나열하는데, raw HTML이 선언한 id는 링크 대상은 될 수 있어도 임베드할 구역을 시작하지 않기 때문. `unmatched-tree-order`에서는 트리 첫 층의 제목 |
 | `suggestions`                 | `missing-document`, `missing-asset`, `missing-anchor`, `path-case-mismatch`, `undefined-variable`, `undefined-link-reference`에서 가까운 것부터 최대 세 개의 수정안. 충분히 가까운 대상이 없으면 없음                                                               |
-| `fix`                         | 문제를 고치는 편집 `{ text, range }`. 원문의 1부터 세는 `range`를 `text`로 바꿈. 규칙 결과, 필수 접두사가 하나인 `missing-asset-prefix`, `{ exact }`에서 허용 유형과 대소문자만 다른 `[!type]` 표지의 `disallowed-callout`에 있음 → [내용 규칙](#내용-규칙)         |
+| `fix`                         | 문제를 고치는 편집 `{ text, range }`. 원문의 1부터 세는 `range`를 `text`로 바꿈. 규칙 결과와 `{ exact }`에서 허용 유형과 대소문자만 다른 `[!type]` 표지의 `disallowed-callout`에 있음 → [내용 규칙](#내용-규칙)                                                     |
 
 이름이나 경로의 파일 이름은 대소문자만 다르거나, 더 긴 쪽의 세 글자마다 한 번 이하로 고쳐서(최소 한 번) 같아지면 충분히 가깝다고 봅니다. 그래서 `api`에는 `app`을 제안하지만 `cli`는 제안하지 않습니다. `/file/a.csv`처럼 페이지가 아닌 파일을 가리키는 링크는 문서가 아니라 루트나 자산 디렉터리 아래에서 확장자가 같은 파일로 수정안을 만듭니다.
 
@@ -922,12 +922,9 @@ MDX 요소의 `forbidden-component`는 원시 HTML 태그처럼 `<`와 요소 �
 
 `position`이나 수정안의 `range`가 문서 텍스트 밖이면 예외를 던지는데, 마지막 줄 뒤의 줄이나 줄 끝보다 두 칸 이상 뒤의 열이 그렇습니다.
 
-`fix: { text, range? }`는 결과를 고치는 편집입니다. `range`를, 없으면 결과의 `position`을 `text`로 바꾸며, 빈 범위면 삽입합니다. 문제에는 1부터 세는 줄과 열로 `fix: { text, range }`가 붙습니다. 고칠 값이 정해진 기본 코드 두 가지도 수정안을 냅니다.
+`fix: { text, range? }`는 결과를 고치는 편집입니다. `range`를, 없으면 결과의 `position`을 `text`로 바꾸며, 빈 범위면 삽입합니다. 문제에는 1부터 세는 줄과 열로 `fix: { text, range }`가 붙습니다.
 
-| 코드                   | 조건                                                                                                                              | 수정안                     |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
-| `missing-asset-prefix` | 필수 접두사가 하나이고, 경로를 이미지의 주소나 속성값으로 그대로 썼고, 접두사를 붙인 경로가 `..`를 읽은 뒤에도 접두사 아래에 있음 | 그 접두사 아래의 같은 경로 |
-| `disallowed-callout`   | `[!type]` 표지이고 `{ exact }`가 대소문자만 다른 유형 하나를 허용함                                                               | 그 유형. 쓴 유형만 바꿈    |
+수정안을 내는 기본 코드는 하나입니다. `[!type]` 표지의 `disallowed-callout`은 `{ exact }`가 대소문자만 다른 유형 하나를 허용하면 쓴 유형만 그 유형으로 바꿉니다. `missing-asset-prefix`는 주소를 쓴 위치가 디코딩이나 이스케이프 때문에 확실하지 않으므로 수정안을 내지 않습니다.
 
 `cudoc check --fix`는 수정안을 파일에 쓰고, 언어 서버는 수정안마다 빠른 수정을 제안합니다. → [CLI](#cli)
 

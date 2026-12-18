@@ -297,11 +297,18 @@ describe("the source-stage cache", () => {
   })
 
   it("keeps no finding that carries a fix, and takes no entry that holds one", () => {
-    const root = workspace({ "a.md": "# A\n\n![x](/img/a.png)\n" })
+    const root = workspace({ "a.md": "# A\n\nTODO\n" })
     const settings = { sourceRoot: path.join(root, "docs") }
     const cache = path.join(root, "check-cache.json")
-    const { read, rule } = counting()
-    const options = { cache, rules: [rule], requiredAssetPrefix: "/public/" }
+    const read: string[] = []
+    const rule = {
+      name: "todo",
+      source: (file: { sourcePath: string; text: string }) => {
+        read.push(file.sourcePath)
+        return [{ message: "todo", fix: { text: "DONE" } }]
+      },
+    }
+    const options = { cache, rules: [rule] }
     expect(checkSources(settings, options).issues[0]!.fix).toBeDefined()
     checkSources(settings, options)
     // Read each time: the finding's fix is never taken from the file.

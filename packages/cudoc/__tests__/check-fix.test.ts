@@ -71,54 +71,32 @@ describe("a finding's fix", () => {
     })
   })
 
-  it("is known for an absolute image outside the one required prefix", () => {
+  it("is never offered for an image outside the required prefix", () => {
+    // Where an address is written, decoded or escaped, is not certain
+    // enough to edit, so the finding stands without a fix.
     const text = [
       "# T",
       "",
-      "![a](/img/a.png) and ![/img/b.png](/img/b.png)",
+      "![a](/img/a.png) and ![example `](/img/b.png)`](/img/b.png)",
       "",
-      '<img src="/img/c.png">',
+      '<img src="/img/c.png"> <img src="/&#46;&#46;/d.png">',
       "",
-      "![d][d]",
+      "![e][e]",
       "",
-      "[d]: /img/d.png",
-      "",
-      // The destination spells the path otherwise; only the alt matches.
-      "![/img/e.png](/img/e&#46;png) and ![/img/f.png](</img/f.png>)",
-      "",
-      // Only the label quotes the path; then a path the prefix cannot hold.
-      '![src="/img/g.png"](/img/g&#46;png) and ![x](/../h.png)',
-      "",
-      // A label holding a link to the same path, before the destination.
-      "![a [b](/img/i.png) c](/img/i.png)",
+      "[e]: /img/e.png",
       "",
     ].join("\n")
     const root = workspace({ "a.md": text })
     const settings = { sourceRoot: path.join(root, "docs") }
-    const fixes = (required: string | string[]) =>
-      checkSources(settings, { requiredAssetPrefix: required }).issues.map(
-        (issue) => issue.fix,
-      )
-    const at = (line: number, column: number, length: number) => ({
-      start: { line, column },
-      end: { line, column: column + length },
-    })
-    expect(fixes("/public/")).toEqual([
-      { text: "/public/img/a.png", range: at(3, 6, 10) },
-      { text: "/public/img/b.png", range: at(3, 36, 10) },
-      { text: "/public/img/c.png", range: at(5, 11, 10) },
-      { text: "/public/img/d.png", range: at(9, 6, 10) },
-      undefined,
-      { text: "/public/img/f.png", range: at(11, 50, 10) },
-      undefined,
-      undefined,
-      { text: "/public/img/i.png", range: at(15, 24, 10) },
-    ])
-    // With two prefixes the right one is not known.
-    expect(fixes(["/public/", "/static/"])).toEqual(
-      Array.from({ length: 9 }, () => undefined),
+    const issues = checkSources(settings, {
+      requiredAssetPrefix: "/public/",
+    }).issues
+    expect(issues.map((issue) => issue.code)).toEqual(
+      Array.from({ length: 5 }, () => "missing-asset-prefix"),
     )
-    // The library's check finds the same.
+    expect(issues.map((issue) => issue.fix)).toEqual(
+      Array.from({ length: 5 }, () => undefined),
+    )
     const library = buildDocuments({
       ...settings,
       outDir: path.join(root, ".cudoc"),
@@ -126,18 +104,8 @@ describe("a finding's fix", () => {
     expect(
       checkReferences(library, { requiredAssetPrefix: "/public" })
         .issues.filter((issue) => issue.code === "missing-asset-prefix")
-        .map((issue) => issue.fix?.text),
-    ).toEqual([
-      "/public/img/a.png",
-      "/public/img/b.png",
-      "/public/img/c.png",
-      "/public/img/d.png",
-      undefined,
-      "/public/img/f.png",
-      undefined,
-      undefined,
-      "/public/img/i.png",
-    ])
+        .map((issue) => issue.fix),
+    ).toEqual(Array.from({ length: 5 }, () => undefined))
   })
 
   it("is known for a callout type spelled in another case under { exact }", () => {
@@ -300,17 +268,17 @@ describe("cudoc check --fix", () => {
     const config = configWith(root, check)
     const result = await run(["check", "--config", config, "--source", "--fix"])
     expect(fs.readFileSync(path.join(root, "docs", "a.md"), "utf8")).toBe(
-      "# A\n\n![x](/public/img/x.png) in color\n\n[bad](https://bad.example)\n",
+      "# A\n\n![x](/img/x.png) in color\n\n[bad](https://bad.example)\n",
     )
-    expect(result.out).toContain("fixed 2 issues in 1 file")
-    expect(result.out).toMatch(/docs\/a\.md:3:1 +missing-asset-prefix/)
-    expect(result.out).toContain('"/public/img/x.png"')
+    expect(result.out).toContain("fixed 1 issue in 1 file")
+    expect(result.out).toMatch(/docs\/a\.md:3:\d+ +custom-rule \(spelling\)/)
+    expect(result.out).toContain('"color"')
     // What has no fix is reported as before, and fails the check.
-    expect(result.out).toContain("forbidden-host")
     // A report row is location, severity and code; the fixed one is gone.
+    expect(result.out).toMatch(/^\s+3:1\s+error\s+missing-asset-prefix/m)
     expect(result.out).toMatch(/^\s+5:1\s+error\s+forbidden-host/m)
     expect(result.out).not.toMatch(
-      /^\s+\d+:\d+\s+(?:error|warning)\s+(?:missing-asset-prefix|custom-rule)/m,
+      /^\s+\d+:\d+\s+(?:error|warning)\s+custom-rule/m,
     )
     expect(result.code).toBe(1)
     // Nothing is left to fix the second time.
@@ -326,6 +294,7 @@ describe("cudoc check --fix", () => {
     const json = JSON.parse(again.out)
     expect(json.fixed).toEqual([])
     expect(json.issues.map((issue: { code: string }) => issue.code)).toEqual([
+      "missing-asset-prefix",
       "forbidden-host",
     ])
   })

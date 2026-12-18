@@ -849,41 +849,6 @@ const blankTags = (text: string): string => {
   return out + text.slice(from)
 }
 
-/**
- * Where a Markdown link, image or definition, `text` from its `[` or `![`,
- * writes its destination, when that is `written` exactly: past the label,
- * whose brackets nest and may be escaped, `(` or `:`, blanks and a `<`.
- */
-const markdownDestination = (
-  text: string,
-  written: string,
-): number | undefined => {
-  let at = text.indexOf("[")
-  let depth = 0
-  for (; at < text.length; at++) {
-    const char = text[at]
-    if (char === "\\") at++
-    else if (char === "[") depth++
-    else if (char === "]" && --depth === 0) break
-  }
-  const opening = /^(?:\(|:)[ \t]*(?:\r?\n[ \t]*)?<?/.exec(text.slice(at + 1))
-  if (depth !== 0 || !opening) return undefined
-  const start = at + 1 + opening[0].length
-  const after = text[start + written.length]
-  return text.startsWith(written, start) &&
-    (after === undefined || /[\s>)]/.test(after))
-    ? start
-    : undefined
-}
-
-/** Where an attribute, `name="value"` as `text` holds it whole, writes `written`. */
-const attributeValue = (text: string, written: string): number | undefined => {
-  const match = /^[^\s=]+\s*=\s*(["'])/.exec(text)
-  return match && text === `${match[0]}${written}${match[1]}`
-    ? match[0].length
-    : undefined
-}
-
 /** Decode once using the HTML attribute context, then trim URL whitespace. */
 const htmlAddress = (written: string): string => {
   let value = written
@@ -922,39 +887,6 @@ function builtInFindings(
   if (!tree) return found
   const syntax = resolveSyntax(settings.syntax)
   const host = settings.host ?? "markdown"
-
-  /** Where each line of the file starts. */
-  const lineStarts = [0]
-  for (let i = 0; i < file.text.length; i++)
-    if (file.text[i] === "\n") lineStarts.push(i + 1)
-  const offsetOf = (point: { line: number; column: number; offset?: number }) =>
-    point.offset ??
-    (lineStarts[point.line - 1] ?? file.text.length) + point.column - 1
-  /**
-   * Where `written` stands inside `position` as the address itself: the
-   * whole range, or the one destination of a link, image or definition, or
-   * the one quoted attribute value, that spells it exactly. Text that only
-   * looks the same, an image's alternative text for one, is never it.
-   */
-  const writtenRange = (
-    position: Position | undefined,
-    written: string,
-  ): Position | undefined => {
-    if (!position || !written) return undefined
-    const from = offsetOf(position.start)
-    const text = file.text.slice(from, offsetOf(position.end))
-    const at =
-      text === written
-        ? 0
-        : /^!?\[/.test(text)
-          ? markdownDestination(text, written)
-          : attributeValue(text, written)
-    if (at === undefined) return undefined
-    return {
-      start: pointAt(file.text, from + at),
-      end: pointAt(file.text, from + at + written.length),
-    }
-  }
 
   const urlFindings = (
     url: string,
@@ -997,26 +929,14 @@ function builtInFindings(
       url.startsWith("/") &&
       !checks.required.some((prefix) => hasPrefix(site, prefix))
     ) {
-      // With one prefix the fix is known: the same path under it, when
-      // that path, read as the site reads it, then is under the prefix.
-      const fixed = `${checks.required[0]?.replace(/\/$/, "")}${reference}`
-      const range =
-        checks.required.length === 1 &&
-        reference.startsWith("/") &&
-        hasPrefix(sitePath(fixed, file.sourcePath), checks.required[0]!)
-          ? writtenRange(position, reference)
-          : undefined
+      // No fix is offered: the place an address is written, decoded or
+      // escaped, is not certain enough to edit.
       found.push({
         code: "missing-asset-prefix",
         severity: "error",
         message: `the image ${url} is an absolute path outside ${checks.required.join(" and ")}, which requiredAssetPrefix asks every absolute image path to start with`,
         reference,
         position,
-        ...(range
-          ? {
-              fix: { text: fixed, range },
-            }
-          : {}),
       })
     }
   }
