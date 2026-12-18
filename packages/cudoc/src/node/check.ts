@@ -153,9 +153,9 @@ export type ReferenceIssue = {
   /**
    * The edit that fixes the issue, where it is known: `text` in place of
    * `range`, 1-based as `position`, in the document's source. A rule of
-   * `check.rules` gives one; of the built-in codes, `missing-asset-prefix`
-   * with one required prefix and `disallowed-callout` spelled in another
-   * case under `{ exact }`. `cudoc check --fix` applies it, and the language
+   * `check.rules` gives one; of the built-in codes, only
+   * `disallowed-callout` in a `[!type]` marker spelled in another case
+   * under `{ exact }`. `cudoc check --fix` applies it, and the language
    * server offers it as a quick fix.
    */
   fix?: { text: string; range: Position }
