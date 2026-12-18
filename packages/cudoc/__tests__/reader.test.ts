@@ -4,6 +4,7 @@ import { describe, it, expect, afterEach } from "vitest"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
+import ts from "typescript"
 import { buildDocuments, loadLibrary } from "../src/node/library.js"
 import {
   LIBRARY_SCHEMA_VERSION,
@@ -78,18 +79,44 @@ describe("node/reader", () => {
     const walk = (file: string) => {
       if (seen.has(file)) return
       seen.add(file)
-      const text = fs.readFileSync(file, "utf8")
-      const pattern =
-        /^(?:import|export)\s+(?!type\b)[^;]*?from\s+["']([^"']+)["']|^import\s+["']([^"']+)["']/gms
-      // A dynamic `import()` loads code at run time too; one whose
-      // specifier is not a literal could load anything.
-      const dynamic = [...text.matchAll(/\bimport\(\s*([^)]*?)\s*\)/g)].map(
-        (match) => /^["']([^"']+)["']$/.exec(match[1]!)?.[1] ?? match[0],
+      // Every runtime import as TypeScript parses the file: static ones
+      // that are not type-only, re-exports and `import()` however spaced.
+      // A dynamic one whose specifier is not a literal could load anything.
+      const source = ts.createSourceFile(
+        file,
+        fs.readFileSync(file, "utf8"),
+        ts.ScriptTarget.Latest,
       )
-      for (const specifier of [
-        ...[...text.matchAll(pattern)].map((match) => match[1] ?? match[2]!),
-        ...dynamic,
-      ]) {
+      const specifiers: string[] = []
+      const visit = (node: ts.Node) => {
+        if (
+          ts.isImportDeclaration(node) &&
+          !node.importClause?.isTypeOnly &&
+          ts.isStringLiteral(node.moduleSpecifier)
+        )
+          specifiers.push(node.moduleSpecifier.text)
+        else if (
+          ts.isExportDeclaration(node) &&
+          !node.isTypeOnly &&
+          node.moduleSpecifier &&
+          ts.isStringLiteral(node.moduleSpecifier)
+        )
+          specifiers.push(node.moduleSpecifier.text)
+        else if (
+          ts.isCallExpression(node) &&
+          node.expression.kind === ts.SyntaxKind.ImportKeyword
+        ) {
+          const [argument] = node.arguments
+          specifiers.push(
+            argument && ts.isStringLiteralLike(argument)
+              ? argument.text
+              : node.getText(source),
+          )
+        }
+        ts.forEachChild(node, visit)
+      }
+      visit(source)
+      for (const specifier of specifiers) {
         if (specifier.startsWith(".")) {
           walk(
             path.resolve(path.dirname(file), specifier.replace(/\.js$/, ".ts")),
