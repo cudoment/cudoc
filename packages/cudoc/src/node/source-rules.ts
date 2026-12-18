@@ -1189,13 +1189,37 @@ function builtInFindings(
         // `[!TAB]` is the tabs' marker, not a callout.
         if (!match || !first?.position || match[1]!.toUpperCase() === "TAB")
           return
-        calloutFinding(match[1]!, {
-          start: first.position.start,
-          end: {
-            line: first.position.start.line,
-            column: first.position.start.column + match[1]!.length + 3,
-          },
-        })
+        // The finding, and a fix, stand on the type word inside `[!…]`, so
+        // the marker stays one; where the source spells it otherwise, an
+        // escape for instance, the marker stands and has no fix.
+        const type = match[1]!
+        const at = first.position.start.offset
+        const written =
+          at !== undefined &&
+          file.text.slice(at, at + type.length + 3) === `[!${type}]`
+        if (written)
+          calloutFinding(type, {
+            start: {
+              ...pointAt(file.text, at + 2),
+              offset: at + 2,
+            },
+            end: {
+              ...pointAt(file.text, at + 2 + type.length),
+              offset: at + 2 + type.length,
+            },
+          })
+        else
+          calloutFinding(
+            type,
+            {
+              start: first.position.start,
+              end: {
+                line: first.position.start.line,
+                column: first.position.start.column + type.length + 3,
+              },
+            },
+            { fix: false },
+          )
         return
       }
       case "mdxJsxFlowElement":

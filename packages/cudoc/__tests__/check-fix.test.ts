@@ -138,13 +138,25 @@ describe("a finding's fix", () => {
         {
           text: "NOTE",
           range: {
-            start: { line: 3, column: 3 },
-            end: { line: 3, column: 10 },
+            start: { line: 3, column: 5 },
+            end: { line: 3, column: 9 },
           },
         },
       ],
       ["NOTES", undefined],
     ])
+    // The fix respells the type and leaves a callout the check allows.
+    const file = path.join(root, "docs", "a.md")
+    applyFixes(issues, () => file)
+    expect(fs.readFileSync(file, "utf8")).toBe(
+      "# T\n\n> [!NOTE] x\n\n> [!NOTES] y\n",
+    )
+    expect(
+      checkSources(
+        { sourceRoot: path.join(root, "docs") },
+        { allowedCallouts: { exact: ["NOTE"] } },
+      ).issues.map((issue) => issue.reference),
+    ).toEqual(["NOTES"])
   })
 
   it("needs a document for a library rule's fix", () => {
