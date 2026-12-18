@@ -36,6 +36,37 @@ const collected = () => {
 }
 
 describe("node/reader", () => {
+  it("exports what the reference documents and nothing of library.ts's own", async () => {
+    const reader = await import("../src/node/reader.js")
+    expect(Object.keys(reader).sort()).toEqual(
+      [
+        "LIBRARY_SCHEMA_VERSION",
+        "PAGES_SCHEMA_VERSION",
+        "documentIdOf",
+        "libraryPathOf",
+        "readLibrary",
+        "readManifest",
+        "readPages",
+        "readStoredDocument",
+        "readStoredDocuments",
+        "resolveRoots",
+        "sourceFileOf",
+      ].sort(),
+    )
+    // Each is named in the reference, with the types a caller passes.
+    const reference = fs.readFileSync(
+      path.join(__dirname, "../../../docs/api-reference/node.md"),
+      "utf8",
+    )
+    for (const name of [
+      ...Object.keys(reader),
+      "ManifestDocument",
+      "LibraryManifest",
+      "PageEntry",
+    ])
+      expect(reference).toContain(`\`${name}`)
+  })
+
   it("reads the manifest, the pages and the stored documents", () => {
     const { outDir } = collected()
     const manifest = readManifest(outDir)

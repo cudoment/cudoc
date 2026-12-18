@@ -7,7 +7,7 @@ import type { EmbedPresets, TableExtractor } from "./resolve-embed.js"
 import { publishDirectory } from "./storage.js"
 import type { ResolvedRoot, SourceRoot } from "./roots.js"
 import { collectLibrary, collectLibraryAsync } from "./collect.js"
-import { libraryOf, resolveLoadedRoots } from "./reader.js"
+import { libraryOf, resolveLoadedRoots } from "../internal/library-files.js"
 
 export type { SourceRoot, ResolvedRoot } from "./roots.js"
 export {
@@ -16,7 +16,7 @@ export {
   libraryPathOf,
   sourceFileOf,
 } from "./roots.js"
-export { LIBRARY_SCHEMA_VERSION } from "./reader.js"
+export { LIBRARY_SCHEMA_VERSION } from "../internal/library-files.js"
 /** The glob dialect of `exclude` and `private`, for a consumer naming documents the same way. */
 export { globMatcher, globToRegExp } from "./glob.js"
 

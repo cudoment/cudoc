@@ -118,6 +118,8 @@ export가 위치를 제거하기 전의 위치 정보가 있는 트리를 반환
 
 `@cudoment/cudoc/node/reader`([reader.ts](../../packages/cudoc/src/node/reader.ts))는 Markdown이나 MDX 컴파일러를 불러오지 않고 공개된 라이브러리를 읽습니다. 파일만 읽는 로더, 데이터셋 스크립트, 사이트가 씁니다. `readManifest(outDir?)`는 검증한 `manifest.json`을, `readPages(outDir?)`는 `pages.json` 항목을 라이브러리 순서로, `readStoredDocuments(outDir?, manifest?)`는 manifest가 기록한 해시를 확인한 모든 `StoredDocument`를, `readLibrary(outDir?, roots?)`는 컴파일러를 붙이지 않은 `Library` 전체를 반환합니다.
 
+`readStoredDocument(outDir, entry)`는 manifest의 `documents` 항목 하나가 가리키는 문서를 읽습니다. 저장한 파일이 기록한 해시와 다르면 `cudoc: stored document hash mismatch: <id>`를 던집니다. `LibraryManifest`는 리더가 쓰는 `manifest.json`의 부분으로, `schemaVersion`, `configuration`, `options`, `roots`, `documents`와, 수집이 기록했을 때 `embedLinks`, `compilerId`, `embedPresets`를 담습니다. `ManifestDocument`는 `tree`와 `source`를 뺀 `StoredDocument`에 읽을 때 확인하는 `hash`, `astHash`, `snapshotHash`를 더한 것입니다.
+
 `LIBRARY_SCHEMA_VERSION`, `PAGES_SCHEMA_VERSION`, `PageEntry`, `resolveRoots`, `documentIdOf`, `libraryPathOf`, `sourceFileOf`도 여기서 내보냅니다. `pages.json`이 없으면 `cudoc: <file> does not exist; run cudoc collect first` 오류가 나고, 스키마가 다른 manifest나 `pages.json`은 호환되지 않는 것으로 거부합니다. `loadLibrary`는 이 읽기에 `compiler` 인자와 `cache` 옵션을 더한 것입니다.
 
 치환에는 원래 동기 컴파일러를 전달하거나 `library.asyncCompiler`에 원래 콜백을 연결하고 비동기 API를 사용합니다. 준비된 임베드만 소비하는 라이브러리는 컴파일러가 필요하지 않습니다.

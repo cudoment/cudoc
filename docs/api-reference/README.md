@@ -62,6 +62,7 @@ Prefixes below are relative to `@cudoment/cudoc` unless a full package name is s
 | `/dataset`                                                         | Immutable projection                                            | [Projection](./document.md#projection)                         |
 | `/node/library`                                                    | Collect and load complete libraries                             | [Collection](./node.md#collection)                             |
 | `/node/roots`                                                      | Source roots and library paths, without a compiler              | [Collection](./node.md#collection)                             |
+| `/node/reader`                                                     | Reads a collected library without loading a compiler            | [Collection](./node.md#collection)                             |
 | `/node/resolve-embed`                                              | Parse and resolve embed requests                                | [Embedding](./node.md#embedding)                               |
 | `/node/prepare-embeds`                                             | Prepare/read build-time embed data                              | [Preparation](./node.md#prepared-embeds)                       |
 | `/node/watch`                                                      | Repeated, incremental collection                                | [Watching](./node.md#watching)                                 |

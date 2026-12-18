@@ -62,6 +62,7 @@ Next.js에는 전용 어댑터 패키지가 없습니다. `@next/mdx`가 remark 
 | `/dataset`                                                         | 불변 필터링                                               | [필터링](./document.ko.md#필터링)                             |
 | `/node/library`                                                    | 전체 라이브러리 수집과 로딩                               | [수집](./node.ko.md#수집)                                     |
 | `/node/roots`                                                      | 컴파일러 없이 쓰는 소스 루트와 라이브러리 경로            | [수집](./node.ko.md#수집)                                     |
+| `/node/reader`                                                     | 컴파일러를 불러오지 않고 수집한 라이브러리 읽기           | [수집](./node.ko.md#수집)                                     |
 | `/node/resolve-embed`                                              | 임베드 요청 해석과 처리                                   | [임베드](./node.ko.md#임베드)                                 |
 | `/node/prepare-embeds`                                             | 빌드 전 임베드 데이터 준비, 읽기                          | [준비](./node.ko.md#준비된-임베드)                            |
 | `/node/watch`                                                      | 반복되는 증분 수집                                        | [감시](./node.ko.md#감시)                                     |
