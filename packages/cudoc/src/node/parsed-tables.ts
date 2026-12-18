@@ -409,7 +409,9 @@ const loadMarkdownIt = (
   key: string,
   setUpWith: (md: MarkdownIt) => MarkdownIt,
 ): MarkdownIt | undefined => {
-  const cacheKey = [key, ...from].join("\0")
+  // Which markdown-it the lookup finds, so one installed or replaced since
+  // is loaded at once rather than after a remembered failure or the old one.
+  const cacheKey = [key, markdownItIdentity(from), ...from].join("\0")
   const known = loaded.get(cacheKey)
   if (known && (known.md || Date.now() - known.at < RETRY)) return known.md
   let md: MarkdownIt | undefined
