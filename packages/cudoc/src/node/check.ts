@@ -507,6 +507,14 @@ const writtenAnchors = (
   if (!forms.length) return []
   const marker = new RegExp(forms.join("|"), "g")
   const found: ReturnType<typeof writtenAnchors> = []
+  // The labels the document defines, which make `[label]` and `[label][]`
+  // a link too.
+  const label = (text: string) => text.trim().replace(/\s+/g, " ").toLowerCase()
+  const defined = new Set(
+    [...visible.matchAll(/^[ \t]{0,3}\[((?:[^[\]\\]|\\.)+)\]:/gm)].map(
+      (match) => label(match[1]!),
+    ),
+  )
   let offset = 0
   visible.split("\n").forEach((line, index) => {
     const heading =
@@ -519,10 +527,14 @@ const writtenAnchors = (
       // A link, its text and its destination, `[text (#id)](#id)` or
       // `[text][label]`, holds no marker, as normalization reads none in
       // a link; it is blanked, offsets kept. Code is blank already.
-      const scanned = line.replace(
-        /!?\[(?:[^[\]\\]|\\.|\[(?:[^[\]\\]|\\.)*\])*\](?:\([^)]*\)|\[[^\]]*\])/g,
-        (link) => " ".repeat(link.length),
-      )
+      const scanned = line
+        .replace(
+          /!?\[(?:[^[\]\\]|\\.|\[(?:[^[\]\\]|\\.)*\])*\](?:\([^)]*\)|\[[^\]]*\])/g,
+          (link) => " ".repeat(link.length),
+        )
+        .replace(/!?\[((?:[^[\]\\]|\\.)+)\](?:\[\])?/g, (link, text: string) =>
+          defined.has(label(text)) ? " ".repeat(link.length) : link,
+        )
       for (let match; (match = marker.exec(scanned));) last = match
       if (last) {
         const at = offset + last.index
