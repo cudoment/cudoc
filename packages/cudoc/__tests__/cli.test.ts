@@ -717,7 +717,11 @@ describe("cudoc dev", () => {
         `require("fs").appendFileSync(process.argv[1], "x"); setInterval(() => {}, 1000)`,
         starts,
       ),
-      { restart: true, signals, onError: () => {} },
+      {
+        restart: true,
+        signals: signals as unknown as NodeJS.Process,
+        onError: () => {},
+      },
     )
     const count = () =>
       fs.existsSync(starts) ? fs.readFileSync(starts, "utf8").length : 0

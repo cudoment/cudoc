@@ -102,16 +102,23 @@ describe("TableExtractor types", () => {
       node,
     })
   })
-  it("keeps the 1.4.0 shape", () => {
+  it("keeps the 1.4.0 shape, with version optional and sources added", () => {
     expectTypeOf<Parameters<TableExtractor["extract"]>[1]>().toEqualTypeOf<{
       library: Library
       documentId: string
       column: TableColumn
       node?: TreeNode
     }>()
-    expectTypeOf<TableExtractor["version"]>().toEqualTypeOf<string>()
-    // No property beyond 1.4.0's, so a site's own `scope` never collides.
-    expectTypeOf<keyof TableExtractor>().toEqualTypeOf<"version" | "extract">()
+    expectTypeOf<TableExtractor["version"]>().toEqualTypeOf<
+      string | undefined
+    >()
+    expectTypeOf<TableExtractor["sources"]>().toEqualTypeOf<
+      string[] | undefined
+    >()
+    // No property beyond these, so a site's own `scope` never collides.
+    expectTypeOf<keyof TableExtractor>().toEqualTypeOf<
+      "version" | "sources" | "extract"
+    >()
     expectTypeOf(labelled).toExtend<TableExtractor>()
     expectTypeOf(ownScope).toExtend<TableExtractor>()
     expect(Object.keys(registered)).toEqual(["ownScope", "labelled"])

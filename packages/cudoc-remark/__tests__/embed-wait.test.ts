@@ -37,7 +37,10 @@ const workspace = () => {
   const outDir = path.join(root, "out")
   const publish = async () =>
     prepareEmbeds(buildDocuments({ sourceRoot: docs, outDir }), outDir)
-  const compile = (options: EmbedPluginOptions, value = PAGE) => {
+  const compile = (
+    options: EmbedPluginOptions,
+    value = PAGE,
+  ): Promise<unknown> => {
     const processor = unified()
       .use(remarkParse)
       .use(embed, { outDir, sourceRoot: docs, ...options })
@@ -47,7 +50,10 @@ const workspace = () => {
       data: {},
       extname: ".md",
     }
-    return processor.run(processor.parse(value), file as never)
+    return processor.run(
+      processor.parse(value),
+      file as never,
+    ) as unknown as Promise<unknown>
   }
   return { root, docs, outDir, publish, compile }
 }
