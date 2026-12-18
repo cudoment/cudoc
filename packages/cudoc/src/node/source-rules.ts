@@ -1674,12 +1674,37 @@ export function openSourceCache(
     }),
   )
   let stored: CacheFile | undefined
+  let existing: string | undefined
   try {
-    stored = JSON.parse(fs.readFileSync(file, "utf8")) as CacheFile
-    if (stored.version !== VERSION || !Array.isArray(stored.sets))
-      stored = undefined
-  } catch {
-    // None yet, or not one this version wrote: everything is read.
+    existing = fs.readFileSync(file, "utf8")
+  } catch (error) {
+    // None yet: everything is read. Anything else, a directory for one,
+    // is no file the cache may replace.
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT")
+      throw new Error(
+        `cudoc: check cache ${file} cannot be read (${(error as Error).message}); name another file, or false`,
+      )
+  }
+  if (existing !== undefined) {
+    // Only a file the cache wrote is replaced: a document or any other
+    // file named by mistake is left as it is.
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(existing)
+    } catch {
+      parsed = undefined
+    }
+    const shaped =
+      !!parsed &&
+      typeof parsed === "object" &&
+      typeof (parsed as CacheFile).version === "string" &&
+      Array.isArray((parsed as CacheFile).sets)
+    if (!shaped)
+      throw new Error(
+        `cudoc: check cache ${file} is a file the cache did not write; name another file, or false`,
+      )
+    // One another version wrote is read afresh.
+    if ((parsed as CacheFile).version === VERSION) stored = parsed as CacheFile
   }
   const known = stored?.sets.find((set) => set.settings === fingerprint)
   const documents: Record<string, ReferenceIssue[]> = Object.create(null)
@@ -1710,8 +1735,10 @@ export function openSourceCache(
       changed = true
     },
     save() {
+      // Unchanged, and already the set used last: nothing to write.
       if (
         !changed &&
+        stored?.sets[0] === known &&
         Object.keys(documents).length === Object.keys(known!.documents).length
       )
         return
@@ -1719,17 +1746,21 @@ export function openSourceCache(
         { settings: fingerprint, documents },
         ...(stored?.sets.filter((set) => set.settings !== fingerprint) ?? []),
       ].slice(0, 2)
+      // A new file of its own, which no link standing at a name known
+      // beforehand can send elsewhere.
+      const temporary = `${file}.${crypto.randomBytes(8).toString("hex")}.tmp`
       try {
         fs.mkdirSync(path.dirname(file), { recursive: true })
-        const temporary = `${file}.${process.pid}.tmp`
         fs.writeFileSync(
           temporary,
           JSON.stringify({ version: VERSION, sets } satisfies CacheFile),
+          { flag: "wx" },
         )
         fs.renameSync(temporary, file)
       } catch {
         // A cache that cannot be written leaves the next check to read
         // every document again, which is all it costs.
+        fs.rmSync(temporary, { force: true })
       }
     },
   }

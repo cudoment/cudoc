@@ -173,15 +173,54 @@ describe("the source-stage cache", () => {
     expect(read).toHaveLength(8)
   })
 
-  it("starts over from a file it cannot read, and refuses a cache that is no path", () => {
+  it("keeps the two settings used last, not the two written first", () => {
+    const root = workspace(files)
+    const settings = { sourceRoot: path.join(root, "docs") }
+    const { read, rule } = counting()
+    const options = { cache: path.join(root, "recent.json"), rules: [rule] }
+    const a = settings
+    const b = { ...settings, syntax: { callout: "off" as const } }
+    const c = { ...settings, syntax: { link: "off" as const } }
+    checkSources(a, options)
+    checkSources(b, options)
+    // A again, found in the cache: it is now the one used last.
+    checkSources(a, options)
+    expect(read).toHaveLength(4)
+    // C pushes out B, used longest ago, and A is still found.
+    checkSources(c, options)
+    checkSources(a, options)
+    expect(read).toHaveLength(6)
+  })
+
+  it("starts over from another version's cache, and refuses a file it did not write or a cache that is no path", () => {
     const root = workspace(files)
     const settings = { sourceRoot: path.join(root, "docs") }
     const cache = path.join(root, "check-cache.json")
-    fs.writeFileSync(cache, "not json")
+    fs.writeFileSync(
+      cache,
+      JSON.stringify({ version: "0.0.1", sets: [{ settings: "x" }] }),
+    )
     const { read, rule } = counting()
     checkSources(settings, { cache, rules: [rule] })
     expect(read).toHaveLength(2)
     expect(JSON.parse(fs.readFileSync(cache, "utf8")).sets).toHaveLength(1)
+    expect(
+      fs.readdirSync(root).filter((name) => name.endsWith(".tmp")),
+    ).toEqual([])
+    // A document, or any file that is not a cache, is left as it is.
+    const document = path.join(root, "docs", "a.md")
+    const other = path.join(root, "notes.txt")
+    fs.writeFileSync(other, "not json")
+    for (const file of [document, other]) {
+      const before = fs.readFileSync(file, "utf8")
+      expect(() =>
+        checkSources(settings, { cache: file, rules: [rule] }),
+      ).toThrow(/is a file the cache did not write/)
+      expect(fs.readFileSync(file, "utf8")).toBe(before)
+    }
+    expect(() =>
+      checkSources(settings, { cache: path.join(root, "docs"), rules: [rule] }),
+    ).toThrow(/cannot be read/)
     expect(() =>
       checkSources(settings, {
         cache: 1 as unknown as string,

@@ -924,7 +924,7 @@ A `position` or a fix's `range` outside the document's text throws: a line past 
 
 `cache`, a file path, keeps each document's content findings by a hash of its text, id, library path, format and `private`. The settings enter as a hash of the resolved options, the host settings, `cacheKey` and each `source` rule's name, severity and function text. A document whose key is in the file is not parsed and no rule runs on it.
 
-`severity` applies after the cache, so changing it reads nothing again. The file holds the two settings used last and the documents each last saw, and a different `@cudoment/cudoc` version starts it afresh. A rule that reads anything besides the document it is given, such as another file, can keep a stale finding, so such a project sets `cache: false`.
+`severity` applies after the cache, so changing it reads nothing again. The file holds the two settings used last and the documents each last saw, and a different `@cudoment/cudoc` version starts it afresh. A `cache` path naming a directory or a file the cache did not write, a document for one, fails the check and the file stays as it is. A rule that reads anything besides the document it is given, such as another file, can keep a stale finding, so such a project sets `cache: false`.
 
 Function text does not show the values a rule closes over. `cudoc check`, `cudoc lsp` and `cudoc dev` put the SHA-256 of the configuration file's text before any `cacheKey` it gives, so a changed constant there reads every document again. A caller whose rules close over other values passes a `cacheKey` that changes with them, or sets `cache: false`. A `cacheKey` that is not a string throws a `TypeError`.
 
