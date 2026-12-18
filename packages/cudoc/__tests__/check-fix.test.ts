@@ -168,6 +168,30 @@ describe("a finding's fix", () => {
     ).toEqual(["NOTES"])
   })
 
+  it("leaves a host's own directive or container unfixed, which knows its names in one case", () => {
+    const root = workspace({
+      "a.md": "# T\n\n:::note Take care\nx\n:::\n",
+      "b.md": "# T\n\n::: danger\nx\n:::\n",
+    })
+    const issues = (host: string, allowed: string[], name: string) =>
+      checkSources(
+        {
+          sourceRoot: path.join(root, "docs"),
+          host,
+          syntax: { callout: "host" },
+        } as never,
+        { allowedCallouts: { exact: allowed } },
+      )
+        .issues.filter((issue) => issue.sourcePath === name)
+        .map((issue) => [issue.reference, issue.fix])
+    expect(issues("docusaurus", ["NOTE"], "a.md")).toEqual([
+      ["note", undefined],
+    ])
+    expect(issues("vitepress", ["DANGER"], "b.md")).toEqual([
+      ["danger", undefined],
+    ])
+  })
+
   it("needs a document for a library rule's fix", () => {
     const root = workspace({ "a.md": "# T\n" })
     const library = buildDocuments({

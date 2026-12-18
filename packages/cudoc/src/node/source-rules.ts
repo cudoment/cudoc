@@ -1076,7 +1076,7 @@ function builtInFindings(
   const calloutFinding = (
     written: string,
     position: Position,
-    how: { fix?: boolean; implicit?: boolean } = {},
+    how: { fix?: boolean; implicit?: boolean; respell?: boolean } = {},
   ) => {
     if (checks.callouts === undefined) return
     const { types, exact } = checks.callouts
@@ -1085,10 +1085,13 @@ function builtInFindings(
     const near = closestNames(written.toLowerCase(), allowed).map((name) =>
       exact || written !== written.toUpperCase() ? name : name.toUpperCase(),
     )
-    // Under { exact }, a type allowed in another letter case is the fix.
-    const respelled = exact
-      ? allowed.filter((name) => name.toLowerCase() === written.toLowerCase())
-      : []
+    // Under { exact }, a type allowed in another letter case is the fix,
+    // only in a `[!type]` marker, which reads any case: a host's own
+    // directive, container or component knows its names in one case.
+    const respelled =
+      exact && how.respell
+        ? allowed.filter((name) => name.toLowerCase() === written.toLowerCase())
+        : []
     found.push({
       code: "disallowed-callout",
       severity: "error",
@@ -1248,16 +1251,20 @@ function builtInFindings(
           at !== undefined &&
           file.text.slice(at, at + type.length + 3) === `[!${type}]`
         if (written)
-          calloutFinding(type, {
-            start: {
-              ...pointAt(file.text, at + 2),
-              offset: at + 2,
+          calloutFinding(
+            type,
+            {
+              start: {
+                ...pointAt(file.text, at + 2),
+                offset: at + 2,
+              },
+              end: {
+                ...pointAt(file.text, at + 2 + type.length),
+                offset: at + 2 + type.length,
+              },
             },
-            end: {
-              ...pointAt(file.text, at + 2 + type.length),
-              offset: at + 2 + type.length,
-            },
-          })
+            { respell: true },
+          )
         else
           calloutFinding(
             type,
