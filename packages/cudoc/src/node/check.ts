@@ -2360,12 +2360,19 @@ export function checkReferences(
     // the source writes it no other way.
     if (variables) {
       const reported = new Set<string>()
-      // Outside the front matter, which normalization takes off the
-      // tree, and cudoc's own fences, which the check skips too.
-      const written = withoutFrontMatter(doc.source?.text ?? "").replace(
+      // Outside the front matter and an MDX page's module code, which
+      // normalization takes off the tree, and cudoc's own fences, which
+      // the check skips too.
+      const blank = (text: string) => text.replace(/[^\n]/g, " ")
+      let written = withoutFrontMatter(doc.source?.text ?? "").replace(
         /^([ \t]*)(`{3,}|~{3,})[ \t]*cudoc-[^\n]*\n[\s\S]*?^\1?\2[ \t]*$/gm,
-        (fence) => fence.replace(/[^\n]/g, " "),
+        blank,
       )
+      if (doc.source?.format === "mdx")
+        written = written.replace(
+          /^(?:import|export)\b[\s\S]*?(?=\n[ \t]*\n|(?![\s\S]))/gm,
+          blank,
+        )
       const escapedOnly = (marker: string) => {
         let found = false
         for (
