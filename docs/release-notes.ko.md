@@ -17,9 +17,9 @@
 - 변경: 위치나 수정 범위가 파일 밖에 있는 규칙 결과는 보고하지 않고, 규칙 이름을 담은 오류로 검사를 실패시킵니다.
 - 변경: 규칙의 `visibleText`는 이제 인라인 HTML 태그와 JSX 태그도 속성과 함께 지우며, 1.8.0은 HTML 블록만 지웠습니다. VitePress와 Eleventy에서는 호스트의 markdown-it처럼 블록을 읽으므로, Eleventy에서 들여쓴 줄을 더 이상 코드로 보지 않습니다. 속성 값이나 태그 안의 텍스트를 검사하던 규칙은 `text`나 `tree`를 읽어야 합니다. → [직접 만든 규칙](./check.ko.md#직접-만든-규칙)
 - 추가: 규칙 결과에 `fix`를 붙일 수 있습니다. `cudoc check --fix`는 설정의 원문 파일에만, 링크를 거치지 않고 쓰며, 언어 서버는 빠른 수정으로 제안합니다. 기본 수정안은 `{ exact }`에서 `[!type]` 콜아웃의 대소문자를 고치는 것 하나입니다. → [수정안](./check.ko.md#수정안)
-- 추가: 내용 규칙 결과를 `<outDir>.check-cache.json`에 캐시합니다. 다른 파일을 읽는 규칙에는 `check.cache: false`를, 설정 파일 밖의 값을 감싼 규칙에는 그 값과 함께 바뀌는 `cacheKey`를 지정해야 합니다. 수정안이 있는 결과를 낸 문서는 보관하지 않으므로 수정안은 항상 새로 찾습니다. → [캐시](./check.ko.md#캐시)
+- 변경: 받은 문서 말고 다른 파일을 읽는 규칙에는 `check.cache: false`를 지정해야 합니다. 이제 내용 규칙 결과를 기본으로 `<outDir>.check-cache.json`에 캐시하므로, 그런 규칙은 오래된 결과를 남깁니다. 설정 파일 밖의 값을 감싼 규칙에는 그 값과 함께 바뀌는 `cacheKey`를 지정해야 합니다. → [캐시](./check.ko.md#캐시)
 - 추가: `embedPresets`가 `select`, `render`, `sources`, `replace`에 이름을 붙이고, 펜스는 `preset: 이름`으로 부릅니다. → [임베드](./embedding.ko.md)
-- 추가: 추출기의 `version`은 선택입니다. 식별값은 `extract` 원문과 `sources` 파일을 해시합니다. `version`이 없는 추출기는 업그레이드 뒤 한 번 다시 수집합니다.
+- 추가: 추출기의 `version`은 선택입니다. 식별값은 `extract` 원문과 `sources` 파일을 해시합니다. `version`이 없으면 함수나 `sources` 파일이 바뀔 때 그 임베드를 오래된 것으로 표시합니다.
 - 변경: `\(=name)`은 변수가 정의되었든 아니든 코드 스팬, 코드 블록, 원시 HTML에서도 변수 표지를 글자로 보이며, 표지 앞의 홀수 개 백슬래시는 하나가 빠집니다. 1.8.0은 이런 곳의 표지를 바꾸고 백슬래시를 남겨 `\value`로 보였습니다. 값 앞에 백슬래시를 남기려면 `\\(=name)`을 써야 하며, 코드에서는 백슬래시 둘이 그대로 보입니다. → [변수](./syntax.ko.md#변수)
 - 추가: `@cudoment/cudoc/node/reader`는 컴파일러를 불러오지 않고 수집한 라이브러리를 읽습니다. 준비된 임베드 오류에 코드가 붙고, `planPreparedEmbeds`는 접합하기 전에 페이지의 블록을 찾으며, `cudoc-remark/embed`는 개발 서버용 `waitForPrepared`를 받습니다.
 - 변경: `cudoc-remark/loader`는 `cudoc-embed` 펜스가 있는 페이지와, `localLinks: true`를 주면 상대 경로 문서 링크나 참조 링크가 있는 페이지만 라이브러리에 묶으므로, 재수집해도 나머지 페이지는 다시 컴파일하지 않습니다. `libraryLoader`와 `libraryFingerprint`는 기본값이 false인 `localLinks`를 받으며, 그때는 `pages.json`의 경로만 해시합니다. Next.js처럼 임베드 플러그인에 `localLinks`를 준 사이트는 `libraryLoader(outDir, { localLinks: true })`로 넘겨야 합니다.
