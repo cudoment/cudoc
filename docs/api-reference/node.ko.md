@@ -302,7 +302,7 @@ isRowExtractor(extractor: TableExtractor | undefined): boolean
 
 `BuildDocumentsOptions.embedPresets`는 옵션을 읽을 때 `checkEmbedPresets`가 검사합니다. 이름은 비어 있지 않아야 하고, 프리셋은 네 키로 이루어진 매핑이어야 하며, `sources`가 없으면 채워 넣은 값이 올바른 임베드여야 합니다.
 
-검사한 프리셋을 이름순으로 담은 것이 `Library.embedPresets`와 manifest의 `embedPresets`이므로, 불러온 라이브러리도 프리셋 펜스를 해석하고 `cudoc check`는 설정에 있는 프리셋을 씁니다. 프리셋은 모든 수준의 키를 정렬해 설정 해시에 들어가므로, 프리셋을 바꾸면 준비된 임베드가 오래된 것으로 표시되고 모든 문서를 다시 수집하지만 순서만 바꾸면 그렇지 않습니다. `resolveEmbed`, `resolveTree`, `prepareEmbeds`, 검사기, markdown-it 어댑터는 `library.embedPresets`에서 읽으며, 코드에서 `resolveEmbed`에 주는 스펙도 같은 방식으로 프리셋을 부를 수 있습니다.
+검사한 프리셋을 이름순으로 담은 것이 `Library.embedPresets`와 manifest의 `embedPresets`이므로, 불러온 라이브러리도 프리셋 펜스를 해석하고 `cudoc check`는 설정이 아니라 라이브러리와 함께 저장한 프리셋을 씁니다. 프리셋은 모든 수준의 키를 정렬해 설정 해시에 들어가므로, 프리셋을 바꾸면 준비된 임베드가 오래된 것으로 표시되고 모든 문서를 다시 수집하지만 순서만 바꾸면 그렇지 않습니다. `resolveEmbed`, `resolveTree`, `prepareEmbeds`, 검사기, markdown-it 어댑터는 `library.embedPresets`에서 읽으며, 코드에서 `resolveEmbed`에 주는 스펙도 같은 방식으로 프리셋을 부를 수 있습니다.
 
 `parseEmbedBlock(value, documentId, number?)`은 이 함수를 감싸서, 실패했을 때 문서와 블록 번호를, 파서 오류라면 줄과 열까지 함께 알려 줍니다.
 
@@ -1135,7 +1135,7 @@ Docusaurus는 `create-docusaurus` 3.10.2의 classic JavaScript와 TypeScript 설
 | Eleventy   | `dev`가 없으면 추가          | `build`는 `npx @11ty/eleventy` |
 | Starlight  | `dev`는 `astro dev`          | `build`는 `astro build`        |
 
-생성한 스크립트는 호스트 빌드 전에 패키지 관리자의 `run`으로 `collect`와 `check`를 실행합니다. VitePress와 Eleventy는 개발 서버 명령 전에 `collect`를 실행합니다. 나머지 호스트의 서버는 `cudoc dev --config cudoc.config.mjs --`로 실행합니다. Nextra의 생성 명령은 `next dev`와 `next build`를 쓰며, Next.js 16 이상에서는 두 명령에 `--webpack`을 붙입니다.
+생성한 스크립트는 호스트 빌드 전에 패키지 관리자의 `run`으로 `collect`와 `check`를 실행합니다. VitePress와 Eleventy는 시작할 때만 라이브러리를 읽으므로 개발 서버를 `cudoc dev --config cudoc.config.mjs --restart --`로 실행합니다. 나머지 호스트의 서버는 `cudoc dev --config cudoc.config.mjs --`로 실행합니다. Nextra의 생성 명령은 `next dev`와 `next build`를 쓰며, Next.js 16 이상에서는 두 명령에 `--webpack`을 붙입니다.
 
 Next.js와 Nextra는 `next` 버전 표기가 `x.y.z`, `^x.y.z`, `~x.y.z` 중 하나일 때 스크립트를 자동으로 선택합니다. 그 밖의 표기에서는 두 스크립트를 유지하고 15와 16용 예를 출력합니다.
 

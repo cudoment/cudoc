@@ -302,7 +302,7 @@ A fence may write `preset: name`, a key `parseEmbedSpec` knows only with `preset
 
 `BuildDocumentsOptions.embedPresets` is checked by `checkEmbedPresets` when the options are read: each name is non-empty, each preset is a mapping of the four keys, and with `sources` filled in when it has none it is a valid embed.
 
-The checked presets, in name order, are `Library.embedPresets` and the manifest's `embedPresets`, so a loaded library resolves preset fences, and `cudoc check` uses the ones in its configuration. They enter the configuration hash with their keys sorted at every level, so a changed preset marks prepared embeds stale and recollects every document, and a reordered one does not. `resolveEmbed`, `resolveTree`, `prepareEmbeds`, the checker and the markdown-it adapters read them from `library.embedPresets`, and a spec given to `resolveEmbed` in code may name a preset the same way.
+The checked presets, in name order, are `Library.embedPresets` and the manifest's `embedPresets`, so a loaded library resolves preset fences, and `cudoc check` uses the ones stored with the library, not its configuration's. They enter the configuration hash with their keys sorted at every level, so a changed preset marks prepared embeds stale and recollects every document, and a reordered one does not. `resolveEmbed`, `resolveTree`, `prepareEmbeds`, the checker and the markdown-it adapters read them from `library.embedPresets`, and a spec given to `resolveEmbed` in code may name a preset the same way.
 
 `parseEmbedBlock(value, documentId, number?)` wraps it so a failure names the document, the block and, for a parser error, its line and column.
 
@@ -1135,7 +1135,7 @@ Init compares the full development and build values by host and script name. It 
 | Eleventy   | `dev`: Add if missing                | `build`: `npx @11ty/eleventy`  |
 | Starlight  | `dev`: `astro dev`                   | `build`: `astro build`         |
 
-Generated scripts use the detected package manager's `run` to call `collect` and `check` before the host build. For development, VitePress and Eleventy run `collect` before the host command. The other hosts run the server through `cudoc dev --config cudoc.config.mjs --`. For Nextra, the generated commands use `next dev` and `next build`, both with `--webpack` on Next.js 16 or later.
+Generated scripts use the detected package manager's `run` to call `collect` and `check` before the host build. For development, VitePress and Eleventy run the server through `cudoc dev --config cudoc.config.mjs --restart --`, since they read the library only when they start. The other hosts run it through `cudoc dev --config cudoc.config.mjs --`. For Nextra, the generated commands use `next dev` and `next build`, both with `--webpack` on Next.js 16 or later.
 
 Next.js and Nextra accept a `next` version of the form `x.y.z`, `^x.y.z` or `~x.y.z` for automatic script selection. Other version declarations leave both scripts for manual setup and get examples for 15 and 16.
 
