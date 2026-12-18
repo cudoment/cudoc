@@ -199,6 +199,14 @@ it("rewrites the page's own links with the routes of the library it splices from
   expect(tree).not.toContain("/old/")
 })
 
+it("waits for the routes too, with localLinks, before the first publication", async () => {
+  const { publish, compile } = workspace()
+  const running = compile({ waitForPrepared: 5000, localLinks: true })
+  await new Promise((resolve) => setTimeout(resolve, 400))
+  await publish()
+  expect(JSON.stringify(await running)).toContain("A token.")
+})
+
 it("rejects a waitForPrepared that is not a number of milliseconds", () => {
   const { compile } = workspace()
   for (const bad of [-1, Number.NaN, "5"])

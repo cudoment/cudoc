@@ -88,7 +88,7 @@ Docusaurus는 `@site/static/img/logo.png`를 사이트 디렉터리에서 읽어
 
 `sourceFromFile: true`는 Astro처럼 머리말을 뺀 페이지를 컴파일러에 넘기는 호스트를 위해, 디스크의 파일을 읽어 스냅숏과 비교합니다.
 
-`localLinks: true`는 `@next/mdx`처럼 로컬 주소를 쓴 그대로 두는 호스트를 위해, 그 주소를 사이트가 제공하는 주소로 바꿉니다. 경로는 `<outDir>/pages.json`에서 읽으므로 수집에 쓴 `routeBase`, `routeSuffix`, `routes`가 그대로 적용되며, 루트는 모든 페이지에서 해석합니다. `pages.json`이 없거나 값이 불리언이 아니면 오류를 던집니다. 기본값은 꺼짐입니다. Nextra는 `.md` 링크를 직접 해석하고 이 옵션이 `.md` 페이지에 쓰는 이미지 요소를 컴파일하지 못하므로, Nextra에서는 끕니다.
+`localLinks: true`는 `@next/mdx`처럼 로컬 주소를 쓴 그대로 두는 호스트를 위해, 그 주소를 사이트가 제공하는 주소로 바꿉니다. 경로는 `<outDir>/pages.json`에서 읽으므로 수집에 쓴 `routeBase`, `routeSuffix`, `routes`가 그대로 적용되며, 루트는 모든 페이지에서 해석합니다. `pages.json`이 없으면 `code: "CUDOC_ROUTES_MISSING"`인 오류를, 값이 불리언이 아니면 오류를 던집니다. 기본값은 꺼짐입니다. Nextra는 `.md` 링크를 직접 해석하고 이 옵션이 `.md` 페이지에 쓰는 이미지 요소를 컴파일하지 못하므로, Nextra에서는 끕니다.
 
 | 주소                                 | 바뀐 결과                                                                                                                                                           |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -106,7 +106,7 @@ Docusaurus는 `@site/static/img/logo.png`를 사이트 디렉터리에서 읽어
 
 다른 원문으로 준비한 데이터는 `cudoc: stale prepared embeds for <id>; recollect documents`(`code: "CUDOC_EMBED_STALE"`)로, `embeds.json`이 없으면 `cudoc: prepared embeds not found; …`(`CUDOC_EMBEDS_MISSING`)로, 준비 블록이 없는 코드 블록은 `cudoc: prepared embed missing in <id>; recollect documents`(`CUDOC_EMBED_BLOCK_MISSING`)로 실패합니다.
 
-`waitForPrepared`는 밀리초 단위의 숫자이며 기본값은 0입니다. 수집기가 공개하기 전에 페이지가 컴파일될 수 있는 개발 서버가 설정합니다. 0보다 크면 플러그인이 프로미스를 반환하고, 위 세 코드 중 하나로 실패할 때 시간이 다할 때까지 약 250ms마다 다시 시도한 뒤 마지막 오류를 던집니다. 다른 오류는 바로 던집니다.
+`waitForPrepared`는 밀리초 단위의 숫자이며 기본값은 0입니다. 수집기가 공개하기 전에 페이지가 컴파일될 수 있는 개발 서버가 설정합니다. 0보다 크면 플러그인이 프로미스를 반환합니다. 위 세 코드나 `localLinks`의 `CUDOC_ROUTES_MISSING`으로 실패하면 시간이 다할 때까지 약 250ms마다 다시 시도한 뒤 마지막 오류를 던집니다. 다른 오류는 바로 던집니다.
 
 시도마다 경로를 읽고 `planPreparedEmbeds`로 트리를 바꾸지 않은 채 모든 블록을 찾으므로, 실패한 시도는 아무것도 바꾸지 않습니다. 모든 블록을 찾은 시도가 그 경로로 페이지 자신의 링크를 바꾸고 블록을 접합합니다. 빌드는 0으로 두고 첫 오류에서 실패합니다. 0 이상의 유한한 숫자가 아닌 값은 플러그인을 설정할 때 `cudoc: waitForPrepared must be a number of milliseconds, 0 or more`를 던집니다.
 

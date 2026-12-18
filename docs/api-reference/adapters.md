@@ -88,7 +88,7 @@ The default export of `cudoc-remark/embed` accepts `{ sourceRoot?: string, roots
 
 `sourceFromFile: true` compares the page with its snapshot as the file on disk reads, for a host that hands the compiler the page without its front matter, as Astro does.
 
-`localLinks: true` points local addresses at what the site serves, for a host that leaves them as written, as `@next/mdx` does. It reads the routes from `<outDir>/pages.json`, so the collected `routeBase`, `routeSuffix` and `routes` apply, and resolves the roots for every page. A missing `pages.json` and a value that is not a boolean throw. It is off by default. Leave it off on Nextra, which resolves `.md` links itself and cannot compile the image elements it writes into a `.md` page.
+`localLinks: true` points local addresses at what the site serves, for a host that leaves them as written, as `@next/mdx` does. It reads the routes from `<outDir>/pages.json`, so the collected `routeBase`, `routeSuffix` and `routes` apply, and resolves the roots for every page. A missing `pages.json` throws with `code: "CUDOC_ROUTES_MISSING"`, and a value that is not a boolean throws. It is off by default. Leave it off on Nextra, which resolves `.md` links itself and cannot compile the image elements it writes into a `.md` page.
 
 | Address                                       | Becomes                                                                                                                                                                                |
 | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -106,7 +106,7 @@ Only documents with fences read prepared data.
 
 Data prepared from another source fails with `cudoc: stale prepared embeds for <id>; recollect documents` (`code: "CUDOC_EMBED_STALE"`), a missing `embeds.json` with `cudoc: prepared embeds not found; …` (`CUDOC_EMBEDS_MISSING`), and a fence without a prepared block with `cudoc: prepared embed missing in <id>; recollect documents` (`CUDOC_EMBED_BLOCK_MISSING`).
 
-`waitForPrepared` is a number of milliseconds, 0 by default, that a development server sets when a page can compile before the collector has published. With it above 0 the plugin returns a promise and, on one of the three codes above, tries again about every 250 ms until the time is up, then throws the last error; any other error is thrown at once.
+`waitForPrepared` is a number of milliseconds, 0 by default, that a development server sets when a page can compile before the collector has published. With it above 0 the plugin returns a promise. On one of the three codes above, or `CUDOC_ROUTES_MISSING` with `localLinks`, it tries again about every 250 ms until the time is up, then throws the last error; any other error is thrown at once.
 
 Each try reads the routes and finds every block with `planPreparedEmbeds` without changing the tree, so a failed one changes nothing. The try that finds them all rewrites the page's own links with those routes and splices the blocks. A build leaves it at 0 and fails at the first error. A value that is not a finite number of 0 or more throws `cudoc: waitForPrepared must be a number of milliseconds, 0 or more` when the plugin is set up.
 

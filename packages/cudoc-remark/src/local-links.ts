@@ -61,8 +61,12 @@ const routesCache = new Map<
 export function libraryRoutes(outDir: string): Map<string, string> {
   const file = path.resolve(outDir, "pages.json")
   if (!fs.existsSync(file))
-    throw new Error(
-      `cudoc: localLinks reads the collected routes, and ${file} does not exist; run cudoc collect first`,
+    throw Object.assign(
+      new Error(
+        `cudoc: localLinks reads the collected routes, and ${file} does not exist; run cudoc collect first`,
+      ),
+      // What `waitForPrepared` waits out, as it waits for the embeds.
+      { code: "CUDOC_ROUTES_MISSING" },
     )
   const stat = fs.statSync(file)
   const key = `${stat.size}:${stat.mtimeMs}`

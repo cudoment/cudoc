@@ -316,7 +316,10 @@ const embed: Plugin<[EmbedPluginOptions?], Root> = function (options = {}) {
           return
         } catch (error) {
           const left = deadline - Date.now()
-          if (!isPreparedEmbedsError(error) || left <= 0) throw error
+          const routesMissing =
+            (error as { code?: unknown }).code === "CUDOC_ROUTES_MISSING"
+          if ((!isPreparedEmbedsError(error) && !routesMissing) || left <= 0)
+            throw error
           await sleep(Math.min(POLL_MS, left))
         }
       }
