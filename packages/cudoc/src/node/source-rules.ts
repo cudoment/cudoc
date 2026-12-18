@@ -317,10 +317,15 @@ export const isSourceStageIssue = (
  * only links and raw tags still run.
  */
 const parse = (
-  text: string,
+  written: string,
   mdx: boolean,
   directives: boolean,
+  admonitions?: readonly string[],
 ): { tree?: Root; mdxFailed: boolean } => {
+  const titled = admonitions
+    ? admonitionLabels(written, admonitions)
+    : undefined
+  const text = titled?.text ?? written
   const processor = (withMdx: boolean, frontMatter = true) => {
     const processor = unified().use(remarkParse).use(remarkGfm)
     if (frontMatter) processor.use(remarkFrontmatter)
@@ -335,16 +340,114 @@ const parse = (
     if (!withMdx) boundRawBlocks(tree, text, processor(false, false))
     return tree
   }
+  const back = (tree: Root) => {
+    if (titled) mapPositions(tree, written, titled.origin)
+    return tree
+  }
   try {
-    return { tree: build(mdx), mdxFailed: false }
+    return { tree: back(build(mdx)), mdxFailed: false }
   } catch {
     if (!mdx) return { mdxFailed: false }
     try {
-      return { tree: build(false), mdxFailed: true }
+      return { tree: back(build(false)), mdxFailed: true }
     } catch {
       return { mdxFailed: true }
     }
   }
+}
+
+/** The admonition names Docusaurus reads unless a site sets its own. */
+const DOCUSAURUS_ADMONITIONS = [
+  "secondary",
+  "info",
+  "success",
+  "danger",
+  "note",
+  "tip",
+  "warning",
+  "important",
+  "caution",
+]
+
+/**
+ * Docusaurus's `mdx1Compat.admonitions` rewrite, which turns `:::note Title`
+ * into `:::note[Title]` on every line before MDX reads the file, as its
+ * `admonitionTitleToDirectiveLabel` does. `origin` holds, for each offset
+ * of the rewritten text, the offset of the text as written; undefined when
+ * no line changes.
+ */
+const admonitionLabels = (
+  text: string,
+  keywords: readonly string[],
+): { text: string; origin: number[] } | undefined => {
+  const names = keywords
+    .map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+    .join("|")
+  const line = new RegExp(
+    `^((?:> ?)*(?: +|\t+)?:{3,}(?:${names}))( +)(.*)$`,
+    "gm",
+  )
+  let rewritten = ""
+  const origin: number[] = []
+  let from = 0
+  const keep = (to: number) => {
+    for (let at = from; at < to; at++) origin.push(at)
+    rewritten += text.slice(from, to)
+  }
+  for (const match of text.matchAll(line)) {
+    const [, head, spaces, title] = match as unknown as [
+      string,
+      string,
+      string,
+      string,
+    ]
+    const open = match.index + head.length
+    keep(open)
+    // `[` stands for the spaces, the title keeps its own offsets and `]`
+    // for the end of the line.
+    origin.push(open)
+    for (let at = 0; at < title.length; at++)
+      origin.push(open + spaces.length + at)
+    origin.push(open + spaces.length + title.length)
+    rewritten += `[${title}]`
+    from = open + spaces.length + title.length
+  }
+  if (!from) return undefined
+  keep(text.length)
+  origin.push(text.length)
+  return { text: rewritten, origin }
+}
+
+/**
+ * Moves every position in a tree parsed from a rewrite that keeps the
+ * lines back to the text as written: offsets through `origin`, columns
+ * from the offset on the same line.
+ */
+const mapPositions = (tree: Root, text: string, origin: number[]) => {
+  const starts = [0]
+  for (let at = 0; at < text.length; at++)
+    if (text[at] === "\n") starts.push(at + 1)
+  const seen = new Set<object>()
+  const point = (value: { line: number; column: number; offset?: number }) => {
+    if (seen.has(value) || value.offset === undefined) return
+    seen.add(value)
+    const offset = origin[value.offset] ?? text.length
+    value.offset = offset
+    value.column = offset - starts[value.line - 1]! + 1
+  }
+  const walk = (value: unknown) => {
+    if (!value || typeof value !== "object") return
+    if (Array.isArray(value)) return value.forEach(walk)
+    for (const [key, entry] of Object.entries(value)) {
+      if (key === "estree") continue
+      if (key === "position" && entry && typeof entry === "object") {
+        const position = entry as Position
+        if (position.start) point(position.start)
+        if (position.end) point(position.end)
+      } else walk(entry)
+    }
+  }
+  walk(tree)
 }
 
 /** A block of raw HTML that runs to a closing tag of the same four. */
@@ -1610,6 +1713,13 @@ export function sourceFindings(
     file.text,
     mdx,
     host === "docusaurus" || host === "starlight",
+    // Docusaurus's mdx1Compat.admonitions, on by default.
+    host === "docusaurus"
+      ? [
+          ...DOCUSAURUS_ADMONITIONS,
+          ...(settings.calloutTypes ?? []).map((type) => type.toLowerCase()),
+        ]
+      : undefined,
   )
   // The blocks as the host's parser reads them, then what the tree says is
   // markup inside them.

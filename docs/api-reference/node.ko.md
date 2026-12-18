@@ -862,7 +862,7 @@ markdown-it은 이스케이프 여부와 관계없이 머리 행에 `|`가 있�
 
 문서마다 소스 텍스트를 읽는 검사이며 수집한 라이브러리가 필요 없습니다. 소스: [source-rules.ts](../../packages/cudoc/src/node/source-rules.ts). `checkSources`와 규칙 타입은 `@cudoment/cudoc/node/check`가 다시 내보내고, 파일의 나머지 도우미는 내부용입니다.
 
-`checkReferences`는 소스 스냅샷을 검사하고 `checkSources`는 디스크의 파일을 검사합니다. 두 함수는 내용 검사 여섯 가지와 `source` 규칙을 같은 순서로 실행합니다. 파서는 GFM과 front matter를 읽고, 형식이 `mdx`인 문서에는 MDX 문법을 적용하며, Docusaurus와 Starlight에서는 수집과 같이 remark-directive를 더합니다. 기본 규칙은 코드와 HTML 주석, 주석뿐인 MDX 표현식을 건너뜁니다.
+`checkReferences`는 소스 스냅샷을 검사하고 `checkSources`는 디스크의 파일을 검사합니다. 두 함수는 내용 검사 여섯 가지와 `source` 규칙을 같은 순서로 실행합니다. 파서는 GFM과 front matter를 읽고, 형식이 `mdx`인 문서에는 MDX 문법을 적용하며, Docusaurus와 Starlight에서는 수집과 같이 remark-directive를 더합니다. Docusaurus에서는 `mdx1Compat.admonitions`처럼 `:::type Title`을 먼저 `:::type[Title]`로 바꾸고, 위치는 쓴 그대로의 텍스트를 따릅니다. 기본 규칙은 코드와 HTML 주석, 주석뿐인 MDX 표현식을 건너뜁니다.
 
 MDX 파싱이 실패하면 Markdown으로 링크와 원시 태그를 찾습니다. 원시 HTML이나 들여쓴 코드로 읽힌 부분의 Markdown 링크와 이미지도 읽는데, MDX라면 JSX 요소 안에서 읽었을 내용입니다. 이 대체 검사는 HTML 주석, 주석뿐인 MDX 표현식, 인라인 코드 안의 주소를 제외합니다.
 

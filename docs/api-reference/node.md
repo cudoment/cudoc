@@ -862,7 +862,7 @@ A copy and a table are judged by their sources. A tree is judged by every docume
 
 The content rules read each document's source text and need no collected library. Source: [source-rules.ts](../../packages/cudoc/src/node/source-rules.ts), whose `checkSources` and rule types `@cudoment/cudoc/node/check` re-exports; the other helpers of the file are internal.
 
-`checkReferences` checks source snapshots and `checkSources` checks files on disk. Both run the six content checks and `source` rules in the same order. The parser reads GFM and front matter, enables MDX for a document whose format is `mdx`, and on Docusaurus and Starlight adds remark-directive, as their collection does. Built-in rules skip code, HTML comments and comment-only MDX expressions.
+`checkReferences` checks source snapshots and `checkSources` checks files on disk. Both run the six content checks and `source` rules in the same order. The parser reads GFM and front matter, enables MDX for a document whose format is `mdx`, and on Docusaurus and Starlight adds remark-directive, as their collection does. On Docusaurus it first rewrites `:::type Title` to `:::type[Title]`, as `mdx1Compat.admonitions` does, and positions stay those of the text as written. Built-in rules skip code, HTML comments and comment-only MDX expressions.
 
 If MDX parsing fails, a Markdown parse recovers links and raw tags. It also reads the Markdown links and images in what it takes for raw HTML or indented code, which MDX reads inside a JSX element. The fallback scan excludes addresses inside HTML comments, comment-only MDX expressions and inline code spans.
 

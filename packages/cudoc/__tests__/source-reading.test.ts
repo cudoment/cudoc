@@ -189,6 +189,49 @@ describe("callout containers, read where the host reads them", () => {
       ["disallowed-callout", "tip", 22, 8],
     ])
   })
+
+  it("reads Docusaurus's `:::type Title`, which its mdx1Compat rewrites to a label", () => {
+    const text = [
+      "# T",
+      "",
+      ":::danger Take care",
+      "a",
+      ":::",
+      "",
+      "> :::warning   See [docs](https://bad.example/in-title)",
+      "> b",
+      "> :::",
+      "",
+      "- item",
+      "",
+      "  :::note Fine",
+      "  c [after](https://bad.example/after)",
+      "  :::",
+      "",
+    ].join("\n")
+    const check = { ...allowed, forbiddenHosts: ["bad.example"] }
+    expect(
+      on({ "a.md": text }, check, {
+        host: "docusaurus",
+        syntax: { callout: "host" },
+      }),
+    ).toEqual([
+      ["disallowed-callout", "danger", 3, 4],
+      ["disallowed-callout", "warning", 7, 6],
+      ["forbidden-host", "https://bad.example/in-title", 7, 20],
+      ["forbidden-host", "https://bad.example/after", 14, 5],
+    ])
+    // Starlight reads only `:::type[Title]`; the line stays a paragraph.
+    expect(
+      on({ "a.mdx": text }, check, {
+        host: "starlight",
+        syntax: { callout: "host" },
+      }),
+    ).toEqual([
+      ["forbidden-host", "https://bad.example/in-title", 7, 20],
+      ["forbidden-host", "https://bad.example/after", 14, 5],
+    ])
+  })
 })
 
 describe("a document MDX refuses", () => {
