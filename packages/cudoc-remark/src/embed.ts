@@ -43,6 +43,7 @@ import { stripLibraryMarker } from "./loader.js"
 import {
   addImageImports,
   libraryRoutes,
+  declarePageNames,
   rewriteLocalLinks,
   type LocalLinkContext,
 } from "./local-links.js"
@@ -277,6 +278,9 @@ const embed: Plugin<[EmbedPluginOptions?], Root> = function (options = {}) {
     const run = () => {
       let spliced = false
       const links = localLinkContext(options, file.path)
+      // The page's own bindings first, which an embedded image's import
+      // must not take.
+      if (links) declarePageNames(tree as unknown as DocumentNode, links)
       const plan = planPreparedEmbeds(tree, context, (block, documentId) => {
         spliced = true
         restoreExpressions(block as unknown as DocumentNode, documentId, mdx)

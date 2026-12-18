@@ -203,6 +203,37 @@ describe("localLinks", () => {
     ).not.toThrow()
   })
 
+  it("names an embedded image's import apart from the page's own bindings too", async () => {
+    // The page as collected embeds a section with an image; compiled here
+    // with a binding of its own, the snapshot read from the file.
+    const value = `export const _cudocImage0 = 1\n\n${fs.readFileSync(path.join(docs(), "index.md"), "utf8")}`
+    const code = String(
+      await compile(
+        { value, path: path.join(docs(), "index.md") },
+        {
+          format: "mdx",
+          remarkPlugins: [
+            [
+              embed,
+              {
+                sourceRoot: docs(),
+                outDir,
+                localLinks: true,
+                sourceFromFile: true,
+              },
+            ],
+          ],
+        },
+      ),
+    )
+    expect(code).toMatch(
+      /import _cudocImage[1-9]\d* from "\.\/assets\/flow\.png"/,
+    )
+    expect(() =>
+      Parser.parse(code, { ecmaVersion: "latest", sourceType: "module" }),
+    ).not.toThrow()
+  })
+
   it("is off by default", async () => {
     const code = String(
       await compile(

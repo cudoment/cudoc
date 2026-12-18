@@ -266,16 +266,25 @@ const importedImage = (
  * block an embed splices in (`embedded`). The imports go to the page later,
  * through `addImageImports`.
  */
+/**
+ * Records the names the page's own module code declares, which no image
+ * import may take, before any copy's images are named.
+ */
+export function declarePageNames(
+  tree: DocumentNode,
+  context: LocalLinkContext,
+): void {
+  context.declared ??= new Set()
+  for (const name of declaredNames(tree)) context.declared.add(name)
+}
+
 export function rewriteLocalLinks(
   tree: DocumentNode,
   context: LocalLinkContext,
   embedded: boolean,
 ): void {
   // A copy brings no module code of its own: its imports are dropped.
-  if (!embedded) {
-    context.declared ??= new Set()
-    for (const name of declaredNames(tree)) context.declared.add(name)
-  }
+  if (!embedded) declarePageNames(tree, context)
   // The first definition of a label is the one a reference uses.
   const definitions = new Map<string, DocumentNode>()
   const collect = (node: DocumentNode) => {
