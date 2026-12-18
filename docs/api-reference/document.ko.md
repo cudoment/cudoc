@@ -330,7 +330,7 @@ resolveCalloutElement(value: unknown): CalloutElement | false | undefined
 
 `resolveCalloutElement(value)`는 `resolveTabElements`와 같은 방식으로 이 옵션을 검증합니다. 컴포넌트 이름 하나, 또는 prop이 속성 이름인 `{ name, type?, title? }`만 받습니다.
 
-`docs` 호스트에서는 단계 2~5의 제목을, 정규화가 제목의 ID와 배지를 읽는 요소인 이 프로필의 `Anchor`로 그립니다. 이름은 `HeadingMetadataOptions.anchor`의 기본값이므로 제목 끝에 `<Anchor headerLevel="h2" id="…" badge="…" />`가 붙습니다. ID는 `hProperties`에서 빠지고, 글자가 있는 마지막 배지는 본문에서 빠지며 본문의 끝 공백을 자릅니다. 제목에 아직 `Anchor`가 있으면 그 요소가 속성을 받되, 자기 ID를 주는 요소는 그 ID와 제목의 ID를 모두 그대로 둡니다. 제목의 원래 자식과 속성은 `data.cudocHeading`에 둡니다.
+`docs` 호스트에서는 단계 2~5의 제목을, 정규화가 제목의 ID와 배지를 읽는 요소인 이 프로필의 `Anchor`로 그립니다. 이름은 `HeadingMetadataOptions.anchor`의 기본값이므로 제목 끝에 `<Anchor headerLevel="h2" id="…" badge="…" />`가 붙습니다. ID는 `hProperties`에서 빠지고, 글자가 있는 마지막 배지는 본문에서 빠지며 본문의 끝 공백을 자르고, 그 앞의 배지는 본문에 남습니다. 제목에 아직 `Anchor`가 있으면 그 요소가 속성을 받되, 자기 ID를 주는 요소는 그 ID와 제목의 ID를 모두 그대로 둡니다. 제목의 원래 자식과 속성은 `data.cudocHeading`에 둡니다.
 
 `withoutPresentation`은 트리를 직접 변경해 `presentation: true`로 표시된 노드를 제거하고 반환합니다. 코드 프레임은 감싸고 있던 코드 블록으로 복원하고, 탭의 라디오와 레이블은 제거합니다. 탭 요소로 그린 그룹은 그룹과 탭의 데이터를 복원합니다. 콜아웃 요소는 `aside` 마크업과 제목 문단으로, 호스트의 `Footnote`로 그린 주석은 원래 데이터와 문단으로, `Anchor`로 그린 제목은 자식과 ID로 복원합니다. 모든 코드 블록은 `data.cudocMeta`에서 작성한 그대로의 메타를 복원합니다.
 

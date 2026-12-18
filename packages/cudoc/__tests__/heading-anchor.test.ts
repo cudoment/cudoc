@@ -46,6 +46,23 @@ describe("headings on the docs host", () => {
     expect(JSON.stringify(tree)).toBe(stored)
   })
 
+  it("moves the last badge alone, keeping the ones before it in the text", () => {
+    const tree = docs("## Title (@beta) (@new) (#id)\n")
+    const stored = JSON.stringify(tree)
+    presentDocument(tree, { host: "docs", format: "mdx" })
+    const heading = tree.children[0] as unknown as DocumentNode
+    expect(drawn(heading)).toEqual({
+      id: undefined,
+      children: [
+        "Title ",
+        "badge",
+        { headerLevel: "h2", id: "id", badge: "new" },
+      ],
+    })
+    withoutPresentation(tree)
+    expect(JSON.stringify(tree)).toBe(stored)
+  })
+
   it("reads the Anchor a heading is written with as the one it draws", () => {
     const tree = compileDocument(
       '## Rate limits <Anchor id="limits" badge="New" />\n\nText.\n',

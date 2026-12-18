@@ -348,7 +348,8 @@ const headingAsAnchor = (heading: DocumentNode) => {
   const id =
     typeof properties?.id === "string" && !ownId ? properties.id : undefined
   const badges = children.filter((child) => child.data?.cudoc?.kind === "badge")
-  const label = badges.at(-1)?.children?.[0]
+  const moved = badges.at(-1)
+  const label = moved?.children?.[0]
   const badge =
     label?.type === "text" && label.value?.trim()
       ? label.value.trim()
@@ -366,12 +367,14 @@ const headingAsAnchor = (heading: DocumentNode) => {
   // Empty text, such as the piece a cut id marker leaves, goes too.
   let kept = children.filter(
     (child) =>
-      !(badge && child.data?.cudoc?.kind === "badge") &&
-      !(child.type === "text" && !child.value),
+      !(badge && child === moved) && !(child.type === "text" && !child.value),
   )
   const last = kept.at(-1)
-  if (badge && last?.type === "text")
-    kept = [...kept.slice(0, -1), { ...last, value: last.value!.trimEnd() }]
+  if (badge && last?.type === "text") {
+    // The space before the badge goes, and a text that held only it too.
+    const value = last.value!.trimEnd()
+    kept = [...kept.slice(0, -1), ...(value ? [{ ...last, value }] : [])]
+  }
   const existing = kept.findIndex(
     (child) => child.type === "mdxJsxTextElement" && child.name === anchor.name,
   )
