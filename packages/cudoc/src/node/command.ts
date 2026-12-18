@@ -10,7 +10,12 @@ import { pathToFileURL } from "node:url"
 import { loadLibrary } from "./library.js"
 import { generateDataset } from "./dataset.js"
 import { checkReferences } from "./check.js"
-import { checkSources } from "./source-rules.js"
+import {
+  checkSources,
+  hasSourceChecks,
+  withCommandCache,
+} from "./source-rules.js"
+import { applyFixes, formatFixes, type AppliedFixes } from "./fix.js"
 import type { ReferenceIssue } from "./check.js"
 import {
   formatCheckResult,
@@ -20,12 +25,12 @@ import {
 import { collectDocuments, watchDocuments } from "./watch.js"
 import { serveLanguageServer } from "./lsp.js"
 import { runDev } from "./dev.js"
-import { resolveRoots } from "./roots.js"
+import { resolveRoots, sourceFileOf } from "./roots.js"
 import { applyInit, changesSomething, describePlan, planInit } from "./init.js"
 import readline from "node:readline/promises"
 
 export const USAGE =
-  "Usage: cudoc <collect|check|dataset|lsp> --config config.mjs [--watch] [--format text|json|github] [--strict] [--only <glob>] [--source] | cudoc dev --config config.mjs [--check] -- <command> | cudoc init [--host <host>] [--agents [file]] [--dry-run] [--yes]"
+  "Usage: cudoc <collect|check|dataset|lsp> --config config.mjs [--watch] [--format text|json|github] [--strict] [--only <glob>] [--source] [--fix] | cudoc dev --config config.mjs [--check] -- <command> | cudoc init [--host <host>] [--agents [file]] [--dry-run] [--yes]"
 
 /** Where the command writes: standard output and standard error. */
 export type CommandOutput = {
@@ -117,6 +122,7 @@ export async function runCommand(
       (only.length > 0 && command !== "check") ||
       (flags.has("--check") && command !== "dev") ||
       (flags.has("--source") && command !== "check") ||
+      (flags.has("--fix") && command !== "check") ||
       (format === "github" && command !== "check") ||
       (command === "dev") !== rest.length > 0
     )
@@ -147,6 +153,9 @@ export async function runCommand(
       // writes nothing. It needs no compiler: a host's collector script
       // keeps that, not this config.
       const outDir = config.outDir ?? ".cudoc/documents"
+      // The content rules keep what they found beside the library, so an
+      // unchanged document is not read again.
+      const checkOptions = withCommandCache(config.check ?? {}, outDir)
       // `--source` checks the files as they are on disk, with the rules that
       // read source text, and needs no collection: it is what still works
       // while a document fails to compile.
@@ -154,7 +163,7 @@ export async function runCommand(
       let library: ReturnType<typeof loadLibrary> | undefined
       let checked
       if (flags.has("--source")) {
-        checked = checkSources(sourceConfig, config.check ?? {})
+        checked = checkSources(sourceConfig, checkOptions)
       } else {
         if (!fs.existsSync(path.join(outDir, "manifest.json")))
           throw new Error(
@@ -173,7 +182,7 @@ export async function runCommand(
         const embeds = path.join(outDir, "embeds.json")
         checked = checkReferences(
           library,
-          config.check ?? {},
+          checkOptions,
           fs.existsSync(embeds)
             ? JSON.parse(fs.readFileSync(embeds, "utf8"))
             : undefined,
@@ -182,21 +191,50 @@ export async function runCommand(
       // The roots the check read the files from, which `check.sourceRoot`
       // or `check.roots` set apart from the library's, name the files that
       // `--only` selects and the annotations point at.
-      const checkOptions = config.check ?? {}
       const roots =
         checkOptions.roots !== undefined ||
         checkOptions.sourceRoot !== undefined
           ? resolveRoots(checkOptions)
           : (library?.roots ?? resolveRoots(sourceConfig))
-      const result = only.length
-        ? selectDocuments(checked, only, roots)
-        : checked
+      let result = only.length ? selectDocuments(checked, only, roots) : checked
+      let fixes: AppliedFixes | undefined
+      if (flags.has("--fix")) {
+        // A collected library's snapshot is the text the fixes were found
+        // in; a file edited since is left for the next collection.
+        const snapshots = new Map(
+          (library?.documents ?? []).map((doc) => [doc.id, doc.source?.text]),
+        )
+        fixes = applyFixes(
+          result.issues,
+          (issue) => sourceFileOf(roots, issue.sourcePath),
+          library ? (issue) => snapshots.get(issue.documentId) : undefined,
+        )
+        const fixed = new Set(fixes.fixed)
+        result = {
+          ...result,
+          issues: result.issues.filter((issue) => !fixed.has(issue)),
+        }
+      }
       io.out(
         format === "json"
-          ? JSON.stringify(result, null, 2)
+          ? JSON.stringify(
+              fixes ? { ...result, fixed: fixes.fixed } : result,
+              null,
+              2,
+            )
           : format === "github"
             ? formatGithubAnnotations(result, roots)
-            : formatCheckResult(result),
+            : [
+                // Without a rule that reads source text, `--source` reads
+                // nothing, and a clean report would say more than it knows.
+                ...(flags.has("--source") && !hasSourceChecks(checkOptions)
+                  ? [
+                      "cudoc check --source: check sets no content rule and no source rule, so nothing was checked",
+                    ]
+                  : []),
+                ...(fixes ? [formatFixes(fixes, roots)] : []),
+                formatCheckResult(result),
+              ].join("\n"),
       )
       const blocking = result.issues.filter(
         (issue) => issue.severity === "error" || flags.has("--strict"),
@@ -217,7 +255,10 @@ export async function runCommand(
         ...(flags.has("--check")
           ? {
               check: {
-                options: config.check ?? {},
+                options: withCommandCache(
+                  config.check ?? {},
+                  collectConfig.outDir ?? ".cudoc/documents",
+                ),
                 // Collection failed: the rules that read source still ran
                 // over the files, so a broken document does not hide them.
                 onSourceResult: (result) =>

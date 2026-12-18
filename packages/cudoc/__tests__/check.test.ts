@@ -1063,6 +1063,33 @@ describe("embed sources read the way the resolver reads them", () => {
     expect(result.issues[0]!.message).toBe("reference: no sections matched")
   })
 
+  it("reports a table's selection that matches no section once, with no row-level issue", () => {
+    // A table built from sections that do not exist has no rows to judge:
+    // the section is what the author has to fix, and it is reported alone,
+    // not as an empty cell or a near match for every row it would have had.
+    const result = check({
+      "reference.md": REFERENCE,
+      "guide.md": [
+        "# Guide",
+        "",
+        "```cudoc-embed",
+        "sources: [reference.md]",
+        "select:",
+        "  titles: [Limitz]",
+        "render:",
+        "  type: table",
+        "  columns:",
+        "    - { header: Name, value: title }",
+        "    - { header: Field, value: { row: 1, column: 0 } }",
+        "```",
+        "",
+      ].join("\n"),
+    })
+
+    expect(codes(result)).toEqual(["missing-embed-anchor"])
+    expect(result.issues[0]!.message).toMatch(/^reference: /)
+  })
+
   it("selects nothing outside the section the source names", () => {
     // `depth: 3` under `#limits` takes the `###` sections there and none
     // outside it.

@@ -66,7 +66,7 @@ Every issue carries one of these codes and a severity:
 | `missing-asset`               | error    | An image has no file under any collection root or asset directory                                                     |
 | `missing-embed-source`        | error    | An embed names a document that was not collected, or a tree a folder with no document it can list                     |
 | `missing-embed-anchor`        | error    | The embed source exists; that section, or any selected, does not                                                      |
-| `duplicate-anchor`            | error    | Two headings in one document claim the same anchor                                                                    |
+| `duplicate-anchor`            | error    | Two headings in one document claim the same anchor, even where the host renames the second                            |
 | `empty-anchor`                | error    | An anchor marker with no id, left in the heading text                                                                 |
 | `invalid-embed-spec`          | error    | An embed block does not parse, or names a key that does not exist                                                     |
 | `cyclic-embed`                | error    | An embed copies content that embeds it again, so it never ends                                                        |
@@ -263,6 +263,8 @@ guide.md
 
 Only columns written as mappings are reported. The shorthand `summary` of a section that opens with a table is legitimately blank. A column naming an extractor the configuration does not register is an `invalid-embed-spec` error instead.
 
+A `select` that matches no section of a source is one `missing-embed-anchor` for that source, not an empty cell for each row it would have had. The table has no rows to judge, and the selection is what to fix.
+
 ## The unmatched-order warning
 
 A [tree](./embedding.md#draw-a-tree-of-documents)'s `order` puts the names it lists first. An entry that names no line of the first level moves nothing, and the tree silently stays in title order, so the checker names the entry and the titles it could have meant:
@@ -426,23 +428,34 @@ Content rules check what documents contain against your site's policy: hosts, as
 
 Only syntax matches. A code block, a code span, an HTML comment and an MDX comment never do, and an MDX file that does not parse is read as Markdown, so its addresses and tags are still found.
 
+One mistake does not hide the rest of a page. A link inside a JSX block of an MDX file that does not parse is still read, and so is the text after a `{` or a tag that never closes. A `<pre>`, `<script>`, `<style>` or `<textarea>` that never closes ends at the next blank line.
+
 ### Hosts and asset paths
 
-`forbiddenHosts: ["example.com"]` reports an address on that host or any subdomain of it, and `"*.example.com"` only the subdomains. A port or a `//` address without a scheme makes no difference. Links, images, definitions, raw HTML `href` and `src`, and the address attributes of an MDX component are read.
+`forbiddenHosts: ["example.com"]` reports an address on that host or any subdomain of it, and `"*.example.com"` only the subdomains. A port or a `//` address without a scheme makes no difference, and nor do a browser's readings of `https:\\example.com` and `https:example.com`. A name such as `예시.kr` matches whether an address writes it so or in punycode. Links, images, definitions, raw HTML `href` and `src`, and the address attributes of an MDX component are read.
 
 The check resolves character references and surrounding whitespace in HTML addresses. Its report shows the value as written. → [Content rules](api-reference/node.md#content-rules)
 
 `forbiddenAssetPrefixes` lists paths that start with `/`, such as `/internal/`. A relative target counts as the site path it resolves to, so `../internal/a.png` in `guide/a.md` is `/internal/a.png`.
 
-`requiredAssetPrefix: "/public/"` holds every image written as an absolute path to that prefix, whether it is a Markdown image, a raw HTML `<img>` or an MDX `<img src>`. A relative path and a URL are left alone. It takes a list of prefixes too, and any one of them satisfies it.
+`requiredAssetPrefix: "/public/"` holds every image written as an absolute path to that prefix, whether it is a Markdown image, a raw HTML `<img>` or an MDX `<img src>`. A relative path and a URL are left alone. It takes a list of prefixes too, and any one of them satisfies it. With one prefix, the fix is known: [`--fix`](#fixes) writes `/img/a.png` as `/public/img/a.png`.
 
 ### Callouts and components
 
-`allowedCallouts: ["note", "warning"]` reads `> [!TYPE]`, a host's `:::type` lines and its callout component as collection reads them, so `info` is `note` and `danger` is `caution`. `{ exact: ["NOTE", "CAUTION"] }` compares the spelling as written instead, so `[!NOTE]` passes and `[!note]` and `[!INFO]` do not. An editor can offer a quick fix for a similar type. A callout syntax set to `off` leaves the text alone, and nothing is read.
+`allowedCallouts: ["note", "warning"]` reads callouts as collection reads them, so `info` is `note` and `danger` is `caution`. `{ exact: ["NOTE", "CAUTION"] }` compares the spelling as written instead, so `[!NOTE]` passes and `[!note]` and `[!INFO]` do not. An editor can offer a quick fix for a similar type, and `--fix` writes `[!note]` as `[!NOTE]`. Any other shape of the option, `{}` or a misspelt key included, fails the check rather than refuse every callout.
+
+The forms read follow `syntax.callout`, wherever they stand, in a quote or a list item too:
+
+| `syntax.callout` | Forms read                                                                                                                                       |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `cudoc`          | `> [!TYPE]` alone                                                                                                                                |
+| `host`           | The host's own: `:::type` on Docusaurus and Starlight, `::: type` on VitePress and Eleventy, `> [!TYPE]` on VitePress, and the callout component |
+| `both`           | Both rows above                                                                                                                                  |
+| `off`            | None, so nothing is read                                                                                                                         |
 
 A callout component without a type uses `note`. An editor offers a type replacement only where it can edit the quoted type value. → [Content rules](api-reference/node.md#content-rules)
 
-`forbiddenComponents: ["Legacy", "iframe"]` names MDX components and raw HTML tags. Each use is reported once at its tag.
+`forbiddenComponents: ["Legacy", "iframe"]` names MDX components and raw HTML tags. Each use is reported once at its opening tag's name.
 
 ### MDX expressions
 
@@ -497,13 +510,39 @@ export default {
 }
 ```
 
-`source(file)` reads one document's `id`, `sourcePath`, `format`, `private`, `text`, `visibleText` and `tree`, and also runs when collection fails. `visibleText` is the text with code, raw HTML and expressions blanked, offsets kept, and `tree` is absent when the file does not parse at all. `library(library)` reads the collected library and names each finding's document with `documentId`, or a file no document stands for with `sourcePath` from the working directory.
+`source(file)` reads one document's `id`, `sourcePath`, `format`, `private`, `text`, `visibleText` and `tree`, and also runs when collection fails. `visibleText` is the text with code, raw HTML, JSX tags, `import`, `export` and expressions blanked, offsets kept, and `tree` is absent when the file does not parse at all. `library(library)` reads the collected library and names each finding's document with `documentId`, or a file no document stands for with `sourcePath` from the working directory.
 
-A finding has a `message`, and optionally a `position`, a `reference`, `suggestions` and a `severity`. A `reference` with `suggestions` becomes a quick fix in the editor. The rule's own `severity` applies without one, `error` by default, and `severity: { "custom-rule": ... }` overrides every rule. A rule that returns a promise or throws fails the check with its name.
+A finding has a `message`, and optionally a `position`, a `reference`, `suggestions`, a `severity` and a `fix`. A `reference` with `suggestions` becomes a quick fix in the editor, and a `position` outside the file fails the check. The rule's own `severity` applies without one, `error` by default, and `severity: { "custom-rule": ... }` overrides every rule. A rule that returns a promise or throws fails the check with its name.
+
+### Fixes
+
+A finding whose right text is known carries a `fix`, `{ text, range? }`: the text that replaces the range, or the finding's `position` without one. `cudoc check --fix` writes every fix into its file and reports what it changed, and the editor offers each as a quick fix. A rule of yours gives one this way:
+
+```js
+{
+  name: "color",
+  source: ({ visibleText }) => {
+    const at = visibleText.indexOf("colour")
+    if (at < 0) return []
+    const lines = visibleText.slice(0, at).split("\n")
+    const start = { line: lines.length, column: lines.at(-1).length + 1 }
+    const end = { line: start.line, column: start.column + 6 }
+    return [{ message: "Spell it color", position: { start, end }, fix: { text: "color" } }]
+  },
+}
+```
+
+`--fix` reads the text the check read. After `cudoc collect` a file edited since is left alone until the next collection, and `--source` reads the files as they are. Of two fixes that change the same text only the first is made; run the check again for the rest. → [CLI](api-reference/node.md#cli)
+
+### The cache
+
+The commands keep what the content rules found in `<outDir>.check-cache.json`, beside the library, so a document that has not changed is not read again. Any change to a document, an option or a rule's code reads it anew. A rule that reads another file than the document it is given can keep a stale finding there, so set `cache: false` in `check` for such a rule. → [Content rules](api-reference/node.md#content-rules)
 
 ### Without a collection
 
 `cudoc check --config cudoc.config.mjs --source` checks the files on disk without a collected library, so it works while a document does not compile. It runs the content rules and the `source` rules, and leaves out every check that needs the library. The language server does the same when a pass fails: it keeps the earlier diagnostics of the other codes and publishes these.
+
+`--source` checks nothing unless `check` sets a content rule or a `source` rule, and its report then says so. Links, anchors and embeds need the library, so check them with `cudoc collect` and then `cudoc check`.
 
 ## Options
 
@@ -532,12 +571,13 @@ A finding has a `message`, and optionally a `position`, a `reference`, `suggesti
 | `forbiddenComponents`    | MDX components and raw HTML tags no document may use, as [above](#callouts-and-components)                                     |
 | `mdxExpressions`         | `true` reports bare MDX expressions, as [above](#mdx-expressions)                                                              |
 | `rules`                  | Your own synchronous rules, as [above](#your-own-rules)                                                                        |
+| `cache`                  | A file for the content rules' findings, or `false` to read every document each time, as [above](#the-cache)                    |
 | `withoutBase`            | A function removing your deployment base from a root-relative path, so only an `.mjs` configuration gives it                   |
 | `sourceRoot`             | Overrides the library's own root; `roots` does the same for several directories                                                |
 
 A severity set in `severity` is the one the command line, `--strict` and the language server see.
 
-The command line adds five flags:
+The command line adds six flags:
 
 | Flag              | Effect                                                                                   |
 | ----------------- | ---------------------------------------------------------------------------------------- |
@@ -546,6 +586,7 @@ The command line adds five flags:
 | `--format github` | Writes GitHub Actions annotations; → [In GitHub Actions](#in-github-actions)             |
 | `--only <glob>`   | Reports only the documents whose file matches; → [In GitHub Actions](#in-github-actions) |
 | `--source`        | Checks the files without a collection; → [Without a collection](#without-a-collection)   |
+| `--fix`           | Writes the fixes the check found into the files; → [Fixes](#fixes)                       |
 
 ## In GitHub Actions
 
@@ -678,7 +719,9 @@ It is useful beside a watcher: [`watchDocuments`](./api-reference/node.md#watchi
 cudoc lsp --config cudoc.config.mjs
 ```
 
-When the editor connects, and after every save, it collects the library incrementally from the configuration `cudoc collect` reads, as `cudoc collect --watch` does, and checks it with the configuration's `check` options. Each issue appears on its line in its file, and a correction the check suggests, a near document name, variable or letter case, is offered as a quick fix that replaces just the reference. With `translations` or `translationGroups` configured, the request `cudoc/counterpart` returns the other languages' versions of a document, for a command that opens the translation beside it.
+When the editor connects, and after every save, it collects the library incrementally from the configuration `cudoc collect` reads, as `cudoc collect --watch` does, and checks it with the configuration's `check` options. Each issue appears on its line in its file, and a correction the check suggests, a near document name, variable or letter case, is offered as a quick fix that replaces just the reference. An issue's own [fix](#fixes) comes first, while the file is saved as checked.
+
+With `translations` or `translationGroups` configured, the request `cudoc/counterpart` returns the other languages' versions of a document, for a command that opens the translation beside it.
 
 An editor that watches files for the server, as VS Code does, also starts a pass when a file changes on disk, as a checkout changes it. A file the server writes itself, in `outDir`, starts none.
 
@@ -713,4 +756,4 @@ Three things stay outside the check:
 
 - **External link reachability.** Out of scope, as above.
 - **Checking unsaved text.** The check reads files from disk, so it runs on save, in the editor as well as in `cudoc check`. For a check after every change outside an editor, call `checkReferences` from `onPass`.
-- **Fixing anything on its own.** It reports, with a likely correction where one is close, which the editor offers as a quick fix. Applying it stays with the author.
+- **Guessing a fix.** `--fix` writes only a fix whose text is known. A likely correction, a near name for instance, stays a quick fix the author picks.

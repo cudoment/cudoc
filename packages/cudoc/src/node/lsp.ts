@@ -34,6 +34,7 @@ import {
   checkSources,
   hasSourceChecks,
   isSourceStageIssue,
+  withCommandCache,
 } from "./source-rules.js"
 import { resolveRoots, sourceFileOf, type ResolvedRoot } from "./roots.js"
 import {
@@ -67,7 +68,13 @@ type Diagnostic = {
   code: string
   source: "cudoc"
   message: string
-  data: { reference: string; suggestions: string[]; rule?: string }
+  data: {
+    reference: string
+    suggestions: string[]
+    rule?: string
+    /** The issue's own fix, as an edit of the file the check read. */
+    fix?: { text: string; range: Range }
+  }
 }
 
 const VERSION = (() => {
@@ -127,7 +134,7 @@ function readMessages(
 }
 
 /** An issue's place as an editor range, from unist's 1-based points. */
-const rangeOf = (issue: ReferenceIssue): Range => {
+const rangeOf = (issue: Pick<ReferenceIssue, "position">): Range => {
   const point = (line?: number, column?: number): Position => ({
     line: Math.max(0, (line ?? 1) - 1),
     character: Math.max(0, (column ?? 1) - 1),
@@ -193,7 +200,11 @@ export function serveLanguageServer(
   config: LanguageServerConfig,
   { input, output }: LanguageServerStreams,
 ): Promise<number> {
-  const { check: checkOptions = {}, ...collectConfig } = config
+  const { check: givenCheck = {}, ...collectConfig } = config
+  const checkOptions = withCommandCache(
+    givenCheck,
+    collectConfig.outDir ?? ".cudoc/documents",
+  )
   const translationSets = resolveTranslationGroups(checkOptions)
   let state: CollectionState = previousCollection(
     collectConfig.outDir ?? ".cudoc/documents",
@@ -302,6 +313,14 @@ export function serveLanguageServer(
             reference: issue.reference,
             suggestions: issue.suggestions ?? [],
             ...(issue.rule ? { rule: issue.rule } : {}),
+            ...(issue.fix
+              ? {
+                  fix: {
+                    text: issue.fix.text,
+                    range: rangeOf({ position: issue.fix.range }),
+                  },
+                }
+              : {}),
           },
         })
         byFile.set(uri, list)
@@ -387,43 +406,79 @@ export function serveLanguageServer(
     const uri = (params.textDocument as { uri: string }).uri
     const diagnostics =
       (params.context as { diagnostics?: Diagnostic[] }).diagnostics ?? []
-    let text = open.get(uri)
-    if (text === undefined)
-      try {
-        text = fs.readFileSync(fileURLToPath(uri), "utf8")
-      } catch {
-        return []
-      }
+    let onDisk: string | undefined
+    try {
+      onDisk = fs.readFileSync(fileURLToPath(uri), "utf8")
+    } catch {
+      // A buffer the editor has open may still be read.
+    }
+    const text = open.get(uri) ?? onDisk
+    if (text === undefined) return []
     return diagnostics.flatMap((diagnostic) => {
-      const { reference, suggestions = [] } = diagnostic.data ?? {
+      const {
+        reference,
+        suggestions = [],
+        fix,
+      } = diagnostic.data ?? {
         reference: "",
       }
-      if (!reference || !suggestions.length) return []
+      // An issue's own fix is an edit of the file as the check read it, so
+      // it is offered only while the buffer holds that text.
+      const fixAction =
+        fix && text === onDisk
+          ? [
+              {
+                title: fix.text
+                  ? `Fix: ${
+                      offsetOf(text, fix.range.start) ===
+                      offsetOf(text, fix.range.end)
+                        ? "insert"
+                        : "replace with"
+                    } ${fix.text}`
+                  : "Fix: remove the text",
+                kind: "quickfix",
+                diagnostics: [diagnostic],
+                isPreferred: true,
+                edit: {
+                  changes: {
+                    [uri]: [{ range: fix.range, newText: fix.text }],
+                  },
+                },
+              },
+            ]
+          : []
+      if (!reference || !suggestions.length) return fixAction
       // The issue covers the node the reference is in, such as a whole
       // link; the edit replaces the reference alone.
       const from = offsetOf(text!, diagnostic.range.start)
       const to = Math.max(from, offsetOf(text!, diagnostic.range.end))
       const covered = text!.slice(from, to)
       const at = covered.indexOf(reference)
-      if (at < 0) return []
+      if (at < 0) return fixAction
       // A rule's own suggestion may name text that stands twice in the
       // range; which one it meant is not known, so none is offered.
       if (
         diagnostic.data?.rule !== undefined &&
         covered.indexOf(reference, at + 1) >= 0
       )
-        return []
+        return fixAction
       const range = {
         start: positionOf(text!, from + at),
         end: positionOf(text!, from + at + reference.length),
       }
-      return suggestions.map((suggestion, index) => ({
-        title: `Replace with ${suggestion}`,
-        kind: "quickfix",
-        diagnostics: [diagnostic],
-        ...(index === 0 ? { isPreferred: true } : {}),
-        edit: { changes: { [uri]: [{ range, newText: suggestion }] } },
-      }))
+      return [
+        ...fixAction,
+        ...suggestions
+          // The fix already offers its own text.
+          .filter((suggestion) => suggestion !== fix?.text || !fixAction.length)
+          .map((suggestion, index) => ({
+            title: `Replace with ${suggestion}`,
+            kind: "quickfix",
+            diagnostics: [diagnostic],
+            ...(index === 0 && !fixAction.length ? { isPreferred: true } : {}),
+            edit: { changes: { [uri]: [{ range, newText: suggestion }] } },
+          })),
+      ]
     })
   }
 

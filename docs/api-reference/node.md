@@ -42,22 +42,23 @@ The dialect is small, and patterns are matched against library paths:
 
 `BuildDocumentsOptions` extends `DocumentOptions`:
 
-| Property      | Default                    | Meaning                                                                                                                   |
-| ------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `sourceRoot`  | One of the two is required | One input directory at the top of the library; shorthand for `roots: [{ dir: sourceRoot }]`                               |
-| `roots`       | One of the two is required | `{ dir, base? }[]`: directories to collect, each under its base. Giving both `sourceRoot` and `roots` is an error         |
-| `exclude`     | `[]`                       | Glob patterns for files and directories that are not documents; matched against library paths                             |
-| `private`     | `[]`                       | Glob patterns for documents collected and checked but never exported or put in a dataset                                  |
-| `outDir`      | `.cudoc/documents`         | Owned library output directory                                                                                            |
-| `routeBase`   | `/`                        | Prefix for default document routes                                                                                        |
-| `routeSuffix` | `""`                       | Suffix such as `.html`                                                                                                    |
-| `embedLinks`  | `"route"`                  | `"route"` or `"relative"` for document links in embeds                                                                    |
-| `routes`      | `{}`                       | Overrides keyed by extensionless document ID                                                                              |
-| `compiler`    | Standalone compiler        | Actual host compiler callback when supplied                                                                               |
-| `compilerId`  | Required with `compiler`   | Caller-managed compiler/configuration identity                                                                            |
-| `previous`    | none                       | A library collected earlier; documents whose text is unchanged are taken from it instead of compiled                      |
-| `imageSizes`  | `false`                    | Also write `images.json`, the pixel size of each local image every document shows                                         |
-| `assetDirs`   | `[]`                       | Directories, such as `public` or `static`, where an image address is also looked up at its library path for `images.json` |
+| Property         | Default                    | Meaning                                                                                                                   |
+| ---------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `sourceRoot`     | One of the two is required | One input directory at the top of the library; shorthand for `roots: [{ dir: sourceRoot }]`                               |
+| `roots`          | One of the two is required | `{ dir, base? }[]`: directories to collect, each under its base. Giving both `sourceRoot` and `roots` is an error         |
+| `exclude`        | `[]`                       | Glob patterns for files and directories that are not documents; matched against library paths                             |
+| `private`        | `[]`                       | Glob patterns for documents collected and checked but never exported or put in a dataset                                  |
+| `outDir`         | `.cudoc/documents`         | Owned library output directory                                                                                            |
+| `routeBase`      | `/`                        | Prefix for default document routes                                                                                        |
+| `routeSuffix`    | `""`                       | Suffix such as `.html`                                                                                                    |
+| `embedLinks`     | `"route"`                  | `"route"` or `"relative"` for document links in embeds                                                                    |
+| `routes`         | `{}`                       | Overrides keyed by extensionless document ID                                                                              |
+| `compiler`       | Standalone compiler        | Actual host compiler callback when supplied                                                                               |
+| `compilerId`     | Required with `compiler`   | Caller-managed compiler/configuration identity                                                                            |
+| `previous`       | none                       | A library collected earlier; documents whose text is unchanged are taken from it instead of compiled                      |
+| `imageSizes`     | `false`                    | Also write `images.json`, the pixel size of each local image every document shows                                         |
+| `assetDirs`      | `[]`                       | Directories, such as `public` or `static`, where an image address is also looked up at its library path for `images.json` |
+| `markdownFormat` | `"detect"`                 | `"mdx"` reads `.md` as MDX, as Docusaurus compiles it under its own default `markdown.format: "mdx"`; Docusaurus only     |
 
 Every root scans `.md` and `.mdx` recursively, skipping dot entries and `node_modules` and rejecting symlinks. `resolveRoots` resolves the roots by these rules and is what every consumer calls:
 
@@ -94,7 +95,9 @@ type DocumentCompiler = (
 // AsyncDocumentCompiler has the same arguments and returns Promise<CompiledDocument>.
 ```
 
-`filePath` is absolute and `options.format` is inferred per file. Return a position-bearing tree before export removes source positions. Collection prints returned diagnostics to stderr as `<library path>:<line>: <code>: <message>`, so a file under a root with a base shows that base. It snapshots source ranges and validates/version-tags the export.
+`filePath` is absolute and `options.format` is inferred per file: `mdx` for `.mdx`, and for `.md` too under `markdownFormat: "mdx"`. That option is for the `docusaurus` host alone, and any other value than `"detect"` or `"mdx"` fails collection and the check. The stored `source.format` and the check read the same format.
+
+Return a position-bearing tree before export removes source positions. Collection prints returned diagnostics to stderr as `<library path>:<line>: <code>: <message>`, so a file under a root with a base shows that base. It snapshots source ranges and validates/version-tags the export.
 
 Nothing is written until every document has compiled; the library is then published by one [`publishDirectory`](#storage) call, so a document that fails to compile leaves the previous library as it was. The publication replaces every entry of the directory, so an `embeds.json` written by an earlier preparation does not survive it: `prepareEmbeds` writes it again, and [`collectDocuments`](#watching) publishes both together. The async builder compiles each file before publishing and retains the async compiler for replacements.
 
@@ -543,15 +546,16 @@ A block the preparation lacks, or one that stops resolving partway, is reported 
 
 Each `ReferenceIssue` carries these fields:
 
-| Field                         | Content                                                                                                                                                                                                                                                                                     |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `code`, `severity`, `message` | The code, `"error"` or `"warning"`, and the message                                                                                                                                                                                                                                         |
-| `documentId`, `sourcePath`    | The document carrying the reference. `unused-asset` names a file rather than a document: its `documentId` is empty and its `sourcePath` and `reference` are the file's path from the working directory, without a position                                                                  |
-| `reference`                   | The author's own text: a URL in the first form `sourceForms` finds in the source, so a link a host stored as `guide` is reported as the `guide.md` the author wrote                                                                                                                         |
-| `rule`                        | On `custom-rule`, the `name` of the rule in `check.rules` that reported it                                                                                                                                                                                                                  |
-| `position`                    | Optional                                                                                                                                                                                                                                                                                    |
-| `available`                   | On `missing-anchor` and `missing-embed-anchor`, the anchors the target document really has; for `missing-embed-anchor` its heading ids only, since an id raw HTML declares can be linked to but starts no section to embed. On `unmatched-tree-order`, the titles on the tree's first level |
-| `suggestions`                 | On `missing-document`, `missing-asset`, `missing-anchor`, `path-case-mismatch`, `undefined-variable` and `undefined-link-reference`, up to three corrections nearest first; absent when nothing is close enough                                                                             |
+| Field                         | Content                                                                                                                                                                                                                                                                                                       |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `code`, `severity`, `message` | The code, `"error"` or `"warning"`, and the message                                                                                                                                                                                                                                                           |
+| `documentId`, `sourcePath`    | The document carrying the reference. `unused-asset` names a file rather than a document: its `documentId` is empty and its `sourcePath` and `reference` are the file's path from the working directory, without a position                                                                                    |
+| `reference`                   | The author's own text: a URL in the first form `sourceForms` finds in the source, so a link a host stored as `guide` is reported as the `guide.md` the author wrote                                                                                                                                           |
+| `rule`                        | On `custom-rule`, the `name` of the rule in `check.rules` that reported it                                                                                                                                                                                                                                    |
+| `position`                    | Optional                                                                                                                                                                                                                                                                                                      |
+| `available`                   | On `missing-anchor` and `missing-embed-anchor`, the anchors the target document really has; for `missing-embed-anchor` its heading ids only, since an id raw HTML declares can be linked to but starts no section to embed. On `unmatched-tree-order`, the titles on the tree's first level                   |
+| `suggestions`                 | On `missing-document`, `missing-asset`, `missing-anchor`, `path-case-mismatch`, `undefined-variable` and `undefined-link-reference`, up to three corrections nearest first; absent when nothing is close enough                                                                                               |
+| `fix`                         | `{ text, range }`, the edit that fixes the issue, `text` in place of the 1-based `range` of the source: from a rule's finding, `missing-asset-prefix` with one required prefix, and `disallowed-callout` under `{ exact }` when an allowed type differs only in letter case → [Content rules](#content-rules) |
 
 A name, or a path's file name, is close enough when it differs only in letter case or by at most one edit for every three characters of the longer one, and always one. So `api` suggests `app` but not `cli`. A link to a file that is no page, such as `/file/a.csv`, is corrected to a file with the same extension under the roots or an asset directory rather than to a document.
 
@@ -640,6 +644,7 @@ Links and images are checked as the tree stores them. A reference-style one, whi
 | `forbiddenComponents`    | MDX component names and raw HTML tag names no document may use                                                                                                                                                                                         |
 | `mdxExpressions`         | `true` reports bare MDX expressions as `mdx-expression`                                                                                                                                                                                                |
 | `rules`                  | `CheckRule[]`: synchronous rules of your own                                                                                                                                                                                                           |
+| `cache`                  | The path of a file the content rules keep their findings in, or `false`; none by default. The commands default to `<outDir>.check-cache.json` → [Content rules](#content-rules)                                                                        |
 
 A document link resolves in library coordinates: a relative path against the document's library path and a root-relative path as a library path directly. When `withoutBase` is given, a root-relative path is looked up once more with the deployment base removed, the way the exporter looks a route up. A relative path that climbs above the top of the library names no document.
 
@@ -836,27 +841,68 @@ A copy and a table are judged by their sources. A tree is judged by every docume
 
 The content rules read each document's source text and need no collected library. Source: [source-rules.ts](../../packages/cudoc/src/node/source-rules.ts), whose `checkSources` and rule types `@cudoment/cudoc/node/check` re-exports; the other helpers of the file are internal.
 
-`checkReferences` checks source snapshots and `checkSources` checks files on disk. Both run the six content checks and `source` rules in the same order. The parser reads GFM and front matter and enables MDX for `.mdx` files. Built-in rules skip code, HTML comments and comment-only MDX expressions.
+`checkReferences` checks source snapshots and `checkSources` checks files on disk. Both run the six content checks and `source` rules in the same order. The parser reads GFM and front matter, enables MDX for a document whose format is `mdx`, and on Docusaurus and Starlight adds remark-directive, as their collection does. Built-in rules skip code, HTML comments and comment-only MDX expressions.
 
-If MDX parsing fails, a Markdown parse recovers links and raw tags. The fallback scan excludes addresses inside comment-only MDX expressions and inline code spans, including in recovered indented text.
+If MDX parsing fails, a Markdown parse recovers links and raw tags. It also reads the Markdown links and images in what it takes for raw HTML or indented code, which MDX reads inside a JSX element. The fallback scan excludes addresses inside HTML comments, comment-only MDX expressions and inline code spans.
 
-`checkSources(config, options?): CheckResult` takes the collection configuration, of which it reads the roots, `exclude`, `private`, `host`, `syntax`, `calloutTypes`, `components` and `componentUrlAttributes`, and the `CheckOptions`. Its roots are `options.roots` or `options.sourceRoot` when given, otherwise the configuration's. A missing folder, duplicate output or id containing `#` raises the same error as collection. It reads files without compiling, skips `library` rules and returns 0 for `checkedReferences`. A malformed option throws a `TypeError` naming it.
+A block of raw HTML at the top of a document that opens with `<pre>`, `<script>`, `<style>` or `<textarea>` and never reaches its closing tag ends at its first blank line, and what follows is read as Markdown. CommonMark runs such a block to the end of the file, so one missing closing tag would hide every later finding. An inline element of the four, or `<title>`, holds the nodes after it only when its closing tag follows somewhere in the file.
+
+`checkSources(config, options?): CheckResult` takes the collection configuration, of which it reads the roots, `exclude`, `private`, `markdownFormat`, `host`, `syntax`, `calloutTypes`, `components` and `componentUrlAttributes`, and the `CheckOptions`. Its roots are `options.roots` or `options.sourceRoot` when given, otherwise the configuration's. A missing folder, duplicate output or id containing `#` raises the same error as collection. It reads files without compiling, skips `library` rules and returns 0 for `checkedReferences`. A malformed option throws a `TypeError` naming it.
 
 Address checks cover links, images, reference definitions, HTML `href` and `src` attributes and MDX attributes listed in `componentUrlAttributes`. `forbiddenHosts` ignores the port, case and trailing host dot in absolute and protocol-relative URLs. Local checks resolve relative paths from the document folder, strip queries and fragments and apply `decodeURI`. Prefixes ending in `/` match literally and others match at segment boundaries. `requiredAssetPrefix` covers root-relative Markdown images, definitions used by images, and HTML and MDX `<img src>` paths.
+
+`forbiddenHosts` reads an `http`, `https`, `ws`, `wss` or `ftp` address as the WHATWG URL parser does, so `https:\\host` and `https:host` name `host`, and so do `\\host` and `/\host`. A host name in any script is compared in punycode, so `예시.kr` in the list matches `https://예시.kr/` and `https://xn--vv4b11d.kr/`; the message shows it in its own script.
 
 The raw HTML scanner reads complete attribute names and values. A quoted value can contain `>` and text that looks like another attribute. The scanner checks opening attributes of elements such as `script` and `textarea` and treats their contents as text.
 
 For an HTML address attribute, the policy decodes character references once and trims surrounding whitespace. The diagnostic keeps the attribute value as written and covers its original range.
 
-`allowedCallouts` follows `syntax.callout`. Both cudoc and VitePress use `> [!TYPE]`. Host syntax also covers `:::type` directives in Docusaurus and Starlight and the `typeAttribute` of callout components. Types are compared after `canonicalCalloutType`, or exactly as written with `{ exact }`.
+`allowedCallouts` follows `syntax.callout`. Both cudoc and VitePress use `> [!TYPE]`. Host syntax also covers the `typeAttribute` of callout components and the host's own containers, read from the parse wherever they stand, in a quote, a list item or another container:
+
+| Host       | Container            | Names read as a callout                                                       |
+| ---------- | -------------------- | ----------------------------------------------------------------------------- |
+| Docusaurus | `:::type` directive  | `note`, `tip`, `info`, `warning`, `danger`, the five types and `calloutTypes` |
+| Starlight  | `:::type` directive  | `note`, `tip`, `caution`, `danger`, the five types and `calloutTypes`         |
+| VitePress  | `::: type` container | `tip`, `info`, `warning`, `danger`, the five types and `calloutTypes`         |
+| Eleventy   | `::: type` container | The names cudoc-markdown-it maps to a callout and `calloutTypes`              |
+
+VitePress and Eleventy containers are read with the site's markdown-it, loaded from the roots or the working directory as for [tables](#reference-checking); without one, a line of the text outside code that opens a container stands in. Under `callout: "cudoc"` the host's containers and components are not callouts, and nothing in them is read. Types are compared after `canonicalCalloutType`, or exactly as written with `{ exact }`.
+
+`allowedCallouts` takes a `string[]` or an object whose only key is `exact`, holding a `string[]`. An empty list allows no callout. Any other shape, `{}` or a misspelt key included, throws a `TypeError` naming it, so it cannot refuse every callout by accident.
 
 Host callout components use `typeAttribute`, which defaults to `type`. A missing or null value means `note`, and the check skips components with dynamic attributes. Suggestions for component types require a quoted attribute value whose source text matches the diagnostic reference. The edit replaces that value alone.
 
 `mdxExpressions` checks `mdxFlowExpression` and `mdxTextExpression` nodes. If MDX parsing fails, it scans the source for expressions, including unclosed ones. Both paths skip JSX attributes and expressions that contain only comments or whitespace. Code between comments still counts as an expression.
 
+`forbidden-component` on an MDX element stands on `<` and the element's name, as on a raw HTML tag. An address an MDX attribute holds is placed on the quoted value, else on the attribute.
+
 A `CheckRule` is `{ name, severity?, source }` or `{ name, severity?, library }`, with a unique non-empty name and exactly one function. `source(file)` receives `{ id, sourcePath, format, private, text, visibleText, tree? }` and `library(library)` the `Library`.
 
-Both functions return `CheckRuleFinding[]` or nothing synchronously. A promise, malformed finding or exception fails the check with the rule name. Each finding has `{ message, position?, reference?, suggestions?, severity? }`. Library rules add `documentId` or, for a file outside the collection, a working-directory-relative `sourcePath` without a position.
+`visibleText` is `text` with these blanked to spaces, line breaks and offsets kept:
+
+- front matter, fenced and indented code, and code spans, as the host's parser reads the blocks
+- raw HTML, a block or an inline tag, while the text between an inline element's tags stays
+- a JSX element's opening and closing tags with their attributes, while its children stay
+- MDX expressions, `import` and `export`
+
+An expression or a tag that never closes, which only a document MDX refuses holds, is text from its opening on rather than the rest of the file.
+
+Both functions return `CheckRuleFinding[]` or nothing synchronously. A promise, malformed finding or exception fails the check with the rule name. Each finding has `{ message, position?, reference?, suggestions?, severity?, fix? }`. Library rules add `documentId` or, for a file outside the collection, a working-directory-relative `sourcePath` without a position or a fix.
+
+A `position` or a fix's `range` outside the document's text throws: a line past its last, or a column more than one past its line's end.
+
+`fix: { text, range? }` is the edit that fixes a finding: `text` replaces `range`, or the finding's `position` without one, and an empty range inserts. The issue carries it as `fix: { text, range }` with 1-based lines and columns. Two built-in codes carry one where the right text is known:
+
+| Code                   | When                                                                 | Fix                                  |
+| ---------------------- | -------------------------------------------------------------------- | ------------------------------------ |
+| `missing-asset-prefix` | One prefix is required and the written path stands once in the image | The same path under that prefix      |
+| `disallowed-callout`   | `{ exact }` allows one type that differs only in letter case         | That type, on the written type alone |
+
+`cudoc check --fix` writes the fixes into the files and the language server offers each as a quick fix. → [CLI](#cli)
+
+`cache`, a file path, keeps each document's content findings by a hash of its text, id, library path, format and `private`. The settings enter as a hash of the resolved options, the host settings and each `source` rule's name, severity and function text. A document whose key is in the file is not parsed and no rule runs on it.
+
+`severity` applies after the cache, so changing it reads nothing again. The file holds the two settings used last and the documents each last saw, and a different `@cudoment/cudoc` version starts it afresh. A rule that reads anything besides the document it is given, such as another file, can keep a stale finding, so such a project sets `cache: false`.
 
 Each finding produces a `custom-rule` issue. Text and GitHub reports show the rule name and JSON carries it in `rule`. The default `reference` is `""`. Severity comes from the finding, then the rule, then `error`, subject to `check.severity`.
 
@@ -945,20 +991,20 @@ The `cudoc` command runs collection, checking, dataset generation, the language 
 
 ```sh
 cudoc collect --config cudoc.config.mjs [--watch]
-cudoc check --config cudoc.config.mjs [--format text|json|github] [--strict] [--only <glob>]... [--source]
+cudoc check --config cudoc.config.mjs [--format text|json|github] [--strict] [--only <glob>]... [--source] [--fix]
 cudoc dataset --config dataset.config.json
 cudoc lsp --config cudoc.config.mjs
 cudoc dev --config cudoc.config.mjs [--check] -- <command> [arguments]
 cudoc init [--host <host>] [--agents [file]] [--dry-run] [--yes]
 ```
 
-All commands except `init` take `--config <path>`. `dev` passes everything after the first `--` to the host. Each of these prints `Usage: cudoc <collect|check|dataset|lsp> --config config.mjs [--watch] [--format text|json|github] [--strict] [--only <glob>] [--source] | cudoc dev --config config.mjs [--check] -- <command> | cudoc init [--host <host>] [--agents [file]] [--dry-run] [--yes]` and exits 1:
+All commands except `init` take `--config <path>`. `dev` passes everything after the first `--` to the host. Each of these prints `Usage: cudoc <collect|check|dataset|lsp> --config config.mjs [--watch] [--format text|json|github] [--strict] [--only <glob>] [--source] [--fix] | cudoc dev --config config.mjs [--check] -- <command> | cudoc init [--host <host>] [--agents [file]] [--dry-run] [--yes]` and exits 1:
 
 - another command, or a missing `--config` value
 - a `--format` other than `text`, `json` or `github`, or an `--only` without a pattern
 - `--format github` or `--only` on a command other than `check`
 - `--check` on a command other than `dev`
-- `--source` on a command other than `check`
+- `--source` or `--fix` on a command other than `check`
 - `dev` without a command, or a command after `--` on anything but `dev`
 - for `init`, an argument other than `--host <host>`, `--agents [file]`, `--dry-run` and `--yes`, a `--host` without a value, `--host` or `--agents` given twice, or anything after `--`
 
@@ -1070,13 +1116,17 @@ The instructions use the site's package manager. The check command prints JSON a
 
 Running init again on its unchanged output writes nothing. When it writes, it preserves the manifest's indentation, line endings and byte order mark. It replaces existing files whole and rolls back earlier writes if a later one fails. → [init.ts](../../packages/cudoc/src/node/init.ts)
 
-`check` reads the library the last collection published in `outDir` (default `.cudoc/documents`) through `loadLibrary`, and runs [reference checking](#reference-checking) against it with the optional `check` key of the same configuration, which takes every [`CheckOptions`](#reference-checking) field. It collects nothing and writes nothing, so it needs no compiler. A host whose collector is a script of its own gives `check` a configuration naming the same `outDir`.
+`check` reads the library the last collection published in `outDir` (default `.cudoc/documents`) through `loadLibrary`, and runs [reference checking](#reference-checking) against it with the optional `check` key of the same configuration, which takes every [`CheckOptions`](#reference-checking) field. It collects nothing and needs no compiler. The one file it writes is the content rules' cache, `<outDir>.check-cache.json` beside the library, unless `check.cache` names another file or is `false`; `lsp` and `dev --check` keep the same one. → [Content rules](#content-rules) A host whose collector is a script of its own gives `check` a configuration naming the same `outDir`.
 
 `check` passes the `embeds.json` that collection published beside the library as `prepared`, and fails when that file is stale. Without an `embeds.json`, it resolves each block itself, and the standalone compiler reads any copy `replace` rules rewrite.
 
 `roots` or `sourceRoot` at the top level of the configuration are handed to `loadLibrary`, so they must carry the bases the library was collected with. They tell the check where documents live on disk. Without them, at the top level or under `check`, a path is checked only against the collected documents: an image with no file and a link that names neither a document nor a file are not reported. Without a collected library it fails with `cudoc: no collected library in <outDir>; collect documents before checking them`.
 
-`check --source` calls [`checkSources`](#content-rules) with the configuration and its `check` options. It needs neither a library nor `embeds.json`. It uses `check.roots`, `check.sourceRoot` or the configured collection roots. Without `--source`, a missing library fails with a message that names the flag.
+`check --source` calls [`checkSources`](#content-rules) with the configuration and its `check` options. It needs neither a library nor `embeds.json`. It uses `check.roots`, `check.sourceRoot` or the configured collection roots. Without `--source`, a missing library fails with a message that names the flag. When `check` sets no content rule and no `source` rule, `--source` has nothing to check, and its text report says so on a line before the result.
+
+`check --fix` passes every printed issue that carries a `fix` to an internal `applyFixes` in [fix.ts](../../packages/cudoc/src/node/fix.ts), which writes them into the files. A file whose text differs from the collected library's snapshot is left alone, and only `--source` reads the files as they are. Of two fixes whose ranges overlap only the first is made, and the same edit twice is made once.
+
+The text report starts with `fixed <n> issues in <n> files`, then a `file:line:column  code: "text"` line for each fix and a `not fixed, <reason>` line for each fix left. The JSON result adds `fixed`, the issues fixed. The issues fixed leave the result, and the exit code counts the rest.
 
 `--format text`, the default, prints what `formatCheckResult` renders; `--format json` prints the whole result, and `--format github` what `formatGithubAnnotations` writes. Each `--only <glob>` adds a pattern, and the result passes through `selectDocuments` with them before it is printed. `selectDocuments` and `--format github` find a document's file through the roots the check read, `check.sourceRoot` or `check.roots` when set. Its exit code is 1 when any error is reported, or when `--strict` is given and anything at all is, counting only what is printed.
 
@@ -1097,16 +1147,16 @@ serveLanguageServer(
 
 It reads JSON-RPC 2.0 messages framed by `Content-Length` headers from `input`, writes its own to `output` and nothing else there, and implements this part of the Language Server Protocol:
 
-| Message                                         | Behaviour                                                                                                                                                                                                                                                                                                                                                                                                             |
-| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `initialize`                                    | Replies with `capabilities` holding `textDocumentSync` `{ openClose: true, change: 1, save: { includeText: false } }` and `codeActionProvider` `{ codeActionKinds: ["quickfix"] }`, and with `serverInfo` `{ name: "cudoc", version }`. Notes whether the client's `capabilities.workspace.didChangeWatchedFiles.dynamicRegistration` is true                                                                         |
-| `initialized`, `textDocument/didSave`           | `initialized` first sends the request `client/registerCapability` for `workspace/didChangeWatchedFiles` with the watcher `**/*` when the client registers dynamically. Both then run a pass: `collectDocuments(config without check, previous)`, starting from `previousCollection(outDir)`, then `checkReferences(library, config.check, prepared)`. One pass runs at a time; saves during it ask for one more after |
-| `workspace/didChangeWatchedFiles`               | Runs a pass when a change names a file outside `outDir`, the lock and the staging, backup and committed directories named after it, `.git` and `node_modules`. A checkout or another tool's write reaches the check this way, without a save                                                                                                                                                                          |
-| `textDocument/didOpen`, `didChange`, `didClose` | Keeps the editor's text of each open document (full sync), which code actions read                                                                                                                                                                                                                                                                                                                                    |
-| `textDocument/codeAction`                       | Offers, for each diagnostic carrying suggestions, one `quickfix` per suggestion, the first preferred, replacing the first occurrence of the diagnostic's `reference` within its range with the suggestion; a `custom-rule` diagnostic whose `reference` stands twice in its range gets none                                                                                                                           |
-| `cudoc/counterpart`                             | Answers `{ textDocument: { uri } }` with `{ language, uri }[]`, the existing counterparts in the document’s `check.translations` set or `check.translationGroups` group; `[]` without a matching language                                                                                                                                                                                                             |
-| `shutdown`                                      | Replies `null` once a pass in progress has published                                                                                                                                                                                                                                                                                                                                                                  |
-| `exit`, or the end of `input`                   | Stops reading `input` and resolves with 0 after `shutdown`, 1 without it                                                                                                                                                                                                                                                                                                                                              |
+| Message                                         | Behaviour                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `initialize`                                    | Replies with `capabilities` holding `textDocumentSync` `{ openClose: true, change: 1, save: { includeText: false } }` and `codeActionProvider` `{ codeActionKinds: ["quickfix"] }`, and with `serverInfo` `{ name: "cudoc", version }`. Notes whether the client's `capabilities.workspace.didChangeWatchedFiles.dynamicRegistration` is true                                                                                                       |
+| `initialized`, `textDocument/didSave`           | `initialized` first sends the request `client/registerCapability` for `workspace/didChangeWatchedFiles` with the watcher `**/*` when the client registers dynamically. Both then run a pass: `collectDocuments(config without check, previous)`, starting from `previousCollection(outDir)`, then `checkReferences(library, config.check, prepared)`. One pass runs at a time; saves during it ask for one more after                               |
+| `workspace/didChangeWatchedFiles`               | Runs a pass when a change names a file outside `outDir`, the lock and the staging, backup and committed directories named after it, `.git` and `node_modules`. A checkout or another tool's write reaches the check this way, without a save                                                                                                                                                                                                        |
+| `textDocument/didOpen`, `didChange`, `didClose` | Keeps the editor's text of each open document (full sync), which code actions read                                                                                                                                                                                                                                                                                                                                                                  |
+| `textDocument/codeAction`                       | Offers, for a diagnostic whose issue carries a `fix`, the preferred `quickfix` that makes it, while the editor's text is the file's on disk. Then, for each diagnostic carrying suggestions, one `quickfix` per suggestion, replacing the first occurrence of the diagnostic's `reference` within its range; the first is preferred when there is no fix. A `custom-rule` diagnostic whose `reference` stands twice in its range gets no suggestion |
+| `cudoc/counterpart`                             | Answers `{ textDocument: { uri } }` with `{ language, uri }[]`, the existing counterparts in the document’s `check.translations` set or `check.translationGroups` group; `[]` without a matching language                                                                                                                                                                                                                                           |
+| `shutdown`                                      | Replies `null` once a pass in progress has published                                                                                                                                                                                                                                                                                                                                                                                                |
+| `exit`, or the end of `input`                   | Stops reading `input` and resolves with 0 after `shutdown`, 1 without it                                                                                                                                                                                                                                                                                                                                                                            |
 
 Any other request is answered with error `-32601`; any other notification, and the client's reply to the registration, is ignored. A request whose handler throws, as `cudoc/counterpart` does for a URI that names no file, is answered with error `-32603` and the error's message.
 
@@ -1114,6 +1164,6 @@ A pass publishes `textDocument/publishDiagnostics` for every file with issues an
 
 A pass that fails, whether collection, preparation or the compiler check, logs its message with type 1 and then runs `checkSources` over the files. It publishes those issues together with the previous successful pass's issues that are not source-stage, which stay as they were, and clears the files of source-stage issues that are gone. A path of an issue without a document is sent only when it is relative and stays inside the working directory.
 
-A diagnostic carries `severity` (1 for errors, 2 for warnings), `code`, `source: "cudoc"`, `message` and `data: { reference, suggestions, rule? }`. The server sends `window/logMessage` with type 3 for counts and type 1 for errors. On collection failure it refreshes source diagnostics and keeps earlier diagnostics that require a collection. Compilation writes diagnostics to stderr.
+A diagnostic carries `severity` (1 for errors, 2 for warnings), `code`, `source: "cudoc"`, `message` and `data: { reference, suggestions, rule?, fix? }`, where `fix` is `{ text, range }` with the range in 0-based lines and characters. The fix's title is `Fix: replace with <text>`, `Fix: insert <text>` for an empty range or `Fix: remove the text`. The server sends `window/logMessage` with type 3 for counts and type 1 for errors. On collection failure it refreshes source diagnostics and keeps earlier diagnostics that require a collection. Compilation writes diagnostics to stderr.
 
 Before each pass the server reads `manifest.json` in `outDir`. When the library there was collected with another `compilerId` or for another `host` than the configuration names, the pass collects nothing and sends type 1 naming both, since writing would replace the library the site's build reads. A configuration or manifest without `compilerId` counts as the standalone compiler, and one without `host` as `markdown`. Without a readable `manifest.json` the pass collects as configured.
