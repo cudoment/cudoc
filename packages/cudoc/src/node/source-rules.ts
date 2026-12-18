@@ -1586,7 +1586,9 @@ const withoutMarkup = (text: string, visible: string, tree: Root): string => {
       if (open < 0) return
       ranges.push([start, open + 1])
       // A closing tag, `</Name>` or `</>`, ends an element that holds any.
-      const close = text.lastIndexOf("</", end)
+      // From the last character, since `end` is where an enclosing
+      // element's own closing tag may start.
+      const close = text.lastIndexOf("</", end - 1)
       if (close > open && /^<\/[^<>]*>\s*$/.test(text.slice(close, end)))
         ranges.push([close, end])
     }

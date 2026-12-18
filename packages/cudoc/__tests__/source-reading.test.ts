@@ -321,6 +321,12 @@ describe("the text a rule reads as prose", () => {
       ["custom-rule", "TODO", 12, 35],
     ])
   })
+
+  it("leaves out an inner element's closing tag that ends where the outer one's starts", () => {
+    expect(
+      on({ "a.mdx": "# T\n\n<Outer><TODO>x</TODO></Outer>\n" }, todo),
+    ).toEqual([])
+  })
 })
 
 describe("an element whose text runs to its closing tag", () => {
