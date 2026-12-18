@@ -74,10 +74,27 @@ export const hasEmbedFence = (source: string): boolean =>
  * it errs toward yes.
  */
 export const hasLocalLink = (source: string): boolean => {
-  for (const match of source.matchAll(
-    /(?:\]\(|\]:)[ \t]*(?:\r?\n[ \t]*)?(<[^>\n]*>|[^\s)]*)/g,
-  )) {
-    let address = match[1]!.replace(/^<|>$/g, "")
+  for (const match of source.matchAll(/(?:\]\(|\]:)[ \t]*(?:\r?\n[ \t]*)?/g)) {
+    let at = match.index + match[0].length
+    let address: string
+    if (source[at] === "<") {
+      const end = source.indexOf(">", at)
+      if (end < 0) continue
+      address = source.slice(at + 1, end)
+    } else {
+      // A bare destination runs to a blank or the `)` that closes it,
+      // its own parentheses balanced, as CommonMark reads it.
+      const start = at
+      let depth = 0
+      for (; at < source.length; at++) {
+        const char = source[at]!
+        if (char === "\\") at++
+        else if (/\s/.test(char)) break
+        else if (char === "(") depth++
+        else if (char === ")" && depth-- === 0) break
+      }
+      address = source.slice(start, at)
+    }
     if (/^(?:[a-z][a-z\d+.-]*:|\/|#)/i.test(address)) continue
     address = address.replace(/[?#].*$/, "")
     try {
