@@ -1411,13 +1411,22 @@ const withoutMarkup = (text: string, visible: string, tree: Root): string => {
         ranges.push([close, end])
     }
   })
-  let blanked = visible
-  for (const [start, end] of ranges)
-    blanked =
-      blanked.slice(0, start) +
-      blanked.slice(start, end).replace(/[^\r\n]/g, " ") +
-      blanked.slice(end)
-  return blanked
+  // One pass over the ranges in order, so a page with many inline tags
+  // does not copy the whole text once for each.
+  ranges.sort((a, b) => a[0] - b[0])
+  const parts: string[] = []
+  let at = 0
+  for (const [start, end] of ranges) {
+    if (end <= at) continue
+    const from = Math.max(start, at)
+    parts.push(
+      visible.slice(at, from),
+      visible.slice(from, end).replace(/[^\r\n]/g, " "),
+    )
+    at = end
+  }
+  parts.push(visible.slice(at))
+  return parts.join("")
 }
 
 /** This package's version, which a cached finding was found by. */
