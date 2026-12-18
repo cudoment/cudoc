@@ -28,6 +28,7 @@ import {
   withoutMatch,
 } from "./internal/markers.js"
 import { walk } from "./internal/core/walk.js"
+import { DEFAULT_HEADING_METADATA } from "./internal/core/syntax/heading-metadata.js"
 import {
   parseTableCellList,
   buildTableCellChildren,
@@ -440,6 +441,12 @@ export function replaceVariables(
     return marker
   })
 }
+
+/**
+ * The anchor element a host heading names its id and badge with, `Anchor`
+ * with `id` and `badge`, as the `docs` profile writes it.
+ */
+const ANCHOR = DEFAULT_HEADING_METADATA.anchor
 
 /** The node types that sit inside a paragraph. */
 const PHRASING = new Set([
@@ -2727,21 +2734,24 @@ function normalizeContent(
           }
         }
         if (
-          child.name === "Anchor" &&
+          child.name === ANCHOR.name &&
           isHost(syntax.headingAnchor) &&
           !hasDynamicAttributes(child)
         ) {
           const attrs = staticAttributes(child)
+          const id = attrs[ANCHOR.idAttribute]
+          const badgeText = attrs[ANCHOR.badgeAttribute]
           // One that carries a badge cudoc does not read stays the host's.
-          if (typeof attrs.badge === "string" && syntax.badge === "off")
+          if (typeof badgeText === "string" && syntax.badge === "off")
             return [child]
-          if (typeof attrs.id === "string") {
-            ids.push(attrs.id)
-            if (attributeSettled(settled, child, "id")) settledIds.add(attrs.id)
+          if (typeof id === "string") {
+            ids.push(id)
+            if (attributeSettled(settled, child, ANCHOR.idAttribute))
+              settledIds.add(id)
           }
-          if (typeof attrs.badge === "string") {
-            const badge = badgeNode(attrs.badge)
-            if (attributeSettled(settled, child, "badge"))
+          if (typeof badgeText === "string") {
+            const badge = badgeNode(badgeText)
+            if (attributeSettled(settled, child, ANCHOR.badgeAttribute))
               settle(settled, badge.children![0]!, "value")
             return [badge]
           }

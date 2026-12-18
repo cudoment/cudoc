@@ -12,6 +12,7 @@
 
 import type { Root } from "mdast"
 import type { DocumentNode, Host } from "./document.js"
+import { DEFAULT_HEADING_METADATA } from "./internal/core/syntax/heading-metadata.js"
 import {
   codeMetaRest,
   formatLineRanges,
@@ -73,6 +74,13 @@ const HOST_CALLOUT_ELEMENTS: Partial<Record<Host, CalloutElement>> = {
 const HOST_NOTE_ELEMENTS: Partial<Record<Host, string>> = {
   docs: "Footnote",
 }
+
+/**
+ * The hosts that draw a heading's id and badge with an anchor element in the
+ * heading, as the `docs` profile's `Anchor` does, rather than as the
+ * heading's own id and a badge in its text.
+ */
+const HOST_HEADING_ANCHORS: Partial<Record<Host, boolean>> = { docs: true }
 
 const COMPONENT_NAME = /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*$/
 
@@ -316,6 +324,84 @@ const noteAsElement = (note: DocumentNode, element: string) => {
   }
 }
 
+/**
+ * A heading drawn with the host's anchor element: the element, named and
+ * given its attributes as `HeadingMetadataOptions.anchor` names them by
+ * default, `<Anchor headerLevel="h2" id="…" badge="…" />`, ends the heading.
+ * It takes the id off the heading and the last badge, whose words it
+ * carries, out of the text, the text's end trimmed. An anchor the heading
+ * holds already, one normalization did not read, takes the attributes
+ * instead. The heading's own children and properties are kept for
+ * `withoutPresentation`.
+ */
+const headingAsAnchor = (heading: DocumentNode) => {
+  const anchor = DEFAULT_HEADING_METADATA.anchor
+  const properties = heading.data?.hProperties
+  const id = typeof properties?.id === "string" ? properties.id : undefined
+  const children = heading.children ?? []
+  const badges = children.filter((child) => child.data?.cudoc?.kind === "badge")
+  const label = badges.at(-1)?.children?.[0]
+  const badge =
+    label?.type === "text" && label.value?.trim()
+      ? label.value.trim()
+      : undefined
+  if (!id && !badge) return
+  const attributes: Record<string, string> = {
+    ...(anchor.levelAttribute === false
+      ? {}
+      : {
+          [anchor.levelAttribute]: `${anchor.levelPrefix}${heading.depth}`,
+        }),
+    ...(id ? { [anchor.idAttribute]: id } : {}),
+    ...(badge ? { [anchor.badgeAttribute]: badge } : {}),
+  }
+  // Empty text, such as the piece a cut id marker leaves, goes too.
+  let kept = children.filter(
+    (child) =>
+      !(badge && child.data?.cudoc?.kind === "badge") &&
+      !(child.type === "text" && !child.value),
+  )
+  const last = kept.at(-1)
+  if (badge && last?.type === "text")
+    kept = [...kept.slice(0, -1), { ...last, value: last.value!.trimEnd() }]
+  const existing = kept.findIndex(
+    (child) => child.type === "mdxJsxTextElement" && child.name === anchor.name,
+  )
+  const written = (existing < 0 ? [] : kept[existing]!.attributes) as {
+    type: string
+    name?: string
+  }[]
+  const element: DocumentNode = {
+    type: "mdxJsxTextElement",
+    name: anchor.name,
+    attributes: [
+      ...written.filter(
+        (attribute) =>
+          attribute.type !== "mdxJsxAttribute" ||
+          !Object.hasOwn(attributes, attribute.name ?? ""),
+      ),
+      ...Object.entries(attributes).map(([name, value]) => ({
+        type: "mdxJsxAttribute",
+        name,
+        value,
+      })),
+    ],
+    children: existing < 0 ? [] : (kept[existing]!.children ?? []),
+    data: { cudoc: { kind: "anchor", presentation: true } },
+  }
+  if (existing < 0) kept.push(element)
+  else kept[existing] = element
+  heading.data = {
+    ...heading.data,
+    cudocHeading: { children, ...(id ? { hProperties: properties } : {}) },
+  }
+  if (id) {
+    const { id: _id, ...rest } = properties!
+    heading.data.hProperties = rest
+  }
+  heading.children = kept
+}
+
 /** Whether a group of tabs was drawn already. */
 const presentedTabs = (group: DocumentNode) =>
   group.data?.cudoc?.presentation === true ||
@@ -363,8 +449,19 @@ export function presentDocument(tree: Root, target: PresentationTarget): void {
       ? undefined
       : (resolveCalloutElement(target.calloutElement) ??
         HOST_CALLOUT_ELEMENTS[target.host])
+  // Like the tab components, an element cannot be named on a Nextra `.md`
+  // page; only the `docs` profile draws headings this way.
+  const anchorHeadings = HOST_HEADING_ANCHORS[target.host] === true
+  const anchorDepths = DEFAULT_HEADING_METADATA.depths
   let names = usedTabNames(tree as unknown as DocumentNode)
   const visit = (node: DocumentNode) => {
+    if (
+      anchorHeadings &&
+      node.type === "heading" &&
+      anchorDepths.includes(node.depth ?? 0) &&
+      !node.data?.cudocHeading
+    )
+      headingAsAnchor(node)
     if (!node.children) return
     if (
       calloutElement &&
@@ -437,6 +534,17 @@ export function withoutPresentation<Tree extends Root>(tree: Tree): Tree {
   const visit = (node: DocumentNode) => {
     if (!node.children) return
     node.children = node.children.flatMap((child) => {
+      // A heading drawn with the host's anchor gets its own children and
+      // properties back, the anchor with them gone.
+      const drawn = child.data?.cudocHeading as
+        | { children: DocumentNode[]; hProperties?: Record<string, unknown> }
+        | undefined
+      if (drawn) {
+        const { cudocHeading: _drawn, ...data } = child.data!
+        if (drawn.hProperties) data.hProperties = drawn.hProperties
+        child.data = data
+        child.children = drawn.children
+      }
       // Tabs drawn by the site's components keep their place; only their
       // element names and props were changed.
       const cudoc = child.data?.cudoc

@@ -268,7 +268,7 @@ Docusaurus가 `src`를 `require()` 호출로 적어 만드는 `img` JSX 요소�
 저장된 트리를 읽는 소비자(검색 색인기, 데이터셋 생성기, 자체 렌더러)는 버전 1에서 다음 사항에 의존할 수 있습니다. 버전은 노드 종류가 추가될 때가 아니라 이 사항이 바뀔 때 올립니다.
 
 - MDX에서 본문이나 셀 목록이 아닌 표 셀에 쓴 `<br />`는 JSX 요소가 아닌 mdast `break` 노드입니다. Markdown 문서의 `<br>`은 파서가 만든 `html` 노드로 남고, 태그가 그 `value`입니다.
-- 제목 ID는 `data.hProperties.id`에 있습니다. `headerLevel` 속성을 가진 `Anchor` 요소는 하위 컴포넌트 변환에만 존재하고 정규화가 내리므로 저장된 트리에는 나타나지 않습니다. 제목에 쓴 `Anchor`도 `headingAnchor`가 호스트 문법을 받는 동안 정규화가 내리지만, `badge: "off"`에서 배지를 가진 `Anchor`는 호스트의 컴포넌트로 남습니다.
+- 제목 ID는 `data.hProperties.id`에 있습니다. `headerLevel` 속성을 가진 `Anchor` 요소는 하위 컴포넌트 변환과 `docs` 호스트의 [표현](#표현)에만 있고 저장된 트리에는 나타나지 않습니다. 제목에 쓴 `Anchor`도 `headingAnchor`가 호스트 문법을 받는 동안 정규화가 내리지만, `badge: "off"`에서 배지를 가진 `Anchor`는 호스트의 컴포넌트로 남습니다.
 - 문서 ID는 확장자를 뗀 라이브러리 경로이므로 `roots`를 쓰면 루트의 기준 경로로 시작하고(`docs/guide/setup`), 모든 링크, 임베드 원본, 데이터셋 범위가 그 형태를 사용합니다.
 - `mdxjsEsm`, `position`, `estree`는 없고 표현식 노드는 `value` 글자를 유지합니다.
 - 콜아웃, 배지, permalink, 쪽 나누기, 주석(`note`, `notes`, `tableNote`), 탭(`tabs`와 `tab`), 제목이나 강조 줄이 있는 코드 블록(`code`), 공유 참조로 만든 링크(`reference`), 변환한 HTML 태그(`element`)는 위의 `data.cudoc` 종류입니다. [표현](#표현) 단계가 화면용으로 더하는 종류(`codeFrame`, `codeTitle`, `tabInput`, `tabLabel`)는 수집 과정, 즉 컴파일러 캡처와 AST 내보내기에서 지우므로 저장되지 않습니다.
@@ -324,7 +324,9 @@ resolveCalloutElement(value: unknown): CalloutElement | false | undefined
 
 `resolveCalloutElement(value)`는 `resolveTabElements`와 같은 방식으로 이 옵션을 검증합니다. 컴포넌트 이름 하나, 또는 prop이 속성 이름인 `{ name, type?, title? }`만 받습니다.
 
-`withoutPresentation`은 트리를 직접 변경해 `presentation: true`로 표시된 노드를 제거하고 반환합니다. 코드 프레임은 감싸고 있던 코드 블록으로 복원하고, 탭의 라디오와 레이블은 제거합니다. 탭 요소로 그린 그룹은 그룹과 탭의 데이터를 복원합니다. 콜아웃 요소는 `aside` 마크업과 제목 문단으로, 호스트의 `Footnote`로 그린 주석은 원래 데이터와 문단으로 복원합니다. 모든 코드 블록은 `data.cudocMeta`에서 작성한 그대로의 메타를 복원합니다.
+`docs` 호스트에서는 단계 2~5의 제목을 이 프로필의 `Anchor`로 그립니다. 정규화가 제목의 ID와 배지를 읽는 바로 그 요소입니다. 이름은 `HeadingMetadataOptions.anchor`의 기본값이므로 제목 끝에 `<Anchor headerLevel="h2" id="…" badge="…" />`가 붙습니다. ID는 `hProperties`에서 빠지고, 글자가 있는 마지막 배지는 본문에서 빠지며 본문의 끝 공백을 자릅니다. 제목에 아직 `Anchor`가 있으면 그 요소가 속성을 받고, 제목의 원래 자식과 속성은 `data.cudocHeading`에 둡니다.
+
+`withoutPresentation`은 트리를 직접 변경해 `presentation: true`로 표시된 노드를 제거하고 반환합니다. 코드 프레임은 감싸고 있던 코드 블록으로 복원하고, 탭의 라디오와 레이블은 제거합니다. 탭 요소로 그린 그룹은 그룹과 탭의 데이터를 복원합니다. 콜아웃 요소는 `aside` 마크업과 제목 문단으로, 호스트의 `Footnote`로 그린 주석은 원래 데이터와 문단으로, `Anchor`로 그린 제목은 자식과 ID로 복원합니다. 모든 코드 블록은 `data.cudocMeta`에서 작성한 그대로의 메타를 복원합니다.
 
 `cudoc-remark`의 prepare 플러그인은 정규화한 뒤 설정한 호스트와 파일 형식으로 페이지를 표현합니다. [컴파일러 캡처](./adapters.ko.md#컴파일러-캡처)는 저장하기 전에 표현을 걷어 내고, remark 임베드 플러그인은 prepare 플러그인이 파일에 남긴 대상, 없으면 라이브러리 매니페스트에 기록된 호스트로 끼워 넣은 내용을 표현합니다. markdown-it 플러그인은 수집이 트리를 저장한 뒤, HTML을 조립하기 전에 페이지 트리를 표현합니다. `cudoc-export`는 각 문서의 사본을 `html`로 표현합니다. 따라서 저장된 라이브러리, 데이터셋, Word 파일에는 의미만 남습니다.
 
