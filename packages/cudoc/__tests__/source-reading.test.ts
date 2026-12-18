@@ -272,6 +272,25 @@ describe("a document MDX refuses", () => {
         { forbiddenHosts: ["bad.example"], requiredAssetPrefix: "/public/" },
       ),
     ).toEqual([["forbidden-host", "https://bad.example/in", 4, 10]])
+    // An address in angle brackets is a destination, not a tag.
+    expect(
+      on(
+        {
+          "a.mdx": [
+            "Open {oops",
+            "",
+            "<Card>",
+            "[a](<https://bad.example/x>) ![b](</img/b.png>) <Inner/>",
+            "</Card>",
+            "",
+          ].join("\n"),
+        },
+        { forbiddenHosts: ["bad.example"], requiredAssetPrefix: "/public/" },
+      ),
+    ).toEqual([
+      ["forbidden-host", "https://bad.example/x", 4, 6],
+      ["missing-asset-prefix", "/img/b.png", 4, 36],
+    ])
   })
 
   it("keeps the text after an expression that never closes", () => {

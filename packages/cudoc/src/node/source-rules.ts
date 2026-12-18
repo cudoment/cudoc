@@ -816,8 +816,14 @@ const htmlTags = (
 const blankTags = (text: string): string => {
   let out = ""
   let from = 0
-  const opening = /<\/?[A-Za-z][^\s/>]*/g
+  // A JSX name, which ends at a blank, `>` or `/>`: `<https://…>` and
+  // `</img/a.png>` are addresses, as is anything in angle brackets right
+  // after a link's `](` or a definition's `]:`.
+  const opening =
+    /<\/?[A-Za-z_$][\w$.-]*(?::[A-Za-z_$][\w$.-]*)?(?=[\s>]|\/\s*>)/g
   for (let match; (match = opening.exec(text));) {
+    const before = text.slice(Math.max(0, match.index - 40), match.index)
+    if (/\]\(\s*$|\]:\s*$/.test(before)) continue
     let end = match.index + match[0].length
     let quote = ""
     let braces = 0
