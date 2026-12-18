@@ -474,8 +474,12 @@ const PLACED: {
   },
 ]
 
-/** A document with nothing wrong, present in every run as a control. */
-const CLEAN = "# Clean (#clean)\n\n[fine](reference.md#limits)\n"
+/**
+ * A document with nothing wrong, present in every run as a control. The
+ * marker in a heading link's title and the one in a comment are no anchors.
+ */
+const CLEAN =
+  '# Clean (#clean)\n\n[fine](reference.md#limits)\n\n## [Section](#clean "Version (v2) (#clean)")\n\n<!--\n## Old (#clean)\n-->\n'
 
 for (const host of HOST_CASES) {
   const suite = host.compiler ? describe : describe.skip

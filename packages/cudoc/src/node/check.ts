@@ -487,6 +487,41 @@ const locateInText = (
 }
 
 /**
+ * `line` with each inline link or full reference, `[text](destination
+ * "title")` or `[text][label]`, blanked to spaces. A destination is read to
+ * its closing parenthesis past balanced ones, escapes and a quoted title;
+ * one left open is no link and stays.
+ */
+const blankLinks = (line: string): string => {
+  const link = /!?\[(?:[^[\]\\]|\\.|\[(?:[^[\]\\]|\\.)*\])*\](\[[^\]]*\]|\()?/g
+  let out = line
+  for (let match; (match = link.exec(line));) {
+    let end = match.index + match[0].length
+    if (match[1] === "(") {
+      // The destination, to the parenthesis that closes the one opened.
+      let depth = 1
+      let quote: string | undefined
+      for (; end < line.length && depth; end++) {
+        const character = line[end]!
+        if (character === "\\") end++
+        else if (quote) {
+          if (character === quote) quote = undefined
+        } else if (/["']/.test(character) && /\s/.test(line[end - 1]!))
+          // A title, which follows the destination after a space.
+          quote = character
+        else if (character === "(") depth++
+        else if (character === ")") depth--
+      }
+      if (depth) continue
+    } else if (!match[1]) continue
+    out =
+      out.slice(0, match.index) + " ".repeat(end - match.index) + out.slice(end)
+    link.lastIndex = end
+  }
+  return out
+}
+
+/**
  * The anchor markers written at the end of each ATX heading of `visible`,
  * the source with its code blanked, as `mode` reads them: `(#id)` for
  * cudoc's syntax, the host's `{#id}`, or on Nextra `[#id]`, for its own.
@@ -528,14 +563,11 @@ const writtenAnchors = (
       // A link, its text and its destination, `[text (#id)](#id)` or
       // `[text][label]`, holds no marker, as normalization reads none in
       // a link; it is blanked, offsets kept. Code is blank already.
-      const scanned = line
-        .replace(
-          /!?\[(?:[^[\]\\]|\\.|\[(?:[^[\]\\]|\\.)*\])*\](?:\([^)]*\)|\[[^\]]*\])/g,
-          (link) => " ".repeat(link.length),
-        )
-        .replace(/!?\[((?:[^[\]\\]|\\.)+)\](?:\[\])?/g, (link, text: string) =>
+      const scanned = blankLinks(line).replace(
+        /!?\[((?:[^[\]\\]|\\.)+)\](?:\[\])?/g,
+        (link, text: string) =>
           defined.has(label(text)) ? " ".repeat(link.length) : link,
-        )
+      )
       for (let match; (match = marker.exec(scanned));) last = match
       if (last) {
         const at = offset + last.index

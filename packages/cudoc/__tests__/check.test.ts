@@ -775,6 +775,29 @@ describe("anchors a document declares", () => {
     expect(result.issues).toEqual([])
   })
 
+  it("reads no anchor in a link's title, a comment or an HTML block", () => {
+    const result = check({
+      "other.md": [
+        "# Other",
+        "",
+        "## Target (#target)",
+        "",
+        '## [Section](#target "Version (v2) (#target)")',
+        "",
+        "<!--",
+        "## Old (#target)",
+        "-->",
+        "",
+        "<div>",
+        "## Raw (#target)",
+        "</div>",
+        "",
+      ].join("\n"),
+    })
+
+    expect(result.issues).toEqual([])
+  })
+
   it("reports an anchor marker that carries no id", () => {
     // `(#)` never becomes an anchor. It stays in the heading text and joins the
     // generated slug, so the heading gets an id nobody meant to write.
