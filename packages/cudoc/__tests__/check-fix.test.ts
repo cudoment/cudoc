@@ -571,7 +571,6 @@ describe("the language server's fixes after a failed collection", () => {
                     {
                       message: "spell it color",
                       documentId: doc.id,
-                      sourcePath: doc.sourcePath,
                       position: {
                         start: { line, column },
                         end: { line, column: column + 6 },

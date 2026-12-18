@@ -232,6 +232,7 @@ type EmbedSpec = {
   render?: "section" | { type: "table"; columns?: TableColumn[] } | TreeRender
   replace?: Replacement[]
 }
+type EmbedInput = EmbedSpec | (Partial<EmbedSpec> & { preset: string })
 type EmbedContext = { documentId: string; prefix?: string }
 type EmbedRow = {
   document: StoredDocument
@@ -271,14 +272,14 @@ checkEmbedPresets(presets: unknown): EmbedPresets
 resolveDocumentReference(library: Library, reference: string, from: string): {
   document: StoredDocument; anchor?: string
 }
-resolveEmbed(library: Library, spec: EmbedSpec, context: EmbedContext): Root
+resolveEmbed(library: Library, spec: EmbedInput, context: EmbedContext): Root
 resolveDocumentEmbeds(library: Library, documentId: string): Root
 buildEmbedRow(document: StoredDocument, anchorId: string | undefined, tree: Root): EmbedRow
 extractCell(library: Library, column: TableColumn, row: EmbedRow, context: EmbedContext, node?: TreeNode): {
   cell: ExtractedCell; problem?: string
 }
 buildEmbedTable(library: Library, columns: TableColumn[], rows: EmbedRow[], context: EmbedContext, relocate?: (cell: Root, document: StoredDocument) => void): Root
-resolveTree(library: Library, spec: EmbedSpec, context: EmbedContext): TreeNode[]
+resolveTree(library: Library, spec: EmbedInput, context: EmbedContext): TreeNode[]
 resolveTreeSource(library: Library, reference: string, from: string, page?: string): TreeSource
 buildEmbedTree(nodes: TreeNode[], render: TreeRender): Root
 namesTreeNode(entry: string, node: Pick<TreeNode, "name" | "title">): boolean
@@ -296,6 +297,8 @@ isRowExtractor(extractor: TableExtractor | undefined): boolean
 `parseEmbedSpec` parses YAML and validates supported top-level, selection and replacement keys, source lists, rendering choices and replacement rules. Unknown keys are rejected at all three levels and the message lists the known ones; `flags` without `regex: true` is an error rather than a silently ignored value. `sources` must be nonempty. Selection behavior is defined in [document queries](./document.md#sections-and-queries).
 
 A fence may write `preset: name`, a key `parseEmbedSpec` knows only with `presets`, the `EmbedPresets` (`{ [name]: { sources?, select?, render?, replace? } }`) of the collection. The preset is copied, every key the fence writes replaces that key whole, and the merged mapping is validated as any embed is, so the result carries no `preset`. A name that is not an own key of `presets` throws `cudoc: unknown embed preset "<name>". Known presets: <names>`, or `No embedPresets are configured` when there are none, which `cudoc check` reports as `invalid-embed-spec`.
+
+`resolveEmbed`, `resolveEmbedAsync` and `resolveTree` take the same `preset` in an `EmbedInput`, read with the library's `embedPresets`.
 
 `BuildDocumentsOptions.embedPresets` is checked by `checkEmbedPresets` when the options are read: each name is non-empty, each preset is a mapping of the four keys, and with `sources` filled in when it has none it is a valid embed.
 

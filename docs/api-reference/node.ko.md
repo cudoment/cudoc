@@ -232,6 +232,7 @@ type EmbedSpec = {
   render?: "section" | { type: "table"; columns?: TableColumn[] } | TreeRender
   replace?: Replacement[]
 }
+type EmbedInput = EmbedSpec | (Partial<EmbedSpec> & { preset: string })
 type EmbedContext = { documentId: string; prefix?: string }
 type EmbedRow = {
   document: StoredDocument
@@ -271,14 +272,14 @@ checkEmbedPresets(presets: unknown): EmbedPresets
 resolveDocumentReference(library: Library, reference: string, from: string): {
   document: StoredDocument; anchor?: string
 }
-resolveEmbed(library: Library, spec: EmbedSpec, context: EmbedContext): Root
+resolveEmbed(library: Library, spec: EmbedInput, context: EmbedContext): Root
 resolveDocumentEmbeds(library: Library, documentId: string): Root
 buildEmbedRow(document: StoredDocument, anchorId: string | undefined, tree: Root): EmbedRow
 extractCell(library: Library, column: TableColumn, row: EmbedRow, context: EmbedContext, node?: TreeNode): {
   cell: ExtractedCell; problem?: string
 }
 buildEmbedTable(library: Library, columns: TableColumn[], rows: EmbedRow[], context: EmbedContext, relocate?: (cell: Root, document: StoredDocument) => void): Root
-resolveTree(library: Library, spec: EmbedSpec, context: EmbedContext): TreeNode[]
+resolveTree(library: Library, spec: EmbedInput, context: EmbedContext): TreeNode[]
 resolveTreeSource(library: Library, reference: string, from: string, page?: string): TreeSource
 buildEmbedTree(nodes: TreeNode[], render: TreeRender): Root
 namesTreeNode(entry: string, node: Pick<TreeNode, "name" | "title">): boolean
@@ -296,6 +297,8 @@ isRowExtractor(extractor: TableExtractor | undefined): boolean
 `parseEmbedSpec`은 YAML을 읽고 최상위 키와 선택 조건 키, 치환 규칙 키, 소스 목록, 출력 형식, 치환 규칙을 검증합니다. 모르는 키는 세 계층 모두에서 거부하며 메시지에 알려진 키 목록을 함께 보여 줍니다. `regex: true` 없이 쓴 `flags`는 조용히 무시하지 않고 오류로 처리합니다. `sources`는 비어 있으면 안 됩니다. 선택 동작은 [문서 쿼리](./document.ko.md#섹션과-쿼리)에 정의되어 있습니다.
 
 펜스는 `preset: 이름`을 쓸 수 있습니다. `parseEmbedSpec`은 수집의 `EmbedPresets`(`{ [이름]: { sources?, select?, render?, replace? } }`)인 `presets`를 받을 때에만 이 키를 압니다. 프리셋을 복사하고 펜스에 적은 키가 그 키를 통째로 바꾸며, 합친 매핑을 다른 임베드처럼 검증하므로 결과에는 `preset`이 없습니다. `presets`의 고유 키가 아닌 이름은 `cudoc: unknown embed preset "<name>". Known presets: <names>`를, 프리셋이 하나도 없으면 `No embedPresets are configured`를 던지며, `cudoc check`는 이를 `invalid-embed-spec`으로 보고합니다.
+
+`resolveEmbed`, `resolveEmbedAsync`, `resolveTree`는 `EmbedInput`에 같은 `preset`을 받아 라이브러리의 `embedPresets`로 읽습니다.
 
 `BuildDocumentsOptions.embedPresets`는 옵션을 읽을 때 `checkEmbedPresets`가 검사합니다. 이름은 비어 있지 않아야 하고, 프리셋은 네 키로 이루어진 매핑이어야 하며, `sources`가 없으면 채워 넣은 값이 올바른 임베드여야 합니다.
 

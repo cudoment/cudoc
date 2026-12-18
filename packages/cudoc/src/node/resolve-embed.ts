@@ -131,6 +131,11 @@ export type EmbedSpec = {
 export type EmbedPreset = Partial<EmbedSpec>
 /** The presets a collection registers, by name. */
 export type EmbedPresets = Record<string, EmbedPreset>
+/**
+ * What `resolveEmbed` takes: an embed, or one that calls a preset of the
+ * library's `embedPresets` by name, its own keys replacing the preset's.
+ */
+export type EmbedInput = EmbedSpec | (EmbedPreset & { preset: string })
 export type EmbedContext = { documentId: string; prefix?: string }
 /** How a spliced node was made: copied text, a table of rows, or a tree. */
 export type EmbeddedRender = "section" | "table" | "tree"
@@ -1890,7 +1895,7 @@ const sorted = (nodes: TreeNode[]): TreeNode[] =>
  */
 export function resolveTree(
   library: Library,
-  input: EmbedSpec,
+  input: EmbedInput,
   context: EmbedContext,
 ): TreeNode[] {
   const spec = parseEmbedSpec(JSON.stringify(input), library.embedPresets)
@@ -2020,7 +2025,7 @@ const fencesIn = (
 /** Resolve a configured embed from immutable persisted documents. */
 export function resolveEmbed(
   library: Library,
-  input: EmbedSpec,
+  input: EmbedInput,
   context: EmbedContext,
 ): Root {
   const spec = parseEmbedSpec(JSON.stringify(input), library.embedPresets)
@@ -2459,7 +2464,7 @@ async function withAsyncCompiler(
 }
 export const resolveEmbedAsync = (
   library: Library,
-  spec: EmbedSpec,
+  spec: EmbedInput,
   context: EmbedContext,
 ): Promise<Root> =>
   withAsyncCompiler(library, (prepared) =>

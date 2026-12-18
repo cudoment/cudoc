@@ -131,10 +131,14 @@ describe("embed presets", () => {
       "Refund",
     ])
     // A spec given to resolveEmbed in code names a preset the same way.
-    const given = resolveEmbed(library, { preset: "list" } as never, {
-      documentId: "guide",
-      prefix: "e",
-    })
+    const given = resolveEmbed(
+      library,
+      { preset: "list" },
+      {
+        documentId: "guide",
+        prefix: "e",
+      },
+    )
     expect(JSON.stringify(given)).toBe(JSON.stringify(direct))
   })
 
