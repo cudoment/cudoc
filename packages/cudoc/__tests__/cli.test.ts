@@ -12,6 +12,7 @@ import { describeError, runCommand, USAGE } from "../src/node/command.js"
 import { readPreparedEmbeds } from "../src/node/prepare-embeds.js"
 import { runDev, taskkillTree } from "../src/node/dev.js"
 import { EventEmitter } from "node:events"
+import { execFileSync } from "node:child_process"
 
 const temporary: string[] = []
 afterEach(() => {
@@ -771,6 +772,13 @@ describe("cudoc dev", () => {
       }
       try {
         await waitFor(() => started().length === 1)
+        // The command leads a process group of its own, which a restart
+        // ends as a whole.
+        const group = (pid: number) =>
+          execFileSync("ps", ["-o", "pgid=", "-p", String(pid)], {
+            encoding: "utf8",
+          }).trim()
+        expect(group(started()[0]!)).not.toBe(group(process.pid))
         fs.writeFileSync(path.join(docs, "a.md"), "# A\n\nChanged.\n")
         await waitFor(() => started().length === 2)
         expect(alive(started()[0]!)).toBe(false)
@@ -831,6 +839,50 @@ describe("cudoc dev", () => {
         })) as unknown as typeof import("node:child_process").spawnSync,
       }),
     ).toBe(false)
+  })
+
+  it("fails the restart, starting nothing, when taskkill cannot stop the command on Windows", async () => {
+    const { configFile, docs, root } = project({ "a.md": "# A\n" })
+    const config = JSON.parse(fs.readFileSync(configFile, "utf8"))
+    const starts = path.join(root, "starts")
+    const errors: unknown[] = []
+    const code = runDev(
+      config,
+      node(
+        `require("fs").appendFileSync(process.argv[1], process.pid + "\\n"); setInterval(() => {}, 1000)`,
+        starts,
+      ),
+      {
+        restart: true,
+        stopGrace: 200,
+        signals: new EventEmitter() as unknown as NodeJS.Process,
+        onError: (error) => errors.push(error),
+        processes: {
+          platform: "win32",
+          spawnSync: (() => ({
+            status: 1,
+          })) as unknown as typeof import("node:child_process").spawnSync,
+        },
+      },
+    )
+    const started = () =>
+      fs.existsSync(starts)
+        ? fs.readFileSync(starts, "utf8").split("\n").filter(Boolean)
+        : []
+    await waitFor(() => started().length === 1)
+    const first = Number(started()[0])
+    try {
+      fs.writeFileSync(path.join(docs, "a.md"), "# A\n\nChanged.\n")
+      expect(await code).toBe(1)
+      expect(started()).toHaveLength(1)
+      expect(String(errors[0])).toMatch(/taskkill failed/)
+    } finally {
+      try {
+        process.kill(first, "SIGKILL")
+      } catch {
+        // Gone.
+      }
+    }
   })
 
   it("does not restart without the flag", async () => {

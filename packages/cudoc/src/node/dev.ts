@@ -153,8 +153,30 @@ export function runDev(
   // Commands stopped on purpose, whose exit is not the end of `cudoc dev`.
   const stopping = new WeakSet<ChildProcess>()
   let interrupted: NodeJS.Signals | undefined
+  // With `restart` on macOS and Linux the command leads a process group of
+  // its own, so a signal reaches everything it started by the group, and
+  // no process id read earlier, which another process may have taken
+  // since, is signalled.
+  const grouped = !!options.restart && control.platform !== "win32"
+  /** Whether a process of the group `pgid` leads is still running. */
+  const groupAlive = (pgid: number) => {
+    try {
+      process.kill(-pgid, 0)
+      return true
+    } catch (error) {
+      return (error as NodeJS.ErrnoException).code === "EPERM"
+    }
+  }
   const signalTree = (target: ChildProcess, signal: NodeJS.Signals) => {
     if (!target.pid) return []
+    if (grouped) {
+      try {
+        process.kill(-target.pid, signal)
+      } catch {
+        // The group is gone.
+      }
+      return []
+    }
     // Read before the child goes, since its children then lose their parent.
     const below = descendants(target.pid)
     target.kill(signal)
@@ -177,8 +199,11 @@ export function runDev(
     // A Windows command such as `next` is a `.cmd` file, which only a shell
     // finds; elsewhere the arguments reach the command exactly as given.
     const current = spawn(command[0]!, command.slice(1), {
-      stdio: "inherit",
+      // A process group of its own runs in the terminal's background, where
+      // reading the terminal would stop it: it gets no input.
+      stdio: grouped ? ["ignore", "inherit", "inherit"] : "inherit",
       shell: process.platform === "win32",
+      detached: grouped,
     })
     child = current
     current.on("error", (error) => {
@@ -198,15 +223,49 @@ export function runDev(
       if (target.exitCode !== null || target.signalCode !== null) resolve()
       else target.once("exit", () => resolve())
     })
+    const grace = options.stopGrace ?? STOP_GRACE_MS
+    /** Resolves true once `done` holds, false at `until`. */
+    const until = async (done: () => boolean, at: number) => {
+      while (!done()) {
+        if (Date.now() >= at) return false
+        await new Promise((resolve) => setTimeout(resolve, 50))
+      }
+      return true
+    }
+    let ended = target.exitCode !== null || target.signalCode !== null
+    void gone.then(() => (ended = true))
+    const fail = (what: string): never => {
+      throw new Error(
+        `cudoc: dev could not stop ${what}; the command was not started again`,
+      )
+    }
     if (control.platform === "win32") {
       // `kill` would stop `cmd.exe` alone, and the server it started would
-      // keep the port the next start needs.
-      if (!target.pid || !taskkillTree(target.pid, control)) target.kill()
-      await gone
+      // keep the port the next start needs, so a taskkill that fails on a
+      // command still running fails the restart.
+      if (!ended && (!target.pid || !taskkillTree(target.pid, control)))
+        if (!(await until(() => ended, Date.now() + grace)))
+          fail(`the command (taskkill failed for process ${target.pid})`)
+      if (!(await until(() => ended, Date.now() + grace)))
+        fail(`process ${target.pid}`)
+      return
+    }
+    if (grouped && target.pid) {
+      // The group is ended, not the processes read from it: SIGTERM, then
+      // SIGKILL at the deadline, and a group still there after that
+      // fails the restart.
+      const pgid = target.pid
+      signalTree(target, "SIGTERM")
+      if (!(await until(() => !groupAlive(pgid), Date.now() + grace))) {
+        signalTree(target, "SIGKILL")
+        if (!(await until(() => !groupAlive(pgid), Date.now() + grace)))
+          fail(`process group ${pgid}`)
+      }
+      if (!(await until(() => ended, Date.now() + grace)))
+        fail(`process ${pgid}`)
       return
     }
     const below = signalTree(target, "SIGTERM")
-    const grace = options.stopGrace ?? STOP_GRACE_MS
     const deadline = Date.now() + grace
     const kill = (pids: number[]) => {
       for (const pid of pids)
