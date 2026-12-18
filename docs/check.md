@@ -540,6 +540,8 @@ The commands keep what the content rules found in `<outDir>.check-cache.json`, b
 
 A rule enters the cache by its function text, which does not show the values it closes over. The commands add the configuration file's text, so a constant there counts, but a value from a module it imports does not. A rule made by a factory, or `checkReferences` and `checkSources` called directly, needs a `cacheKey` in `check` that changes with those values, or `cache: false`.
 
+The cache file sits beside `outDir`, not inside it: the default `.cudoc/documents` puts it at `.cudoc/documents.check-cache.json`, which an ignored `.cudoc/` covers. With an `outDir` outside `.cudoc/`, add `<outDir>.check-cache.json` to `.gitignore`, or point `cache` at an ignored file.
+
 ### Without a collection
 
 `cudoc check --config cudoc.config.mjs --source` checks the files on disk without a collected library, so it works while a document does not compile. It runs the content rules and the `source` rules, and leaves out every check that needs the library. The language server does the same when a pass fails: it keeps the earlier diagnostics of the other codes and publishes these.

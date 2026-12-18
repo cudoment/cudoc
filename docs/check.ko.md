@@ -540,6 +540,8 @@ export default {
 
 규칙은 함수 본문으로 캐시에 들어가며, 본문은 함수가 감싼 값을 보여 주지 않습니다. 명령은 설정 파일의 텍스트를 더하므로 그 파일의 상수는 반영되지만, 설정 파일이 가져오는 모듈의 값은 반영되지 않습니다. 팩토리로 만든 규칙이나 `checkReferences`와 `checkSources`를 직접 부르는 경우에는 그 값과 함께 바뀌는 `cacheKey`를 `check`에 주거나 `cache: false`를 지정해야 합니다.
 
+캐시 파일은 `outDir` 안이 아니라 옆에 놓입니다. 기본값 `.cudoc/documents`에서는 `.cudoc/documents.check-cache.json`이 되어 무시한 `.cudoc/`에 들어갑니다. `outDir`를 `.cudoc/` 밖에 두면 `<outDir>.check-cache.json`을 `.gitignore`에 추가하거나, `cache`를 무시한 파일로 지정해야 합니다.
+
 ### 수집 없이 검사
 
 `cudoc check --config cudoc.config.mjs --source`는 디스크에 저장된 파일을 직접 검사합니다. 내용 규칙과 `source` 규칙을 실행하고 수집 결과가 필요한 검사는 건너뜁니다. 수집에 실패하면 언어 서버도 원문 검사 결과만 갱신하고 나머지 진단은 유지합니다.
