@@ -262,7 +262,9 @@ export async function runCommand(
       io.out(
         format === "json"
           ? JSON.stringify(
-              fixes ? { ...result, fixed: fixes.fixed } : result,
+              fixes
+                ? { ...result, fixed: fixes.fixed, notFixed: fixes.skipped }
+                : result,
               null,
               2,
             )

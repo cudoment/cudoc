@@ -1168,7 +1168,7 @@ Running init again on its unchanged output writes nothing. When it writes, it pr
 
 An edit with the same range and text as one already made is made once, wherever it stands. Of two edits whose ranges overlap, or two different insertions at one place, only the first is made.
 
-The text report starts with `fixed <n> issues in <n> files`, then a `file:line:column  code: "text"` line for each fix and a `not fixed, <reason>` line for each fix left. The JSON result adds `fixed`, the issues fixed. The issues fixed leave the result, and the exit code counts the rest.
+The text report starts with `fixed <n> issues in <n> files`, then a `file:line:column  code: "text"` line for each fix and a `not fixed, <reason>` line for each fix left. The JSON result adds `fixed`, the issues fixed, and `notFixed`, `{ issue, reason }` for each fix left with the reason the text gives. The issues fixed leave the result, and the exit code counts the rest.
 
 `--format text`, the default, prints what `formatCheckResult` renders; `--format json` prints the whole result, and `--format github` what `formatGithubAnnotations` writes. Each `--only <glob>` adds a pattern, and the result passes through `selectDocuments` with them before it is printed. `selectDocuments` and `--format github` find a document's file through the roots the check read, `check.sourceRoot` or `check.roots` when set. Its exit code is 1 when any error is reported, or when `--strict` is given and anything at all is, counting only what is printed.
 

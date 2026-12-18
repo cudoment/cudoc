@@ -333,6 +333,7 @@ describe("cudoc check --fix", () => {
     ])
     const json = JSON.parse(again.out)
     expect(json.fixed).toEqual([])
+    expect(json.notFixed).toEqual([])
     expect(json.issues.map((issue: { code: string }) => issue.code)).toEqual([
       "missing-asset-prefix",
       "forbidden-host",
@@ -352,6 +353,22 @@ describe("cudoc check --fix", () => {
     expect(fs.readFileSync(path.join(root, "docs", "a.md"), "utf8")).toBe(
       "# A\n\nEdited colour.\n",
     )
+    // The JSON result names the fix left and why, as the text does.
+    const json = JSON.parse(
+      (await run(["check", "--config", config, "--fix", "--format", "json"]))
+        .out,
+    )
+    expect(json.fixed).toEqual([])
+    expect(json.notFixed).toEqual([
+      {
+        issue: expect.objectContaining({
+          code: "custom-rule",
+          fix: expect.objectContaining({ text: "color" }),
+        }),
+        reason: "the file changed since it was collected; collect again",
+      },
+    ])
+    expect(json.issues).toEqual([json.notFixed[0].issue])
     // Collected again, the fix lands.
     expect((await run(["collect", "--config", config])).code).toBe(0)
     const fixed = await run(["check", "--config", config, "--fix"])

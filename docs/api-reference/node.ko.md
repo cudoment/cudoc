@@ -1168,7 +1168,7 @@ Init은 코드 펜스 밖에 지침 제목이 있는 파일을 유지합니다. 
 
 이미 적용한 편집과 범위와 텍스트가 같은 편집은 위치와 관계없이 한 번만 적용합니다. 범위가 겹치는 편집이나 한 위치에 다른 텍스트를 넣는 편집은 첫 번째만 적용합니다.
 
-텍스트 보고서는 `fixed <n> issues in <n> files`로 시작하고, 적용한 수정안마다 `file:line:column  code: "text"` 줄을, 남긴 수정안마다 `not fixed, <reason>` 줄을 씁니다. JSON 결과에는 고친 문제 목록 `fixed`가 더해집니다. 고친 문제는 결과에서 빠지고 종료 코드는 나머지로 정합니다.
+텍스트 보고서는 `fixed <n> issues in <n> files`로 시작하고, 적용한 수정안마다 `file:line:column  code: "text"` 줄을, 남긴 수정안마다 `not fixed, <reason>` 줄을 씁니다. JSON 결과에는 고친 문제 목록 `fixed`와, 남긴 수정안마다 텍스트와 같은 이유를 담은 `{ issue, reason }` 목록 `notFixed`가 더해집니다. 고친 문제는 결과에서 빠지고 종료 코드는 나머지로 정합니다.
 
 기본값인 `--format text`는 `formatCheckResult`가 렌더링한 결과를, `--format json`은 결과 전체를, `--format github`는 `formatGithubAnnotations`가 쓴 내용을 출력합니다. `--only <glob>`마다 패턴이 하나씩 더해지며, 결과는 출력하기 전에 그 패턴으로 `selectDocuments`를 거칩니다. `selectDocuments`와 `--format github`는 검사가 파일을 읽은 루트로 문서의 파일을 찾으며, `check.sourceRoot`나 `check.roots`를 정했으면 그 루트를 씁니다. 출력한 문제 가운데 오류가 하나라도 있으면, 또는 `--strict`를 주었을 때 무엇이든 있으면 종료 코드가 1입니다.
 
