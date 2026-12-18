@@ -23,7 +23,7 @@
 - 추가: `@cudoment/cudoc/node/reader`는 컴파일러를 불러오지 않고 수집한 라이브러리를 읽습니다. 준비된 임베드 오류에 코드가 붙고, `cudoc-remark/embed`는 개발 서버용 `waitForPrepared`를 받습니다.
 - 변경: `cudoc-remark/loader`는 `cudoc-embed` 펜스가 없는 페이지를 건드리지 않으므로, 재수집해도 그 페이지를 다시 컴파일하지 않습니다. 상대 경로로 다른 문서에 링크하는 페이지는 계속 `pages.json`에 의존하므로 바뀐 경로가 닿습니다.
 - 추가: `cudoc dev --restart`는 바뀐 것이 있는 수집이 끝날 때마다 호스트를 다시 시작합니다. `cudoc init`이 VitePress와 Eleventy에 이 플래그를 쓰며, 기존 사이트는 `dev` 스크립트를 직접 고쳐야 합니다.
-- 추가: `format: "mdx"`를 쓰는 Docusaurus 사이트는 `markdownFormat: "mdx"`로 `.md`를 MDX로 읽습니다. `createLayoutTable`이 `break` 노드와 요소로 바뀐 목록에서도 셀을 나눕니다.
+- 추가: `format: "mdx"`를 쓰는 Docusaurus 사이트는 `markdownFormat: "mdx"`로 `.md`를 MDX로 읽습니다. `createLayoutTable`이 `break` 노드와 요소로 바뀐 목록에서도 셀을 나누고, 나눈 목록의 `id`는 첫 열에만 남기며, 항목이 `value`를 정한 `ol`은 나누지 않습니다.
 - 수정: 파싱되지 않는 MDX의 JSX 블록 안 링크, 닫히지 않은 중괄호와 태그와 원시 블록 뒤 텍스트, `https:\\host` 주소, 국제화 호스트 이름을 검사합니다.
 
 ## 1.8.0

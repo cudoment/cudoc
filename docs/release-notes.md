@@ -23,7 +23,7 @@ Notes stay whole, checks read callouts the way hosts do and can fix what they fi
 - Added: `@cudoment/cudoc/node/reader` reads a collected library without loading a compiler. The prepared-embeds errors carry codes, and `cudoc-remark/embed` takes `waitForPrepared` for development servers.
 - Changed: `cudoc-remark/loader` leaves pages without a `cudoc-embed` fence alone, so a recollection no longer recompiles them. A page that links to another document by a relative path still depends on `pages.json`, so a changed route reaches it.
 - Added: `cudoc dev --restart` restarts the host after each collection that changed something. `cudoc init` writes it for VitePress and Eleventy; existing sites change their `dev` script by hand.
-- Added: `markdownFormat: "mdx"` reads `.md` as MDX on a Docusaurus site that keeps `format: "mdx"`. `createLayoutTable` splits cells at `break` nodes and lowered lists.
+- Added: `markdownFormat: "mdx"` reads `.md` as MDX on a Docusaurus site that keeps `format: "mdx"`. `createLayoutTable` splits cells at `break` nodes and lowered lists, keeps a split list's `id` on the first column only, and keeps an `ol` whose item sets `value` whole.
 - Fixed: links in JSX blocks of MDX that fails to parse, text after unclosed braces, tags and raw blocks, `https:\\host` addresses and internationalized host names are checked.
 
 ## 1.8.0
