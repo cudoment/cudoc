@@ -9,10 +9,12 @@ This page lists each version's changes, newest first. All nine packages share on
 Notes stay whole, checks read callouts the way hosts do and can fix what they find, and embeds take named presets.
 
 - Changed: on the `docs` profile, one `<Footnote>` is one note whatever paragraphs, lists or `<br />` lines it holds. Consecutive notes form a `div.cudoc-notes` group wherever they stand, and a group right after a table also has `cudoc-table-note`. Move note styles to `.cudoc-notes` and `.cudoc-note`. → [Table notes](./syntax.md#table-notes)
+- Changed: on every host with `tableNote: "cudoc"` or `"both"`, a table note renders as `div.cudoc-notes.cudoc-table-note > div.cudoc-note > p`, where 1.8.0 rendered `div.cudoc-table-note > p`. A stored table-note group holds `note` blockquotes rather than paragraphs. Update styles that select `.cudoc-table-note > p`, and code that reads the stored tree, to go through `.cudoc-note`.
 - Changed: an empty `Footnote` is dropped and reported as `EMPTY_NOTE`.
 - Changed: the `docs` host draws headings of depth 2 to 5 with `<Anchor headerLevel id badge>`, the names normalization reads. Provide an `Anchor` component and remove code that moved the heading id into it.
 - Changed: `allowedCallouts` reads host callouts inside quotes, list items and VitePress or Eleventy `::: type` containers, so more callouts may be reported. It accepts only a list or `{ exact: [...] }`; any other value fails the check.
 - Changed: `forbidden-component` and MDX attribute-address diagnostics point at the opening tag's name and the attribute value. Docusaurus and Nextra report a repeated `(#id)` as `duplicate-anchor`.
+- Changed: a rule finding whose position or fix range lies outside the file fails the check with an error naming the rule, rather than being reported.
 - Added: a rule finding may carry `fix`. `cudoc check --fix` writes the fixes and the language server offers them as quick fixes. → [Fixes](./check.md#fixes)
 - Added: content-rule findings are cached in `<outDir>.check-cache.json`; set `check.cache: false` for rules that read other files, and a `cacheKey` that changes with what a rule closes over outside the configuration file. → [The cache](./check.md#the-cache)
 - Added: `embedPresets` names `select`, `render`, `sources` and `replace` once, and a fence calls one with `preset: name`. → [Embedding](./embedding.md)
