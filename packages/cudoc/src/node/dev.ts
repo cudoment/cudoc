@@ -58,51 +58,81 @@ export type DevOptions = {
   processes?: ProcessControl
 }
 
-/** How a restart stops the command, by platform. */
+/** How a restart stops the command, by platform; tests give others. */
 export type ProcessControl = {
   platform: NodeJS.Platform
   spawnSync: typeof spawnSync
+  /** Runs `ps`. Default: `execFileSync`. */
+  execFileSync?: (file: string, args: string[]) => string
 }
 
 /**
  * Ends `pid` and every process below it on Windows, where a command runs
  * in `cmd.exe` and killing that leaves the server it started running.
- * Whether `taskkill` ended them.
+ * Whether `taskkill` ended them within `timeout` ms.
  */
-export const taskkillTree = (pid: number, control: ProcessControl): boolean =>
+export const taskkillTree = (
+  pid: number,
+  control: ProcessControl,
+  timeout = STOP_GRACE_MS,
+): boolean =>
   control.spawnSync("taskkill", ["/T", "/F", "/PID", String(pid)], {
     stdio: "ignore",
     windowsHide: true,
+    timeout,
   }).status === 0
 
-const SIGNALS = ["SIGINT", "SIGTERM"] as const
+/**
+ * The signals passed on to the command: an interrupt, a termination, the
+ * terminal closing and, where there is one, a quit.
+ */
+const SIGNALS: NodeJS.Signals[] =
+  process.platform === "win32"
+    ? ["SIGINT", "SIGTERM", "SIGHUP"]
+    : ["SIGINT", "SIGTERM", "SIGHUP", "SIGQUIT"]
+
+/** A process as `ps` lists it: its parent and when it started. */
+type ProcessEntry = { pid: number; ppid: number; started: string }
 
 /**
- * The processes below `pid`, read from `ps`. A command such as `sh -c` or
- * `npm run` starts the server as its own child and does not pass a signal
- * on, so the server would outlive `cudoc dev` without this. Empty on
- * Windows, where a signal reaches the child alone and a restart stops the
- * tree with `taskkill`.
+ * Every process `ps` lists, or `undefined` when it cannot be read. When a
+ * process started tells it from a later one given the same id.
  */
-function descendants(pid: number): number[] {
-  if (process.platform === "win32") return []
+function processTable(
+  control: ProcessControl,
+): Map<number, ProcessEntry> | undefined {
   let table: string
   try {
-    table = execFileSync("ps", ["-A", "-o", "pid=,ppid="], { encoding: "utf8" })
+    table = (
+      control.execFileSync ??
+      ((file, args) => execFileSync(file, args, { encoding: "utf8" }))
+    )("ps", ["-A", "-o", "pid=,ppid=,lstart="])
   } catch {
-    return []
+    return undefined
   }
-  const children = new Map<number, number[]>()
+  const entries = new Map<number, ProcessEntry>()
   for (const line of table.split("\n")) {
-    const [child, parent] = line.trim().split(/\s+/).map(Number)
-    if (!child || parent === undefined || Number.isNaN(parent)) continue
-    children.set(parent, [...(children.get(parent) ?? []), child])
+    const match = /^\s*(\d+)\s+(\d+)\s+(.*?)\s*$/.exec(line)
+    if (match)
+      entries.set(Number(match[1]), {
+        pid: Number(match[1]),
+        ppid: Number(match[2]),
+        started: match[3]!,
+      })
   }
-  const found: number[] = []
+  return entries
+}
+
+/** The processes below `pid` in `table`. */
+function below(table: Map<number, ProcessEntry>, pid: number): ProcessEntry[] {
+  const children = new Map<number, ProcessEntry[]>()
+  for (const entry of table.values())
+    children.set(entry.ppid, [...(children.get(entry.ppid) ?? []), entry])
+  const found: ProcessEntry[] = []
   const visit = (id: number) => {
     for (const child of children.get(id) ?? []) {
       found.push(child)
-      visit(child)
+      visit(child.pid)
     }
   }
   visit(pid)
@@ -112,21 +142,12 @@ function descendants(pid: number): number[] {
 /** How long a stopped command gets to exit before it is killed. */
 const STOP_GRACE_MS = 5000
 
-const alive = (pid: number): boolean => {
-  try {
-    process.kill(pid, 0)
-    return true
-  } catch {
-    return false
-  }
-}
-
 /**
  * Starts the watcher and, after its first pass succeeds, runs `command` once
  * with the terminal's streams. Resolves with the command's exit code, after
  * closing the watcher; resolves with 1, starting nothing, when the first pass
  * fails. A later failed pass leaves the server running on the last good
- * library. SIGINT and SIGTERM are passed on to the command and every process
+ * library. SIGINT, SIGTERM, SIGHUP and SIGQUIT are passed on to the command and every process
  * below it, and the command's exit then ends `cudoc dev`. With `restart`,
  * each later successful pass stops the command and every process below it,
  * waits for them to go, and starts it again; that exit does not end
@@ -153,41 +174,30 @@ export function runDev(
   // Commands stopped on purpose, whose exit is not the end of `cudoc dev`.
   const stopping = new WeakSet<ChildProcess>()
   let interrupted: NodeJS.Signals | undefined
-  // With `restart` on macOS and Linux the command leads a process group of
-  // its own, so a signal reaches everything it started by the group, and
-  // no process id read earlier, which another process may have taken
-  // since, is signalled.
-  const grouped = !!options.restart && control.platform !== "win32"
-  /** Whether a process of the group `pgid` leads is still running. */
-  const groupAlive = (pgid: number) => {
-    try {
-      process.kill(-pgid, 0)
-      return true
-    } catch (error) {
-      return (error as NodeJS.ErrnoException).code === "EPERM"
-    }
-  }
+  const windows = control.platform === "win32"
+  /**
+   * Sends `signal` to the command and, outside Windows, every process
+   * below it, which a shell or `npm run` does not pass a signal on to.
+   * Returns those processes as `ps` listed them, or `undefined` when it
+   * could not be read.
+   */
   const signalTree = (target: ChildProcess, signal: NodeJS.Signals) => {
-    if (!target.pid) return []
-    if (grouped) {
-      try {
-        process.kill(-target.pid, signal)
-      } catch {
-        // The group is gone.
-      }
+    if (!target.pid || windows) {
+      target.kill(signal)
       return []
     }
     // Read before the child goes, since its children then lose their parent.
-    const below = descendants(target.pid)
+    const table = processTable(control)
+    const found = table ? below(table, target.pid) : undefined
     target.kill(signal)
-    for (const pid of below) {
+    for (const entry of found ?? []) {
       try {
-        process.kill(pid, signal)
+        process.kill(entry.pid, signal)
       } catch {
         // Already gone.
       }
     }
-    return below
+    return found
   }
   const forward = (signal: NodeJS.Signals) => () => {
     interrupted ??= signal
@@ -199,11 +209,8 @@ export function runDev(
     // A Windows command such as `next` is a `.cmd` file, which only a shell
     // finds; elsewhere the arguments reach the command exactly as given.
     const current = spawn(command[0]!, command.slice(1), {
-      // A process group of its own runs in the terminal's background, where
-      // reading the terminal would stop it: it gets no input.
-      stdio: grouped ? ["ignore", "inherit", "inherit"] : "inherit",
+      stdio: "inherit",
       shell: process.platform === "win32",
-      detached: grouped,
     })
     child = current
     current.on("error", (error) => {
@@ -216,15 +223,16 @@ export function runDev(
       finish(code ?? (signal ? 128 + (os.constants.signals[signal] ?? 0) : 1))
     })
   }
-  /** Stops the command and what it started, resolving once they are gone. */
+  /**
+   * Stops the command and what it started, resolving once they are gone,
+   * and throws, starting nothing, when that cannot be confirmed.
+   */
   const stop = async (target: ChildProcess) => {
     stopping.add(target)
-    const gone = new Promise<void>((resolve) => {
-      if (target.exitCode !== null || target.signalCode !== null) resolve()
-      else target.once("exit", () => resolve())
-    })
     const grace = options.stopGrace ?? STOP_GRACE_MS
-    /** Resolves true once `done` holds, false at `until`. */
+    let ended = target.exitCode !== null || target.signalCode !== null
+    if (!ended) target.once("exit", () => (ended = true))
+    /** Resolves true once `done` holds, false at `at`. */
     const until = async (done: () => boolean, at: number) => {
       while (!done()) {
         if (Date.now() >= at) return false
@@ -232,71 +240,57 @@ export function runDev(
       }
       return true
     }
-    let ended = target.exitCode !== null || target.signalCode !== null
-    void gone.then(() => (ended = true))
-    const fail = (what: string): never => {
+    const fail: (what: string) => never = (what) => {
       throw new Error(
         `cudoc: dev could not stop ${what}; the command was not started again`,
       )
     }
-    if (control.platform === "win32") {
+    if (windows) {
       // `kill` would stop `cmd.exe` alone, and the server it started would
-      // keep the port the next start needs, so a taskkill that fails on a
-      // command still running fails the restart.
-      if (!ended && (!target.pid || !taskkillTree(target.pid, control)))
-        if (!(await until(() => ended, Date.now() + grace)))
-          fail(`the command (taskkill failed for process ${target.pid})`)
+      // keep the port the next start needs: a taskkill that fails or takes
+      // too long fails the restart, whatever the shell does meanwhile.
+      if (!ended && (!target.pid || !taskkillTree(target.pid, control, grace)))
+        fail(`the command: taskkill failed for process ${target.pid}`)
       if (!(await until(() => ended, Date.now() + grace)))
         fail(`process ${target.pid}`)
       return
     }
-    if (grouped && target.pid) {
-      // The group is ended, not the processes read from it: SIGTERM, then
-      // SIGKILL at the deadline, and a group still there after that
-      // fails the restart.
-      const pgid = target.pid
-      signalTree(target, "SIGTERM")
-      if (!(await until(() => !groupAlive(pgid), Date.now() + grace))) {
-        signalTree(target, "SIGKILL")
-        if (!(await until(() => !groupAlive(pgid), Date.now() + grace)))
-          fail(`process group ${pgid}`)
-      }
-      if (!(await until(() => ended, Date.now() + grace)))
-        fail(`process ${pgid}`)
-      return
-    }
-    const below = signalTree(target, "SIGTERM")
-    const deadline = Date.now() + grace
-    const kill = (pids: number[]) => {
-      for (const pid of pids)
-        try {
-          process.kill(pid, "SIGKILL")
-        } catch {
-          // Already gone.
-        }
-    }
-    const timer = setTimeout(() => {
-      signalTree(target, "SIGKILL")
-      kill(below)
-    }, grace)
-    await gone
-    clearTimeout(timer)
-    const wait = async (until: number) => {
-      while (below.some(alive) && Date.now() < until)
-        await new Promise((resolve) => setTimeout(resolve, 50))
-    }
-    // A server started below the command may outlive it, a moment or for
-    // good when it ignores SIGTERM, and the next start needs its port:
-    // what is left at the deadline is killed, and what survives that
-    // fails the restart.
-    await wait(deadline)
-    kill(below.filter(alive))
-    await wait(Date.now() + grace)
-    const left = below.filter(alive)
-    if (left.length)
-      throw new Error(
-        `cudoc: dev could not stop process ${left.join(", ")} of the command; it was not started again`,
+    const listed = signalTree(target, "SIGTERM")
+    if (!listed) fail("the command: ps could not list its processes")
+    // Each process by when it started too, so one that took a stopped
+    // process's id since is never killed.
+    const recorded = new Map(listed.map((entry) => [entry.pid, entry.started]))
+    const ours = (table: Map<number, ProcessEntry>) =>
+      [...recorded].filter(
+        ([pid, started]) => table.get(pid)?.started === started,
       )
+    const gone = () => {
+      if (!ended) return false
+      const table = processTable(control)
+      return !!table && ours(table).length === 0
+    }
+    if (await until(gone, Date.now() + grace)) return
+    // What is left at the deadline: the command, by its handle, and each
+    // recorded process still the same one, with what is below it now.
+    target.kill("SIGKILL")
+    const table = processTable(control)
+    if (!table) fail("the command: ps could not list its processes")
+    const left = new Set<number>()
+    for (const [pid] of ours(table)) {
+      left.add(pid)
+      for (const entry of below(table, pid)) left.add(entry.pid)
+    }
+    if (target.pid)
+      for (const entry of below(table, target.pid)) left.add(entry.pid)
+    for (const pid of left) {
+      try {
+        process.kill(pid, "SIGKILL")
+      } catch {
+        // Already gone.
+      }
+    }
+    if (!(await until(gone, Date.now() + grace)))
+      fail(`process ${[...left].join(", ") || target.pid} of the command`)
   }
   let restarting = false
   let again = false
@@ -318,6 +312,12 @@ export function runDev(
         start()
       } while (again)
     } catch (error) {
+      // Nothing starts again: what can still be killed is, and the
+      // command no longer keeps this process running.
+      if (child) {
+        child.kill("SIGKILL")
+        child.unref()
+      }
       options.onError?.(error)
       finish(1)
     } finally {

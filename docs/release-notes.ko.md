@@ -22,7 +22,7 @@
 - 추가: `\(=name)`은 변수 표지를 글자로 보입니다. → [변수](./syntax.ko.md#변수)
 - 추가: `@cudoment/cudoc/node/reader`는 컴파일러를 불러오지 않고 수집한 라이브러리를 읽습니다. 준비된 임베드 오류에 코드가 붙고, `cudoc-remark/embed`는 개발 서버용 `waitForPrepared`를 받습니다.
 - 변경: `cudoc-remark/loader`는 `cudoc-embed` 펜스도 상대 경로 문서 링크도 없는 페이지를 건드리지 않으므로, 재수집해도 그 페이지를 다시 컴파일하지 않습니다. `pages.json`에는 Next.js의 임베드 플러그인처럼 `localLinks: true`를 줄 때만 의존하며, 그때도 경로만 해시합니다. 플러그인에 `localLinks`를 준 사이트는 `libraryLoader(outDir, { localLinks: true })`로 넘겨야 합니다.
-- 추가: `cudoc dev --restart`는 바뀐 것이 있는 수집이 끝날 때마다 호스트를 다시 시작합니다. macOS와 Linux에서는 호스트가 터미널 입력 없이 자기 프로세스 그룹에서 실행되고, 호스트를 멈추지 못한 재시작은 `dev`를 종료 코드 1로 끝냅니다. `cudoc init`이 VitePress와 Eleventy에 이 플래그를 쓰며, 기존 사이트는 `dev` 스크립트를 직접 고쳐야 합니다.
+- 추가: `cudoc dev --restart`는 바뀐 것이 있는 수집이 끝날 때마다 호스트를 다시 시작합니다. 호스트가 멈췄는지 확인하지 못한 재시작은 아무것도 시작하지 않고 `dev`를 종료 코드 1로 끝냅니다. `cudoc init`이 VitePress와 Eleventy에 이 플래그를 쓰며, 기존 사이트는 `dev` 스크립트를 직접 고쳐야 합니다.
 - 추가: `format: "mdx"`를 쓰는 Docusaurus 사이트는 `markdownFormat: "mdx"`로 `.md`를 MDX로 읽습니다. `createLayoutTable`이 `break` 노드와 요소로 바뀐 목록에서도 셀을 나누고, 나눈 목록의 `id`는 첫 열에만 남기며, 항목이 `value`를 정한 `ol`은 나누지 않습니다.
 - 수정: 파싱되지 않는 MDX의 JSX 블록 안 링크, 닫히지 않은 중괄호와 태그와 원시 블록 뒤 텍스트, `https:\\host` 주소, 국제화 호스트 이름을 검사합니다.
 

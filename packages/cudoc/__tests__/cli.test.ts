@@ -772,13 +772,13 @@ describe("cudoc dev", () => {
       }
       try {
         await waitFor(() => started().length === 1)
-        // The command leads a process group of its own, which a restart
-        // ends as a whole.
+        // The command stays in this process's group, as the terminal's
+        // foreground, so closing the terminal reaches it.
         const group = (pid: number) =>
           execFileSync("ps", ["-o", "pgid=", "-p", String(pid)], {
             encoding: "utf8",
           }).trim()
-        expect(group(started()[0]!)).not.toBe(group(process.pid))
+        expect(group(started()[0]!)).toBe(group(process.pid))
         fs.writeFileSync(path.join(docs, "a.md"), "# A\n\nChanged.\n")
         await waitFor(() => started().length === 2)
         expect(alive(started()[0]!)).toBe(false)
@@ -841,7 +841,11 @@ describe("cudoc dev", () => {
     ).toBe(false)
   })
 
-  it("fails the restart, starting nothing, when taskkill cannot stop the command on Windows", async () => {
+  /**
+   * Runs a restartable command that records its pid, changes a document,
+   * and returns what the run ended with, the pids started and the errors.
+   */
+  const failedRestart = async (processes: object) => {
     const { configFile, docs, root } = project({ "a.md": "# A\n" })
     const config = JSON.parse(fs.readFileSync(configFile, "utf8"))
     const starts = path.join(root, "starts")
@@ -857,12 +861,7 @@ describe("cudoc dev", () => {
         stopGrace: 200,
         signals: new EventEmitter() as unknown as NodeJS.Process,
         onError: (error) => errors.push(error),
-        processes: {
-          platform: "win32",
-          spawnSync: (() => ({
-            status: 1,
-          })) as unknown as typeof import("node:child_process").spawnSync,
-        },
+        processes: processes as never,
       },
     )
     const started = () =>
@@ -870,19 +869,71 @@ describe("cudoc dev", () => {
         ? fs.readFileSync(starts, "utf8").split("\n").filter(Boolean)
         : []
     await waitFor(() => started().length === 1)
+    fs.writeFileSync(path.join(docs, "a.md"), "# A\n\nChanged.\n")
+    const ended = await code
     const first = Number(started()[0])
-    try {
-      fs.writeFileSync(path.join(docs, "a.md"), "# A\n\nChanged.\n")
-      expect(await code).toBe(1)
-      expect(started()).toHaveLength(1)
-      expect(String(errors[0])).toMatch(/taskkill failed/)
-    } finally {
+    // The command it could not stop is killed by its handle on the way out.
+    await waitFor(() => {
       try {
-        process.kill(first, "SIGKILL")
+        process.kill(first, 0)
+        return false
       } catch {
-        // Gone.
+        return true
       }
-    }
+    })
+    return { ended, started: started(), errors: errors.map(String) }
+  }
+
+  it("fails the restart, starting nothing, when taskkill cannot stop the command on Windows", async () => {
+    const calls: unknown[] = []
+    const result = await failedRestart({
+      platform: "win32",
+      spawnSync: (file: string, args: string[], options: object) => {
+        calls.push(options)
+        return { status: null }
+      },
+    })
+    expect(result.ended).toBe(1)
+    expect(result.started).toHaveLength(1)
+    expect(result.errors[0]).toMatch(/taskkill failed/)
+    // taskkill gets the time a stop gets, and no longer.
+    expect(calls).toEqual([expect.objectContaining({ timeout: 200 })])
+  })
+
+  it.skipIf(process.platform === "win32")(
+    "fails the restart, starting nothing, when ps cannot list the command's processes",
+    async () => {
+      const result = await failedRestart({
+        platform: process.platform,
+        spawnSync: () => ({ status: 1 }),
+        execFileSync: () => {
+          throw new Error("no ps")
+        },
+      })
+      expect(result.ended).toBe(1)
+      expect(result.started).toHaveLength(1)
+      expect(result.errors[0]).toMatch(/ps could not list/)
+    },
+  )
+
+  it("passes on the terminal closing", async () => {
+    const { configFile, root } = project(SOURCES)
+    const config = JSON.parse(fs.readFileSync(configFile, "utf8"))
+    const ready = path.join(root, "ready")
+    const signals = new EventEmitter()
+    const code = runDev(
+      config,
+      node(
+        `process.on("SIGHUP", () => process.exit(3)); require("fs").writeFileSync(process.argv[1], ""); setInterval(() => {}, 1000)`,
+        ready,
+      ),
+      { signals: signals as unknown as NodeJS.Process, onError: () => {} },
+    )
+    await waitFor(() => fs.existsSync(ready))
+    expect(signals.listenerCount("SIGHUP")).toBe(1)
+    signals.emit("SIGHUP")
+    expect(await code).toBe(3)
+    expect(signals.listenerCount("SIGHUP")).toBe(0)
   })
 
   it("does not restart without the flag", async () => {
