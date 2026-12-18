@@ -83,6 +83,9 @@ describe("a finding's fix", () => {
       "",
       "[d]: /img/d.png",
       "",
+      // The destination spells the path otherwise; only the alt matches.
+      "![/img/e.png](/img/e&#46;png) and ![/img/f.png](</img/f.png>)",
+      "",
     ].join("\n")
     const root = workspace({ "a.md": text })
     const settings = { sourceRoot: path.join(root, "docs") }
@@ -99,9 +102,13 @@ describe("a finding's fix", () => {
       { text: "/public/img/b.png", range: at(3, 36, 10) },
       { text: "/public/img/c.png", range: at(5, 11, 10) },
       { text: "/public/img/d.png", range: at(9, 6, 10) },
+      undefined,
+      { text: "/public/img/f.png", range: at(11, 50, 10) },
     ])
     // With two prefixes the right one is not known.
     expect(fixes(["/public/", "/static/"])).toEqual([
+      undefined,
+      undefined,
       undefined,
       undefined,
       undefined,
@@ -121,6 +128,8 @@ describe("a finding's fix", () => {
       "/public/img/b.png",
       "/public/img/c.png",
       "/public/img/d.png",
+      undefined,
+      "/public/img/f.png",
     ])
   })
 

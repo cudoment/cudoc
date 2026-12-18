@@ -865,7 +865,7 @@ The content rules read each document's source text and need no collected library
 
 `checkReferences` checks source snapshots and `checkSources` checks files on disk. Both run the six content checks and `source` rules in the same order. The parser reads GFM and front matter, enables MDX for a document whose format is `mdx`, and on Docusaurus and Starlight adds remark-directive, as their collection does. On Docusaurus it first rewrites `:::type Title` to `:::type[Title]`, as `mdx1Compat.admonitions` does, and positions stay those of the text as written. Built-in rules skip code, HTML comments and comment-only MDX expressions.
 
-If MDX parsing fails, a Markdown parse recovers links and raw tags. It also reads the Markdown links and images in what it takes for raw HTML or indented code, which MDX reads inside a JSX element. The fallback scan excludes addresses inside HTML comments, comment-only MDX expressions and inline code spans.
+If MDX parsing fails, a Markdown parse recovers links and raw tags. It also reads the Markdown links and images in what it takes for raw HTML or indented code, which MDX reads inside a JSX element. A tag's attributes are values there, so a link written in one is not read. The fallback scan excludes addresses inside HTML comments, comment-only MDX expressions and inline code spans.
 
 A block of raw HTML at the top of a document that opens with `<pre>`, `<script>`, `<style>` or `<textarea>` and never reaches its closing tag ends at its first blank line, and what follows is read as Markdown. CommonMark runs such a block to the end of the file, so one missing closing tag would hide every later finding. An inline element of the four, or `<title>`, holds the nodes after it only when its closing tag follows somewhere in the file.
 
@@ -915,10 +915,10 @@ A `position` or a fix's `range` outside the document's text throws: a line past 
 
 `fix: { text, range? }` is the edit that fixes a finding: `text` replaces `range`, or the finding's `position` without one, and an empty range inserts. The issue carries it as `fix: { text, range }` with 1-based lines and columns. Two built-in codes carry one where the right text is known:
 
-| Code                   | When                                                                 | Fix                                  |
-| ---------------------- | -------------------------------------------------------------------- | ------------------------------------ |
-| `missing-asset-prefix` | One prefix is required and the written path stands once in the image | The same path under that prefix      |
-| `disallowed-callout`   | `{ exact }` allows one type that differs only in letter case         | That type, on the written type alone |
+| Code                   | When                                                                               | Fix                                  |
+| ---------------------- | ---------------------------------------------------------------------------------- | ------------------------------------ |
+| `missing-asset-prefix` | One prefix is required and the path is written as is, once, as the image's address | The same path under that prefix      |
+| `disallowed-callout`   | `{ exact }` allows one type that differs only in letter case                       | That type, on the written type alone |
 
 `cudoc check --fix` writes the fixes into the files and the language server offers each as a quick fix. → [CLI](#cli)
 

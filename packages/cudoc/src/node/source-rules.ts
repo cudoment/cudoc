@@ -807,6 +807,42 @@ const htmlTags = (
   return tags
 }
 
+/**
+ * The text with every tag blanked from its `<` to its `>`, offsets and line
+ * breaks kept: a JSX tag's attributes are values MDX reads, so a Markdown
+ * link written in one is no link. A quoted value or a `{…}` expression may
+ * hold `>`.
+ */
+const blankTags = (text: string): string => {
+  let out = ""
+  let from = 0
+  const opening = /<\/?[A-Za-z][^\s/>]*/g
+  for (let match; (match = opening.exec(text));) {
+    let end = match.index + match[0].length
+    let quote = ""
+    let braces = 0
+    for (; end < text.length; end++) {
+      const char = text[end]!
+      if (quote) {
+        if (char === quote) quote = ""
+      } else if (braces) {
+        if (char === "{") braces++
+        else if (char === "}") braces--
+      } else if (char === '"' || char === "'") quote = char
+      else if (char === "{") braces++
+      else if (char === ">") break
+    }
+    // A `<` that never closes is text, as the rest of the file is.
+    if (end >= text.length) continue
+    out +=
+      text.slice(from, match.index) +
+      text.slice(match.index, end + 1).replace(/[^\r\n]/g, " ")
+    from = end + 1
+    opening.lastIndex = from
+  }
+  return out + text.slice(from)
+}
+
 /** Decode once using the HTML attribute context, then trim URL whitespace. */
 const htmlAddress = (written: string): string => {
   let value = written
@@ -854,8 +890,10 @@ function builtInFindings(
     point.offset ??
     (lineStarts[point.line - 1] ?? file.text.length) + point.column - 1
   /**
-   * Where `written` stands inside `position`: its one occurrence there, or
-   * the destination of a link or image that spells it more than once.
+   * Where `written` stands inside `position` as the address itself: the
+   * whole range, or the one destination of a link, image or definition, or
+   * the one quoted attribute value, that spells it exactly. Text that only
+   * looks the same, an image's alternative text for one, is never it.
    */
   const writtenRange = (
     position: Position | undefined,
@@ -864,16 +902,28 @@ function builtInFindings(
     if (!position || !written) return undefined
     const from = offsetOf(position.start)
     const text = file.text.slice(from, offsetOf(position.end))
-    let at = text.indexOf(written)
-    if (at >= 0 && text.indexOf(written, at + 1) >= 0) {
-      const destination = /\]\(\s*<?/.exec(text)
-      at =
-        destination &&
-        text.startsWith(written, destination.index + destination[0].length)
-          ? destination.index + destination[0].length
-          : -1
-    }
-    if (at < 0) return undefined
+    const places =
+      text === written
+        ? [0]
+        : [
+            ...text.matchAll(
+              /\]\([ \t]*(?:\r?\n[ \t]*)?<?|\]:[ \t]*(?:\r?\n[ \t]*)?<?/g,
+            ),
+          ].flatMap((match) => {
+            const at = match.index + match[0].length
+            const after = text[at + written.length]
+            return text.startsWith(written, at) &&
+              (after === undefined || /[\s>)]/.test(after))
+              ? [at]
+              : []
+          })
+    const quoted = [...text.matchAll(/=\s*(["'])/g)].flatMap((match) => {
+      const at = match.index + match[0].length
+      return text.startsWith(`${written}${match[1]}`, at) ? [at] : []
+    })
+    const all = [...places, ...quoted]
+    if (all.length !== 1) return undefined
+    const at = all[0]!
     return {
       start: pointAt(file.text, from + at),
       end: pointAt(file.text, from + at + written.length),
@@ -1355,24 +1405,27 @@ function builtInFindings(
         return " ".repeat(line.length)
       })
       // Recover inline code as well, without pairing backticks across blank lines.
-      const visible = span
-        .split(/(\r?\n(?:[ \t]*\r?\n)+)/)
-        .map((paragraph) => {
-          for (const { open, close } of codeSpans(paragraph)) {
-            if (close < 0) continue
-            const end = close + /^`+/.exec(paragraph.slice(close))![0].length
-            paragraph =
-              paragraph.slice(0, open) +
-              paragraph.slice(open, end).replace(/[^\r\n]/g, " ") +
-              paragraph.slice(end)
-          }
-          return paragraph
-        })
-        .join("")
-        // An HTML comment in a JSX block is no MDX, but its text is no link.
-        .replace(/<!--[\s\S]*?(?:-->|$)/g, (comment) =>
-          comment.replace(/[^\r\n]/g, " "),
-        )
+      const visible = blankTags(
+        span
+          .split(/(\r?\n(?:[ \t]*\r?\n)+)/)
+          .map((paragraph) => {
+            for (const { open, close } of codeSpans(paragraph)) {
+              if (close < 0) continue
+              const end = close + /^`+/.exec(paragraph.slice(close))![0].length
+              paragraph =
+                paragraph.slice(0, open) +
+                paragraph.slice(open, end).replace(/[^\r\n]/g, " ") +
+                paragraph.slice(end)
+            }
+            return paragraph
+          })
+          .join("")
+          // An HTML comment in a JSX block is no MDX, but its text is no link.
+          .replace(/<!--[\s\S]*?(?:-->|$)/g, (comment) =>
+            comment.replace(/[^\r\n]/g, " "),
+          ),
+      )
+
       const { comments } = rawExpressions(visible, span)
       for (const match of visible.matchAll(
         /(!?)\[[^\]\n]*\]\(\s*<?([^)\s>]+)/g,

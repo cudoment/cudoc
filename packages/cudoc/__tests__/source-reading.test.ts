@@ -257,6 +257,23 @@ describe("a document MDX refuses", () => {
     ])
   })
 
+  it("reads no link or image in the attributes of a JSX tag", () => {
+    const text = [
+      "Open {oops",
+      "",
+      "<Card title=\"![x](/img/t.png)\" note='[y](https://bad.example/t)'>",
+      "[inside](https://bad.example/in)",
+      "</Card>",
+      "",
+    ].join("\n")
+    expect(
+      on(
+        { "a.mdx": text },
+        { forbiddenHosts: ["bad.example"], requiredAssetPrefix: "/public/" },
+      ),
+    ).toEqual([["forbidden-host", "https://bad.example/in", 4, 10]])
+  })
+
   it("keeps the text after an expression that never closes", () => {
     const text = "# T\n\nOpen {oops and TODO\n\nTODO later\n\n{/* TODO */}\n"
     expect(on({ "a.mdx": text }, todo)).toEqual([
