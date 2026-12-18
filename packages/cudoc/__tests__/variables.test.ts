@@ -577,6 +577,26 @@ describe("undefined variables in the checker", () => {
     ).toEqual([["undefined-variable", "(=other)"]])
   })
 
+  it("reads the marker in front matter as no occurrence in the text", () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "cudoc-variables-"))
+    roots.push(root)
+    fs.mkdirSync(path.join(root, "docs"))
+    fs.writeFileSync(
+      path.join(root, "docs", "page.md"),
+      '---\ntitle: "(=sdl)"\n---\n\n# Page\n\nShow \\(=sdl).\n',
+    )
+    const library = buildDocuments({
+      sourceRoot: path.join(root, "docs"),
+      outDir: path.join(root, ".cudoc"),
+      variables: { sdk: "1" },
+    })
+    expect(
+      checkReferences(library).issues.filter(
+        (issue) => issue.code === "undefined-variable",
+      ),
+    ).toEqual([])
+  })
+
   it("points at the marker the source does not escape", () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "cudoc-variables-"))
     roots.push(root)

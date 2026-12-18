@@ -79,7 +79,7 @@ import {
   decodeComponent,
   idsInNode,
 } from "./references.js"
-import { withoutCode } from "./source-tables.js"
+import { withoutCode, withoutFrontMatter } from "./source-tables.js"
 import { readTables } from "./parsed-tables.js"
 import {
   asUrlPath,
@@ -2348,8 +2348,9 @@ export function checkReferences(
     // the source writes it no other way.
     if (variables) {
       const reported = new Set<string>()
-      // Outside cudoc's own fences, which the check skips too.
-      const written = (doc.source?.text ?? "").replace(
+      // Outside the front matter, which normalization takes off the
+      // tree, and cudoc's own fences, which the check skips too.
+      const written = withoutFrontMatter(doc.source?.text ?? "").replace(
         /^([ \t]*)(`{3,}|~{3,})[ \t]*cudoc-[^\n]*\n[\s\S]*?^\1?\2[ \t]*$/gm,
         (fence) => fence.replace(/[^\n]/g, " "),
       )
