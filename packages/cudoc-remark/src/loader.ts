@@ -7,7 +7,8 @@
  * bundler recompiles a page when the page's own input changes, and knows
  * nothing about a file a remark plugin read; after `cudoc collect` it would
  * keep serving the page it compiled from the previous library. This loader
- * runs before the MDX loader and does three things. It declares `embeds.json`
+ * runs before the MDX loader and, for a page with a `cudoc-embed` fence, does
+ * three things. It declares `embeds.json`
  * as a dependency of the module, which a dev server and webpack's persistent
  * cache watch. It appends one line to the source — a link reference
  * definition carrying the library's hash, which renders nothing in Markdown
@@ -48,6 +49,16 @@ const MARKER = /\n\n\[cudoc-library\]: #[0-9a-f]*\n$/
 /** The source as the author wrote it, without the loader's marker line. */
 export const stripLibraryMarker = (source: string): string =>
   source.replace(MARKER, "")
+
+/**
+ * Whether the source holds a `cudoc-embed` fence, found by its opening line
+ * as text rather than by parsing: a fence of three or more backticks or
+ * tildes, in a quote or a list item too, naming `cudoc-embed`.
+ */
+export const hasEmbedFence = (source: string): boolean =>
+  /^[ \t>]*(?:[-*+]|\d+[.)])?[ \t>]*(?:`{3,}|~{3,})[ \t]*cudoc-embed(?=[\s{]|$)/m.test(
+    source,
+  )
 
 const cache = new Map<string, { key: string; hash: string }>()
 
@@ -108,7 +119,11 @@ export default function cudocLibraryLoader(
     this.rootContext ?? process.cwd(),
     options.outDir ?? ".cudoc/documents",
   )
-  for (const name of LIBRARY_FILES) this.addDependency(path.join(outDir, name))
   const text = typeof source === "string" ? source : source.toString("utf8")
+  // A page with no embed fence splices nothing, so a new library changes
+  // nothing in it: it gets neither the dependency nor the marker, and a
+  // recollection does not compile it again.
+  if (!hasEmbedFence(text)) return stripLibraryMarker(text)
+  for (const name of LIBRARY_FILES) this.addDependency(path.join(outDir, name))
   return `${stripLibraryMarker(text)}\n\n[${LIBRARY_MARKER_LABEL}]: #${libraryFingerprint(outDir)}\n`
 }

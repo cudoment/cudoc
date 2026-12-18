@@ -477,7 +477,9 @@ A node a block nested in the copy spliced keeps that block's mark, so a table ne
 
 `readExpandedDocument` reads `documents/<id>.json` from the library in `outDir` and splices its prepared blocks through `expandPreparedEmbeds`, with the source text of `sources/<id>.json` as the target's `source`. A stale `embeds.json` therefore throws as it does for a host build. A private document is read like any other, and an id the manifest lacks throws `cudoc: missing document <id> in <outDir>`. It returns a new tree.
 
-`target` names the published library (`outDir`), the embedding document and its source as collected. It is read only when the first fence is met, so a document without embeds needs no library, and a function defers the work of finding the target until then. `onBlock` receives each copy before it is spliced in. A fence without a prepared block throws `cudoc: prepared embed missing in <id>; recollect documents`.
+`target` names the published library (`outDir`), the embedding document and its source as collected. It is read only when the first fence is met, so a document without embeds needs no library, and a function defers the work of finding the target until then. `onBlock` receives each copy before it is spliced in. A fence without a prepared block throws `cudoc: prepared embed missing in <id>; recollect documents`. Every block is found before the first fence is replaced, so a failed call leaves the tree as it was.
+
+The three errors of reading prepared embeds carry a `code` property: `CUDOC_EMBEDS_MISSING` (no `embeds.json`), `CUDOC_EMBED_STALE` (prepared from other sources or another configuration) and `CUDOC_EMBED_BLOCK_MISSING` (no block for a fence). `isPreparedEmbedsError(error)` tests for them, and the remark plugin's [`waitForPrepared`](./adapters.md#prepared-embed-splicing) retries on them.
 
 With `previous`, a block is taken from that result unresolved when four things hold:
 

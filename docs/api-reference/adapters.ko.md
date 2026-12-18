@@ -84,7 +84,7 @@ Docusaurus는 `@site/static/img/logo.png`를 사이트 디렉터리에서 읽어
 
 `cudoc-remark/embed` 플러그인은 준비된 임베드 블록을 컴파일하는 페이지에 접합하고, `cudoc-remark/loader`는 번들러가 그 블록이 나온 라이브러리를 알아차리게 합니다. 소스: [embed.ts](../../packages/cudoc-remark/src/embed.ts), [local-links.ts](../../packages/cudoc-remark/src/local-links.ts), [loader.ts](../../packages/cudoc-remark/src/loader.ts).
 
-`cudoc-remark/embed`의 기본 export는 `{ sourceRoot?: string, roots?: SourceRoot[], outDir?: string, sourceFromFile?: boolean, localLinks?: boolean }`를 받으며 기본값은 `sourceRoot: "docs"`, `.cudoc/documents`입니다. 수집에 쓴 것과 같은 `roots`를 주면 같은 ID를 얻습니다. `file.path`를 담는 가장 안쪽 루트의 기준 경로 뒤에 그 아래 경로를 잇고 확장자를 뗀 값입니다. 루트는 코드 블록을 만났을 때에만 해석하므로, 어느 루트에도 속하지 않는 파일도 임베드가 없으면 그대로 컴파일되고 임베드가 있으면 파일 이름을 알리며 실패합니다.
+`cudoc-remark/embed`의 기본 export는 `{ sourceRoot?: string, roots?: SourceRoot[], outDir?: string, sourceFromFile?: boolean, localLinks?: boolean, waitForPrepared?: number }`를 받으며 기본값은 `sourceRoot: "docs"`, `.cudoc/documents`입니다. 수집에 쓴 것과 같은 `roots`를 주면 같은 ID를 얻습니다. `file.path`를 담는 가장 안쪽 루트의 기준 경로 뒤에 그 아래 경로를 잇고 확장자를 뗀 값입니다. 루트는 코드 블록을 만났을 때에만 해석하므로, 어느 루트에도 속하지 않는 파일도 임베드가 없으면 그대로 컴파일되고 임베드가 있으면 파일 이름을 알리며 실패합니다.
 
 `sourceFromFile: true`는 Astro처럼 머리말을 뺀 페이지를 컴파일러에 넘기는 호스트를 위해, 디스크의 파일을 읽어 스냅숏과 비교합니다.
 
@@ -102,7 +102,13 @@ Docusaurus는 `@site/static/img/logo.png`를 사이트 디렉터리에서 읽어
 
 접합 자체는 `@cudoment/cudoc/node/prepare-embeds`의 `expandPreparedEmbeds`가 수행하며, markdown-it 어댑터와 `cudoc-export`도 같은 함수를 씁니다([준비된 임베드](./node.ko.md#준비된-임베드)). 블록 번호를 매기며 로더의 표식을 뗀 `file.value`로 준비 데이터의 최신 상태를 검사하고, 각 코드 블록을 `embeds.json`에서 읽은 준비 블록의 자식 노드로 바꿉니다. 복제한 노드를 코드 블록이 있던 자리에 접합합니다.
 
-코드 블록이 있는 문서만 준비 데이터를 읽습니다. 다른 원문으로 준비한 데이터는 `cudoc: stale prepared embeds for <id>; recollect documents`로, 준비 블록이 없는 코드 블록은 `cudoc: prepared embed missing in <id>; recollect documents`로 실패합니다.
+코드 블록이 있는 문서만 준비 데이터를 읽습니다.
+
+다른 원문으로 준비한 데이터는 `cudoc: stale prepared embeds for <id>; recollect documents`(`code: "CUDOC_EMBED_STALE"`)로, `embeds.json`이 없으면 `cudoc: prepared embeds not found; …`(`CUDOC_EMBEDS_MISSING`)로, 준비 블록이 없는 코드 블록은 `cudoc: prepared embed missing in <id>; recollect documents`(`CUDOC_EMBED_BLOCK_MISSING`)로 실패합니다.
+
+`waitForPrepared`는 밀리초 단위의 숫자이며 기본값은 0입니다. 수집기가 공개하기 전에 페이지가 컴파일될 수 있는 개발 서버가 설정합니다. 0보다 크면 플러그인이 프로미스를 반환하고, 위 세 코드 중 하나로 실패할 때 시간이 다할 때까지 약 250ms마다 다시 시도한 뒤 마지막 오류를 던집니다. 다른 오류는 바로 던집니다.
+
+실패한 시도는 트리를 바꾸지 않으므로 반복해도 안전합니다. 빌드는 0으로 두고 첫 오류에서 실패합니다. 0 이상의 유한한 숫자가 아닌 값은 플러그인을 설정할 때 `cudoc: waitForPrepared must be a number of milliseconds, 0 or more`를 던집니다.
 
 접합된 노드는 그때부터 보통의 mdast입니다. 호스트의 나머지 remark 플러그인, remark-rehype, 컴포넌트 매핑이 문서 자신의 내용과 똑같이 다루므로, 임베드된 절 안의 컴포넌트는 호스트의 컴포넌트로 렌더링되고 코드 블록은 호스트의 강조기에 닿습니다. HTML 문자열로 렌더링하지 않고, 감싸는 요소를 넣지 않으며, 런타임 컴포넌트나 데이터 import를 생성하지 않습니다. 작성자는 cudoc 컴포넌트를 등록하지 않습니다.
 
@@ -121,6 +127,8 @@ Docusaurus는 `@site/static/img/logo.png`를 사이트 디렉터리에서 읽어
 - `addDependency`로 `embeds.json`과, `localLinks`가 읽는 경로인 `pages.json`을 모듈의 의존성으로 선언합니다. 개발 서버와 webpack의 영구 캐시가 이 의존성을 지켜봅니다.
 - 원문 끝에 빈 줄을 두고 `[cudoc-library]: #<지문>` 한 줄을 덧붙입니다. Markdown에서도 MDX에서도 아무것도 렌더링하지 않는 링크 참조 정의이며, 그 덕에 라이브러리가 바뀔 때마다 MDX 로더의 입력이 바뀝니다. Turbopack은 작업의 출력을 비교해 캐시하므로 원문을 건드리지 않는 로더로는 그 뒤의 컴파일에 닿을 수 없습니다.
 - 번들러 설정을 평가하는 시점에 계산한 라이브러리의 `fingerprint`를 옵션에 담습니다. 이것이 Turbopack의 영구 빌드 캐시가 두 빌드 사이에 이 로더를 다시 실행하게 만드는 조건입니다.
+
+소스에 `cudoc-embed` 코드 블록이 없는 페이지에는 의존성도 표식도 붙이지 않으며, 앞선 실행이 남긴 표식은 떼어 냅니다. 코드 블록은 파싱하지 않고 텍스트로 찾습니다. 백틱이나 물결표 세 개 이상으로 열고 `cudoc-embed`를 이름으로 쓴 줄이며, 인용문이나 목록 항목 안도 포함합니다. 그래서 아무것도 임베드하지 않는 페이지는 재수집해도 다시 컴파일되지 않습니다. `localLinks`를 쓰면 이런 페이지도 `pages.json`에서 경로를 읽지만 의존하지는 않으므로, 바뀐 경로는 재수집 때가 아니라 그 페이지를 다음에 컴파일할 때 반영됩니다.
 
 임베드 플러그인은 원문을 라이브러리 스냅숏과 비교하기 전에 `stripLibraryMarker`로 표식을 떼어 내므로 최신 상태 검사는 파일을 쓴 그대로 봅니다. 로더를 두 번 거쳐도 표식이 쌓이지 않습니다. `libraryFingerprint(outDir?)`는 `embeds.json`에 `pages.json`(있을 때)을 이어 계산한 SHA-256이며, `embeds.json`이 없으면 `""`입니다. 두 파일의 크기와 수정 시각을 키로 캐시합니다.
 

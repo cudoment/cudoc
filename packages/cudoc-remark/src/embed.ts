@@ -31,7 +31,10 @@ import {
   resolveRoots,
   type SourceRoot,
 } from "@cudoment/cudoc/node/roots"
-import { expandPreparedEmbeds } from "@cudoment/cudoc/node/prepare-embeds"
+import {
+  expandPreparedEmbeds,
+  isPreparedEmbedsError,
+} from "@cudoment/cudoc/node/prepare-embeds"
 import {
   presentDocument,
   type PresentationTarget,
@@ -62,7 +65,29 @@ export type EmbedPluginOptions = {
    * both as written. Off by default.
    */
   localLinks?: boolean
+  /**
+   * Milliseconds to keep trying when the prepared embeds are missing or stale
+   * (`CUDOC_EMBEDS_MISSING`, `CUDOC_EMBED_STALE`, `CUDOC_EMBED_BLOCK_MISSING`),
+   * polling about every 250 ms, before the error is thrown. For a development
+   * server that compiles a page before the collector has published. Defaults
+   * to 0: a build fails at once.
+   */
+  waitForPrepared?: number
 }
+
+const POLL_MS = 250
+
+/** The wait the options ask for, in milliseconds. */
+const waitOf = (options: EmbedPluginOptions): number => {
+  const wait = options.waitForPrepared ?? 0
+  if (typeof wait !== "number" || !Number.isFinite(wait) || wait < 0)
+    throw new TypeError(
+      "cudoc: waitForPrepared must be a number of milliseconds, 0 or more",
+    )
+  return wait
+}
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /** What rewriting a page's local links needs, or nothing when it is off. */
 const localLinkContext = (
@@ -208,6 +233,7 @@ const collectedHost = (outDir: string): Host => {
 
 /** Splice prepared embeds into the current host compilation. */
 const embed: Plugin<[EmbedPluginOptions?], Root> = function (options = {}) {
+  const wait = waitOf(options)
   return (tree, file) => {
     // A .md route can use either compiler. Inspect the active parser instead
     // of guessing from the path or from the source document's syntax.
@@ -223,48 +249,75 @@ const embed: Plugin<[EmbedPluginOptions?], Root> = function (options = {}) {
     // The page's own links first, before any copy is in the tree: a copy's
     // links are written for this page already.
     if (links) rewriteLocalLinks(tree as unknown as DocumentNode, links, false)
-    expandPreparedEmbeds(
-      tree,
-      // Resolved only when a fence is met: a file outside every root is fine
-      // as long as it embeds nothing.
-      () => {
-        const roots = resolveRoots(
-          options.roots === undefined && options.sourceRoot === undefined
-            ? { sourceRoot: "docs" }
-            : options,
-        )
-        const documentId = documentIdOf(roots, file.path)
-        if (documentId === undefined)
-          throw new Error(
-            `cudoc: ${file.path} is outside every collection root, so its embeds have no prepared data`,
-          )
-        return {
-          outDir: options.outDir ?? ".cudoc/documents",
-          documentId,
-          // The loader may have appended its marker line; the snapshot was
-          // taken from the file itself.
-          source:
-            options.sourceFromFile && file.path
-              ? fs.readFileSync(file.path, "utf8")
-              : stripLibraryMarker(String(file.value)),
-        }
-      },
-      (block, documentId) => {
-        spliced = true
-        restoreExpressions(block as unknown as DocumentNode, documentId, mdx)
-        if (links)
-          rewriteLocalLinks(block as unknown as DocumentNode, links, true)
-      },
-    )
-    if (links) addImageImports(tree, links)
-    if (spliced)
-      presentDocument(
+    const expand = () => {
+      spliced = false
+      expandPreparedEmbeds(
         tree,
-        (file.data.cudocPresentation as PresentationTarget | undefined) ?? {
-          host: collectedHost(options.outDir ?? ".cudoc/documents"),
-          format: file.extname === ".md" ? "md" : "mdx",
+        // Resolved only when a fence is met: a file outside every root is fine
+        // as long as it embeds nothing.
+        () => {
+          const roots = resolveRoots(
+            options.roots === undefined && options.sourceRoot === undefined
+              ? { sourceRoot: "docs" }
+              : options,
+          )
+          const documentId = documentIdOf(roots, file.path)
+          if (documentId === undefined)
+            throw new Error(
+              `cudoc: ${file.path} is outside every collection root, so its embeds have no prepared data`,
+            )
+          return {
+            outDir: options.outDir ?? ".cudoc/documents",
+            documentId,
+            // The loader may have appended its marker line; the snapshot was
+            // taken from the file itself.
+            source:
+              options.sourceFromFile && file.path
+                ? fs.readFileSync(file.path, "utf8")
+                : stripLibraryMarker(String(file.value)),
+          }
+        },
+        (block, documentId) => {
+          spliced = true
+          restoreExpressions(block as unknown as DocumentNode, documentId, mdx)
+          if (links)
+            rewriteLocalLinks(block as unknown as DocumentNode, links, true)
         },
       )
+    }
+    const finish = () => {
+      if (links) addImageImports(tree, links)
+      if (spliced)
+        presentDocument(
+          tree,
+          (file.data.cudocPresentation as PresentationTarget | undefined) ?? {
+            host: collectedHost(options.outDir ?? ".cudoc/documents"),
+            format: file.extname === ".md" ? "md" : "mdx",
+          },
+        )
+    }
+    if (wait === 0) {
+      expand()
+      finish()
+      return
+    }
+    // Expanding changes nothing in the tree until every block is found, so
+    // a try that failed on missing or stale embeds is simply made again.
+    const deadline = Date.now() + wait
+    const attempt = async (): Promise<void> => {
+      for (;;) {
+        try {
+          expand()
+          break
+        } catch (error) {
+          const left = deadline - Date.now()
+          if (!isPreparedEmbedsError(error) || left <= 0) throw error
+          await sleep(Math.min(POLL_MS, left))
+        }
+      }
+      finish()
+    }
+    return attempt()
   }
 }
 export default embed

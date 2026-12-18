@@ -11,6 +11,7 @@ import { afterEach, expect, it } from "vitest"
 import { compile } from "@mdx-js/mdx"
 import cudocLibraryLoader, {
   LIBRARY_LOADER,
+  hasEmbedFence,
   libraryFingerprint,
   libraryLoader,
   stripLibraryMarker,
@@ -21,6 +22,8 @@ afterEach(() => {
   for (const dir of temporary.splice(0))
     fs.rmSync(dir, { recursive: true, force: true })
 })
+
+const PAGE = "# Title\n\nBody.\n\n```cudoc-embed\nsources: [a.md]\n```\n"
 
 const run = (source: string | Buffer, outDir: string, rootContext?: string) => {
   const dependencies: string[] = []
@@ -45,15 +48,13 @@ it("appends a marker that follows the library and declares the dependency", asyn
   fs.writeFileSync(path.join(outDir, "embeds.json"), '{"blocks":{}}')
   const first = libraryFingerprint(outDir)
   expect(first).toMatch(/^[0-9a-f]{64}$/)
-  const before = run("# Title\n\nBody.\n", outDir)
-  expect(before.output).toBe(
-    `# Title\n\nBody.\n\n\n[cudoc-library]: #${first}\n`,
-  )
+  const before = run(PAGE, outDir)
+  expect(before.output).toBe(`${PAGE}\n\n[cudoc-library]: #${first}\n`)
   expect(before.dependencies).toEqual([
     path.join(outDir, "embeds.json"),
     path.join(outDir, "pages.json"),
   ])
-  expect(stripLibraryMarker(before.output)).toBe("# Title\n\nBody.\n")
+  expect(stripLibraryMarker(before.output)).toBe(PAGE)
 
   // A changed library changes the output, which is what a bundler that
   // compares outputs needs to see; running twice does not stack markers.
@@ -66,7 +67,7 @@ it("appends a marker that follows the library and declares the dependency", asyn
   const after = run(before.output, outDir)
   expect(after.output).not.toBe(before.output)
   expect(after.output.match(/\[cudoc-library\]/g)).toHaveLength(1)
-  expect(stripLibraryMarker(after.output)).toBe("# Title\n\nBody.\n")
+  expect(stripLibraryMarker(after.output)).toBe(PAGE)
 
   // New routes alone change it too: the embed plugin's `localLinks` writes
   // them into the page.
@@ -85,11 +86,45 @@ it("appends a marker that follows the library and declares the dependency", asyn
   expect(JSON.parse(JSON.stringify(rule))).toEqual(rule)
 
   // A relative outDir resolves from the bundler's root, and a Buffer is text.
-  const relative = run(Buffer.from("x\n"), ".cudoc/documents", root)
+  const relative = run(Buffer.from(PAGE), ".cudoc/documents", root)
   expect(relative.dependencies).toEqual([
     path.join(outDir, "embeds.json"),
     path.join(outDir, "pages.json"),
   ])
+})
+
+it("leaves a page with no embed fence alone: no dependency, no marker", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cudoc-loader-"))
+  temporary.push(root)
+  const outDir = path.join(root, ".cudoc/documents")
+  fs.mkdirSync(outDir, { recursive: true })
+  fs.writeFileSync(path.join(outDir, "embeds.json"), '{"blocks":{}}')
+
+  const plain = run("# Title\n\nBody.\n", outDir)
+  expect(plain.output).toBe("# Title\n\nBody.\n")
+  expect(plain.dependencies).toEqual([])
+
+  // A marker an earlier run left is taken off a page that no longer embeds.
+  const marked = run(PAGE, outDir).output
+  expect(marked).toContain("[cudoc-library]")
+  expect(
+    run(marked.replace(/```cudoc-embed[\s\S]*?```/, ""), outDir).output,
+  ).not.toContain("[cudoc-library]")
+
+  // Changing the library does not change what such a page compiles from.
+  fs.writeFileSync(path.join(outDir, "embeds.json"), '{"blocks":{"a":1}}')
+  expect(run("# Title\n\nBody.\n", outDir).output).toBe(plain.output)
+})
+
+it("finds an embed fence by its opening line, in a quote or a list too", () => {
+  expect(hasEmbedFence("a\n\n```cudoc-embed\nx\n```\n")).toBe(true)
+  expect(hasEmbedFence("~~~~ cudoc-embed\nx\n~~~~\n")).toBe(true)
+  expect(hasEmbedFence("> ```cudoc-embed\n> x\n> ```\n")).toBe(true)
+  expect(hasEmbedFence("- item\n\n  ```cudoc-embed\n  x\n  ```\n")).toBe(true)
+  expect(hasEmbedFence("1. ```cudoc-embed\n   x\n   ```\n")).toBe(true)
+  expect(hasEmbedFence("```js\nconst a = 1\n```\n")).toBe(false)
+  expect(hasEmbedFence("Write cudoc-embed fences like this.\n")).toBe(false)
+  expect(hasEmbedFence("```cudoc-embedded\n```\n")).toBe(false)
 })
 
 it("renders nothing in Markdown and in MDX", async () => {

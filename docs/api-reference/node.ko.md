@@ -477,7 +477,9 @@ type PreparedTarget = { outDir: string; documentId: string; source: string }
 
 `readExpandedDocument`는 `outDir` 라이브러리의 `documents/<id>.json`을 읽고, `sources/<id>.json`의 원문을 대상의 `source`로 삼아 `expandPreparedEmbeds`로 준비된 블록을 끼웁니다. 그래서 오래된 `embeds.json`은 호스트 빌드에서처럼 오류를 던집니다. 비공개 문서도 다른 문서처럼 읽고, manifest에 없는 id는 `cudoc: missing document <id> in <outDir>` 오류입니다. 새 트리를 반환합니다.
 
-`target`은 출력된 라이브러리(`outDir`), 임베드하는 문서와 수집 당시의 원문이며, 첫 펜스를 만났을 때에만 읽으므로 임베드가 없는 문서에는 라이브러리가 필요하지 않고, 함수를 넘기면 대상을 찾는 작업을 그때까지 미룹니다. `onBlock`은 각 복사본을 접합하기 전에 받습니다. 준비된 블록이 없는 펜스는 `cudoc: prepared embed missing in <id>; recollect documents` 오류입니다.
+`target`은 출력된 라이브러리(`outDir`), 임베드하는 문서와 수집 당시의 원문이며, 첫 펜스를 만났을 때에만 읽으므로 임베드가 없는 문서에는 라이브러리가 필요하지 않고, 함수를 넘기면 대상을 찾는 작업을 그때까지 미룹니다. `onBlock`은 각 복사본을 접합하기 전에 받습니다. 준비된 블록이 없는 펜스는 `cudoc: prepared embed missing in <id>; recollect documents` 오류입니다. 첫 펜스를 바꾸기 전에 모든 블록을 찾으므로, 실패한 호출은 트리를 그대로 둡니다.
+
+준비된 임베드를 읽을 때의 세 오류에는 `code` 속성이 있습니다. `CUDOC_EMBEDS_MISSING`(`embeds.json` 없음), `CUDOC_EMBED_STALE`(다른 원문이나 다른 설정으로 준비함), `CUDOC_EMBED_BLOCK_MISSING`(펜스의 블록 없음)입니다. `isPreparedEmbedsError(error)`로 확인하며, remark 플러그인의 [`waitForPrepared`](./adapters.ko.md#준비된-임베드-접합)가 이 코드에서 다시 시도합니다.
 
 `previous`를 주면 다음 네 조건이 모두 맞는 블록을 해석하지 않고 그 결과에서 가져옵니다.
 
