@@ -89,6 +89,43 @@ describe("createLayoutTable after normalization", () => {
     ).toEqual([["GET"], [["ol", undefined, 4]]])
   })
 
+  it("keeps a list's id on its first column alone, and a list with item values whole", () => {
+    const ids = (table: Table) => {
+      const layout = createLayoutTable({
+        table,
+        components: resolveTableComponents(),
+        columnIndex: 1,
+        split: resolveSplitOptions({ minItems: 4, columns: 2 }),
+        spanAttribute: "colSpan",
+      })
+      const body = layout.children[1] as unknown as MdxJsxTextElement
+      const row = body.children[0] as unknown as MdxJsxTextElement
+      return (row.children as unknown as MdxJsxTextElement[])
+        .slice(1)
+        .map((cell) =>
+          (cell.children as unknown as DocumentNode[]).map(
+            (node) => node.data?.hProperties?.id,
+          ),
+        )
+    }
+    expect(
+      ids(
+        tableWith(
+          '<ol id="steps"><li>a</li><li>b</li><li>c</li><li>d</li></ol>',
+        ),
+      ),
+    ).toEqual([["steps"], [undefined]])
+    // An item's own number moves every one after it, which a column cannot
+    // know, so the list stays in one column.
+    expect(
+      bodyCells(
+        tableWith(
+          '<ol id="steps"><li value="10">a</li><li>b</li><li>c</li><li>d</li></ol>',
+        ),
+      ),
+    ).toEqual([["GET"], [["ol", undefined, 4]]])
+  })
+
   it("leaves a cell with too few lines whole", () => {
     expect(bodyCells(tableWith("a<br />b"))).toEqual([
       ["GET"],

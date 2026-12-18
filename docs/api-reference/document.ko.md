@@ -469,7 +469,9 @@ type SectionSelection = {
 
 `TableColumnLayoutOptions`에는 `section`(단계, 제목 선택자), `columnHeaders`가 필수입니다. 선택적 `split`, `components`, `spanAttribute`(기본 `colSpan`), `metadataDelimiters`, `ignoreElements`로 출력을 조정합니다. 기본 요소 매핑은 소문자 HTML 표입니다. 공통 출력에는 의미, 렌더러를 제공하지 않은 대문자 표 이름을 설정하지 않습니다. 전체 변환 문맥과 배치 타입은 연결된 소스에 있습니다.
 
-`createLayoutTable({ table, components, columnIndex, split, spanAttribute })`는 표 하나를 요소로 다시 만들고, `columnIndex` 열의 셀이 항목을 `split.minItems`개 이상 담으면 `split.columns`조각으로 나눕니다. 항목은 줄바꿈 사이의 한 줄이나 목록 항목 하나입니다. 줄바꿈은 `<br>` 요소나 mdast `break`입니다. 목록은 mdast `list`, `<ul>`이나 `<ol>` 요소, 또는 정규화가 그 `data.hName`을 가진 노드로 바꾼 요소이므로, 정규화를 마친 트리도 그대로 배치할 수 있습니다. 각 조각은 셀에 있던 종류의 줄바꿈과 목록을 그대로 쓰고, 나눈 `ol`은 `start`에서 이어 번호를 매깁니다.
+`createLayoutTable({ table, components, columnIndex, split, spanAttribute })`는 표 하나를 요소로 다시 만들고, `columnIndex` 열의 셀이 항목을 `split.minItems`개 이상 담으면 `split.columns`조각으로 나눕니다. 항목은 줄바꿈 사이의 한 줄이나 목록 항목 하나입니다. 줄바꿈은 `<br>` 요소나 mdast `break`입니다. 목록은 mdast `list`, `<ul>`이나 `<ol>` 요소, 또는 정규화가 그 `data.hName`을 가진 노드로 바꾼 요소이므로, 정규화를 마친 트리도 그대로 배치할 수 있습니다.
+
+각 조각은 셀에 있던 종류의 줄바꿈과 목록을 그대로 쓰고, 나눈 `ol`은 `start`에서 이어 번호를 매기며, 목록의 `id`는 첫 조각에만 남깁니다. 거꾸로 세거나, `start`가 정수가 아니거나, `value`를 가진 항목이 있는 `ol`은 나누지 않습니다.
 
 `TableColumnWidthOptions`(`tableColumnWidths`)는 `{ section?, widths, metadataDelimiters?, ignoreElements? }`입니다. `widths`는 헤더 글자를 CSS 길이(`120px`, `6ch`, `20rem`, `25%`)에 대응시키며, 헤더 글자는 제목 메타데이터와 배지 같은 무시 요소를 제거하고 공백을 접은 뒤 비교합니다. 그 밖의 값이나 빈 맵, 객체가 아닌 규칙은 옵션 경로를 알리는 오류가 됩니다. `section`이 없는 규칙은 모든 표에 적용됩니다.
 

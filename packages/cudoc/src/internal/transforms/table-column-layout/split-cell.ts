@@ -82,22 +82,40 @@ const readOlStartValue = (list: MdxJsxTextElement): number | null => {
   return readStart(startAttribute.value)
 }
 
+/**
+ * An `ol` a column cannot number on its own: reversed, with a start that is
+ * no integer, or with an item that sets its own number, which moves every
+ * item after it. Such a list stays whole.
+ */
 const isUnsupportedListElement = (node: MdxJsxTextElement): boolean =>
   node.name === "ol" &&
-  (hasNamedMdxAttribute(node, "reversed") || readOlStartValue(node) === null)
+  (hasNamedMdxAttribute(node, "reversed") ||
+    readOlStartValue(node) === null ||
+    (node.children as PhrasingContent[]).some(
+      (item) =>
+        isMdxListItemElement(item) && hasNamedMdxAttribute(item, "value"),
+    ))
 
 const isUnsupportedLoweredList = (node: LoweredElement): boolean =>
   node.data.hName === "ol" &&
   (node.data.hProperties?.reversed !== undefined ||
-    readStart(node.data.hProperties?.start) === null)
+    readStart(node.data.hProperties?.start) === null ||
+    (node.children as PhrasingContent[]).some(
+      (item) =>
+        isLoweredListItem(item) &&
+        (item as LoweredElement).data.hProperties?.value !== undefined,
+    ))
 
 const cloneListAttributes = (
   list: MdxJsxTextElement,
   startOffset: number,
 ): MdxJsxTextElement["attributes"] => {
-  const attributes = list.attributes.map((attribute) =>
-    structuredClone(attribute),
-  )
+  // An id names one element: the first column's list keeps it.
+  const attributes = list.attributes
+    .filter(
+      (attribute) => startOffset === 0 || !isNamedMdxAttribute(attribute, "id"),
+    )
+    .map((attribute) => structuredClone(attribute))
   if (list.name !== "ol" || startOffset === 0) return attributes
 
   const authoredStart = readOlStartValue(list)
@@ -134,6 +152,8 @@ const cloneLoweredList = (
   startOffset = 0,
 ): LoweredElement => {
   const properties = structuredClone(list.data.hProperties ?? {})
+  // An id names one element: the first column's list keeps it.
+  if (startOffset > 0) delete properties.id
   if (list.data.hName === "ol" && startOffset > 0)
     properties.start = String((readStart(properties.start) ?? 1) + startOffset)
   return {
