@@ -536,7 +536,9 @@ A finding whose right text is known carries a `fix`, `{ text, range? }`: the tex
 
 ### The cache
 
-The commands keep what the content rules found in `<outDir>.check-cache.json`, beside the library, so a document that has not changed is not read again. Any change to a document, an option or a rule's code reads it anew. A rule that reads another file than the document it is given can keep a stale finding there, so set `cache: false` in `check` for such a rule. → [Content rules](api-reference/node.md#content-rules)
+The commands keep what the content rules found in `<outDir>.check-cache.json`, beside the library, so a document that has not changed is not read again. A change to a document, an option, a rule's function text or the configuration file reads it anew. A rule that reads another file than the document it is given can keep a stale finding there, so set `cache: false` in `check` for such a rule. → [Content rules](api-reference/node.md#content-rules)
+
+A rule enters the cache by its function text, which does not show the values it closes over. The commands add the configuration file's text, so a constant there counts, but a value from a module it imports does not. A rule made by a factory, or `checkReferences` and `checkSources` called directly, needs a `cacheKey` in `check` that changes with those values, or `cache: false`.
 
 ### Without a collection
 
@@ -572,6 +574,7 @@ The commands keep what the content rules found in `<outDir>.check-cache.json`, b
 | `mdxExpressions`         | `true` reports bare MDX expressions, as [above](#mdx-expressions)                                                              |
 | `rules`                  | Your own synchronous rules, as [above](#your-own-rules)                                                                        |
 | `cache`                  | A file for the content rules' findings, or `false` to read every document each time, as [above](#the-cache)                    |
+| `cacheKey`               | A string the cache keeps findings under, changed with what your rules close over, as [above](#the-cache)                       |
 | `withoutBase`            | A function removing your deployment base from a root-relative path, so only an `.mjs` configuration gives it                   |
 | `sourceRoot`             | Overrides the library's own root; `roots` does the same for several directories                                                |
 

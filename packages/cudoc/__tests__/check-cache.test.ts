@@ -118,12 +118,28 @@ describe("the source-stage cache", () => {
       forbiddenHosts: ["bad.example"],
     })
     expect(read).toHaveLength(8)
-    // And other host settings.
+    // And other host settings, the options as they were.
     checkSources(
       { ...settings, syntax: { callout: "off" } },
-      { cache, rules: [{ ...changed, severity: "warning" }] },
+      {
+        cache,
+        rules: [{ ...changed, severity: "warning" }],
+        forbiddenHosts: ["bad.example"],
+      },
     )
     expect(read).toHaveLength(10)
+    // And another cacheKey, which a caller changes with what its rules
+    // close over; the same key again reads nothing.
+    const keyed = {
+      cache,
+      rules: [{ ...changed, severity: "warning" as const }],
+      forbiddenHosts: ["bad.example"],
+      cacheKey: "a",
+    }
+    checkSources({ ...settings, syntax: { callout: "off" } }, keyed)
+    expect(read).toHaveLength(12)
+    checkSources({ ...settings, syntax: { callout: "off" } }, keyed)
+    expect(read).toHaveLength(12)
   })
 
   it("serves the files and the library alike, and keeps two settings", () => {
@@ -172,6 +188,13 @@ describe("the source-stage cache", () => {
         rules: [rule],
       }),
     ).toThrow(/cache must be the path of a file, or false/)
+    expect(() =>
+      checkSources(settings, {
+        cache,
+        cacheKey: 1 as unknown as string,
+        rules: [rule],
+      }),
+    ).toThrow(/cacheKey must be a string/)
   })
 
   it("is kept beside the library by the command, unless turned off", async () => {
@@ -187,8 +210,9 @@ describe("the source-stage cache", () => {
       )
       return file
     }
+    let out = ""
     const run = (argv: string[]) =>
-      runCommand(argv, { out: () => {}, error: () => {} })
+      runCommand(argv, { out: (text) => (out += text), error: () => {} })
     expect(
       await run([
         "check",
@@ -198,15 +222,62 @@ describe("the source-stage cache", () => {
       ]),
     ).toBe(1)
     expect(fs.existsSync(`${outDir}.check-cache.json`)).toBe(false)
-    const file = config('{ forbiddenHosts: ["bad.example"] }')
+    // The rule counts the documents it reads in a global, which the
+    // configuration module shares with this test.
+    const reads = "cudocCacheTestReads"
+    const state = globalThis as unknown as Record<string, number>
+    state[reads] = 0
+    const file = config(
+      `{ forbiddenHosts: ["bad.example"], rules: [{ name: "todo", source: (file) => (globalThis.${reads}++, file.text.includes("TODO") ? [{ message: "todo" }] : []) }] }`,
+    )
     expect(await run(["check", "--config", file, "--source"])).toBe(1)
     expect(fs.existsSync(`${outDir}.check-cache.json`)).toBe(true)
+    expect(state[reads]).toBe(2)
     // Collection replaces the library directory and leaves the cache be.
     expect(await run(["collect", "--config", file])).toBe(0)
     expect(fs.existsSync(`${outDir}.check-cache.json`)).toBe(true)
-    // The library's check finds what the files' check kept.
-    const before = fs.statSync(`${outDir}.check-cache.json`).mtimeMs
-    expect(await run(["check", "--config", file])).toBe(1)
-    expect(fs.statSync(`${outDir}.check-cache.json`).mtimeMs).toBe(before)
+    // The library's check finds what the files' check kept: the rule's
+    // finding is there and the rule read nothing.
+    out = ""
+    expect(await run(["check", "--config", file, "--format", "json"])).toBe(1)
+    expect(state[reads]).toBe(2)
+    expect(
+      JSON.parse(out).issues.map((issue: { code: string }) => issue.code),
+    ).toEqual(expect.arrayContaining(["custom-rule", "forbidden-host"]))
+    delete state[reads]
+  })
+
+  it("reads everything again when the configuration file changes, for rules that close over it", async () => {
+    const root = workspace(files)
+    const outDir = path.join(root, "library")
+    // The rule's source is the same text either way: only the constant it
+    // closes over, in the configuration file, differs.
+    const config = (name: string, word: string) => {
+      const file = path.join(root, name)
+      fs.writeFileSync(
+        file,
+        [
+          `const word = ${JSON.stringify(word)}`,
+          "const rule = (needle) => ({ name: 'word', source: (file) => file.text.includes(needle) ? [{ message: needle }] : [] })",
+          `export default { sourceRoot: ${JSON.stringify(path.join(root, "docs"))}, outDir: ${JSON.stringify(outDir)}, check: { rules: [rule(word)] } }`,
+          "",
+        ].join("\n"),
+      )
+      return file
+    }
+    const found = async (file: string) => {
+      let out = ""
+      await runCommand(
+        ["check", "--config", file, "--source", "--format", "json"],
+        { out: (text) => (out += text), error: () => {} },
+      )
+      return JSON.parse(out).issues.map(
+        (issue: { sourcePath: string; message: string }) =>
+          `${issue.sourcePath}: ${issue.message}`,
+      )
+    }
+    expect(await found(config("todo.mjs", "TODO"))).toEqual(["a.md: TODO"])
+    expect(fs.existsSync(`${outDir}.check-cache.json`)).toBe(true)
+    expect(await found(config("done.mjs", "Done"))).toEqual(["b.md: Done"])
   })
 })

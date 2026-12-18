@@ -14,7 +14,7 @@ Notes stay whole, checks read callouts the way hosts do and can fix what they fi
 - Changed: `allowedCallouts` reads host callouts inside quotes, list items and VitePress or Eleventy `::: type` containers, so more callouts may be reported. It accepts only a list or `{ exact: [...] }`; any other value fails the check.
 - Changed: `forbidden-component` and MDX attribute-address diagnostics point at the opening tag's name and the attribute value. Docusaurus and Nextra report a repeated `(#id)` as `duplicate-anchor`.
 - Added: a rule finding may carry `fix`. `cudoc check --fix` writes the fixes and the language server offers them as quick fixes. → [Fixes](./check.md#fixes)
-- Added: content-rule findings are cached in `<outDir>.check-cache.json`; set `check.cache: false` for rules that read other files. → [The cache](./check.md#the-cache)
+- Added: content-rule findings are cached in `<outDir>.check-cache.json`; set `check.cache: false` for rules that read other files, and a `cacheKey` that changes with what a rule closes over outside the configuration file. → [The cache](./check.md#the-cache)
 - Added: `embedPresets` names `select`, `render`, `sources` and `replace` once, and a fence calls one with `preset: name`. → [Embedding](./embedding.md)
 - Added: an extractor's `version` is optional; its identity hashes the `extract` source and the files in `sources`. Extractors without `version` cause one recollection after the upgrade.
 - Added: `\(=name)` shows a variable marker as text. → [Variables](./syntax.md#variables)

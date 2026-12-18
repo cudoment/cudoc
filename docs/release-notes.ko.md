@@ -14,7 +14,7 @@
 - 변경: `allowedCallouts`가 인용문과 목록 안의 호스트 콜아웃, VitePress와 Eleventy의 `::: type` 컨테이너도 읽으므로 새로 보고되는 콜아웃이 있을 수 있습니다. 값은 목록이나 `{ exact: [...] }`만 받고, 다른 값이면 검사가 실패합니다.
 - 변경: `forbidden-component`와 MDX 속성 주소 진단이 여는 태그 이름과 속성값을 가리킵니다. Docusaurus와 Nextra도 반복한 `(#id)`를 `duplicate-anchor`로 보고합니다.
 - 추가: 규칙 결과에 `fix`를 붙일 수 있습니다. `cudoc check --fix`가 파일에 쓰고, 언어 서버는 빠른 수정으로 제안합니다. → [수정안](./check.ko.md#수정안)
-- 추가: 내용 규칙 결과를 `<outDir>.check-cache.json`에 캐시합니다. 다른 파일을 읽는 규칙에는 `check.cache: false`를 지정해야 합니다. → [캐시](./check.ko.md#캐시)
+- 추가: 내용 규칙 결과를 `<outDir>.check-cache.json`에 캐시합니다. 다른 파일을 읽는 규칙에는 `check.cache: false`를, 설정 파일 밖의 값을 감싼 규칙에는 그 값과 함께 바뀌는 `cacheKey`를 지정해야 합니다. → [캐시](./check.ko.md#캐시)
 - 추가: `embedPresets`가 `select`, `render`, `sources`, `replace`에 이름을 붙이고, 펜스는 `preset: 이름`으로 부릅니다. → [임베드](./embedding.ko.md)
 - 추가: 추출기의 `version`은 선택입니다. 식별값은 `extract` 원문과 `sources` 파일을 해시합니다. `version`이 없는 추출기는 업그레이드 뒤 한 번 다시 수집합니다.
 - 추가: `\(=name)`은 변수 표지를 글자로 보입니다. → [변수](./syntax.ko.md#변수)

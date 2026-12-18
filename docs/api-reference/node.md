@@ -666,6 +666,7 @@ Links and images are checked as the tree stores them. A reference-style one, whi
 | `mdxExpressions`         | `true` reports bare MDX expressions as `mdx-expression`                                                                                                                                                                                                |
 | `rules`                  | `CheckRule[]`: synchronous rules of your own                                                                                                                                                                                                           |
 | `cache`                  | The path of a file the content rules keep their findings in, or `false`; none by default. The commands default to `<outDir>.check-cache.json` → [Content rules](#content-rules)                                                                        |
+| `cacheKey`               | A string the cache keeps findings under besides the options; none by default. The commands put a hash of the configuration file's text before it → [Content rules](#content-rules)                                                                     |
 
 A document link resolves in library coordinates: a relative path against the document's library path and a root-relative path as a library path directly. When `withoutBase` is given, a root-relative path is looked up once more with the deployment base removed, the way the exporter looks a route up. A relative path that climbs above the top of the library names no document.
 
@@ -921,9 +922,11 @@ A `position` or a fix's `range` outside the document's text throws: a line past 
 
 `cudoc check --fix` writes the fixes into the files and the language server offers each as a quick fix. → [CLI](#cli)
 
-`cache`, a file path, keeps each document's content findings by a hash of its text, id, library path, format and `private`. The settings enter as a hash of the resolved options, the host settings and each `source` rule's name, severity and function text. A document whose key is in the file is not parsed and no rule runs on it.
+`cache`, a file path, keeps each document's content findings by a hash of its text, id, library path, format and `private`. The settings enter as a hash of the resolved options, the host settings, `cacheKey` and each `source` rule's name, severity and function text. A document whose key is in the file is not parsed and no rule runs on it.
 
 `severity` applies after the cache, so changing it reads nothing again. The file holds the two settings used last and the documents each last saw, and a different `@cudoment/cudoc` version starts it afresh. A rule that reads anything besides the document it is given, such as another file, can keep a stale finding, so such a project sets `cache: false`.
+
+Function text does not show the values a rule closes over. `cudoc check`, `cudoc lsp` and `cudoc dev` put the SHA-256 of the configuration file's text before any `cacheKey` it gives, so a changed constant there reads every document again. A caller whose rules close over other values passes a `cacheKey` that changes with them, or sets `cache: false`. A `cacheKey` that is not a string throws a `TypeError`.
 
 Each finding produces a `custom-rule` issue. Text and GitHub reports show the rule name and JSON carries it in `rule`. The default `reference` is `""`. Severity comes from the finding, then the rule, then `error`, subject to `check.severity`.
 

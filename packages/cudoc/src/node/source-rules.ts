@@ -1575,16 +1575,19 @@ type CacheFile = {
  * The cache in `file` for these checks and settings. A rule enters by its
  * name, severity and the text of its function, so a rule that reads
  * anything besides the document it is given, another file for instance,
- * should leave the cache off.
+ * should leave the cache off, and one that closes over values needs a
+ * `key` that changes with them.
  */
 export function openSourceCache(
   file: string,
   checks: ResolvedSourceChecks,
   settings: Settings,
   ignore: ReadonlySet<string>,
+  key?: string,
 ): SourceCache {
   const fingerprint = sha(
     JSON.stringify({
+      key: key ?? null,
       hosts: checks.hosts,
       prefixes: checks.prefixes,
       required: checks.required,
@@ -1679,6 +1682,24 @@ export const withCommandCache = (
     ? { ...options, cache: `${path.resolve(outDir)}.check-cache.json` }
     : options
 
+/**
+ * The `check` options of a configuration with the hash of its file's text
+ * before any `cacheKey` it gives, so a rule that closes over a constant of
+ * the file, which the rule's own text does not show, is read again when
+ * the file changes.
+ */
+export const withConfigKey = (
+  options: CheckOptions | undefined,
+  configText: string | Buffer,
+): CheckOptions => {
+  const key = crypto.createHash("sha256").update(configText).digest("hex")
+  return {
+    ...options,
+    cacheKey:
+      options?.cacheKey === undefined ? key : `${key}:${options.cacheKey}`,
+  }
+}
+
 /** The source-stage cache `options.cache` names, if it names one. */
 export const sourceCacheFor = (
   options: CheckOptions,
@@ -1691,8 +1712,16 @@ export const sourceCacheFor = (
     throw new TypeError(
       "cudoc: check cache must be the path of a file, or false",
     )
+  if (options.cacheKey !== undefined && typeof options.cacheKey !== "string")
+    throw new TypeError("cudoc: check cacheKey must be a string")
   return checks.sourceStage
-    ? openSourceCache(path.resolve(options.cache), checks, settings, ignore)
+    ? openSourceCache(
+        path.resolve(options.cache),
+        checks,
+        settings,
+        ignore,
+        options.cacheKey,
+      )
     : undefined
 }
 

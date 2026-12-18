@@ -293,6 +293,15 @@ export type CheckOptions = Omit<LocalTargetRoots, "roots"> & {
    * `false`; called directly, the check keeps none unless given a path.
    */
   cache?: string | false
+  /**
+   * A string the cache keeps findings under besides the options, so
+   * findings kept under another key are read again. A rule enters the
+   * cache by the text of its function alone, so a caller whose rules close
+   * over values, such as a factory's arguments, passes a key that changes
+   * with them. The commands pass a hash of the configuration file's text,
+   * followed by this key when one is given.
+   */
+  cacheKey?: string
 }
 
 /** The shape of a heading id a slugger disambiguated, such as `overview-1`. */

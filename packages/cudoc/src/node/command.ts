@@ -14,6 +14,7 @@ import {
   checkSources,
   hasSourceChecks,
   withCommandCache,
+  withConfigKey,
 } from "./source-rules.js"
 import { applyFixes, formatFixes, type AppliedFixes } from "./fix.js"
 import type { ReferenceIssue } from "./check.js"
@@ -129,9 +130,18 @@ export async function runCommand(
     )
       throw new Error(USAGE)
     const configPath = own[configIndex + 1]!
-    const config = configPath.endsWith(".json")
+    const loaded = configPath.endsWith(".json")
       ? JSON.parse(fs.readFileSync(configPath, "utf8"))
       : (await import(pathToFileURL(path.resolve(configPath)).href)).default
+    // A rule may close over a constant of the file, which the rule's own
+    // text does not show, so the content rules' cache keys its findings by
+    // the file's text too.
+    const config = ["check", "lsp", "dev"].includes(command!)
+      ? {
+          ...loaded,
+          check: withConfigKey(loaded.check, fs.readFileSync(configPath)),
+        }
+      : loaded
 
     if (command === "lsp") {
       // The editor talks on stdin and stdout, so nothing else is written
