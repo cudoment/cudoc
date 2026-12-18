@@ -342,6 +342,8 @@ Headings that arrive through an embed are anchors on the page but not entries in
 
 **Format detection.** `markdown: { format: "detect" }` keeps `.md` as plain Markdown, where `{value}` stays literal text, and treats `.mdx` as MDX. Author your own React components in `.mdx`. → [Choosing `.md` or `.mdx`](./README.md#choosing-md-or-mdx)
 
+A site that keeps Docusaurus's default `format: "mdx"` compiles `.md` as MDX too. Tell cudoc so with `markdownFormat: "mdx"` in `cudoc.config.mjs`, and collection compiles `.md` as MDX and the check reads it so. → [Collection](./api-reference/node.md#collection)
+
 **No theme plugin.** This setup needs no cudoc theme plugin and no component registration. Authors write Markdown.
 
 **Custom slugs.** Supply `routes` to the collector when your document IDs and URLs differ, and bump `compilerId` when you change settings that affect compilation.

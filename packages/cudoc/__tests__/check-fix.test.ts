@@ -1,0 +1,422 @@
+/**
+ * Fixes: the edit a finding carries when the right text is known, written by
+ * `cudoc check --fix` and offered by the language server as a quick fix.
+ */
+
+import { describe, it, expect, afterEach } from "vitest"
+import fs from "node:fs"
+import os from "node:os"
+import path from "node:path"
+import { PassThrough } from "node:stream"
+import { pathToFileURL } from "node:url"
+import { buildDocuments } from "../src/node/library.js"
+import { checkReferences, type CheckOptions } from "../src/node/check.js"
+import { checkSources } from "../src/node/source-rules.js"
+import { applyFixes } from "../src/node/fix.js"
+import { runCommand } from "../src/node/command.js"
+import { serveLanguageServer } from "../src/node/lsp.js"
+
+const roots: string[] = []
+afterEach(() => {
+  for (const root of roots.splice(0))
+    fs.rmSync(root, { recursive: true, force: true })
+})
+
+const workspace = (files: Record<string, string>) => {
+  const root = fs.realpathSync(
+    fs.mkdtempSync(path.join(os.tmpdir(), "cudoc-check-fix-")),
+  )
+  roots.push(root)
+  for (const [name, text] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(root, "docs", name)), {
+      recursive: true,
+    })
+    fs.writeFileSync(path.join(root, "docs", name), text)
+  }
+  return root
+}
+
+/** A rule that replaces every `colour` with `color`. */
+const spelling: CheckOptions["rules"] = [
+  {
+    name: "spelling",
+    source: (file) =>
+      [...file.visibleText.matchAll(/colour/g)].map((match) => {
+        const before = file.visibleText.slice(0, match.index)
+        const line = before.split("\n").length
+        const column = match.index - before.lastIndexOf("\n")
+        return {
+          message: "spell it color",
+          reference: "colour",
+          position: {
+            start: { line, column },
+            end: { line, column: column + 6 },
+          },
+          fix: { text: "color" },
+        }
+      }),
+  },
+]
+
+describe("a finding's fix", () => {
+  it("replaces the finding's own range when a rule gives no range", () => {
+    const root = workspace({ "a.md": "# T\n\nThe colour.\n" })
+    const [issue] = checkSources(
+      { sourceRoot: path.join(root, "docs") },
+      { rules: spelling },
+    ).issues
+    expect(issue!.fix).toEqual({
+      text: "color",
+      range: { start: { line: 3, column: 5 }, end: { line: 3, column: 11 } },
+    })
+  })
+
+  it("is known for an absolute image outside the one required prefix", () => {
+    const text = [
+      "# T",
+      "",
+      "![a](/img/a.png) and ![/img/b.png](/img/b.png)",
+      "",
+      '<img src="/img/c.png">',
+      "",
+      "![d][d]",
+      "",
+      "[d]: /img/d.png",
+      "",
+    ].join("\n")
+    const root = workspace({ "a.md": text })
+    const settings = { sourceRoot: path.join(root, "docs") }
+    const fixes = (required: string | string[]) =>
+      checkSources(settings, { requiredAssetPrefix: required }).issues.map(
+        (issue) => issue.fix,
+      )
+    const at = (line: number, column: number, length: number) => ({
+      start: { line, column },
+      end: { line, column: column + length },
+    })
+    expect(fixes("/public/")).toEqual([
+      { text: "/public/img/a.png", range: at(3, 6, 10) },
+      { text: "/public/img/b.png", range: at(3, 36, 10) },
+      { text: "/public/img/c.png", range: at(5, 11, 10) },
+      { text: "/public/img/d.png", range: at(9, 6, 10) },
+    ])
+    // With two prefixes the right one is not known.
+    expect(fixes(["/public/", "/static/"])).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ])
+    // The library's check finds the same.
+    const library = buildDocuments({
+      ...settings,
+      outDir: path.join(root, ".cudoc"),
+    })
+    expect(
+      checkReferences(library, { requiredAssetPrefix: "/public" })
+        .issues.filter((issue) => issue.code === "missing-asset-prefix")
+        .map((issue) => issue.fix?.text),
+    ).toEqual([
+      "/public/img/a.png",
+      "/public/img/b.png",
+      "/public/img/c.png",
+      "/public/img/d.png",
+    ])
+  })
+
+  it("is known for a callout type spelled in another case under { exact }", () => {
+    const root = workspace({
+      "a.md": "# T\n\n> [!note] x\n\n> [!NOTES] y\n",
+    })
+    const issues = checkSources(
+      { sourceRoot: path.join(root, "docs") },
+      { allowedCallouts: { exact: ["NOTE"] } },
+    ).issues
+    expect(issues.map((issue) => [issue.reference, issue.fix])).toEqual([
+      [
+        "note",
+        {
+          text: "NOTE",
+          range: {
+            start: { line: 3, column: 3 },
+            end: { line: 3, column: 10 },
+          },
+        },
+      ],
+      ["NOTES", undefined],
+    ])
+  })
+
+  it("needs a document for a library rule's fix", () => {
+    const root = workspace({ "a.md": "# T\n" })
+    const library = buildDocuments({
+      sourceRoot: path.join(root, "docs"),
+      outDir: path.join(root, ".cudoc"),
+    })
+    expect(() =>
+      checkReferences(library, {
+        rules: [
+          {
+            name: "file",
+            library: () => [
+              { message: "m", sourcePath: "x.md", fix: { text: "y" } },
+            ],
+          },
+        ],
+      }),
+    ).toThrow(/a fix needs a documentId/)
+  })
+})
+
+describe("applying fixes", () => {
+  it("writes each fix, the same one once, and leaves an overlapping one", () => {
+    const root = workspace({ "a.md": "one two three\n" })
+    const file = path.join(root, "docs", "a.md")
+    const issue = (column: number, length: number, text: string) => ({
+      code: "custom-rule" as const,
+      severity: "error" as const,
+      documentId: "a",
+      sourcePath: "a.md",
+      message: "m",
+      reference: "",
+      fix: {
+        text,
+        range: {
+          start: { line: 1, column },
+          end: { line: 1, column: column + length },
+        },
+      },
+    })
+    const applied = applyFixes(
+      [
+        issue(5, 3, "2"),
+        issue(1, 3, "1"),
+        issue(1, 3, "1"),
+        issue(6, 4, "x"),
+        issue(14, 0, "!"),
+        issue(40, 0, "?"),
+      ],
+      () => file,
+    )
+    expect(fs.readFileSync(file, "utf8")).toBe("1 2 three!\n")
+    expect(applied.fixed).toHaveLength(4)
+    expect(applied.skipped.map((entry) => entry.reason).sort()).toEqual([
+      "another fix changes the same text; run the check again",
+      "its range is not in the file",
+    ])
+    expect(applied.files).toEqual([file])
+  })
+})
+
+describe("cudoc check --fix", () => {
+  const configWith = (root: string, check: string) => {
+    const file = path.join(root, "cudoc.config.mjs")
+    fs.writeFileSync(
+      file,
+      `export default { sourceRoot: ${JSON.stringify(path.join(root, "docs"))}, outDir: ${JSON.stringify(path.join(root, "library"))}, check: ${check} }\n`,
+    )
+    return file
+  }
+  const run = async (argv: string[]) => {
+    const out: string[] = []
+    const errors: string[] = []
+    const code = await runCommand(argv, {
+      out: (text) => out.push(text),
+      error: (value) => errors.push(String(value)),
+    })
+    return { code, out: out.join("\n"), errors: errors.join("\n") }
+  }
+  const check = `{ requiredAssetPrefix: "/public/", forbiddenHosts: ["bad.example"], rules: [{ name: "spelling", source: (f) => [...f.visibleText.matchAll(/colour/g)].map((m) => { const before = f.visibleText.slice(0, m.index); const line = before.split("\\n").length; const column = m.index - before.lastIndexOf("\\n"); return { message: "color", position: { start: { line, column }, end: { line, column: column + 6 } }, fix: { text: "color" } } }) }] }`
+
+  it("writes the fixes into the files and reports what it changed and what is left", async () => {
+    const root = workspace({
+      "a.md":
+        "# A\n\n![x](/img/x.png) in colour\n\n[bad](https://bad.example)\n",
+      "b.md": "# B\n\nNothing to fix.\n",
+    })
+    const config = configWith(root, check)
+    const result = await run(["check", "--config", config, "--source", "--fix"])
+    expect(fs.readFileSync(path.join(root, "docs", "a.md"), "utf8")).toBe(
+      "# A\n\n![x](/public/img/x.png) in color\n\n[bad](https://bad.example)\n",
+    )
+    expect(result.out).toContain("fixed 2 issues in 1 file")
+    expect(result.out).toMatch(/docs\/a\.md:3:1 +missing-asset-prefix/)
+    expect(result.out).toContain('"/public/img/x.png"')
+    // What has no fix is reported as before, and fails the check.
+    expect(result.out).toContain("forbidden-host")
+    expect(result.out).not.toMatch(/^\s+3:\d+\s+missing-asset-prefix/m)
+    expect(result.code).toBe(1)
+    // Nothing is left to fix the second time.
+    const again = await run([
+      "check",
+      "--config",
+      config,
+      "--source",
+      "--fix",
+      "--format",
+      "json",
+    ])
+    const json = JSON.parse(again.out)
+    expect(json.fixed).toEqual([])
+    expect(json.issues.map((issue: { code: string }) => issue.code)).toEqual([
+      "forbidden-host",
+    ])
+  })
+
+  it("leaves a file that changed since collection for the next collection", async () => {
+    const root = workspace({ "a.md": "# A\n\nThe colour.\n" })
+    const config = configWith(root, check)
+    expect((await run(["collect", "--config", config])).code).toBe(0)
+    fs.writeFileSync(path.join(root, "docs", "a.md"), "# A\n\nEdited colour.\n")
+    const result = await run(["check", "--config", config, "--fix"])
+    expect(result.out).toContain("fixed 0 issues in 0 files")
+    expect(result.out).toContain(
+      "not fixed, the file changed since it was collected; collect again",
+    )
+    expect(fs.readFileSync(path.join(root, "docs", "a.md"), "utf8")).toBe(
+      "# A\n\nEdited colour.\n",
+    )
+    // Collected again, the fix lands.
+    expect((await run(["collect", "--config", config])).code).toBe(0)
+    const fixed = await run(["check", "--config", config, "--fix"])
+    expect(fixed.code).toBe(0)
+    expect(fs.readFileSync(path.join(root, "docs", "a.md"), "utf8")).toBe(
+      "# A\n\nEdited color.\n",
+    )
+  })
+
+  it("says when --source has no rule to run", async () => {
+    const root = workspace({ "a.md": "# A\n" })
+    const result = await run([
+      "check",
+      "--config",
+      configWith(root, "{}"),
+      "--source",
+    ])
+    expect(result.code).toBe(0)
+    expect(result.out).toMatch(
+      /^cudoc check --source: check sets no content rule and no source rule, so nothing was checked\n/,
+    )
+  })
+
+  it("is for check alone", async () => {
+    const root = workspace({ "a.md": "# A\n" })
+    const config = configWith(root, "{}")
+    const result = await run(["collect", "--config", config, "--fix"])
+    expect(result.code).toBe(1)
+    expect(result.errors).toMatch(/Usage:/)
+  })
+})
+
+describe("the language server", () => {
+  it("offers a finding's fix as the preferred quick fix", async () => {
+    const root = workspace({ "a.md": "# A\n\nThe colour.\n" })
+    const docs = path.join(root, "docs")
+    const uri = pathToFileURL(path.join(docs, "a.md")).href
+    const input = new PassThrough()
+    const output = new PassThrough()
+    const messages: {
+      method?: string
+      id?: number
+      params?: any
+      result?: any
+    }[] = []
+    let buffer = ""
+    output.on("data", (chunk: Buffer) => {
+      buffer += chunk.toString("utf8")
+      for (;;) {
+        const match = buffer.match(/^Content-Length: (\d+)\r\n\r\n/)
+        if (!match) return
+        const rest = Buffer.from(buffer.slice(match[0].length))
+        if (rest.length < Number(match[1])) return
+        messages.push(
+          JSON.parse(rest.subarray(0, Number(match[1])).toString("utf8")),
+        )
+        buffer = rest.subarray(Number(match[1])).toString("utf8")
+      }
+    })
+    const served = serveLanguageServer(
+      {
+        sourceRoot: docs,
+        outDir: path.join(root, ".cudoc"),
+        check: { rules: spelling },
+      },
+      { input, output },
+    )
+    const send = (message: object) => {
+      const body = JSON.stringify({ jsonrpc: "2.0", ...message })
+      input.write(`Content-Length: ${Buffer.byteLength(body)}\r\n\r\n${body}`)
+    }
+    const waitFor = async (test: () => boolean) => {
+      for (let i = 0; i < 400 && !test(); i++)
+        await new Promise((resolve) => setTimeout(resolve, 25))
+      expect(test()).toBe(true)
+    }
+    const diagnostics = () =>
+      messages
+        .filter(
+          (m) =>
+            m.method === "textDocument/publishDiagnostics" &&
+            m.params.uri === uri,
+        )
+        .at(-1)?.params.diagnostics
+    try {
+      send({ id: 1, method: "initialize", params: {} })
+      send({ method: "initialized" })
+      await waitFor(() => diagnostics()?.length === 1)
+      const [diagnostic] = diagnostics()
+      const ask = (id: number) =>
+        send({
+          id,
+          method: "textDocument/codeAction",
+          params: {
+            textDocument: { uri },
+            range: diagnostic.range,
+            context: { diagnostics: [diagnostic] },
+          },
+        })
+      ask(2)
+      await waitFor(() => messages.some((m) => m.id === 2))
+      expect(messages.find((m) => m.id === 2)!.result).toEqual([
+        {
+          title: "Fix: replace with color",
+          kind: "quickfix",
+          diagnostics: [diagnostic],
+          isPreferred: true,
+          edit: {
+            changes: {
+              [uri]: [
+                {
+                  range: {
+                    start: { line: 2, character: 4 },
+                    end: { line: 2, character: 10 },
+                  },
+                  newText: "color",
+                },
+              ],
+            },
+          },
+        },
+      ])
+      // An edit not saved yet moves the text the fix was found in.
+      send({
+        method: "textDocument/didOpen",
+        params: { textDocument: { uri, text: "# A\n\nThe colour.\n" } },
+      })
+      send({
+        method: "textDocument/didChange",
+        params: {
+          textDocument: { uri },
+          contentChanges: [{ text: "# A\n\nNew: the colour.\n" }],
+        },
+      })
+      ask(3)
+      await waitFor(() => messages.some((m) => m.id === 3))
+      expect(messages.find((m) => m.id === 3)!.result).toEqual([])
+    } finally {
+      send({ id: 9, method: "shutdown" })
+      send({ method: "exit" })
+      await served
+    }
+  })
+})

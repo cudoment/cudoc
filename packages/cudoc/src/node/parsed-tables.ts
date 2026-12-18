@@ -391,7 +391,7 @@ const setUp = (md: MarkdownIt, host: string | undefined): MarkdownIt => {
 }
 
 /**
- * markdown-it as each list of directories loads it for each host, or when
+ * markdown-it as each list of directories loads it for each use, or when
  * it was last looked for there in vain.
  */
 const loaded = new Map<string, { md?: MarkdownIt; at: number }>()
@@ -399,13 +399,17 @@ const loaded = new Map<string, { md?: MarkdownIt; at: number }>()
 /** How long, in milliseconds, a markdown-it not found is not looked for again. */
 const RETRY = 30_000
 
-/** The site's markdown-it, from the first of `from` that resolves one. */
-const markdownIt = (
+/**
+ * The site's markdown-it, from the first of `from` that resolves one, set up
+ * by `setUpWith`, and kept under `key`.
+ */
+const loadMarkdownIt = (
   from: readonly string[],
-  host: string | undefined,
+  key: string,
+  setUpWith: (md: MarkdownIt) => MarkdownIt,
 ): MarkdownIt | undefined => {
-  const key = [host ?? "", ...from].join("\0")
-  const known = loaded.get(key)
+  const cacheKey = [key, ...from].join("\0")
+  const known = loaded.get(cacheKey)
   if (known && (known.md || Date.now() - known.at < RETRY)) return known.md
   let md: MarkdownIt | undefined
   for (const dir of from) {
@@ -417,14 +421,91 @@ const markdownIt = (
         | { default: new (options: { html: boolean }) => MarkdownIt }
       const MarkdownIt =
         typeof exported === "function" ? exported : exported.default
-      md = setUp(new MarkdownIt({ html: true }), host)
+      md = setUpWith(new MarkdownIt({ html: true }))
       break
     } catch {
       // Not installed there, or not a markdown-it this can set up.
     }
   }
-  loaded.set(key, { md, at: Date.now() })
+  loaded.set(cacheKey, { md, at: Date.now() })
   return md
+}
+
+/** The site's markdown-it set up as `host` reads tables. */
+const markdownIt = (
+  from: readonly string[],
+  host: string | undefined,
+): MarkdownIt | undefined =>
+  loadMarkdownIt(from, `tables\0${host ?? ""}`, (md) => setUp(md, host))
+
+/** A `::: name` container as markdown-it read it: its name and where that is written. */
+export type ParsedContainer = { name: string; line: number; column: number }
+
+/**
+ * markdown-it-container's rule for `names`, recording each container it
+ * opens with where its name stands, as `state.env.cudocContainers`.
+ */
+const recordedContainers =
+  (names?: readonly string[]): BlockRule =>
+  (state, startLine, endLine, silent) => {
+    const rule = containers(names)
+    if (!rule(state, startLine, endLine, silent)) return false
+    if (silent) return true
+    const from = state.bMarks[startLine]! + state.tShift[startLine]!
+    const text = lineText(state, startLine)
+    const at = from + /^:+[ \t]*/.exec(text)![0].length
+    const env = state.env as { cudocContainers?: ParsedContainer[] }
+    ;(env.cudocContainers ??= []).push({
+      name: text.slice(at - from).split(/[ \t]/, 1)[0]!,
+      line: startLine + 1,
+      column: at - (state.src.lastIndexOf("\n", at - 1) + 1) + 1,
+    })
+    return true
+  }
+
+/**
+ * The `::: name` containers of a source, as markdown-it reads them with
+ * markdown-it-container registered: on VitePress its own containers and
+ * `registered`, on Eleventy any name, wherever they are: in a block quote, a list item or another
+ * container. A fence, raw HTML or an indented code block holds none, and an
+ * Eleventy site's indented code is off. Undefined when no markdown-it loads
+ * from `from`, or the source does not parse.
+ */
+export function readContainers(
+  source: string,
+  options: {
+    host?: string
+    from: readonly string[]
+    /** Containers a VitePress site registers besides its own. */
+    registered?: readonly string[]
+  },
+): ParsedContainer[] | undefined {
+  const names =
+    options.host === "vitepress"
+      ? [...VITEPRESS_CONTAINERS, ...(options.registered ?? [])]
+      : undefined
+  const md = loadMarkdownIt(
+    options.from,
+    `containers\0${options.host ?? ""}\0${names?.join(",") ?? ""}`,
+    (md) => {
+      md.block.ruler.before(
+        "fence",
+        "cudoc_container",
+        recordedContainers(names),
+        { alt: ["paragraph", "reference", "blockquote", "list"] },
+      )
+      if (options.host === "eleventy") md.disable("code")
+      return md
+    },
+  )
+  if (!md) return undefined
+  const env: { cudocContainers?: ParsedContainer[] } = {}
+  try {
+    md.parse(withoutFrontMatter(source), env as BlockState["env"])
+  } catch {
+    return undefined
+  }
+  return env.cudocContainers ?? []
 }
 
 const parseMarkdownIt = (md: MarkdownIt, source: string): Parse => {

@@ -242,8 +242,20 @@ export function assertRootExists(dir: string): void {
  */
 export function listSources(
   roots: ResolvedRoot[],
-  options: Pick<BuildDocumentsOptions, "exclude" | "private">,
+  options: Pick<
+    BuildDocumentsOptions,
+    "exclude" | "private" | "host" | "markdownFormat"
+  >,
 ): SourceEntry[] {
+  // Docusaurus compiles `.md` as MDX unless its `markdown.format` is
+  // `detect`, and the site says which with `markdownFormat`.
+  const { markdownFormat = "detect" } = options
+  if (markdownFormat !== "detect" && markdownFormat !== "mdx")
+    throw new TypeError('cudoc: markdownFormat must be "detect" or "mdx"')
+  if (markdownFormat === "mdx" && options.host !== "docusaurus")
+    throw new TypeError(
+      'cudoc: markdownFormat "mdx" is for Docusaurus, which can compile .md as MDX; on other hosts the extension decides',
+    )
   const excluded = globMatcher(options.exclude, "exclude")
   const isPrivate = globMatcher(options.private, "private")
   const entries: SourceEntry[] = []
@@ -273,7 +285,11 @@ export function listSources(
         file,
         sourcePath,
         id,
-        format: path.extname(file).toLowerCase() === ".mdx" ? "mdx" : "md",
+        format:
+          markdownFormat === "mdx" ||
+          path.extname(file).toLowerCase() === ".mdx"
+            ? "mdx"
+            : "md",
         private: isPrivate(sourcePath),
       })
     }
@@ -449,6 +465,8 @@ export function collectLibrary(
   for (const entry of listSources(roots, {
     exclude,
     private: privatePatterns,
+    host: options.host,
+    markdownFormat: options.markdownFormat,
   })) {
     const { file: filePath, sourcePath, id, format } = entry
     const text = fs.readFileSync(filePath, "utf8")

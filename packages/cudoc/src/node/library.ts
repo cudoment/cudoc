@@ -107,6 +107,13 @@ export type BuildDocumentsOptions = DocumentOptions & {
   routeSuffix?: string
   /** Override document URLs when the host uses custom routing or frontmatter slugs. */
   routes?: Record<string, string>
+  /**
+   * How `.md` files are read: `detect`, the default, by their extension, and
+   * `mdx` as MDX, as Docusaurus compiles them under its own default
+   * `markdown.format: "mdx"`. Only for the `docusaurus` host. The compiler
+   * is given the format and the check reads the source the same way.
+   */
+  markdownFormat?: "detect" | "mdx"
   /** Supply the host's real compiler; mandatory for framework-specific collection. */
   compiler?: DocumentCompiler
   /** Identifies external compiler/plugins/configuration for persisted metadata. */
