@@ -206,6 +206,8 @@ export default withMDX({
 
 A relative link to a collected document takes that document's route from the library, `/reference#limits` here, with its query and fragment. A relative image becomes an import, which Turbopack and webpack both serve under `/_next/static/media/`. Links an embed brings in already carry routes, and only their images change. The loader takes `localLinks: true` as well, so a page that links to a document compiles again when a route changes. → [Prepared-embed splicing](./api-reference/adapters.md#prepared-embed-splicing)
 
+When a page compiles without that loader, the embed plugin warns once per process, since a route change would leave its links as compiled.
+
 ## Step 8 — Optionally export HTML, PDF and Word
 
 Reuse the library you just collected to produce a shareable HTML bundle:

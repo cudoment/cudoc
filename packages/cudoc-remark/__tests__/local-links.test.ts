@@ -8,7 +8,7 @@
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 import { compile } from "@mdx-js/mdx"
 import { Parser } from "acorn"
 import remarkGfm from "remark-gfm"
@@ -119,6 +119,48 @@ const compilePage = async (
   )
 
 describe("localLinks", () => {
+  /**
+   * Compiles `name` with a freshly loaded embed plugin, its warning not yet
+   * given, and returns what it warned.
+   */
+  const warnings = async (name: string, suffix: string, times = 1) => {
+    vi.resetModules()
+    const fresh = (await import("../src/embed.js")).default
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    try {
+      for (let i = 0; i < times; i++)
+        await compile(
+          {
+            value: fs.readFileSync(path.join(docs(), name), "utf8") + suffix,
+            path: path.join(docs(), name),
+          },
+          {
+            format: "md",
+            remarkPlugins: [
+              remarkGfm,
+              [cudocPrepare, { host: "next" }],
+              [fresh, { sourceRoot: docs(), outDir, localLinks: true }],
+            ],
+          },
+        )
+      return warn.mock.calls.map((call) => String(call[0]))
+    } finally {
+      warn.mockRestore()
+    }
+  }
+
+  it("warns once when it rewrites a page the library loader did not mark", async () => {
+    const given = await warnings("guide/start.md", "", 2)
+    expect(given).toHaveLength(1)
+    expect(given[0]).toContain("libraryLoader(outDir, { localLinks: true })")
+  })
+
+  it("does not warn for a page the library loader marked", async () => {
+    expect(
+      await warnings("guide/start.md", "\n\n[cudoc-library]: #0123abcd\n"),
+    ).toEqual([])
+  })
+
   it("points a relative link to a collected document at its route, keeping the query and fragment", async () => {
     const code = await compilePage("guide/start.md")
     expect(code).toContain('href: "/handbook/reference/limits/#limits"')

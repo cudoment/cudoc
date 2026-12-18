@@ -286,7 +286,9 @@ export function rewriteLocalLinks(
   tree: DocumentNode,
   context: LocalLinkContext,
   embedded: boolean,
-): void {
+): boolean {
+  /** Whether a link of the page's own was pointed at a route. */
+  let routed = false
   // A copy brings no module code of its own: its imports are dropped.
   if (!embedded) declarePageNames(tree, context)
   // The first definition of a label is the one a reference uses.
@@ -311,7 +313,10 @@ export function rewriteLocalLinks(
         typeof child.url === "string"
       ) {
         const route = documentRoute(child.url, context)
-        if (route !== undefined) child.url = route
+        if (route !== undefined) {
+          child.url = route
+          routed = true
+        }
       }
       const image =
         child.type === "image"
@@ -334,6 +339,7 @@ export function rewriteLocalLinks(
     }
   }
   visit(tree)
+  return routed
 }
 
 /** Puts the imports the rewritten images read at the top of the page. */

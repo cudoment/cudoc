@@ -100,6 +100,8 @@ Docusaurus는 `@site/static/img/logo.png`를 사이트 디렉터리에서 읽어
 
 페이지 자신의 주소는 `file.path`에서 해석하므로, 어느 루트에도 속하지 않는 페이지도 수집된 문서로 링크합니다. 이미지는 확장자가 `.avif`, `.bmp`, `.gif`, `.ico`, `.jpg`, `.jpeg`, `.png`, `.svg`, `.webp` 가운데 하나이고 파일이 있을 때만 바뀝니다. 요소의 `src`는 import 자체이거나, Next.js가 정적 이미지 import로 주는 객체의 `src` 필드입니다. 요소는 Markdown 이미지처럼 페이지의 `img` 컴포넌트로 그립니다. 로더에도 `localLinks: true`를 주면 `pages.json`의 경로로 지문을 계산하므로, 경로를 바꾼 재수집이 이미 컴파일된 페이지에도 닿습니다.
 
+플러그인이 페이지 자신의 링크를 경로로 바꿨는데 원문에 로더의 표지가 없으면, `libraryLoader(outDir, { localLinks: true })`를 넘기라는 `console.warn`을 프로세스마다 한 번 호출합니다.
+
 접합 자체는 `@cudoment/cudoc/node/prepare-embeds`의 `planPreparedEmbeds`가 수행하며, markdown-it 어댑터와 `cudoc-export`는 그 계획을 적용하는 `expandPreparedEmbeds`를 씁니다([준비된 임베드](./node.ko.md#준비된-임베드)). 블록 번호를 매기며 로더의 표식을 뗀 `file.value`로 준비 데이터의 최신 상태를 검사하고, 각 코드 블록을 `embeds.json`에서 읽은 준비 블록의 자식 노드로 바꿉니다. 복제한 노드를 코드 블록이 있던 자리에 접합합니다.
 
 코드 블록이 있는 문서만 준비 데이터를 읽습니다.

@@ -289,8 +289,19 @@ const embed: Plugin<[EmbedPluginOptions?], Root> = function (options = {}) {
       })
       // The page's own links before any copy is in the tree: a copy's
       // links are written for this page already.
-      if (links)
-        rewriteLocalLinks(tree as unknown as DocumentNode, links, false)
+      if (
+        links &&
+        rewriteLocalLinks(tree as unknown as DocumentNode, links, false) &&
+        !warnedUnmarked &&
+        stripLibraryMarker(String(file.value)) === String(file.value)
+      ) {
+        // Without the loader's marker, a route change never recompiles the
+        // page, and its links keep the routes read now.
+        warnedUnmarked = true
+        console.warn(
+          "cudoc: localLinks rewrote links on a page the library loader did not mark; pass libraryLoader(outDir, { localLinks: true }) so route changes reach compiled pages",
+        )
+      }
       plan.apply()
       if (links) addImageImports(tree, links)
       if (spliced)
@@ -328,3 +339,6 @@ const embed: Plugin<[EmbedPluginOptions?], Root> = function (options = {}) {
   }
 }
 export default embed
+
+/** Whether the warning about a page without the loader's marker was given. */
+let warnedUnmarked = false
