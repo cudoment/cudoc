@@ -15,6 +15,7 @@
  * `Content-Length` header each.
  */
 
+import crypto from "node:crypto"
 import fs from "node:fs"
 import path from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
@@ -31,7 +32,7 @@ import {
   type ReferenceIssue,
 } from "./check.js"
 import {
-  checkSources,
+  readSources,
   hasSourceChecks,
   isSourceStageIssue,
   withCommandCache,
@@ -72,8 +73,11 @@ type Diagnostic = {
     reference: string
     suggestions: string[]
     rule?: string
-    /** The issue's own fix, as an edit of the file the check read. */
-    fix?: { text: string; range: Range }
+    /**
+     * The issue's own fix, as an edit of the file the check read, and the
+     * SHA-256 of that text, so it is offered only while the file holds it.
+     */
+    fix?: { text: string; range: Range; checked: string }
   }
 }
 
@@ -287,6 +291,10 @@ export function serveLanguageServer(
 
   /** Issues of the last successful check, kept while collection fails. */
   let lastIssues: ReferenceIssue[] = []
+  /** The text that check read of each document, by id. */
+  let lastTexts = new Map<string, string | undefined>()
+  const sha = (text: string) =>
+    crypto.createHash("sha256").update(text).digest("hex")
 
   /**
    * Publishes diagnostics for `groups`, each issue found through its
@@ -294,13 +302,19 @@ export function serveLanguageServer(
    * one has not.
    */
   const publish = (
-    groups: { issues: ReferenceIssue[]; roots?: readonly ResolvedRoot[] }[],
+    groups: {
+      issues: ReferenceIssue[]
+      roots?: readonly ResolvedRoot[]
+      /** The text the check read of each document, which a fix edits. */
+      texts: ReadonlyMap<string, string | undefined>
+    }[],
   ) => {
     const byFile = new Map<string, Diagnostic[]>()
-    for (const { issues, roots } of groups)
+    for (const { issues, roots, texts } of groups)
       for (const issue of issues) {
         const file = fileOf(issue, roots)
         if (!file) continue
+        const checked = issue.fix ? texts.get(issue.documentId) : undefined
         const uri = pathToFileURL(file).href
         const list = byFile.get(uri) ?? []
         list.push({
@@ -313,11 +327,12 @@ export function serveLanguageServer(
             reference: issue.reference,
             suggestions: issue.suggestions ?? [],
             ...(issue.rule ? { rule: issue.rule } : {}),
-            ...(issue.fix
+            ...(issue.fix && checked !== undefined
               ? {
                   fix: {
                     text: issue.fix.text,
                     range: rangeOf({ position: issue.fix.range }),
+                    checked: sha(checked),
                   },
                 }
               : {}),
@@ -344,7 +359,10 @@ export function serveLanguageServer(
         result.prepared,
       )
       lastIssues = checked.issues
-      publish([{ issues: checked.issues }])
+      lastTexts = new Map(
+        result.library.documents.map((doc) => [doc.id, doc.source?.text]),
+      )
+      publish([{ issues: checked.issues, texts: lastTexts }])
       log(
         3,
         `cudoc: checked ${result.documentCount} documents (${result.compiled.length} compiled), ${checked.issues.length} issues`,
@@ -360,7 +378,10 @@ export function serveLanguageServer(
         // Without anything that reads source text the last diagnostics
         // stay as they were and the files are not read again.
         if (!hasSourceChecks(checkOptions)) return
-        const source = checkSources(collectConfig, checkOptions)
+        const { result: source, texts } = readSources(
+          collectConfig,
+          checkOptions,
+        )
         const roots =
           checkOptions.roots !== undefined ||
           checkOptions.sourceRoot !== undefined
@@ -371,8 +392,15 @@ export function serveLanguageServer(
             issues: lastIssues.filter(
               (issue) => !isSourceStageIssue(issue, checkOptions),
             ),
+            texts: lastTexts,
           },
-          { issues: source.issues, roots },
+          {
+            issues: source.issues,
+            roots,
+            texts: new Map(
+              [...texts].map(([id, { text }]) => [id, text] as const),
+            ),
+          },
         ])
         log(
           3,
@@ -423,9 +451,12 @@ export function serveLanguageServer(
         reference: "",
       }
       // An issue's own fix is an edit of the file as the check read it, so
-      // it is offered only while the buffer holds that text.
+      // it is offered only while the file and the buffer hold that text.
       const fixAction =
-        fix && text === onDisk
+        fix &&
+        onDisk !== undefined &&
+        text === onDisk &&
+        fix.checked === sha(onDisk)
           ? [
               {
                 title: fix.text

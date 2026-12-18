@@ -3,7 +3,7 @@
  * `cudoc check --fix` and offered by the language server as a quick fix.
  */
 
-import { describe, it, expect, afterEach } from "vitest"
+import { describe, it, expect, afterEach, onTestFinished } from "vitest"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -301,6 +301,83 @@ describe("cudoc check --fix", () => {
     )
   })
 
+  it("finds the fixes again rather than taking them from the cache, and writes only the document each was found in", async () => {
+    const root = workspace({
+      "a.md": "# A\n\nThe colour.\n",
+      "b.md": "# B\n\nThe colour.\n",
+    })
+    const config = configWith(root, check)
+    expect((await run(["check", "--config", config, "--source"])).code).toBe(1)
+    // A cache that says a.md's fixes belong to b.md, with another text.
+    const cacheFile = path.join(root, "library.check-cache.json")
+    const cache = JSON.parse(fs.readFileSync(cacheFile, "utf8"))
+    for (const set of cache.sets)
+      for (const issues of Object.values(set.documents) as {
+        documentId: string
+        sourcePath: string
+        fix?: { text: string }
+      }[][])
+        for (const issue of issues)
+          if (issue.documentId === "a") {
+            issue.documentId = "b"
+            issue.sourcePath = "b.md"
+            if (issue.fix) issue.fix.text = "XXXXX"
+          }
+    fs.writeFileSync(cacheFile, JSON.stringify(cache))
+    // A check without --fix does not take such an entry either.
+    const listed = await run([
+      "check",
+      "--config",
+      config,
+      "--source",
+      "--format",
+      "json",
+    ])
+    expect(
+      JSON.parse(listed.out).issues.map(
+        (issue: { sourcePath: string; fix: { text: string } }) => [
+          issue.sourcePath,
+          issue.fix.text,
+        ],
+      ),
+    ).toEqual([
+      ["a.md", "color"],
+      ["b.md", "color"],
+    ])
+    fs.writeFileSync(cacheFile, JSON.stringify(cache))
+    const result = await run(["check", "--config", config, "--source", "--fix"])
+    expect(result.code).toBe(0)
+    for (const name of ["a.md", "b.md"])
+      expect(fs.readFileSync(path.join(root, "docs", name), "utf8")).toMatch(
+        /^# [AB]\n\nThe color\.\n$/,
+      )
+  })
+
+  it("leaves a file that changed while --source read the others", async () => {
+    const root = workspace({
+      "a.md": "# A\n\nThe colour.\n",
+      "b.md": "# B\n\nThe colour.\n",
+    })
+    const a = path.join(root, "docs", "a.md")
+    // Reading b.md, after a.md, edits a.md, as an editor may meanwhile.
+    const config = configWith(
+      root,
+      `{ cache: false, rules: [{ name: "spelling", source: (f) => { if (f.id === "b") globalThis.cudocFixTestEdit(); return [...f.text.matchAll(/colour/g)].map((m) => { const before = f.text.slice(0, m.index); const line = before.split("\\n").length; const column = m.index - before.lastIndexOf("\\n"); return { message: "color", position: { start: { line, column }, end: { line, column: column + 6 } }, fix: { text: "color" } } }) } }] }`,
+    )
+    const state = globalThis as unknown as Record<string, () => void>
+    state.cudocFixTestEdit = () =>
+      fs.writeFileSync(a, "# A\n\nNow: the colour.\n")
+    onTestFinished(() => {
+      delete state.cudocFixTestEdit
+    })
+    const result = await run(["check", "--config", config, "--source", "--fix"])
+    expect(result.out).toContain("fixed 1 issue in 1 file")
+    expect(fs.readFileSync(a, "utf8")).toBe("# A\n\nNow: the colour.\n")
+    expect(fs.readFileSync(path.join(root, "docs", "b.md"), "utf8")).toBe(
+      "# B\n\nThe color.\n",
+    )
+  })
+
   it("says when --source has no rule to run", async () => {
     const root = workspace({ "a.md": "# A\n" })
     const result = await run([
@@ -429,6 +506,131 @@ describe("the language server", () => {
       ask(3)
       await waitFor(() => messages.some((m) => m.id === 3))
       expect(messages.find((m) => m.id === 3)!.result).toEqual([])
+    } finally {
+      send({ id: 9, method: "shutdown" })
+      send({ method: "exit" })
+      await served
+    }
+  })
+})
+
+describe("the language server's fixes after a failed collection", () => {
+  it("offers a kept library finding's fix only while the file holds the text it was found in", async () => {
+    const root = workspace({ "a.md": "# A\n\nThe colour.\n" })
+    const docs = path.join(root, "docs")
+    const uri = pathToFileURL(path.join(docs, "a.md")).href
+    const input = new PassThrough()
+    const output = new PassThrough()
+    const messages: {
+      method?: string
+      id?: number
+      params?: any
+      result?: any
+    }[] = []
+    let buffer = ""
+    output.on("data", (chunk: Buffer) => {
+      buffer += chunk.toString("utf8")
+      for (;;) {
+        const match = buffer.match(/^Content-Length: (\d+)\r\n\r\n/)
+        if (!match) return
+        const rest = Buffer.from(buffer.slice(match[0].length))
+        if (rest.length < Number(match[1])) return
+        messages.push(
+          JSON.parse(rest.subarray(0, Number(match[1])).toString("utf8")),
+        )
+        buffer = rest.subarray(Number(match[1])).toString("utf8")
+      }
+    })
+    // A library rule: its findings stay while collection fails.
+    const served = serveLanguageServer(
+      {
+        sourceRoot: docs,
+        outDir: path.join(root, ".cudoc"),
+        check: {
+          rules: [
+            {
+              name: "spelling",
+              library: (library) =>
+                library.documents.flatMap((doc) => {
+                  const text = doc.source?.text ?? ""
+                  const at = text.indexOf("colour")
+                  if (at < 0) return []
+                  const before = text.slice(0, at)
+                  const line = before.split("\n").length
+                  const column = at - before.lastIndexOf("\n")
+                  return [
+                    {
+                      message: "spell it color",
+                      documentId: doc.id,
+                      sourcePath: doc.sourcePath,
+                      position: {
+                        start: { line, column },
+                        end: { line, column: column + 6 },
+                      },
+                      fix: { text: "color" },
+                    },
+                  ]
+                }),
+            },
+          ],
+        },
+      },
+      { input, output },
+    )
+    const send = (message: object) => {
+      const body = JSON.stringify({ jsonrpc: "2.0", ...message })
+      input.write(`Content-Length: ${Buffer.byteLength(body)}\r\n\r\n${body}`)
+    }
+    const waitFor = async (test: () => boolean) => {
+      for (let i = 0; i < 400 && !test(); i++)
+        await new Promise((resolve) => setTimeout(resolve, 25))
+      expect(test()).toBe(true)
+    }
+    const diagnostics = () =>
+      messages
+        .filter(
+          (m) =>
+            m.method === "textDocument/publishDiagnostics" &&
+            m.params.uri === uri,
+        )
+        .at(-1)?.params.diagnostics
+    const titles = async (id: number) => {
+      const [diagnostic] = diagnostics()
+      send({
+        id,
+        method: "textDocument/codeAction",
+        params: {
+          textDocument: { uri },
+          range: diagnostic.range,
+          context: { diagnostics: [diagnostic] },
+        },
+      })
+      await waitFor(() => messages.some((m) => m.id === id))
+      return (
+        messages.find((m) => m.id === id)!.result as { title: string }[]
+      ).map((action) => action.title)
+    }
+    try {
+      send({ id: 1, method: "initialize", params: {} })
+      send({ method: "initialized" })
+      await waitFor(() => diagnostics()?.length === 1)
+      expect(await titles(2)).toEqual(["Fix: replace with color"])
+      // The file changes and another stops collection: the finding stays,
+      // but its fix was found in text the file no longer holds.
+      fs.writeFileSync(path.join(docs, "a.md"), "# A\n\nA colour.\n")
+      fs.writeFileSync(path.join(docs, "b.md"), "---\ntitle: [unclosed\n---\n")
+      const failed = messages.length
+      send({
+        method: "textDocument/didSave",
+        params: { textDocument: { uri } },
+      })
+      await waitFor(() =>
+        messages
+          .slice(failed)
+          .some((m) => m.method === "window/logMessage" && m.params.type === 1),
+      )
+      expect(diagnostics()).toHaveLength(1)
+      expect(await titles(3)).toEqual([])
     } finally {
       send({ id: 9, method: "shutdown" })
       send({ method: "exit" })

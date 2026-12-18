@@ -1154,7 +1154,7 @@ Init은 코드 펜스 밖에 지침 제목이 있는 파일을 유지합니다. 
 
 `check --source`는 대신 설정과 `check` 옵션으로 [`checkSources`](#내용-규칙)를 실행하며, 수집한 라이브러리도 `embeds.json`도 필요하지 않습니다. 파일을 읽는 루트는 `check.roots`, `check.sourceRoot`, 설정의 루트 순입니다. `--source`가 없을 때 라이브러리가 없으면 이 플래그를 알려 주는 메시지로 실패합니다. `check`에 내용 규칙도 `source` 규칙도 없으면 `--source`는 검사할 것이 없으며, 텍스트 보고서의 결과 앞 줄에 그렇게 알립니다.
 
-`check --fix`는 출력할 문제 가운데 `fix`가 있는 것을 [fix.ts](../../packages/cudoc/src/node/fix.ts)의 내부 함수 `applyFixes`에 넘겨 파일에 씁니다. 텍스트가 수집한 라이브러리의 스냅숏과 다른 파일은 건드리지 않으며, 파일을 지금 상태로 읽는 것은 `--source`뿐입니다. 범위가 겹치는 수정안은 첫 번째만 적용하고, 같은 편집이 두 번 나오면 한 번만 적용합니다.
+`check --fix`는 출력할 문제 가운데 `fix`가 있는 것을 [fix.ts](../../packages/cudoc/src/node/fix.ts)의 내부 함수 `applyFixes`에 넘겨 파일에 씁니다. 이때 검사는 캐시를 쓰지 않으며, 수정안은 그것을 찾은 문서의 파일에만 씁니다. 텍스트가 검사가 읽은 것, 곧 수집한 스냅숏이나 `--source`가 읽은 파일과 다른 파일은 건드리지 않습니다. 범위가 겹치는 수정안은 첫 번째만 적용하고, 같은 편집이 두 번 나오면 한 번만 적용합니다.
 
 텍스트 보고서는 `fixed <n> issues in <n> files`로 시작하고, 적용한 수정안마다 `file:line:column  code: "text"` 줄을, 남긴 수정안마다 `not fixed, <reason>` 줄을 씁니다. JSON 결과에는 고친 문제 목록 `fixed`가 더해집니다. 고친 문제는 결과에서 빠지고 종료 코드는 나머지로 정합니다.
 
@@ -1194,6 +1194,8 @@ serveLanguageServer(
 
 회차가 실패하면, 수집이든 준비든 컴파일러든, 메시지를 type 1로 기록한 뒤 파일에 `checkSources`를 실행합니다. 이 문제와, 이전에 성공한 회차의 소스 단계가 아닌 문제를 함께 게시하고, 소스 단계 문제가 사라진 파일은 비웁니다. 문서가 없는 문제의 경로는 상대 경로이고 작업 디렉터리 안에 있을 때만 보냅니다.
 
-언어 서버는 `severity`(오류 1, 경고 2), `code`, `source: "cudoc"`, `message`, `data: { reference, suggestions, rule?, fix? }`를 보내며, `fix`는 0부터 세는 줄과 문자 범위를 가진 `{ text, range }`입니다. 수정안의 제목은 `Fix: replace with <text>`이며, 빈 범위면 `Fix: insert <text>`, 빈 텍스트면 `Fix: remove the text`입니다. `window/logMessage`의 유형은 검사 결과 요약이면 3, 오류 메시지면 1입니다. 수집에 실패하면 원문 검사 결과만 갱신하고 수집 결과가 필요한 진단은 유지합니다. 컴파일 진단은 stderr에 기록합니다.
+언어 서버는 `severity`(오류 1, 경고 2), `code`, `source: "cudoc"`, `message`, `data: { reference, suggestions, rule?, fix? }`를 보내며, `fix`는 0부터 세는 줄과 문자 범위와 검사가 읽은 텍스트의 SHA-256인 `checked`를 가진 `{ text, range, checked }`입니다. 빠른 수정은 디스크의 파일 해시가 `checked`와 같고 버퍼가 같은 텍스트를 담을 때에만 제안합니다. 수정안의 제목은 `Fix: replace with <text>`이며, 빈 범위면 `Fix: insert <text>`, 빈 텍스트면 `Fix: remove the text`입니다.
+
+`window/logMessage`의 유형은 검사 결과 요약이면 3, 오류 메시지면 1입니다. 수집에 실패하면 원문 검사 결과만 갱신하고 수집 결과가 필요한 진단은 유지합니다. 컴파일 진단은 stderr에 기록합니다.
 
 서버는 회차마다 먼저 `outDir`의 `manifest.json`을 확인합니다. 해당 라이브러리를 수집한 `compilerId`나 `host`가 설정과 다르면, 사이트 빌드가 읽는 라이브러리를 바꾸지 않도록 그 회차는 아무것도 수집하지 않고 둘을 모두 밝힌 type 1을 보냅니다. `compilerId`가 없는 설정과 manifest는 독립 컴파일러로, `host`가 없는 설정과 manifest는 `markdown`으로 봅니다. 읽을 수 있는 `manifest.json`이 없으면 그 회차는 설정대로 수집합니다.

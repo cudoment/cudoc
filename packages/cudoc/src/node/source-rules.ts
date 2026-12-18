@@ -1595,6 +1595,44 @@ type CacheFile = {
   sets: { settings: string; documents: Record<string, ReferenceIssue[]> }[]
 }
 
+const isPoint = (value: unknown): boolean =>
+  !!value &&
+  typeof value === "object" &&
+  Number.isInteger((value as { line?: unknown }).line) &&
+  Number.isInteger((value as { column?: unknown }).column)
+
+const isPosition = (value: unknown): boolean =>
+  !!value &&
+  typeof value === "object" &&
+  isPoint((value as Position).start) &&
+  isPoint((value as Position).end)
+
+/**
+ * Whether a cached issue has the shape the source stage gives and names
+ * the document it is kept under, so an entry written by hand cannot send a
+ * finding, or its fix, to another file.
+ */
+const cachedIssueOf =
+  (source: Omit<CheckRuleSource, "visibleText" | "tree">) =>
+  (value: unknown): boolean => {
+    if (!value || typeof value !== "object") return false
+    const issue = value as Partial<ReferenceIssue>
+    return (
+      issue.documentId === source.id &&
+      issue.sourcePath === source.sourcePath &&
+      typeof issue.code === "string" &&
+      (issue.severity === "error" || issue.severity === "warning") &&
+      typeof issue.message === "string" &&
+      typeof issue.reference === "string" &&
+      (issue.position === undefined || isPosition(issue.position)) &&
+      (issue.fix === undefined ||
+        (typeof issue.fix === "object" &&
+          issue.fix !== null &&
+          typeof issue.fix.text === "string" &&
+          isPosition(issue.fix.range)))
+    )
+  }
+
 /**
  * The cache in `file` for these checks and settings. A rule enters by its
  * name, severity and the text of its function, so a rule that reads
@@ -1660,7 +1698,11 @@ export function openSourceCache(
     get(source) {
       const key = keyOf(source)
       const issues = known?.documents[key]
-      if (issues) documents[key] = issues
+      // An entry is taken only when every issue in it is one this document
+      // could have produced; anything else is read again.
+      if (!Array.isArray(issues) || !issues.every(cachedIssueOf(source)))
+        return undefined
+      documents[key] = issues
       return issues
     },
     set(source, issues) {
@@ -1897,6 +1939,21 @@ export function checkSources(
   },
   options: CheckOptions = {},
 ): CheckResult {
+  return readSources(config, options).result
+}
+
+/**
+ * `checkSources`, with the text it read of each document by id, which a
+ * fix is an edit of. Internal: `cudoc check --source --fix` and the
+ * language server bind the fixes to it.
+ */
+export function readSources(
+  config: Parameters<typeof checkSources>[0],
+  options: CheckOptions = {},
+): {
+  result: CheckResult
+  texts: Map<string, { sourcePath: string; text: string }>
+} {
   validateSourceOptions(options)
   const checks = resolveSourceChecks(options)
   const roots =
@@ -1904,6 +1961,7 @@ export function checkSources(
       ? resolveRoots(options)
       : resolveRoots(config)
   const entries = listSources(roots, config)
+  const texts = new Map<string, { sourcePath: string; text: string }>()
   const ignore = new Set<string>(options.ignore ?? [])
   const settings: Settings = {
     host: config.host,
@@ -1915,7 +1973,9 @@ export function checkSources(
   }
   const cache = sourceCacheFor(options, checks, settings, ignore)
   const issues: ReferenceIssue[] = []
-  for (const entry of entries)
+  for (const entry of entries) {
+    const text = fs.readFileSync(entry.file, "utf8")
+    texts.set(entry.id, { sourcePath: entry.sourcePath, text })
     issues.push(
       ...sourceFindings(
         {
@@ -1923,7 +1983,7 @@ export function checkSources(
           sourcePath: entry.sourcePath,
           format: entry.format,
           private: entry.private,
-          text: fs.readFileSync(entry.file, "utf8"),
+          text,
         },
         checks,
         settings,
@@ -1931,10 +1991,14 @@ export function checkSources(
         cache,
       ),
     )
+  }
   cache?.save()
   return {
-    issues: applySeverities(issues, options),
-    documentCount: entries.length,
-    checkedReferences: 0,
+    result: {
+      issues: applySeverities(issues, options),
+      documentCount: entries.length,
+      checkedReferences: 0,
+    },
+    texts,
   }
 }

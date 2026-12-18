@@ -12,6 +12,7 @@ import { generateDataset } from "./dataset.js"
 import { checkReferences } from "./check.js"
 import {
   checkSources,
+  readSources,
   hasSourceChecks,
   withCommandCache,
   withConfigKey,
@@ -166,15 +167,23 @@ export async function runCommand(
       const outDir = config.outDir ?? ".cudoc/documents"
       // The content rules keep what they found beside the library, so an
       // unchanged document is not read again.
-      const checkOptions = withCommandCache(config.check ?? {}, outDir)
+      // A fix is written into a file, so `--fix` finds every finding again
+      // rather than taking one from the cache.
+      const checkOptions = flags.has("--fix")
+        ? { ...(config.check ?? {}), cache: false as const }
+        : withCommandCache(config.check ?? {}, outDir)
       // `--source` checks the files as they are on disk, with the rules that
       // read source text, and needs no collection: it is what still works
       // while a document fails to compile.
       const { check: _sourceCheck, ...sourceConfig } = config
       let library: ReturnType<typeof loadLibrary> | undefined
       let checked
+      // The text of each document the check read, by id: what a fix edits.
+      let read = new Map<string, { sourcePath: string; text?: string }>()
       if (flags.has("--source")) {
-        checked = checkSources(sourceConfig, checkOptions)
+        const sources = readSources(sourceConfig, checkOptions)
+        checked = sources.result
+        read = sources.texts
       } else {
         if (!fs.existsSync(path.join(outDir, "manifest.json")))
           throw new Error(
@@ -199,6 +208,11 @@ export async function runCommand(
             ? JSON.parse(fs.readFileSync(embeds, "utf8"))
             : undefined,
         )
+        for (const doc of library.documents)
+          read.set(doc.id, {
+            sourcePath: doc.sourcePath,
+            text: doc.source?.text,
+          })
       }
       // The roots the check read the files from, which `check.sourceRoot`
       // or `check.roots` set apart from the library's, name the files that
@@ -211,15 +225,24 @@ export async function runCommand(
       let result = only.length ? selectDocuments(checked, only, roots) : checked
       let fixes: AppliedFixes | undefined
       if (flags.has("--fix")) {
-        // A collected library's snapshot is the text the fixes were found
-        // in; a file edited since is left for the next collection.
-        const snapshots = new Map(
-          (library?.documents ?? []).map((doc) => [doc.id, doc.source?.text]),
-        )
+        // A fix is an edit of the text the check read, the collected
+        // snapshot or the file as `--source` read it, of the document it
+        // was found in: a file edited since is left alone, and a fix names
+        // no file but its own document's.
+        const documentOf = (issue: ReferenceIssue) => {
+          const doc = read.get(issue.documentId)
+          return doc && doc.sourcePath === issue.sourcePath ? doc : undefined
+        }
         fixes = applyFixes(
           result.issues,
-          (issue) => sourceFileOf(roots, issue.sourcePath),
-          library ? (issue) => snapshots.get(issue.documentId) : undefined,
+          (issue) => {
+            const doc = documentOf(issue)
+            return doc ? sourceFileOf(roots, doc.sourcePath) : undefined
+          },
+          (issue) => documentOf(issue)?.text ?? "",
+          library
+            ? "the file changed since it was collected; collect again"
+            : "the file changed while it was checked; check again",
         )
         const fixed = new Set(fixes.fixed)
         result = {

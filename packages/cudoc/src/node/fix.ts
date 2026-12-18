@@ -37,12 +37,14 @@ const offsetOf = (
 /**
  * Writes the fix of every issue that has one into its file. `fileOf` names
  * an issue's file; `expected` the text the check read for it, when that may
- * differ from the file on disk, as a collected library's snapshot may.
+ * differ from the file on disk, as a collected library's snapshot or a file
+ * edited during the check may, and `changed` why such a file is left.
  */
 export function applyFixes(
   issues: readonly ReferenceIssue[],
   fileOf: (issue: ReferenceIssue) => string | undefined,
   expected?: (issue: ReferenceIssue) => string | undefined,
+  changed = "the file changed since it was collected; collect again",
 ): AppliedFixes {
   const applied: AppliedFixes = { fixed: [], skipped: [], files: [] }
   const byFile = new Map<string, ReferenceIssue[]>()
@@ -66,11 +68,7 @@ export function applyFixes(
     }
     const read = expected?.(list[0]!)
     if (read !== undefined && read !== text) {
-      for (const issue of list)
-        applied.skipped.push({
-          issue,
-          reason: "the file changed since it was collected; collect again",
-        })
+      for (const issue of list) applied.skipped.push({ issue, reason: changed })
       continue
     }
     const lineStarts = [0]

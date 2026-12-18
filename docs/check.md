@@ -532,7 +532,7 @@ A finding whose right text is known carries a `fix`, `{ text, range? }`: the tex
 }
 ```
 
-`--fix` reads the text the check read. After `cudoc collect` a file edited since is left alone until the next collection, and `--source` reads the files as they are. Of two fixes that change the same text only the first is made; run the check again for the rest. → [CLI](api-reference/node.md#cli)
+`--fix` finds every finding again, without the cache, and edits the text the check read. After `cudoc collect` a file edited since is left alone until the next collection, and under `--source` a file edited while the check ran is left alone. Of two fixes that change the same text only the first is made; run the check again for the rest. → [CLI](api-reference/node.md#cli)
 
 ### The cache
 
