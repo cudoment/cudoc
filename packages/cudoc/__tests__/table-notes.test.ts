@@ -681,6 +681,31 @@ describe("table notes in the checker", () => {
         issue.position?.start.line,
       ]),
     ).toEqual([["unmatched-table-note", "CI*", 15]])
+    // 1.8.0 stored each Footnote as a group of its own holding its
+    // paragraph, so the table is followed by two groups; read the same.
+    const legacy = (node: DocumentNode) => {
+      node.children = (node.children ?? []).flatMap((child) =>
+        child.data?.cudoc?.kind === "tableNote"
+          ? (child.children ?? []).map((note) => ({
+              ...child,
+              children:
+                note.data?.cudoc?.kind === "note"
+                  ? (note.children ?? [])
+                  : [note],
+            }))
+          : [child],
+      )
+      node.children.forEach(legacy)
+    }
+    for (const doc of library.documents)
+      legacy(doc.tree as unknown as DocumentNode)
+    expect(
+      checkReferences(library).issues.map((issue) => [
+        issue.code,
+        issue.reference,
+        issue.position?.start.line,
+      ]),
+    ).toEqual([["unmatched-table-note", "CI*", 15]])
   })
 
   it("reads a Footnote of several blocks as one note, marked where it opens", () => {

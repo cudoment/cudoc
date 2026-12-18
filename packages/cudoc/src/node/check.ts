@@ -1240,8 +1240,16 @@ export function checkReferences(
         // source spells the same. A note is one whatever blocks it holds,
         // and its mark opens its first paragraph.
         const notes = new Map<string, { written: string; opening: string }>()
-        const group = children[index + 1]
-        if (group?.data?.cudoc?.kind === "tableNote")
+        // The group after the table; a library 1.8.0 collected may hold
+        // several in a row, one for each Footnote.
+        const groups: DocumentNode[] = []
+        for (
+          let next = index + 1;
+          children[next]?.data?.cudoc?.kind === "tableNote";
+          next++
+        )
+          groups.push(children[next]!)
+        for (const group of groups)
           for (const note of group.children ?? []) {
             // A library 1.8.0 collected holds each note's paragraph in the
             // group itself, until it is collected again.
