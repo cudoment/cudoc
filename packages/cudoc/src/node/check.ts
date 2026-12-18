@@ -2395,9 +2395,11 @@ export function checkReferences(
       const reported = new Set<string>()
       // Outside the front matter and an MDX page's module code, which
       // normalization takes off the tree, and cudoc's own fences, which
-      // the check skips too.
+      // the check skips too. Line endings are read as line feeds.
       const blank = (text: string) => text.replace(/[^\n]/g, " ")
-      let written = withoutFrontMatter(doc.source?.text ?? "").replace(
+      let written = withoutFrontMatter(
+        (doc.source?.text ?? "").replace(/\r\n?/g, "\n"),
+      ).replace(
         /^([ \t]*)(`{3,}|~{3,})[ \t]*cudoc-[^\n]*\n[\s\S]*?^\1?\2[ \t]*$/gm,
         blank,
       )
