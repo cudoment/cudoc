@@ -47,6 +47,8 @@ export type DevOptions = {
   restart?: boolean
   /** Called when a restart begins, before the command is stopped. */
   onRestart?: () => void
+  /** How long a stopped command and what it started get before they are killed, in ms. Default 5000; tests shorten it. */
+  stopGrace?: number
   /** Where SIGINT and SIGTERM arrive, to be passed on to the server. Default: the process. */
   signals?: Pick<NodeJS.Process, "on" | "off">
   /**
@@ -204,22 +206,38 @@ export function runDev(
       return
     }
     const below = signalTree(target, "SIGTERM")
-    const deadline = Date.now() + STOP_GRACE_MS
-    const timer = setTimeout(() => {
-      signalTree(target, "SIGKILL")
-      for (const pid of below)
+    const grace = options.stopGrace ?? STOP_GRACE_MS
+    const deadline = Date.now() + grace
+    const kill = (pids: number[]) => {
+      for (const pid of pids)
         try {
           process.kill(pid, "SIGKILL")
         } catch {
           // Already gone.
         }
-    }, STOP_GRACE_MS)
+    }
+    const timer = setTimeout(() => {
+      signalTree(target, "SIGKILL")
+      kill(below)
+    }, grace)
     await gone
     clearTimeout(timer)
-    // A server that was started below the command may outlive it a moment,
-    // and the next start needs its port.
-    while (below.some(alive) && Date.now() < deadline + STOP_GRACE_MS)
-      await new Promise((resolve) => setTimeout(resolve, 50))
+    const wait = async (until: number) => {
+      while (below.some(alive) && Date.now() < until)
+        await new Promise((resolve) => setTimeout(resolve, 50))
+    }
+    // A server started below the command may outlive it, a moment or for
+    // good when it ignores SIGTERM, and the next start needs its port:
+    // what is left at the deadline is killed, and what survives that
+    // fails the restart.
+    await wait(deadline)
+    kill(below.filter(alive))
+    await wait(Date.now() + grace)
+    const left = below.filter(alive)
+    if (left.length)
+      throw new Error(
+        `cudoc: dev could not stop process ${left.join(", ")} of the command; it was not started again`,
+      )
   }
   let restarting = false
   let again = false

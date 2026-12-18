@@ -734,6 +734,59 @@ describe("cudoc dev", () => {
     expect(count()).toBe(2)
   })
 
+  it.skipIf(process.platform === "win32")(
+    "kills a process below the command that ignores SIGTERM before it starts the command again",
+    async () => {
+      const { configFile, docs, root } = project({ "a.md": "# A\n" })
+      const config = JSON.parse(fs.readFileSync(configFile, "utf8"))
+      const pids = path.join(root, "pids")
+      const signals = new EventEmitter()
+      // `sh` ends on SIGTERM; the server it started does not.
+      const server = `process.on("SIGTERM", () => {}); require("fs").appendFileSync(${JSON.stringify(pids)}, process.pid + "\\n"); setInterval(() => {}, 1000)`
+      const code = runDev(
+        config,
+        ["sh", "-c", `"${process.execPath}" -e '${server}' & wait`],
+        {
+          restart: true,
+          stopGrace: 300,
+          signals: signals as unknown as NodeJS.Process,
+          onError: () => {},
+        },
+      )
+      const started = () =>
+        fs.existsSync(pids)
+          ? fs
+              .readFileSync(pids, "utf8")
+              .split("\n")
+              .filter(Boolean)
+              .map(Number)
+          : []
+      const alive = (pid: number) => {
+        try {
+          process.kill(pid, 0)
+          return true
+        } catch {
+          return false
+        }
+      }
+      try {
+        await waitFor(() => started().length === 1)
+        fs.writeFileSync(path.join(docs, "a.md"), "# A\n\nChanged.\n")
+        await waitFor(() => started().length === 2)
+        expect(alive(started()[0]!)).toBe(false)
+      } finally {
+        for (const pid of started())
+          try {
+            process.kill(pid, "SIGKILL")
+          } catch {
+            // Gone.
+          }
+        signals.emit("SIGTERM")
+        await code
+      }
+    },
+  )
+
   it("stops the command and every process below it with taskkill on Windows", async () => {
     const { configFile, docs, root } = project({ "a.md": "# A\n" })
     const config = JSON.parse(fs.readFileSync(configFile, "utf8"))
