@@ -11,6 +11,7 @@ import type { Root } from "mdast"
 import type { Position } from "unist"
 import {
   decodeCharacterReferences,
+  ESCAPED_VARIABLE_PAREN,
   makeCallout,
   resolveSyntax,
   isHost,
@@ -27,6 +28,14 @@ export const WRITTEN_INFO = "cudocInfo"
  * wrote it, once the plugin has replaced its variables.
  */
 export const WRITTEN_ADDRESS = "cudocAddress"
+
+/**
+ * The type the markdown-it plugin gives the escape token of a `(` that opens
+ * a variable marker, `\(=name)`. It is converted to a text node holding
+ * `ESCAPED_VARIABLE_PAREN`, which normalization reads as an escaped
+ * marker's `(` and puts back.
+ */
+export const ESCAPED_PAREN_TOKEN = "cudoc_escaped_paren"
 
 /** The address a token held as written, for normalization to report from. */
 const writtenAddress = (token: Token) => {
@@ -147,11 +156,13 @@ const labelText = (tokens: Token[]): string =>
         token.type,
       )
         ? token.content
-        : token.type === "image"
-          ? labelText(token.children ?? [])
-          : token.type === "softbreak"
-            ? "\n"
-            : "",
+        : token.type === ESCAPED_PAREN_TOKEN
+          ? ESCAPED_VARIABLE_PAREN
+          : token.type === "image"
+            ? labelText(token.children ?? [])
+            : token.type === "softbreak"
+              ? "\n"
+              : "",
     )
     .join("")
 
@@ -342,6 +353,8 @@ export function tokensToAst(
       node = nodes.at(-1)!
     } else if (["text", "text_special"].includes(token.type))
       node = { type: "text", value: token.content }
+    else if (token.type === ESCAPED_PAREN_TOKEN)
+      node = { type: "text", value: ESCAPED_VARIABLE_PAREN }
     // markdown-it-emoji, which VitePress enables: the token holds the emoji.
     else if (token.type === "emoji")
       node = { type: "text", value: token.content }

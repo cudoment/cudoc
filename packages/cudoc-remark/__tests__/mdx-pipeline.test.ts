@@ -204,6 +204,32 @@ describe("tabs through @mdx-js/mdx", () => {
     expect(output).toContain('<TabsContent id="rx" label="RxSwift">')
   })
 
+  it("draws the docs host's headings with its Anchor, the id and badge moved onto it", async () => {
+    const output = await compileMdx(
+      "# Title\n\n## Rate limits (#limits) (@New)\n\n### Plain\n\n###### Deep (#deep)\n",
+      { host: "docs" },
+    )
+    expect(output).toContain("{Anchor} = _components")
+    // A depth the anchor covers moves the id and badge onto it, the badge
+    // out of the text; a title and a depth past five keep their own id.
+    expect(output).toContain(
+      '<_components.h2>{"Rate limits"}<Anchor headerLevel="h2" id="limits" badge="New" /></_components.h2>',
+    )
+    expect(output).toContain(
+      '<_components.h3>{"Plain"}<Anchor headerLevel="h3" id="plain" /></_components.h3>',
+    )
+    expect(output).toContain('<_components.h1 id="title">')
+    expect(output).toContain('<_components.h6 id="deep">')
+  })
+
+  it("leaves other hosts' headings their own ids", async () => {
+    const output = await compileMdx("## Rate limits (#limits) (@New)\n", {
+      host: "docusaurus",
+    })
+    expect(output).not.toContain("Anchor")
+    expect(output).toContain('<_components.h2 id="limits">')
+  })
+
   it("draws the docs host's table notes with its own Footnote", async () => {
     const output = await compileMdx(
       "| Field | Kind |\n| --- | --- |\n| app_id | `Integer` |\n\n<Footnote>\\* `appId`: Deprecated</Footnote>\n<Footnote>\\* `expiresInMillis`: Deprecated</Footnote>\n",
@@ -211,7 +237,22 @@ describe("tabs through @mdx-js/mdx", () => {
     )
     expect(output).toContain("Footnote} = _components")
     expect(output.match(/<Footnote>/g)).toHaveLength(2)
-    expect(output).toContain('className="cudoc-table-note"')
+    expect(output).toContain('className="cudoc-notes cudoc-table-note"')
+    // A note of one paragraph holds its words, as written on one line.
+    expect(output).toContain('<Footnote>{"* "}<_components.code>')
+  })
+
+  it("draws a Footnote of several blocks as one Footnote holding them all", async () => {
+    const output = await compileMdx(
+      "<Footnote>\n  First line\n  <br />\n  second line\n</Footnote>\n<Footnote>\n- one\n- two\n</Footnote>\n",
+      { host: "docs" },
+    )
+    // Not after a table, the notes are a group of their own; the line the
+    // `<br />` breaks stays one note, and the list stays in its note.
+    expect(output).toContain(
+      '<_components.div className="cudoc-notes">{"\\n"}<Footnote>{"First line"}<_components.br />{"\\n"}{"second line"}</Footnote>{"\\n"}<Footnote>{"\\n"}<_components.ul>',
+    )
+    expect(output.match(/<Footnote>/g)).toHaveLength(2)
   })
 
   it("rejects components a page could not name", () => {

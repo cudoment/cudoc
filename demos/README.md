@@ -25,7 +25,7 @@ The shared content lives in `content/`, and every other folder is one demo:
 
 The handbook stays in `examples/export/showcase/`, so the export showcase and every demo read one copy, and the PDF and Word files the demos link are that handbook. `sync.mjs` replaces only the files it writes, so a page the demo keeps beside them, such as its host syntax page, stays. The copies are ignored by Git.
 
-The tour's Markdown panel shows `(=sdk.version)` as written while the result shows 2.8.3. cudoc replaces a variable inside a code block too and has no escape, so `tour.mjs` spells each `(=` in the panel as `(=tour.open)`, a variable whose value is `(=`; cudoc replaces once, which leaves the marker readable.
+The tour's Markdown panel shows `(=sdk.version)` as written while the result shows 2.8.3. cudoc replaces a variable inside a code block too, so `tour.mjs` spells each `(=` in the panel as `(=tour.open)`, a variable whose value is `(=`; cudoc replaces once, which leaves the marker readable.
 
 ## Run a demo
 

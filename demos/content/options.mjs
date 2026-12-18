@@ -24,9 +24,9 @@ export function demoOptions({ builder }) {
       "site.builder": builder,
       "sdk.version": "2.8.3",
       // The feature tour shows its Markdown with `(=` spelled through this
-      // variable: cudoc replaces a marker inside a code block too and has
-      // no escape, and it replaces once, so `(=tour.open)sdk.version)`
-      // reads `(=sdk.version)` on the page. See `tour.mjs`.
+      // variable: cudoc replaces a marker inside a code block too, and it
+      // replaces once, so `(=tour.open)sdk.version)` reads `(=sdk.version)`
+      // on the page. See `tour.mjs`.
       "tour.open": "(=",
     },
     // Read from the document that uses it: the overview, the guide and the

@@ -8,10 +8,17 @@ import type { CudocTableCellContent } from "../../core/index.js"
 import { createMdxAttribute, isMdxTextElementNamed } from "../../core/index.js"
 import { createBreak, isBreak } from "../table-cell-list/elements.js"
 
+/**
+ * A line break in a cell: the `<br>` element an MDX cell holds, or the
+ * mdast `break` a lowered `<br />` or a Markdown hard break leaves.
+ */
+const isLineBreak = (node: CudocTableCellContent): boolean =>
+  node.type === "break" || isBreak(node)
+
 const hasVisibleCellContent = (children: CudocTableCellContent[]): boolean =>
   children.some((child) => {
     if (child.type === "text") return child.value.trim().length > 0
-    return !isBreak(child)
+    return !isLineBreak(child)
   })
 
 const isMdxListElement = (node: PhrasingContent): node is MdxJsxTextElement =>
@@ -24,6 +31,26 @@ const isMdxListItemElement = (
 const isSemanticList = (node: CudocTableCellContent): node is List =>
   node.type === "list"
 
+/**
+ * A list written as `<ul>` or `<ol>` that normalization lowered: a node
+ * whose `data.hName` names the element, its items `li` the same way.
+ */
+type LoweredElement = PhrasingContent & {
+  children: PhrasingContent[]
+  data: { hName: string; hProperties?: Record<string, unknown> }
+}
+
+const hName = (node: CudocTableCellContent) =>
+  (node.data as { hName?: unknown } | undefined)?.hName
+
+const isLoweredList = (node: CudocTableCellContent): node is LoweredElement =>
+  (hName(node) === "ul" || hName(node) === "ol") &&
+  "children" in node &&
+  Array.isArray(node.children)
+
+const isLoweredListItem = (node: PhrasingContent): node is LoweredElement =>
+  hName(node) === "li"
+
 type MdxJsxElementAttribute = MdxJsxAttribute | MdxJsxExpressionAttribute
 
 const isNamedMdxAttribute = (
@@ -35,23 +62,34 @@ const isNamedMdxAttribute = (
 const hasNamedMdxAttribute = (node: MdxJsxTextElement, name: string): boolean =>
   node.attributes.some((attribute) => isNamedMdxAttribute(attribute, name))
 
-const readOlStartValue = (list: MdxJsxTextElement): number | null => {
-  const startAttribute = list.attributes.find((attribute) =>
-    isNamedMdxAttribute(attribute, "start"),
-  )
-  if (!startAttribute) return 1
-  if (typeof startAttribute.value !== "string") return null
-
-  const normalizedStart = startAttribute.value.trim()
+/** An `ol`'s start as written, 1 without one, null when not an integer. */
+const readStart = (written: unknown): number | null => {
+  if (written === undefined) return 1
+  if (typeof written !== "string" && typeof written !== "number") return null
+  const normalizedStart = String(written).trim()
   if (!/^[+-]?\d+$/.test(normalizedStart)) return null
 
   const startValue = Number(normalizedStart)
   return Number.isSafeInteger(startValue) ? startValue : null
 }
 
+const readOlStartValue = (list: MdxJsxTextElement): number | null => {
+  const startAttribute = list.attributes.find((attribute) =>
+    isNamedMdxAttribute(attribute, "start"),
+  )
+  if (!startAttribute) return 1
+  if (typeof startAttribute.value !== "string") return null
+  return readStart(startAttribute.value)
+}
+
 const isUnsupportedListElement = (node: MdxJsxTextElement): boolean =>
   node.name === "ol" &&
   (hasNamedMdxAttribute(node, "reversed") || readOlStartValue(node) === null)
+
+const isUnsupportedLoweredList = (node: LoweredElement): boolean =>
+  node.data.hName === "ol" &&
+  (node.data.hProperties?.reversed !== undefined ||
+    readStart(node.data.hProperties?.start) === null)
 
 const cloneListAttributes = (
   list: MdxJsxTextElement,
@@ -90,6 +128,21 @@ const cloneListElement = (
   }
 }
 
+const cloneLoweredList = (
+  list: LoweredElement,
+  children: LoweredElement[],
+  startOffset = 0,
+): LoweredElement => {
+  const properties = structuredClone(list.data.hProperties ?? {})
+  if (list.data.hName === "ol" && startOffset > 0)
+    properties.start = String((readStart(properties.start) ?? 1) + startOffset)
+  return {
+    ...list,
+    data: { ...structuredClone(list.data), hProperties: properties },
+    children: children.map((child) => structuredClone(child)),
+  }
+}
+
 const cloneSemanticList = (
   list: List,
   children: MdastListItem[],
@@ -106,104 +159,111 @@ const cloneSemanticList = (
   }
 }
 
-// Inputs include semantic mdast lists normalized by transformTableCellList and
-// explicitly authored MDX JSX list fallbacks. preservedBreaksBefore counts only
-// the explicit <br> nodes that remain in the normalized tree.
+/** The three forms a list in a cell takes, each with its own items. */
+type ListForms = {
+  mdast: { list: List; item: MdastListItem }
+  mdx: { list: MdxJsxTextElement; item: MdxJsxTextElement }
+  element: { list: LoweredElement; item: LoweredElement }
+}
+
+type ListItemOf<Kind extends keyof ListForms> = {
+  kind: Kind
+  listItemIndex: number
+  breaksBefore: CudocTableCellContent[]
+  item: ListForms[Kind]["item"]
+  list: ListForms[Kind]["list"]
+  type: "listItem"
+}
+
+// Inputs include semantic mdast lists normalized by transformTableCellList,
+// explicitly authored MDX JSX lists and the same lists lowered by
+// normalization. breaksBefore holds the line breaks, `<br>` elements or
+// mdast breaks, that stood before an item in the cell.
 type CellItem =
   | {
-      preservedBreaksBefore: number
+      breaksBefore: CudocTableCellContent[]
       children: CudocTableCellContent[]
       type: "line"
     }
-  | {
-      kind: "mdast"
-      listItemIndex: number
-      preservedBreaksBefore: number
-      item: MdastListItem
-      list: List
-      type: "listItem"
-    }
-  | {
-      kind: "mdx"
-      listItemIndex: number
-      preservedBreaksBefore: number
-      item: MdxJsxTextElement
-      list: MdxJsxTextElement
-      type: "listItem"
-    }
+  | ListItemOf<"mdast">
+  | ListItemOf<"mdx">
+  | ListItemOf<"element">
 
 const collectCellItems = (children: CudocTableCellContent[]): CellItem[] => {
   const items: CellItem[] = []
   let line: CudocTableCellContent[] = []
-  let pendingBreakCount = 0
+  let pendingBreaks: CudocTableCellContent[] = []
 
   const flushLine = () => {
     if (hasVisibleCellContent(line)) {
       items.push({
-        preservedBreaksBefore: pendingBreakCount,
+        breaksBefore: pendingBreaks,
         children: line,
         type: "line",
       })
-      pendingBreakCount = 0
+      pendingBreaks = []
     }
     line = []
   }
 
+  /** A list's items, or false to keep the list in the line as it is. */
+  const pushItems = <Kind extends keyof ListForms>(
+    kind: Kind,
+    list: ListForms[Kind]["list"],
+    listItems: ListForms[Kind]["item"][],
+  ): boolean => {
+    if (listItems.length === 0) return false
+    items.push(
+      ...listItems.map(
+        (item, itemIndex) =>
+          ({
+            kind,
+            listItemIndex: itemIndex,
+            breaksBefore: itemIndex === 0 ? pendingBreaks : [],
+            item,
+            list,
+            type: "listItem",
+          }) as CellItem,
+      ),
+    )
+    pendingBreaks = []
+    return true
+  }
+
   for (const child of children) {
-    if (isBreak(child)) {
+    if (isLineBreak(child)) {
       flushLine()
-      pendingBreakCount++
+      pendingBreaks.push(child)
       continue
     }
 
     if (isSemanticList(child)) {
       flushLine()
-
-      if (child.children.length > 0) {
-        items.push(
-          ...child.children.map((item, itemIndex) => ({
-            kind: "mdast" as const,
-            listItemIndex: itemIndex,
-            preservedBreaksBefore: itemIndex === 0 ? pendingBreakCount : 0,
-            item,
-            list: child,
-            type: "listItem" as const,
-          })),
-        )
-        pendingBreakCount = 0
-      } else {
-        line.push(child)
-      }
+      if (!pushItems("mdast", child, child.children)) line.push(child)
       continue
     }
 
     if (isMdxListElement(child)) {
       flushLine()
-
-      if (isUnsupportedListElement(child)) {
-        line.push(child)
-        continue
-      }
-
-      const listItems = (child.children as PhrasingContent[]).filter(
-        isMdxListItemElement,
-      )
-
-      if (listItems.length > 0) {
-        items.push(
-          ...listItems.map((item, itemIndex) => ({
-            kind: "mdx" as const,
-            listItemIndex: itemIndex,
-            preservedBreaksBefore: itemIndex === 0 ? pendingBreakCount : 0,
-            item,
-            list: child,
-            type: "listItem" as const,
-          })),
+      if (
+        isUnsupportedListElement(child) ||
+        !pushItems(
+          "mdx",
+          child,
+          (child.children as PhrasingContent[]).filter(isMdxListItemElement),
         )
-        pendingBreakCount = 0
-      } else {
+      )
         line.push(child)
-      }
+      continue
+    }
+
+    if (isLoweredList(child)) {
+      flushLine()
+      if (
+        isUnsupportedLoweredList(child) ||
+        !pushItems("element", child, child.children.filter(isLoweredListItem))
+      )
+        line.push(child)
       continue
     }
 
@@ -218,23 +278,29 @@ const collectCellItems = (children: CudocTableCellContent[]): CellItem[] => {
 const renderCellItems = (items: CellItem[]): CudocTableCellContent[] => {
   const children: CudocTableCellContent[] = []
   type PendingList =
-    | {
-        kind: "mdast"
-        list: List
-        items: MdastListItem[]
-        startOffset: number
-      }
+    | { kind: "mdast"; list: List; items: MdastListItem[]; startOffset: number }
     | {
         kind: "mdx"
         list: MdxJsxTextElement
         items: MdxJsxTextElement[]
         startOffset: number
       }
+    | {
+        kind: "element"
+        list: LoweredElement
+        items: LoweredElement[]
+        startOffset: number
+      }
   let pendingList: PendingList | undefined
 
-  const appendBreaks = (count: number) => {
+  // The breaks between pieces stay the kind the cell wrote; a piece that
+  // starts a column leaves the ones before it out.
+  const appendBreaks = (breaks: CudocTableCellContent[]) => {
     if (!hasVisibleCellContent(children)) return
-    for (let i = 0; i < count; i++) children.push(createBreak())
+    for (const lineBreak of breaks)
+      children.push(
+        lineBreak.type === "break" ? structuredClone(lineBreak) : createBreak(),
+      )
   }
 
   const flushList = () => {
@@ -247,11 +313,17 @@ const renderCellItems = (items: CellItem[]): CudocTableCellContent[] => {
             pendingList.items,
             pendingList.startOffset,
           )
-        : cloneListElement(
-            pendingList.list,
-            pendingList.items,
-            pendingList.startOffset,
-          ),
+        : pendingList.kind === "mdx"
+          ? cloneListElement(
+              pendingList.list,
+              pendingList.items,
+              pendingList.startOffset,
+            )
+          : cloneLoweredList(
+              pendingList.list,
+              pendingList.items,
+              pendingList.startOffset,
+            ),
     )
     pendingList = undefined
   }
@@ -262,38 +334,26 @@ const renderCellItems = (items: CellItem[]): CudocTableCellContent[] => {
         pendingList &&
         (pendingList.kind !== item.kind ||
           pendingList.list !== item.list ||
-          item.preservedBreaksBefore > 0)
+          item.breaksBefore.length > 0)
       ) {
         flushList()
       }
 
       if (!pendingList) {
-        appendBreaks(item.preservedBreaksBefore)
-        pendingList =
-          item.kind === "mdast"
-            ? {
-                kind: "mdast",
-                list: item.list,
-                items: [],
-                startOffset: item.listItemIndex,
-              }
-            : {
-                kind: "mdx",
-                list: item.list,
-                items: [],
-                startOffset: item.listItemIndex,
-              }
+        appendBreaks(item.breaksBefore)
+        pendingList = {
+          kind: item.kind,
+          list: item.list,
+          items: [],
+          startOffset: item.listItemIndex,
+        } as PendingList
       }
-      if (pendingList.kind === "mdast" && item.kind === "mdast") {
-        pendingList.items.push(item.item)
-      } else if (pendingList.kind === "mdx" && item.kind === "mdx") {
-        pendingList.items.push(item.item)
-      }
+      ;(pendingList.items as unknown[]).push(item.item)
       continue
     }
 
     flushList()
-    appendBreaks(item.preservedBreaksBefore)
+    appendBreaks(item.breaksBefore)
     children.push(...item.children.map((child) => structuredClone(child)))
   }
 

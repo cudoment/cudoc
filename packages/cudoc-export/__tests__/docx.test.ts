@@ -755,6 +755,41 @@ describe("node mapping", () => {
     )
     expect(tip.slice(0, tip.indexOf("</w:tbl>"))).toContain("<w:numPr>")
   })
+
+  it("sets every block of every note in the note style, after a table or not", async () => {
+    const tree = compileDocument(
+      [
+        "| a |",
+        "| - |",
+        "| b |",
+        "",
+        "<Footnote>Table note.</Footnote>",
+        "",
+        "<Footnote>",
+        "First block.",
+        "",
+        "Second block.",
+        "</Footnote>",
+        "",
+        "Between.",
+        "",
+        "<Footnote>Standing alone.</Footnote>",
+        "",
+      ].join("\n"),
+      { format: "mdx", host: "docs" },
+    ).tree
+    const xml = (await archive([document({ tree })])).document
+    const styled = (text: string) =>
+      paragraphs(xml).find((p) => p.includes(`>${text}<`))
+    for (const text of [
+      "Table note.",
+      "First block.",
+      "Second block.",
+      "Standing alone.",
+    ])
+      expect(styled(text)).toContain('w:val="CudocTableNote"')
+    expect(styled("Between.")).not.toContain("CudocTableNote")
+  })
 })
 
 describe("wide tables", () => {

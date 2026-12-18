@@ -34,16 +34,54 @@ const kinds = (tree: unknown) =>
     (node) => node.data?.cudoc?.kind ?? node.type,
   )
 
+/**
+ * The outline of a tree's top level: a node's kind or type, and for a
+ * group of notes its kind with each note's blocks.
+ */
+const outline = (tree: unknown) =>
+  ((tree as DocumentNode).children ?? []).map((node) => {
+    const kind = node.data?.cudoc?.kind ?? node.type
+    return kind === "tableNote" || kind === "notes"
+      ? [
+          kind,
+          (node.children ?? []).map((note) => [
+            note.data?.cudoc?.kind,
+            (note.children ?? []).map(
+              (block) => block.data?.hName ?? block.type,
+            ),
+          ]),
+        ]
+      : kind
+  })
+
+/** A page of the `docs` profile, compiled as its host compiles it. */
+const docs = (source: string) =>
+  compileDocument(source, { format: "mdx", host: "docs" })
+
 describe("table notes", () => {
-  it("gathers the marked paragraphs after a table into its note", () => {
+  it("gathers the marked paragraphs after a table into its note, one note each", () => {
     const { tree } = compileDocument(TABLE, {
       format: "md",
       syntax: { tableNote: "cudoc" },
     })
-    expect(kinds(tree)).toEqual(["table", "tableNote", "paragraph"])
+    expect(outline(tree)).toEqual([
+      "table",
+      [
+        "tableNote",
+        [
+          ["note", ["paragraph"]],
+          ["note", ["paragraph"]],
+        ],
+      ],
+      "paragraph",
+    ])
     const html = renderDocument(tree)
-    expect(html).toContain('<div class="cudoc-table-note">\n<p>* One of')
-    expect(html).toContain("<p>** Up to 5 MB.</p>\n</div>")
+    expect(html).toContain(
+      '<div class="cudoc-notes cudoc-table-note">\n<div class="cudoc-note">\n<p>* One of',
+    )
+    expect(html).toContain(
+      '<div class="cudoc-note">\n<p>** Up to 5 MB.</p>\n</div>\n</div>',
+    )
   })
 
   it("reads nothing as a note unless asked, and not a paragraph without a mark", () => {
@@ -70,21 +108,132 @@ describe("table notes", () => {
     )
     expect(kinds(tree)).toEqual(["table", "tableNote"])
     expect(renderDocument(tree)).toContain(
-      '<div class="cudoc-table-note">\n<p>* Applies to b.</p>\n</div>',
+      '<div class="cudoc-notes cudoc-table-note">\n<div class="cudoc-note">\n<p>* Applies to b.</p>\n</div>\n</div>',
     )
   })
 
-  it("draws a note on the docs host with its Footnote, and takes it off again", () => {
+  it("makes a Footnote holding a list one note", () => {
+    expect(outline(docs("<Footnote>\n- a\n- b\n</Footnote>\n").tree)).toEqual([
+      ["notes", [["note", ["list"]]]],
+    ])
+  })
+
+  it("makes a Footnote of two paragraphs one note", () => {
+    expect(
+      outline(docs("<Footnote>\nFirst.\n\nSecond.\n</Footnote>\n").tree),
+    ).toEqual([["notes", [["note", ["paragraph", "paragraph"]]]]])
+  })
+
+  it("makes the lines a <br /> of its own breaks one paragraph of one note", () => {
+    const { tree } = docs(
+      "<Footnote>\n  Line one.\n  <br />\n  Line two.\n</Footnote>\n",
+    )
+    expect(outline(tree)).toEqual([["notes", [["note", ["paragraph"]]]]])
+    const paragraph = (tree.children[0] as unknown as DocumentNode)
+      .children![0]!.children![0]!
+    expect(paragraph.children!.map((node) => node.value ?? node.type)).toEqual([
+      "Line one.",
+      "break",
+      "Line two.",
+    ])
+  })
+
+  it("keeps the elements and expressions MDX takes out of their paragraph in one note", () => {
+    // MDX unwraps a paragraph that holds only elements and expressions, so
+    // they reach the note as blocks of their own, however many there are.
+    expect(
+      outline(docs("<Footnote>\n<b>x</b> {1}\n</Footnote>\n").tree),
+    ).toEqual([["notes", [["note", ["b", "mdxFlowExpression"]]]]])
+    expect(
+      outline(
+        docs("<Footnote>\n<b>x</b>\n\n<i>y</i> {z} <b>w</b>\n</Footnote>\n")
+          .tree,
+      ),
+    ).toEqual([["notes", [["note", ["b", "i", "mdxFlowExpression", "b"]]]]])
+    expect(outline(docs("<Footnote>{note}</Footnote>\n").tree)).toEqual([
+      ["notes", [["note", ["mdxFlowExpression"]]]],
+    ])
+  })
+
+  it("keeps a paragraph that starts with &nbsp; one note, its space kept", () => {
+    const { tree } = docs("<Footnote>\n&nbsp;&nbsp;1) Indented.\n</Footnote>\n")
+    expect(outline(tree)).toEqual([["notes", [["note", ["paragraph"]]]]])
+    expect(renderDocument(tree)).toContain(
+      '<div class="cudoc-note">\n<p>\u00a0\u00a01) Indented.</p>\n</div>',
+    )
+  })
+
+  it("warns about an empty Footnote and leaves it out, joining the notes around it", () => {
+    for (const empty of [
+      "<Footnote></Footnote>",
+      "<Footnote>\n</Footnote>",
+      "<Footnote> </Footnote>",
+      "<Footnote>\n<br />\n</Footnote>",
+    ]) {
+      const { tree, diagnostics } = docs(`Text.\n\n${empty}\n`)
+      expect(outline(tree)).toEqual(["paragraph"])
+      expect(diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
+        "EMPTY_NOTE",
+      ])
+      expect(diagnostics[0]!.position?.start.line).toBe(3)
+    }
+    expect(
+      outline(
+        docs(
+          "<Footnote>One.</Footnote>\n<Footnote></Footnote>\n<Footnote>Two.</Footnote>\n",
+        ).tree,
+      ),
+    ).toEqual([
+      [
+        "notes",
+        [
+          ["note", ["paragraph"]],
+          ["note", ["paragraph"]],
+        ],
+      ],
+    ])
+  })
+
+  it("groups consecutive notes after a table, after a code block and on their own", () => {
+    const notes = "<Footnote>One.</Footnote>\n\n<Footnote>Two.</Footnote>\n"
+    const two = [
+      ["note", ["paragraph"]],
+      ["note", ["paragraph"]],
+    ]
+    expect(outline(docs(`| a |\n| - |\n| b |\n\n${notes}`).tree)).toEqual([
+      "table",
+      ["tableNote", two],
+    ])
+    expect(outline(docs(`\`\`\`js\nx\n\`\`\`\n\n${notes}`).tree)).toEqual([
+      "code",
+      ["notes", two],
+    ])
+    const { tree } = docs(`Before.\n\n${notes}\nAfter.\n`)
+    expect(outline(tree)).toEqual(["paragraph", ["notes", two], "paragraph"])
+    expect(renderDocument(tree)).toContain(
+      '<div class="cudoc-notes">\n<div class="cudoc-note">\n<p>One.</p>\n</div>\n<div class="cudoc-note">\n<p>Two.</p>\n</div>\n</div>',
+    )
+  })
+
+  it("draws each note on the docs host with its Footnote, and takes it off again", () => {
     const { tree } = compileDocument(
-      "| a  |\n| -- |\n| b\\* |\n\n<Footnote>\\* Applies to b.</Footnote>\n<Footnote>\\* And to c.</Footnote>\n",
+      "| a  |\n| -- |\n| b\\* |\n\n<Footnote>\\* Applies to b.</Footnote>\n<Footnote>\n\\* And to c.\n\n- one\n</Footnote>\n",
       { format: "mdx", host: "docs" },
     )
     const stored = JSON.stringify(tree)
     presentDocument(tree, { host: "docs", format: "mdx" })
-    const note = (tree.children as unknown as DocumentNode[])[1]!
-    expect(note.children!.map((paragraph) => paragraph.data?.hName)).toEqual([
-      "Footnote",
-      "Footnote",
+    const group = (tree.children as unknown as DocumentNode[])[1]!
+    expect(
+      group.children!.map((note) => [
+        note.type,
+        note.data?.hName,
+        note.children!.map((child) => child.type),
+      ]),
+    ).toEqual([
+      // A note of one paragraph is drawn as that paragraph, its words in the
+      // component; one of more blocks holds them.
+      ["paragraph", "Footnote", ["text"]],
+      ["blockquote", "Footnote", ["paragraph", "list"]],
     ])
     presentDocument(tree, { host: "docs", format: "mdx" })
     withoutPresentation(tree)
@@ -511,6 +660,43 @@ describe("table notes in the checker", () => {
         issue.position?.start.line,
       ]),
     ).toEqual([["unmatched-table-note", "CI*", 15]])
+  })
+
+  it("reads a Footnote of several blocks as one note, marked where it opens", () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "cudoc-notes-"))
+    roots.push(root)
+    fs.mkdirSync(path.join(root, "docs"))
+    // The second paragraph starts like a note of its own, but it is the same
+    // note's: no cell has to refer to it, and the empty note is gone.
+    fs.writeFileSync(
+      path.join(root, "docs", "page.mdx"),
+      [
+        "# Page",
+        "",
+        "| Field | Required |",
+        "| ----- | -------- |",
+        "| a     | X\\*      |",
+        "",
+        "<Footnote>",
+        "\\* Needed.",
+        "",
+        "\\*\\* Still the same note.",
+        "",
+        "- And a list.",
+        "</Footnote>",
+        "",
+        "<Footnote></Footnote>",
+        "",
+      ].join("\n"),
+    )
+    const library = buildDocuments({
+      sourceRoot: path.join(root, "docs"),
+      outDir: path.join(root, ".cudoc"),
+      host: "docs",
+      compilerId: "docs-notes",
+      compiler: (value, context) => compileDocument(value, context.options),
+    })
+    expect(checkReferences(library).issues).toEqual([])
   })
 
   it("reads a mark after bold words or a code span", () => {

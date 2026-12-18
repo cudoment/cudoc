@@ -100,6 +100,14 @@ const components = {
     }),
   Chart: (props: { points: string }) =>
     runtime.jsx("figure", { "data-points": props.points }),
+  // The profile draws a heading's id and badge with its Anchor, at the end
+  // of the heading.
+  Anchor: (props: { id?: string; headerLevel?: string; badge?: string }) =>
+    runtime.jsx("a", {
+      id: props.id,
+      "data-level": props.headerLevel,
+      children: props.badge,
+    }),
 }
 
 const OPTIONS = { host: "docs" as const, syntax: { ...SYNTAX } }
@@ -163,9 +171,9 @@ describe("docs profile: a copied section renders as its original", () => {
     // where a block stood.
     const tight = (html: string) => html.replace(/>\s+</g, "><").trim()
     const expected = tight(
-      between(original, '<h2 id="notice"', '<h2 id="install"') +
-        between(original, '<h2 id="chart"') +
-        between(original, '<h3 id="shell-steps"', "</section>"),
+      between(original, "<h2>Notice", "<h2>Install") +
+        between(original, "<h2>Chart") +
+        between(original, "<h3>Shell steps", "</section>"),
     )
     // The page's own heading ends where the copies begin. Each copy's ids
     // carry its block's prefix, and so do the links to them.
@@ -176,6 +184,9 @@ describe("docs profile: a copied section renders as its original", () => {
     )
 
     expect(copied).toBe(expected)
+    expect(original).toContain(
+      '<h2>Notice<a id="notice" data-level="h2"></a></h2>',
+    )
     // What is compared is the site's drawing, not cudoc's fallback: the
     // callout through Infobox with its written title, the tab's text from
     // its TabsContent, the component, and no trace of the comment.

@@ -409,6 +409,71 @@ describe("variables on a markdown-it host", () => {
     expect(stored).not.toMatch(/resolved|cudocWrittenAddress/)
   })
 
+  it("keeps an escaped marker as text, on the page and in the tree", () => {
+    const md = markdownIt({ html: true })
+    md.renderer.rules.fence = (tokens, index) =>
+      `<pre>${tokens[index]!.content}</pre>\n`
+    let stored = ""
+    const warnings: string[] = []
+    installHostPlugin(
+      md,
+      {
+        variables: { version: "2.8.3", sdk_version: "9" },
+        onDocument: (tree) => {
+          stored = JSON.stringify(tree)
+        },
+        onDiagnostic: (diagnostic) => warnings.push(diagnostic.code),
+      },
+      host,
+    )
+    const html = md.render(
+      [
+        "# Escaped \\(=version)",
+        "",
+        "Text \\(=version) and (=version), \\(=sdk_version), \\\\(=version), \\(=missing).",
+        "",
+        "Code `\\(=version)`.",
+        "",
+        "```sh",
+        "echo \\(=version) (=version)",
+        "```",
+        "",
+        "![Logo \\(=version)](/logo.png)",
+        "",
+        "| Name | List |",
+        "| --- | --- |",
+        "| a | - \\(=version)<br>- (=version) |",
+        "",
+      ].join("\n"),
+      {},
+    )
+    expect(html).toContain(">Escaped (=version)</h1>")
+    expect(html).toContain(
+      "<p>Text (=version) and 2.8.3, (=sdk_version), \\2.8.3, (=missing).</p>",
+    )
+    expect(html).toContain("<code>(=version)</code>")
+    expect(html).toContain("<pre>echo (=version) 2.8.3\n</pre>")
+    expect(html).toContain('alt="Logo (=version)"')
+    expect(html).toContain("<li>(=version)</li>")
+    expect(html).toContain("<li>2.8.3</li>")
+    expect(html).not.toContain("\ufdd0")
+    expect(stored).not.toContain("\\ufdd0")
+    expect(stored).not.toContain("\ufdd0")
+    // The text the escape stood in is one text again, as remark gives it.
+    expect(stored).toContain(
+      '"value":"Text (=version) and 2.8.3, (=sdk_version), \\\\2.8.3, (=missing)."',
+    )
+    expect(warnings).toEqual([])
+  })
+
+  it("renders an escaped marker as text with the host's own renderer too", () => {
+    const md = markdownIt()
+    installHostPlugin(md, { variables: { version: "2.8.3" } }, host)
+    // A render the plugin composes nothing for, such as inline text a host
+    // renders for a title, still shows the `(`.
+    expect(md.renderInline("A \\(=version) b")).toBe("A (=version) b")
+  })
+
   it("rejects variables a marker could not name", () => {
     expect(() =>
       resolveHostOptions({ variables: { "9": "x" } }, "cudoc-test-host"),
