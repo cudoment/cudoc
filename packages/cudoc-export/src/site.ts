@@ -245,6 +245,7 @@ const COLLECTION_KEYS = {
   previous: true,
   imageSizes: true,
   assetDirs: true,
+  markdownFormat: true,
 } satisfies Record<keyof BuildDocumentsOptions, true>
 
 const SITE_KEYS = {

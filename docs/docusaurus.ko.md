@@ -342,6 +342,8 @@ cudocRemarkPlugins({ syntax: { headingAnchor: "both", callout: "both" } })
 
 **형식 자동 판별.** `markdown: { format: "detect" }`는 `.md`를 평범한 Markdown으로 두어 `{value}`가 그대로 글자로 남게 하고, `.mdx`는 MDX로 다룹니다. 직접 만든 React 컴포넌트는 `.mdx`에 작성합니다. → [`.md`와 `.mdx` 선택](./README.ko.md#md와-mdx-선택)
 
+Docusaurus 기본값 `format: "mdx"`를 그대로 쓰는 사이트는 `.md`도 MDX로 컴파일합니다. `cudoc.config.mjs`에 `markdownFormat: "mdx"`를 지정하면 수집도 `.md`를 MDX로 컴파일하고 검사도 그렇게 읽습니다. → [수집](./api-reference/node.ko.md#수집)
+
 **테마 플러그인 불필요.** 이 구성에는 cudoc 테마 플러그인도, 컴포넌트 등록도 필요 없습니다. 작성자는 Markdown만 씁니다.
 
 **커스텀 슬러그.** 문서 id와 URL이 다르면 수집기에 `routes`를 넘기고, 컴파일에 영향을 주는 설정을 바꾸면 `compilerId`를 올립니다.
