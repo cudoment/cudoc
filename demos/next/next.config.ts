@@ -29,7 +29,7 @@ const withMDX = createMDX({
   },
 });
 
-const library = libraryLoader(".cudoc/documents");
+const library = libraryLoader(".cudoc/documents", { localLinks: true });
 
 // What the notice bar says: the release that built these pages and where
 // the tour, the guide, the source and the other demos are.

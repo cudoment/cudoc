@@ -98,7 +98,7 @@ Docusaurus는 `@site/static/img/logo.png`를 사이트 디렉터리에서 읽어
 | 임베드로 들어온 이미지               | `/assets/flow.png` 같은 라이브러리 경로가 루트 아래에서 가리키는 파일의 import                                                                                      |
 | 그 밖의 주소                         | 그대로 둠. 외부 URL, 루트 기준 URL, 프래그먼트, 없거나 수집되지 않은 파일                                                                                           |
 
-페이지 자신의 주소는 `file.path`에서 해석하므로, 어느 루트에도 속하지 않는 페이지도 수집된 문서로 링크합니다. 이미지는 확장자가 `.avif`, `.bmp`, `.gif`, `.ico`, `.jpg`, `.jpeg`, `.png`, `.svg`, `.webp` 가운데 하나이고 파일이 있을 때만 바뀝니다. 요소의 `src`는 import 자체이거나, Next.js가 정적 이미지 import로 주는 객체의 `src` 필드입니다. 요소는 Markdown 이미지처럼 페이지의 `img` 컴포넌트로 그립니다. 로더는 `pages.json`의 지문도 계산하므로, 경로를 바꾼 재수집이 이미 컴파일된 페이지에도 닿습니다.
+페이지 자신의 주소는 `file.path`에서 해석하므로, 어느 루트에도 속하지 않는 페이지도 수집된 문서로 링크합니다. 이미지는 확장자가 `.avif`, `.bmp`, `.gif`, `.ico`, `.jpg`, `.jpeg`, `.png`, `.svg`, `.webp` 가운데 하나이고 파일이 있을 때만 바뀝니다. 요소의 `src`는 import 자체이거나, Next.js가 정적 이미지 import로 주는 객체의 `src` 필드입니다. 요소는 Markdown 이미지처럼 페이지의 `img` 컴포넌트로 그립니다. 로더에도 `localLinks: true`를 주면 `pages.json`의 경로로 지문을 계산하므로, 경로를 바꾼 재수집이 이미 컴파일된 페이지에도 닿습니다.
 
 접합 자체는 `@cudoment/cudoc/node/prepare-embeds`의 `expandPreparedEmbeds`가 수행하며, markdown-it 어댑터와 `cudoc-export`도 같은 함수를 씁니다([준비된 임베드](./node.ko.md#준비된-임베드)). 블록 번호를 매기며 로더의 표식을 뗀 `file.value`로 준비 데이터의 최신 상태를 검사하고, 각 코드 블록을 `embeds.json`에서 읽은 준비 블록의 자식 노드로 바꿉니다. 복제한 노드를 코드 블록이 있던 자리에 접합합니다.
 
@@ -124,17 +124,17 @@ Docusaurus는 `@site/static/img/logo.png`를 사이트 디렉터리에서 읽어
 
 `cudoc-remark/loader`는 같은 파일에 MDX 로더보다 앞서 거는 webpack, Turbopack 로더입니다. 컴파일된 페이지가 이제 라이브러리 내용을 담아 `embeds.json`에 의존하는데, 번들러는 remark 플러그인이 읽은 파일을 볼 수 없기 때문입니다. 로더는 세 가지 일을 합니다.
 
-- `addDependency`로 `embeds.json`과, `localLinks`가 읽는 경로인 `pages.json`을 모듈의 의존성으로 선언합니다. 개발 서버와 webpack의 영구 캐시가 이 의존성을 지켜봅니다.
+- `addDependency`로 `embeds.json`을, `localLinks`를 주면 플러그인이 경로를 읽는 `pages.json`도 모듈의 의존성으로 선언합니다. 개발 서버와 webpack의 영구 캐시가 이 의존성을 지켜봅니다.
 - 원문 끝에 빈 줄을 두고 `[cudoc-library]: #<지문>` 한 줄을 덧붙입니다. Markdown에서도 MDX에서도 아무것도 렌더링하지 않는 링크 참조 정의이며, 그 덕에 라이브러리가 바뀔 때마다 MDX 로더의 입력이 바뀝니다. Turbopack은 작업의 출력을 비교해 캐시하므로 원문을 건드리지 않는 로더로는 그 뒤의 컴파일에 닿을 수 없습니다.
 - 번들러 설정을 평가하는 시점에 계산한 라이브러리의 `fingerprint`를 옵션에 담습니다. 이것이 Turbopack의 영구 빌드 캐시가 두 빌드 사이에 이 로더를 다시 실행하게 만드는 조건입니다.
 
 소스에 `cudoc-embed` 코드 블록이 없는 페이지는 `embeds.json`에 의존하지 않으므로, 아무것도 임베드하지 않는 페이지는 재수집해도 다시 컴파일되지 않습니다. `hasEmbedFence(source)`는 코드 블록을 파싱하지 않고 텍스트로 찾습니다. 백틱이나 물결표 세 개 이상으로 열고 `cudoc-embed`를 이름으로 쓴 줄이며, 깊이와 관계없이 인용문이나 목록 항목 안도 포함합니다.
 
-이런 페이지가 `hasLocalLink(source)`가 텍스트에서 찾듯 상대 경로로 `.md`나 `.mdx` 파일에 링크하면 `pages.json`에만 의존하고, 그 해시를 표식으로 씁니다. `localLinks`가 그 페이지에 경로를 쓰므로, 경로를 바꾼 재수집이 그 페이지에도 닿습니다. 둘 다 없는 페이지에는 의존성도 표식도 붙이지 않으며, 앞선 실행이 남긴 표식은 떼어 냅니다.
+`localLinks`를 주면 이런 페이지가 상대 경로로 `.md`나 `.mdx` 파일에 링크할 때 `pages.json`에만 의존하고, 그 경로의 해시를 표식으로 씁니다. `hasLocalLink(source)`는 주소를 디코딩하고 확장자의 대소문자를 가리지 않고 텍스트에서 그런 링크를 찾으므로, 바뀐 경로가 그 페이지에 닿습니다. 둘 다 없는 페이지에는 의존성도 표식도 붙이지 않으며, 앞선 실행이 남긴 표식은 떼어 냅니다.
 
-임베드 플러그인은 원문을 라이브러리 스냅숏과 비교하기 전에 `stripLibraryMarker`로 표식을 떼어 내므로 최신 상태 검사는 파일을 쓴 그대로 봅니다. 로더를 두 번 거쳐도 표식이 쌓이지 않습니다. `libraryFingerprint(outDir?)`는 `embeds.json`에 `pages.json`(있을 때)을 이어 계산한 SHA-256이며, `embeds.json`이 없으면 `""`입니다. 두 파일의 크기와 수정 시각을 키로 캐시합니다.
+임베드 플러그인은 원문을 라이브러리 스냅숏과 비교하기 전에 `stripLibraryMarker`로 표식을 떼어 내므로 최신 상태 검사는 파일을 쓴 그대로 봅니다. 로더를 두 번 거쳐도 표식이 쌓이지 않습니다. `libraryFingerprint(outDir?, { localLinks? })`는 `embeds.json`에, `localLinks`를 주면 `pages.json`(있을 때)의 페이지마다 id와 경로를 이어 계산한 SHA-256이며, `embeds.json`이 없으면 `""`입니다. 두 파일의 크기와 수정 시각을 키로 캐시합니다.
 
-`libraryLoader(outDir?)`는 webpack `use` 항목이나 Turbopack `loaders` 항목으로 쓸 수 있는 순수 JSON `{ loader: "cudoc-remark/loader", options: { outDir, fingerprint } }`를 돌려줍니다. 빌드 스크립트에서는 설정 평가가 `cudoc collect` 뒤에 일어나므로 fingerprint는 새 라이브러리에서 계산한 값입니다.
+`libraryLoader(outDir?, { localLinks? })`는 webpack `use` 항목이나 Turbopack `loaders` 항목으로 쓸 수 있는 순수 JSON `{ loader: "cudoc-remark/loader", options: { outDir, fingerprint, localLinks } }`를 돌려줍니다. `localLinks`는 임베드 플러그인에 준 값이며 기본값은 false입니다. 빌드 스크립트에서는 설정 평가가 `cudoc collect` 뒤에 일어나므로 fingerprint는 새 라이브러리에서 계산한 값입니다.
 
 Next.js 예제에서 확인한 결과, 로더가 있으면 `.next/cache`를 유지한 두 `next build` 사이의 재수집이 두 번들러 모두에서 임베드하는 페이지에 반영됩니다. 로더가 없으면 이전 라이브러리로 컴파일된 페이지가 자기 파일이 바뀌거나 캐시를 지울 때까지 그대로 제공됩니다.
 

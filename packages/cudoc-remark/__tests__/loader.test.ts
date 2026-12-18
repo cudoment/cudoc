@@ -25,11 +25,16 @@ afterEach(() => {
 
 const PAGE = "# Title\n\nBody.\n\n```cudoc-embed\nsources: [a.md]\n```\n"
 
-const run = (source: string | Buffer, outDir: string, rootContext?: string) => {
+const run = (
+  source: string | Buffer,
+  outDir: string,
+  rootContext?: string,
+  localLinks = true,
+) => {
   const dependencies: string[] = []
   const output = cudocLibraryLoader.call(
     {
-      getOptions: () => ({ outDir }),
+      getOptions: () => ({ outDir, localLinks }),
       rootContext,
       addDependency: (file: string) => dependencies.push(file),
     },
@@ -78,10 +83,14 @@ it("appends a marker that follows the library and declares the dependency", asyn
   expect(run(before.output, outDir).output).not.toBe(after.output)
 
   // The rule is plain JSON, with the fingerprint taken when it is built.
-  const rule = libraryLoader(outDir)
+  const rule = libraryLoader(outDir, { localLinks: true })
   expect(rule).toEqual({
     loader: LIBRARY_LOADER,
-    options: { outDir, fingerprint: libraryFingerprint(outDir) },
+    options: {
+      outDir,
+      fingerprint: libraryFingerprint(outDir, { localLinks: true }),
+      localLinks: true,
+    },
   })
   expect(JSON.parse(JSON.stringify(rule))).toEqual(rule)
 
@@ -139,8 +148,29 @@ it("ties a page with a relative document link to the routes alone", () => {
     new Date(Date.now() + 5000),
   )
   expect(run(page, outDir).output).not.toBe(linked.output)
-  // A definition counts; an absolute, external or fragment link does not.
+  // Only the routes count, not what else the pages say.
+  const routed = run(page, outDir).output
+  fs.writeFileSync(
+    path.join(outDir, "pages.json"),
+    '{"pages":[{"id":"x","title":"Retitled"}]}',
+  )
+  fs.utimesSync(
+    path.join(outDir, "pages.json"),
+    new Date(),
+    new Date(Date.now() + 10000),
+  )
+  expect(run(page, outDir).output).toBe(routed)
+  // Without localLinks, as on Docusaurus and Nextra, nothing writes routes
+  // into the page and it depends on nothing.
+  expect(run(page, outDir, undefined, false).dependencies).toEqual([])
+  expect(run(PAGE, outDir, undefined, false).dependencies).toEqual([
+    path.join(outDir, "embeds.json"),
+  ])
+  // A definition counts, and so does an address the plugin decodes or
+  // spells in capitals; an absolute, external or fragment link does not.
   expect(run("[g]: ../guide.mdx\n", outDir).dependencies).toHaveLength(1)
+  for (const link of ["[go](guide%2Emd)", "[go](Guide.MD)", "[go](<a b.md>)"])
+    expect(run(`${link}\n`, outDir).dependencies).toHaveLength(1)
   for (const other of [
     "[a](/guide.md)",
     "[a](https://x.example/a.md)",

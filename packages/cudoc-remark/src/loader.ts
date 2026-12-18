@@ -35,6 +35,12 @@ export type LibraryLoaderOptions = {
    * cache entry keyed on them.
    */
   fingerprint?: string
+  /**
+   * Whether the embed plugin rewrites local links with `localLinks`, so a
+   * page that links to a document depends on the collected routes. Default
+   * false.
+   */
+  localLinks?: boolean
 }
 
 /** The loader module's specifier, as a bundler resolves it. */
@@ -62,30 +68,62 @@ export const hasEmbedFence = (source: string): boolean =>
 
 /**
  * Whether the source may link to another document by a relative path, a
- * link or definition whose address ends in `.md` or `.mdx` before any query
- * or fragment, which the embed plugin's `localLinks` points at the
- * document's collected route. Found as text, so it errs toward yes.
+ * link or definition whose address, decoded, ends in `.md` or `.mdx` in any
+ * letter case before any query or fragment, which the embed plugin's
+ * `localLinks` points at the document's collected route. Found as text, so
+ * it errs toward yes.
  */
-export const hasLocalLink = (source: string): boolean =>
-  /(?:\]\(|\]:)[ \t]*<?(?![a-zA-Z][\w+.-]*:|\/|#)[^\s)>?#]*\.mdx?(?=[\s)>?#]|$)/m.test(
-    source,
-  )
+export const hasLocalLink = (source: string): boolean => {
+  for (const match of source.matchAll(
+    /(?:\]\(|\]:)[ \t]*(?:\r?\n[ \t]*)?(<[^>\n]*>|[^\s)]*)/g,
+  )) {
+    let address = match[1]!.replace(/^<|>$/g, "")
+    if (/^(?:[a-z][a-z\d+.-]*:|\/|#)/i.test(address)) continue
+    address = address.replace(/[?#].*$/, "")
+    try {
+      address = decodeURIComponent(address)
+    } catch {
+      // Kept as written, as the plugin keeps it.
+    }
+    if (/\.mdx?$/i.test(address)) return true
+  }
+  return false
+}
 
 const cache = new Map<string, { key: string; hash: string }>()
 
 /**
- * The library files a compiled page depends on: the prepared embeds it
- * splices, and the routes the embed plugin's `localLinks` reads.
+ * What of each library file a compiled page depends on: the prepared
+ * embeds it splices, whole, and of the collected pages the route of each
+ * id, which the embed plugin's `localLinks` writes, and not their titles.
  */
-const LIBRARY_FILES = ["embeds.json", "pages.json"]
+const contentOf = (name: string, file: string): string | Buffer => {
+  const bytes = fs.readFileSync(file)
+  if (name !== "pages.json") return bytes
+  try {
+    const { pages } = JSON.parse(bytes.toString("utf8")) as {
+      pages?: { id?: unknown; route?: unknown }[]
+    }
+    return JSON.stringify((pages ?? []).map((page) => [page.id, page.route]))
+  } catch {
+    return bytes
+  }
+}
+
+/** The library files a page with an embed fence depends on. */
+const filesFor = (localLinks: boolean) =>
+  localLinks ? ["embeds.json", "pages.json"] : ["embeds.json"]
 
 /**
- * A hash of the prepared embeds and the collected routes, or `""` before the
- * embeds exist. Reads the files once per change, keyed on their sizes and
- * modification times.
+ * A hash of the prepared embeds and, with `localLinks`, of the collected
+ * routes, or `""` before the embeds exist. Reads the files once per change,
+ * keyed on their sizes and modification times.
  */
-export function libraryFingerprint(outDir = ".cudoc/documents"): string {
-  return fingerprintOf(LIBRARY_FILES, outDir)
+export function libraryFingerprint(
+  outDir = ".cudoc/documents",
+  { localLinks = false }: { localLinks?: boolean } = {},
+): string {
+  return fingerprintOf(filesFor(localLinks), outDir)
 }
 
 /** The hash of `names` in `outDir`, `""` before the first exists. */
@@ -102,21 +140,34 @@ function fingerprintOf(names: readonly string[], outDir: string): string {
   const cached = cache.get(files.join("|"))
   if (cached?.key === key) return cached.hash
   const hash = crypto.createHash("sha256")
-  for (const file of files)
-    if (fs.existsSync(file)) hash.update(fs.readFileSync(file))
+  names.forEach((name, index) => {
+    if (fs.existsSync(files[index]!))
+      hash.update(contentOf(name, files[index]!))
+  })
   const digest = hash.digest("hex")
   cache.set(files.join("|"), { key, hash: digest })
   return digest
 }
 
-/** The rule entry for webpack's `use` and Turbopack's `loaders`, as plain JSON. */
-export function libraryLoader(outDir = ".cudoc/documents"): {
+/**
+ * The rule entry for webpack's `use` and Turbopack's `loaders`, as plain
+ * JSON. `localLinks` says the embed plugin rewrites local links, as it is
+ * set there.
+ */
+export function libraryLoader(
+  outDir = ".cudoc/documents",
+  { localLinks = false }: { localLinks?: boolean } = {},
+): {
   loader: string
   options: Required<LibraryLoaderOptions>
 } {
   return {
     loader: LIBRARY_LOADER,
-    options: { outDir, fingerprint: libraryFingerprint(outDir) },
+    options: {
+      outDir,
+      fingerprint: libraryFingerprint(outDir, { localLinks }),
+      localLinks,
+    },
   }
 }
 
@@ -137,13 +188,14 @@ export default function cudocLibraryLoader(
   )
   const text = typeof source === "string" ? source : source.toString("utf8")
   // A page with no embed fence splices nothing, so new embeds change
-  // nothing in it, and a recollection does not compile it again. One that
-  // links to a document by a relative path depends on the routes alone,
-  // which `localLinks` writes into it; any other gets neither the
-  // dependency nor the marker.
+  // nothing in it, and a recollection does not compile it again. With
+  // `localLinks`, one that links to a document by a relative path depends
+  // on the routes alone, which the plugin writes into it; any other gets
+  // neither the dependency nor the marker.
+  const localLinks = options.localLinks === true
   const names = hasEmbedFence(text)
-    ? LIBRARY_FILES
-    : hasLocalLink(text)
+    ? filesFor(localLinks)
+    : localLinks && hasLocalLink(text)
       ? ["pages.json"]
       : []
   if (!names.length) return stripLibraryMarker(text)
