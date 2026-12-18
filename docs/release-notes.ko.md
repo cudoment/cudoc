@@ -20,7 +20,7 @@
 - 추가: 내용 규칙 결과를 `<outDir>.check-cache.json`에 캐시합니다. 다른 파일을 읽는 규칙에는 `check.cache: false`를, 설정 파일 밖의 값을 감싼 규칙에는 그 값과 함께 바뀌는 `cacheKey`를 지정해야 합니다. 수정안이 있는 결과를 낸 문서는 보관하지 않으므로 수정안은 항상 새로 찾습니다. → [캐시](./check.ko.md#캐시)
 - 추가: `embedPresets`가 `select`, `render`, `sources`, `replace`에 이름을 붙이고, 펜스는 `preset: 이름`으로 부릅니다. → [임베드](./embedding.ko.md)
 - 추가: 추출기의 `version`은 선택입니다. 식별값은 `extract` 원문과 `sources` 파일을 해시합니다. `version`이 없는 추출기는 업그레이드 뒤 한 번 다시 수집합니다.
-- 추가: `\(=name)`은 변수 표지를 글자로 보입니다. → [변수](./syntax.ko.md#변수)
+- 변경: `\(=name)`은 변수가 정의되었든 아니든 코드 스팬, 코드 블록, 원시 HTML에서도 변수 표지를 글자로 보이며, 표지 앞의 홀수 개 백슬래시는 하나가 빠집니다. 1.8.0은 이런 곳의 표지를 바꾸고 백슬래시를 남겨 `\value`로 보였습니다. 값 앞에 백슬래시를 남기려면 `\\(=name)`을 써야 하며, 코드에서는 백슬래시 둘이 그대로 보입니다. → [변수](./syntax.ko.md#변수)
 - 추가: `@cudoment/cudoc/node/reader`는 컴파일러를 불러오지 않고 수집한 라이브러리를 읽습니다. 준비된 임베드 오류에 코드가 붙고, `planPreparedEmbeds`는 접합하기 전에 페이지의 블록을 찾으며, `cudoc-remark/embed`는 개발 서버용 `waitForPrepared`를 받습니다.
 - 변경: `cudoc-remark/loader`는 `cudoc-embed` 펜스가 있는 페이지와, `localLinks: true`를 주면 상대 경로 문서 링크나 참조 링크가 있는 페이지만 라이브러리에 묶으므로, 재수집해도 나머지 페이지는 다시 컴파일하지 않습니다. `libraryLoader`와 `libraryFingerprint`는 기본값이 false인 `localLinks`를 받으며, 그때는 `pages.json`의 경로만 해시합니다. Next.js처럼 임베드 플러그인에 `localLinks`를 준 사이트는 `libraryLoader(outDir, { localLinks: true })`로 넘겨야 합니다.
 - 추가: `cudoc dev --restart`는 바뀐 것이 있는 수집이 끝날 때마다 호스트를 다시 시작합니다. 호스트가 멈췄는지 확인하지 못한 재시작은 아무것도 시작하지 않고 `dev`를 종료 코드 1로 끝냅니다. `cudoc init`이 VitePress와 Eleventy에 이 플래그를 쓰며, 기존 사이트는 `dev` 스크립트를 직접 고쳐야 합니다.
