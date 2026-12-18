@@ -294,6 +294,21 @@ describe("the source-stage cache", () => {
     })
     expect(code).toBe(1)
     expect(errors.join("\n")).toMatch(/cacheKey must be a string/)
+    // Also where no cache is read: --fix, and a cache turned off.
+    errors.length = 0
+    expect(
+      await runCommand(["check", "--config", file, "--source", "--fix"], {
+        out: () => {},
+        error: (error) => errors.push(String(error)),
+      }),
+    ).toBe(1)
+    expect(errors.join("\n")).toMatch(/cacheKey must be a string/)
+    expect(() =>
+      checkSources(
+        { sourceRoot: path.join(root, "docs") },
+        { cache: false, cacheKey: 1 as unknown as string },
+      ),
+    ).toThrow(/cacheKey must be a string/)
   })
 
   it("keeps no finding that carries a fix, and takes no entry that holds one", () => {

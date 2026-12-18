@@ -54,7 +54,12 @@ const KNOWN_CODES: ReadonlySet<string> = new Set(REFERENCE_ISSUE_CODES)
 export const validateSourceOptions = ({
   severity: value,
   ignore,
+  cacheKey,
 }: CheckOptions): Map<ReferenceIssueCode, "error" | "warning"> => {
+  // Whether or not a cache is kept, so a configuration is refused alike
+  // by every command.
+  if (cacheKey !== undefined && typeof cacheKey !== "string")
+    throw new TypeError("cudoc: check cacheKey must be a string")
   if (
     ignore !== undefined &&
     (!Array.isArray(ignore) || ignore.some((code) => !KNOWN_CODES.has(code)))
