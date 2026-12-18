@@ -466,6 +466,44 @@ describe("variables on a markdown-it host", () => {
     expect(warnings).toEqual([])
   })
 
+  it("keeps an escaped marker in a fence's tab label and title, as in its meta", () => {
+    const md = markdownIt()
+    let stored: Root | undefined
+    installHostPlugin(
+      md,
+      { variables: { host: "H" }, onDocument: (tree) => (stored = tree) },
+      host,
+    )
+    md.render(
+      [
+        '```sh tab="Tab \\(=host)" title="T \\(=host)"',
+        "a",
+        "```",
+        "",
+        '```sh tab="Two \\\\(=host)"',
+        "b",
+        "```",
+        "",
+      ].join("\n"),
+      {},
+    )
+    const titles: unknown[] = []
+    const walk = (node: DocumentNode) => {
+      const semantic = node.data?.cudoc
+      if (semantic?.kind === "tab" || semantic?.kind === "code")
+        titles.push([semantic.kind, semantic.title])
+      node.children?.forEach(walk)
+    }
+    walk(stored as unknown as DocumentNode)
+    // markdown-it leaves the meta as written: one backslash escapes, two
+    // stand before the replaced value.
+    expect(titles).toEqual([
+      ["tab", "Tab (=host)"],
+      ["code", "T (=host)"],
+      ["tab", "Two \\\\H"],
+    ])
+  })
+
   it("renders an escaped marker as text with the host's own renderer too", () => {
     const md = markdownIt()
     installHostPlugin(md, { variables: { version: "2.8.3" } }, host)

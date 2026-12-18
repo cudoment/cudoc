@@ -1149,6 +1149,12 @@ function sideBySide(
 const markedMeta = new WeakSet<object>()
 
 /**
+ * The tabs whose label was read out of a fence's meta that still holds its
+ * escapes, as markdown-it leaves it: the label reads them as the meta does.
+ */
+const labelFromRawMeta = new WeakSet<object>()
+
+/**
  * Marks the `(` of every variable marker the source escapes, `\(=name)`,
  * in each text node, image alternative text and fence meta whose place in
  * `source` is known: the parser has taken the backslash off, and the marker would be
@@ -2057,7 +2063,8 @@ function substituteVariables(
         semantic.title,
         variables,
         missing,
-        semantic.kind === "code" && !markedMeta.has(node),
+        (semantic.kind === "code" && !markedMeta.has(node)) ||
+          labelFromRawMeta.has(node),
       )
     // A heading's badge, which its badge node shows and reports from.
     if (
@@ -3183,6 +3190,7 @@ function normalizeContent(
           (group ? withoutMatch(unlabelled, group) : unlabelled)
             .replace(/\s+/g, " ")
             .trim() || null
+        const raw = !markedMeta.has(node)
         node = tab(
           label[1] ?? label[2] ?? label[3] ?? "",
           [node],
@@ -3191,6 +3199,7 @@ function normalizeContent(
             group: group ? (group[1] ?? group[2] ?? group[3]) : undefined,
           },
         )
+        if (raw) labelFromRawMeta.add(node)
       }
     }
     // VitePress's `::: code-group`, which the markdown-it conversion marks:
@@ -3202,11 +3211,13 @@ function normalizeContent(
         if (name)
           child.meta =
             meta.replace(name[0], " ").replace(/\s+/g, " ").trim() || null
-        return tab(
+        const member = tab(
           name?.[1] ?? String((child as { lang?: string }).lang ?? "Code"),
           [child],
           child.position,
         )
+        if (name && !markedMeta.has(child)) labelFromRawMeta.add(member)
+        return member
       })
       node = tabs(members, undefined, node.position)
     }

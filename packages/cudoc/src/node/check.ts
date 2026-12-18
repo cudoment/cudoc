@@ -2385,6 +2385,14 @@ export function checkReferences(
               severity: "error",
               message: `${marker} names no variable, so it is shown as written. Define ${name} in variables, or correct the name.`,
               reference: marker,
+              // The occurrence the source does not escape, outside code
+              // first: an escaped one is text the author meant.
+              ...((): { position?: Position } => {
+                const position =
+                  locateInText(visibleSource(doc), marker) ??
+                  locateInText(written, marker)
+                return position ? { position } : {}
+              })(),
               ...(closestNames(name!, Object.keys(variables)).length
                 ? {
                     suggestions: closestNames(

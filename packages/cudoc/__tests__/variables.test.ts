@@ -577,6 +577,30 @@ describe("undefined variables in the checker", () => {
     ).toEqual([["undefined-variable", "(=other)"]])
   })
 
+  it("points at the marker the source does not escape", () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "cudoc-variables-"))
+    roots.push(root)
+    fs.mkdirSync(path.join(root, "docs"))
+    fs.writeFileSync(
+      path.join(root, "docs", "page.md"),
+      "# Page\n\nShow \\(=sdl) here. Use (=sdl) there.\n",
+    )
+    const library = buildDocuments({
+      sourceRoot: path.join(root, "docs"),
+      outDir: path.join(root, ".cudoc"),
+      variables: { sdk: "1" },
+    })
+    expect(
+      checkReferences(library).issues.map((issue) => [
+        issue.code,
+        issue.reference,
+        issue.suggestions,
+        issue.position?.start.line,
+        issue.position?.start.column,
+      ]),
+    ).toEqual([["undefined-variable", "(=sdl)", ["(=sdk)"], 3, 24]])
+  })
+
   it("reports a marker in a tab's label, which normalization moved out of the meta", () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "cudoc-variables-"))
     roots.push(root)
