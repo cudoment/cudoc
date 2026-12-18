@@ -241,7 +241,8 @@ type EmbedRow = {
 }
 type ExtractedCell = { text: string; url?: string; nodes?: unknown[] }
 type TableExtractor = {
-  version: string
+  version?: string
+  sources?: string[]
   extract(
     row: EmbedRow,
     context: { library: Library; documentId: string; column: TableColumn; node?: TreeNode },
@@ -346,7 +347,7 @@ Without a `version`, the identity is `fn:` and a SHA-256 of the `extract` functi
 
 An extractor made by `rowExtractor` enters as `{ name: { version: identity, scope: "row" } }` instead, so wrapping or unwrapping one also recollects. Any other property of an extractor, a `scope` of its own included, plays no part.
 
-`rowExtractor` declares that a cell depends only on the row, the column, the page's `documentId` and a tree's `node`. It throws immediately if its argument is missing, `extract` is not a function, `version` is given and is not a non-empty string, or `sources` is given and is not a list of paths.
+`rowExtractor` declares that a cell depends only on the row, the column, the page's `documentId` and a tree's `node`. It throws immediately if its argument is missing, `extract` is not a function, `version` is given and is not a non-empty string, or `sources` is given without a `version` and is not a list of paths. With a `version`, `sources` is not read, so an extractor that carries other data under that name keeps working.
 
 It type checks `extract` against `TableExtractorContext`, which has no `library`, and returns a `TableExtractor` whose `extract` is a new wrapper. The wrapper hands the callback only `documentId`, `column` and `node`, so a direct call leaves `library` out too. `isRowExtractor` recognises the wrapper by a `Symbol.for` mark, and collection and resolution both decide with it.
 

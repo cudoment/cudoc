@@ -241,7 +241,8 @@ type EmbedRow = {
 }
 type ExtractedCell = { text: string; url?: string; nodes?: unknown[] }
 type TableExtractor = {
-  version: string
+  version?: string
+  sources?: string[]
   extract(
     row: EmbedRow,
     context: { library: Library; documentId: string; column: TableColumn; node?: TreeNode },
@@ -346,7 +347,7 @@ isRowExtractor(extractor: TableExtractor | undefined): boolean
 
 `rowExtractor`로 만든 추출기는 대신 `{ 이름: { version: 식별값, scope: "row" } }`로 들어가므로 감싸거나 감싸기를 해제하면 다시 수집합니다. 추출기 객체의 다른 속성은 자체 `scope`를 포함해 판정에 쓰지 않습니다.
 
-`rowExtractor`는 셀이 행, 열, 페이지의 `documentId`, 트리의 `node`에만 의존한다고 선언합니다. 인자가 없거나 `extract`가 함수가 아니거나, `version`을 주었는데 비어 있지 않은 문자열이 아니거나, `sources`를 주었는데 경로 목록이 아니면 호출 즉시 오류를 던집니다.
+`rowExtractor`는 셀이 행, 열, 페이지의 `documentId`, 트리의 `node`에만 의존한다고 선언합니다. 인자가 없거나 `extract`가 함수가 아니거나, `version`을 주었는데 비어 있지 않은 문자열이 아니거나, `version` 없이 준 `sources`가 경로 목록이 아니면 호출 즉시 오류를 던집니다. `version`이 있으면 `sources`를 읽지 않으므로, 그 이름에 다른 데이터를 담은 추출기도 그대로 동작합니다.
 
 이 함수는 `library`가 없는 `TableExtractorContext`로 `extract`의 타입을 검사합니다. 반환하는 `TableExtractor`의 `extract`는 직접 호출해도 콜백에 `documentId`, `column`, `node`만 넘기는 새 래퍼 함수입니다. `isRowExtractor`는 래퍼의 `Symbol.for` 표식으로 행 추출기를 식별하며, 수집과 해석에 이 판정을 사용합니다.
 

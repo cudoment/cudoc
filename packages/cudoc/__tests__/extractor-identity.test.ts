@@ -128,6 +128,55 @@ describe("extractor identity", () => {
     expect(configuration(space, { extract: () => "one" })).not.toBe(one)
   })
 
+  it("reads the callback of a row extractor another installed copy made", () => {
+    const space = workspace()
+    // What rowExtractor in another copy of the package makes: the same
+    // wrapper text, marked by registered symbols only.
+    const copied = (callback: () => string): TableExtractor => {
+      const extract = (() => callback()) as TableExtractor["extract"]
+      Object.defineProperty(
+        extract,
+        Symbol.for("@cudoment/cudoc/row-extractor"),
+        { value: true },
+      )
+      Object.defineProperty(
+        extract,
+        Symbol.for("@cudoment/cudoc/row-extractor-callback"),
+        { value: callback },
+      )
+      return { extract }
+    }
+    expect(
+      configuration(
+        space,
+        copied(() => "one"),
+      ),
+    ).not.toBe(
+      configuration(
+        space,
+        copied(() => "two"),
+      ),
+    )
+  })
+
+  it("keeps an extractor with a version working whatever else it carries", () => {
+    const space = workspace()
+    // `sources` as some other metadata, which a version makes unread.
+    expect(() =>
+      configuration(space, {
+        version: "v1",
+        sources: { owner: "team" } as never,
+        extract: () => "x",
+      }),
+    ).not.toThrow()
+    expect(() =>
+      configuration(space, {
+        sources: { owner: "team" } as never,
+        extract: () => "x",
+      }),
+    ).toThrow(/sources, when given, to be a list of file paths/)
+  })
+
   it("rejects a listed file that cannot be read, and a malformed extractor", () => {
     const space = workspace()
     expect(() =>

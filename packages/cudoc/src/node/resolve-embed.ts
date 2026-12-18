@@ -365,7 +365,12 @@ export function rowExtractor(extractor: {
   }
 }
 
-const WRAPPED_EXTRACTOR = Symbol("@cudoment/cudoc/row-extractor-callback")
+/**
+ * The caller's function a {@link rowExtractor} wrapper calls, registered as
+ * `ROW_EXTRACTOR` is, so a copy of cudoc that collects reads the function
+ * another copy wrapped.
+ */
+const WRAPPED_EXTRACTOR = Symbol.for("@cudoment/cudoc/row-extractor-callback")
 
 /** What is wrong with an extractor's shape, or `undefined`. */
 export function extractorProblem(
@@ -378,7 +383,10 @@ export function extractorProblem(
     (typeof extractor.version !== "string" || !extractor.version)
   )
     return "version, when given, to be a non-empty string"
+  // A version is the whole identity, so `sources` is read, and must be a
+  // list of files, only without one.
   if (
+    extractor.version === undefined &&
     extractor.sources !== undefined &&
     (!Array.isArray(extractor.sources) ||
       extractor.sources.some((file) => typeof file !== "string" || !file))
