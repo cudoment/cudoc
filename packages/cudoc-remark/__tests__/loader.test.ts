@@ -169,6 +169,13 @@ it("ties a page with a relative document link to the routes alone", () => {
   // A definition counts, and so does an address the plugin decodes or
   // spells in capitals; an absolute, external or fragment link does not.
   expect(run("[g]: ../guide.mdx\n", outDir).dependencies).toHaveLength(1)
+  // A reference, whose label `linkReferences` may define as a document,
+  // which the loader cannot see.
+  for (const link of ["[Read][guide]", "[Read][]", "[guide]"])
+    expect(run(`${link}\n`, outDir).dependencies).toHaveLength(1)
+  expect(run("[Read][guide]\n", outDir, undefined, false).dependencies).toEqual(
+    [],
+  )
   for (const link of [
     "[go](guide%2Emd)",
     "[go](Guide.MD)",

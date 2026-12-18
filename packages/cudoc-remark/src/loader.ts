@@ -107,6 +107,14 @@ export const hasLocalLink = (source: string): boolean => {
   return false
 }
 
+/**
+ * A reference-style link, `[text][label]`, `[text][]` or `[label]`, whose
+ * label the page or the collection's `linkReferences`, which the loader
+ * does not see, may define as a document; such a page depends on the
+ * routes too, erring toward yes.
+ */
+const REFERENCE_LINK = /\[[^\]\n]+\](?!\(|:)/
+
 const cache = new Map<string, { key: string; hash: string }>()
 
 /**
@@ -212,7 +220,7 @@ export default function cudocLibraryLoader(
   const localLinks = options.localLinks === true
   const names = hasEmbedFence(text)
     ? filesFor(localLinks)
-    : localLinks && hasLocalLink(text)
+    : localLinks && (hasLocalLink(text) || REFERENCE_LINK.test(text))
       ? ["pages.json"]
       : []
   if (!names.length) return stripLibraryMarker(text)
