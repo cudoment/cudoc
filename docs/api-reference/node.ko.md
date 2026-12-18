@@ -1148,7 +1148,7 @@ Init은 코드 펜스 밖에 지침 제목이 있는 파일을 유지합니다. 
 
 `check`는 마지막 수집이 `outDir`(기본 `.cudoc/documents`)에 출력한 라이브러리를 `loadLibrary`로 읽고, 같은 설정 파일의 선택적 `check` 키로 [참조 검사](#참조-검사)를 실행합니다. 이 키는 [`CheckOptions`](#참조-검사)의 모든 필드를 받습니다. 수집하지 않으므로 컴파일러가 필요하지 않습니다. 쓰는 파일은 내용 규칙의 캐시 하나로, `check.cache`가 다른 파일을 지정하거나 `false`가 아니면 라이브러리 옆의 `<outDir>.check-cache.json`이며, `lsp`와 `dev --check`도 같은 파일을 씁니다. → [내용 규칙](#내용-규칙) 수집기가 별도 스크립트인 호스트는 같은 `outDir`를 가리키는 설정을 `check`에 줍니다.
 
-`check`는 수집이 라이브러리 옆에 출력한 `embeds.json`을 `prepared`로 넘기며, 그 파일이 오래되었으면 실패합니다. `embeds.json`이 없으면 블록마다 직접 해석하며, `replace` 규칙이 다시 쓴 사본은 독립 컴파일러가 읽습니다.
+`check`는 수집이 라이브러리 옆에 출력한 `embeds.json`을 `prepared`로 넘기며, 그 파일이 오래되었으면 실패합니다. 프리셋 펜스는 수집 뒤에 바뀌었을 수 있는 설정의 것이 아니라 라이브러리와 함께 저장한 `embedPresets`로 읽습니다. `embeds.json`이 없으면 블록마다 직접 해석하며, `replace` 규칙이 다시 쓴 사본은 독립 컴파일러가 읽습니다.
 
 설정 최상위의 `roots` 또는 `sourceRoot`는 `loadLibrary`에 전달되므로 라이브러리를 수집할 때의 기준 경로와 같아야 합니다. 이 값은 문서가 디스크의 어디에 있는지 알려 주며, 최상위에도 `check` 아래에도 없으면 경로는 수집된 문서에 대해서만 확인합니다. 파일이 없는 이미지와, 문서도 파일도 가리키지 않는 링크는 보고하지 않습니다. 수집된 라이브러리가 없으면 `cudoc: no collected library in <outDir>; collect documents before checking them` 오류입니다.
 

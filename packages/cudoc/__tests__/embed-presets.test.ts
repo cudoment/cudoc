@@ -16,6 +16,7 @@ import {
   type EmbedPresets,
 } from "../src/node/resolve-embed.js"
 import { nodeText } from "../src/document.js"
+import { runCommand } from "../src/node/command.js"
 import type { DocumentNode } from "../src/document.js"
 
 const dirs: string[] = []
@@ -199,6 +200,42 @@ describe("embed presets", () => {
     const loaded = loadLibrary(outDir)
     expect(loaded.embedPresets).toEqual(PRESETS)
     expect(checkReferences(loaded).issues).toEqual([])
+  })
+
+  it("is checked by the presets the library was collected with, not a configuration changed since", async () => {
+    const { root, docs, outDir } = workspace(GUIDE)
+    const config = (name: string, presets: EmbedPresets) => {
+      const file = path.join(root, name)
+      fs.writeFileSync(
+        file,
+        `export default ${JSON.stringify({ sourceRoot: docs, outDir, embedPresets: presets })}\n`,
+      )
+      return file
+    }
+    const run = async (argv: string[]) => {
+      let out = ""
+      const code = await runCommand(argv, {
+        out: (text) => (out += text),
+        error: () => {},
+      })
+      return { code, out }
+    }
+    const collected = config("collected.mjs", PRESETS)
+    expect((await run(["collect", "--config", collected])).code).toBe(0)
+    // The preset is changed and nothing collected again: what the site
+    // publishes is still the collected embed, which is what is checked.
+    const changed = config("changed.mjs", {
+      list: { ...PRESETS.list, sources: ["missing.md"] },
+    })
+    const checked = await run([
+      "check",
+      "--config",
+      changed,
+      "--format",
+      "json",
+    ])
+    expect(JSON.parse(checked.out).issues).toEqual([])
+    expect(checked.code).toBe(0)
   })
 
   it("validates the presets when they are registered", () => {

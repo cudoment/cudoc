@@ -197,7 +197,8 @@ export async function runCommand(
         // A stored library keeps no functions: a table column that names an
         // extractor is checked with the one the same configuration registers.
         if (config.extractors) library.extractors = config.extractors
-        if (config.embedPresets) library.embedPresets = config.embedPresets
+        // The presets are the ones stored with the library: a preset
+        // changed since without a collection is not what the site shows.
         // The embed policies are judged by what that collection's preparation
         // took; a library published without one is resolved here instead.
         const embeds = path.join(outDir, "embeds.json")
