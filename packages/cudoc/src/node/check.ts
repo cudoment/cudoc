@@ -288,7 +288,8 @@ export type CheckOptions = Omit<LocalTargetRoots, "roots"> & {
   /**
    * A file the content rules keep their findings in, by each document's
    * text and the settings that decide them, so a document that has not
-   * changed is not read again. `cudoc check`, `cudoc lsp` and
+   * changed is read but not parsed or checked again; one whose findings
+   * carry a fix is not kept. `cudoc check`, `cudoc lsp` and
    * `cudoc dev --check` use `<outDir>.check-cache.json` unless this is
    * `false`; called directly, the check keeps none unless given a path.
    */

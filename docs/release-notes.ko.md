@@ -9,19 +9,19 @@
 주석이 나뉘지 않고, 검사가 호스트와 같은 방식으로 콜아웃을 읽고 찾은 문제를 고칠 수 있으며, 임베드에 이름 붙인 프리셋을 씁니다.
 
 - 변경: `docs` 프로필에서 `<Footnote>` 하나는 문단, 목록, `<br />` 줄을 몇 개 담든 주석 하나이며, 각 주석은 다시 프로필의 `Footnote`로 그립니다. 이어진 주석은 위치와 관계없이 `div.cudoc-notes` 그룹이 되고, 표 바로 뒤의 그룹은 `cudoc-table-note`도 가집니다. 주석 스타일을 `.cudoc-notes`와 `.cudoc-note`로 옮겨야 합니다. → [표 주석](./syntax.ko.md#표-주석)
-- 변경: `tableNote: "cudoc"`나 `"both"`를 쓰는 모든 호스트에서 표 주석은 1.8.0의 `div.cudoc-table-note > p` 대신 `div.cudoc-notes.cudoc-table-note > div.cudoc-note > p`로 그리고, 저장한 표 주석 그룹은 문단 대신 `note` 인용 블록을 담습니다. 업그레이드 뒤 첫 수집이 저장한 트리를 모두 다시 쓰며, 그 전까지 검사는 1.8.0이 수집한 라이브러리의 표 주석을 읽지만 다른 독자는 이전 형태를 봅니다. `.cudoc-table-note > p`를 고르는 스타일과 저장한 트리를 읽는 코드는 `.cudoc-note`를 거치도록 고쳐야 합니다.
+- 변경: `tableNote: "cudoc"`나 `"both"`를 쓰는 모든 호스트에서 표 주석은 1.8.0의 `div.cudoc-table-note > p` 대신 `div.cudoc-notes.cudoc-table-note > div.cudoc-note > p`로 그리며, `docs` 프로필은 각 주석을 문단 하나면 풀어서 `Footnote`로 그립니다. 저장한 표 주석 그룹은 문단 대신 `note` 인용 블록을 담고, 업그레이드 뒤 첫 수집이 저장한 트리를 모두 다시 쓰며, 그 전까지는 검사만 1.8.0 라이브러리의 표 주석을 읽습니다. `.cudoc-table-note > p`를 고르는 스타일과 저장한 트리를 읽는 코드는 `.cudoc-note`를 거치도록 고쳐야 합니다.
 - 변경: 빈 `Footnote`는 빼고 `EMPTY_NOTE`로 보고합니다.
 - 변경: `docs` 호스트는 단계 2~5 제목을 정규화가 읽는 이름 그대로 `<Anchor headerLevel id badge>`로 그립니다. `Anchor` 컴포넌트를 제공하고, 제목 ID를 옮기던 자체 코드를 지워야 합니다.
 - 변경: `allowedCallouts`가 인용문과 목록 안의 호스트 콜아웃, VitePress와 Eleventy의 `::: type` 컨테이너도 읽으므로 새로 보고되는 콜아웃이 있을 수 있습니다. 값은 목록이나 `{ exact: [...] }`만 받고, 다른 값이면 검사가 실패합니다.
 - 변경: `forbidden-component`와 MDX 속성 주소 진단이 여는 태그 이름과 속성값을 가리키고, `disallowed-callout`은 `[!TIP]` 전체가 아니라 유형 단어 `TIP`을 가리킵니다. Docusaurus와 Nextra도 반복한 `(#id)`를 `duplicate-anchor`로 보고합니다.
 - 변경: 위치나 수정 범위가 파일 밖에 있는 규칙 결과는 보고하지 않고, 규칙 이름을 담은 오류로 검사를 실패시킵니다.
-- 추가: 규칙 결과에 `fix`를 붙일 수 있습니다. `cudoc check --fix`가 파일에 쓰고, 언어 서버는 빠른 수정으로 제안합니다. → [수정안](./check.ko.md#수정안)
-- 추가: 내용 규칙 결과를 `<outDir>.check-cache.json`에 캐시합니다. 다른 파일을 읽는 규칙에는 `check.cache: false`를, 설정 파일 밖의 값을 감싼 규칙에는 그 값과 함께 바뀌는 `cacheKey`를 지정해야 합니다. → [캐시](./check.ko.md#캐시)
+- 추가: 규칙 결과에 `fix`를 붙일 수 있습니다. `cudoc check --fix`는 설정의 원문 파일에만, 링크를 거치지 않고 쓰며, 언어 서버는 빠른 수정으로 제안합니다. 기본 수정안은 `{ exact }`에서 `[!type]` 콜아웃의 대소문자를 고치는 것 하나입니다. → [수정안](./check.ko.md#수정안)
+- 추가: 내용 규칙 결과를 `<outDir>.check-cache.json`에 캐시합니다. 다른 파일을 읽는 규칙에는 `check.cache: false`를, 설정 파일 밖의 값을 감싼 규칙에는 그 값과 함께 바뀌는 `cacheKey`를 지정해야 합니다. 수정안이 있는 결과를 낸 문서는 보관하지 않으므로 수정안은 항상 새로 찾습니다. → [캐시](./check.ko.md#캐시)
 - 추가: `embedPresets`가 `select`, `render`, `sources`, `replace`에 이름을 붙이고, 펜스는 `preset: 이름`으로 부릅니다. → [임베드](./embedding.ko.md)
 - 추가: 추출기의 `version`은 선택입니다. 식별값은 `extract` 원문과 `sources` 파일을 해시합니다. `version`이 없는 추출기는 업그레이드 뒤 한 번 다시 수집합니다.
 - 추가: `\(=name)`은 변수 표지를 글자로 보입니다. → [변수](./syntax.ko.md#변수)
-- 추가: `@cudoment/cudoc/node/reader`는 컴파일러를 불러오지 않고 수집한 라이브러리를 읽습니다. 준비된 임베드 오류에 코드가 붙고, `cudoc-remark/embed`는 개발 서버용 `waitForPrepared`를 받습니다.
-- 변경: `cudoc-remark/loader`는 `cudoc-embed` 펜스도 상대 경로 문서 링크도 없는 페이지를 건드리지 않으므로, 재수집해도 그 페이지를 다시 컴파일하지 않습니다. `pages.json`에는 Next.js의 임베드 플러그인처럼 `localLinks: true`를 줄 때만 의존하며, 그때도 경로만 해시합니다. 플러그인에 `localLinks`를 준 사이트는 `libraryLoader(outDir, { localLinks: true })`로 넘겨야 합니다.
+- 추가: `@cudoment/cudoc/node/reader`는 컴파일러를 불러오지 않고 수집한 라이브러리를 읽습니다. 준비된 임베드 오류에 코드가 붙고, `planPreparedEmbeds`는 접합하기 전에 페이지의 블록을 찾으며, `cudoc-remark/embed`는 개발 서버용 `waitForPrepared`를 받습니다.
+- 변경: `cudoc-remark/loader`는 `cudoc-embed` 펜스가 있는 페이지와, `localLinks: true`를 주면 상대 경로 문서 링크가 있는 페이지만 라이브러리에 묶으므로, 재수집해도 나머지 페이지는 다시 컴파일하지 않습니다. `libraryLoader`와 `libraryFingerprint`는 기본값이 false인 `localLinks`를 받으며, 그때는 `pages.json`의 경로만 해시합니다. Next.js처럼 임베드 플러그인에 `localLinks`를 준 사이트는 `libraryLoader(outDir, { localLinks: true })`로 넘겨야 합니다.
 - 추가: `cudoc dev --restart`는 바뀐 것이 있는 수집이 끝날 때마다 호스트를 다시 시작합니다. 호스트가 멈췄는지 확인하지 못한 재시작은 아무것도 시작하지 않고 `dev`를 종료 코드 1로 끝냅니다. `cudoc init`이 VitePress와 Eleventy에 이 플래그를 쓰며, 기존 사이트는 `dev` 스크립트를 직접 고쳐야 합니다.
 - 추가: `format: "mdx"`를 쓰는 Docusaurus 사이트는 `markdownFormat: "mdx"`로 `.md`를 MDX로 읽습니다. `createLayoutTable`이 `break` 노드와 요소로 바뀐 목록에서도 셀을 나누고, 나눈 목록의 `id`는 첫 열에만 남기며, 항목이 `value`를 정한 `ol`은 나누지 않습니다.
 - 수정: 파싱되지 않는 MDX의 JSX 블록 안 링크, 닫히지 않은 중괄호와 태그와 원시 블록 뒤 텍스트, `https:\\host` 주소, 국제화 호스트 이름을 검사합니다.

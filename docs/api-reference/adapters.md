@@ -100,7 +100,7 @@ The default export of `cudoc-remark/embed` accepts `{ sourceRoot?: string, roots
 
 The page's own addresses are resolved from `file.path`, so a page outside every root still links to collected documents. An image counts when it ends in `.avif`, `.bmp`, `.gif`, `.ico`, `.jpg`, `.jpeg`, `.png`, `.svg` or `.webp` and the file exists. The element's `src` is the import itself or its `src` field, which is what Next.js gives a static image import. The element is drawn through the page's `img` component, as a Markdown image is. Given `localLinks: true` too, the loader fingerprints the routes in `pages.json`, so a recollection that changes a route reaches pages already compiled.
 
-The splicing itself is `expandPreparedEmbeds` from `@cudoment/cudoc/node/prepare-embeds`, the function the markdown-it adapters and `cudoc-export` use too ([prepared embeds](./node.md#prepared-embeds)). It numbers fences, validates prepared data against `file.value` without the loader's marker, and replaces each fence with the children of the prepared block from `embeds.json`, cloned and spliced into the tree where the fence was.
+The splicing itself is `planPreparedEmbeds` from `@cudoment/cudoc/node/prepare-embeds`, whose plan `expandPreparedEmbeds` applies for the markdown-it adapters and `cudoc-export` too ([prepared embeds](./node.md#prepared-embeds)). It numbers fences, validates prepared data against `file.value` without the loader's marker, and replaces each fence with the children of the prepared block from `embeds.json`, cloned and spliced into the tree where the fence was.
 
 Only documents with fences read prepared data.
 
