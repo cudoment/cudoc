@@ -437,7 +437,7 @@ describe("variables in a compiled document", () => {
     )!
     expect(callout.data!.cudoc!.title).toBe("Title (=host)")
     // The tree holds the `(` itself, in one text as the parser gave it.
-    expect(JSON.stringify(tree)).not.toContain("\\ufdd0")
+    expect(JSON.stringify(tree)).not.toContain("\ufdd0")
     expect(
       walk(tree as unknown as DocumentNode).filter(
         (node) => node.type === "text" && node.value?.startsWith("Text "),
@@ -468,6 +468,28 @@ describe("variables in a compiled document", () => {
       )
       const tab = nodes.find((node) => node.data?.cudoc?.kind === "tab")!
       expect(tab.data!.cudoc!.title).toBe("Tab (=host)")
+    }
+  })
+
+  it("reads a fence's meta escapes from the source, a doubled backslash before a replaced marker", () => {
+    for (const format of ["md", "mdx"] as const) {
+      const { tree } = compileDocument(
+        [
+          '```js title="T \\\\(=host)" one=\\(=host) three=\\\\\\(=host)',
+          "a",
+          "```",
+          "",
+        ].join("\n"),
+        { format, variables },
+      )
+      const code = walk(tree as unknown as DocumentNode).find(
+        (node) => node.type === "code",
+      )!
+      // CommonMark reads `\\` as one backslash, before a marker it replaces.
+      expect(code.data?.cudoc?.title).toBe("T \\cdn.example.com")
+      expect(code.meta).toBe(
+        'title="T \\cdn.example.com" one=(=host) three=\\(=host)',
+      )
     }
   })
 

@@ -92,7 +92,7 @@ A `cudoc-embed` or `cudoc-pagebreak` code block is skipped, and so are MDX expre
 
 A marker after an odd run of backslashes, `\(=name)`, is escaped: it stays as text, is not reported and loses one backslash. `replaceVariables` reads the escape that way, and so does normalization in a code or HTML node's `value`, in attributes and in `hProperties`, which keep the backslash as written. A link or image address and a link title are always replaced.
 
-Text, alternative text and a fence's meta have lost the backslash to the parser, so normalization reads their escapes from the source. Before anything else it replaces the `(` of each escaped marker the source places with `ESCAPED_VARIABLE_PAREN` (U+FDD0), in each cell list piece it parses again too. A meta that still holds the backslash, as markdown-it leaves it, is read as code.
+Text, alternative text and a fence's meta have lost the backslash to the parser, so normalization reads their escapes from the source. Before anything else it replaces the `(` of each escaped marker the source places with `ESCAPED_VARIABLE_PAREN` (U+FDD0), in each cell list piece it parses again too. A meta read this way keeps no escape, so a backslash before a marker there is one the source wrote twice, and the marker is replaced. A meta whose place is unknown, or that markdown-it leaves as written, is read as code.
 
 After the variables are replaced, every such character goes back to `(`. A converter whose text has no place writes the character itself, as the markdown-it conversion does ([markdown-it hosts](./adapters.md#markdown-it)). A page whose source holds U+FDD0 has no escape read.
 

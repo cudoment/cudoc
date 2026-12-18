@@ -1142,6 +1142,13 @@ function sideBySide(
 /** A numeric or named character reference, as CommonMark reads one. */
 
 /**
+ * The code nodes whose meta `markEscapedMarkers` read against the source:
+ * every escape in it is marked, so a backslash left before a marker is one
+ * the source wrote twice and the marker is replaced.
+ */
+const markedMeta = new WeakSet<object>()
+
+/**
  * Marks the `(` of every variable marker the source escapes, `\(=name)`,
  * in each text node, image alternative text and fence meta whose place in
  * `source` is known: the parser has taken the backslash off, and the marker would be
@@ -1157,20 +1164,23 @@ function markEscapedMarkers(tree: DocumentNode, source: string): void {
           sideBySide(node.value!, source.slice(start, end), true)?.marked ??
           node.value
       // A fence's meta, which CommonMark reads escapes in too, against its
-      // opening line; one that holds the backslash still is read as code.
+      // opening line. `\\(=name)` there reads as a backslash before the
+      // marker, which the meta then holds unmarked.
       if (
         node.type === "code" &&
         typeof node.meta === "string" &&
-        node.meta.includes("(=") &&
-        !node.meta.includes("\\(=")
+        node.meta.includes("(=")
       ) {
         const line = source.indexOf("\n", start)
-        node.meta =
-          sideBySide(
-            node.meta,
-            source.slice(start, line < 0 || line > end ? end : line),
-            true,
-          )?.marked ?? node.meta
+        const marked = sideBySide(
+          node.meta,
+          source.slice(start, line < 0 || line > end ? end : line),
+          true,
+        )?.marked
+        if (marked !== undefined) {
+          node.meta = marked
+          markedMeta.add(node)
+        }
       }
       // An image's alternative text is read against its label, past `![`.
       if (
@@ -2022,7 +2032,8 @@ function substituteVariables(
           fields[key] as string,
           variables,
           missing,
-          key === "meta" || (key === "value" && node.type !== "text"),
+          (key === "meta" && !markedMeta.has(node)) ||
+            (key === "value" && node.type !== "text"),
         )
     substituteAttributes(node, variables, missing, settled)
     const properties = node.data?.hProperties
@@ -2046,7 +2057,7 @@ function substituteVariables(
         semantic.title,
         variables,
         missing,
-        semantic.kind === "code",
+        semantic.kind === "code" && !markedMeta.has(node),
       )
     // A heading's badge, which its badge node shows and reports from.
     if (
