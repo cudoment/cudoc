@@ -919,10 +919,10 @@ A `position` or a fix's `range` outside the document's text throws: a line past 
 
 `fix: { text, range? }` is the edit that fixes a finding: `text` replaces `range`, or the finding's `position` without one, and an empty range inserts. The issue carries it as `fix: { text, range }` with 1-based lines and columns. Two built-in codes carry one where the right text is known:
 
-| Code                   | When                                                                                 | Fix                                  |
-| ---------------------- | ------------------------------------------------------------------------------------ | ------------------------------------ |
-| `missing-asset-prefix` | One prefix is required and the path is written as is, once, as the image's address   | The same path under that prefix      |
-| `disallowed-callout`   | A `[!type]` marker, and `{ exact }` allows one type that differs only in letter case | That type, on the written type alone |
+| Code                   | When                                                                                                                                                            | Fix                                  |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| `missing-asset-prefix` | One prefix is required, the path is written as is as the image's destination or attribute value, and the path under the prefix stays under it once `..` is read | The same path under that prefix      |
+| `disallowed-callout`   | A `[!type]` marker, and `{ exact }` allows one type that differs only in letter case                                                                            | That type, on the written type alone |
 
 `cudoc check --fix` writes the fixes into the files and the language server offers each as a quick fix. → [CLI](#cli)
 

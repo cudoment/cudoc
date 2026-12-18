@@ -86,6 +86,12 @@ describe("a finding's fix", () => {
       // The destination spells the path otherwise; only the alt matches.
       "![/img/e.png](/img/e&#46;png) and ![/img/f.png](</img/f.png>)",
       "",
+      // Only the label quotes the path; then a path the prefix cannot hold.
+      '![src="/img/g.png"](/img/g&#46;png) and ![x](/../h.png)',
+      "",
+      // A label holding a link to the same path, before the destination.
+      "![a [b](/img/i.png) c](/img/i.png)",
+      "",
     ].join("\n")
     const root = workspace({ "a.md": text })
     const settings = { sourceRoot: path.join(root, "docs") }
@@ -104,16 +110,14 @@ describe("a finding's fix", () => {
       { text: "/public/img/d.png", range: at(9, 6, 10) },
       undefined,
       { text: "/public/img/f.png", range: at(11, 50, 10) },
+      undefined,
+      undefined,
+      { text: "/public/img/i.png", range: at(15, 24, 10) },
     ])
     // With two prefixes the right one is not known.
-    expect(fixes(["/public/", "/static/"])).toEqual([
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-    ])
+    expect(fixes(["/public/", "/static/"])).toEqual(
+      Array.from({ length: 9 }, () => undefined),
+    )
     // The library's check finds the same.
     const library = buildDocuments({
       ...settings,
@@ -130,6 +134,9 @@ describe("a finding's fix", () => {
       "/public/img/d.png",
       undefined,
       "/public/img/f.png",
+      undefined,
+      undefined,
+      "/public/img/i.png",
     ])
   })
 

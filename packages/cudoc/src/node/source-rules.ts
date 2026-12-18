@@ -843,6 +843,41 @@ const blankTags = (text: string): string => {
   return out + text.slice(from)
 }
 
+/**
+ * Where a Markdown link, image or definition, `text` from its `[` or `![`,
+ * writes its destination, when that is `written` exactly: past the label,
+ * whose brackets nest and may be escaped, `(` or `:`, blanks and a `<`.
+ */
+const markdownDestination = (
+  text: string,
+  written: string,
+): number | undefined => {
+  let at = text.indexOf("[")
+  let depth = 0
+  for (; at < text.length; at++) {
+    const char = text[at]
+    if (char === "\\") at++
+    else if (char === "[") depth++
+    else if (char === "]" && --depth === 0) break
+  }
+  const opening = /^(?:\(|:)[ \t]*(?:\r?\n[ \t]*)?<?/.exec(text.slice(at + 1))
+  if (depth !== 0 || !opening) return undefined
+  const start = at + 1 + opening[0].length
+  const after = text[start + written.length]
+  return text.startsWith(written, start) &&
+    (after === undefined || /[\s>)]/.test(after))
+    ? start
+    : undefined
+}
+
+/** Where an attribute, `name="value"` as `text` holds it whole, writes `written`. */
+const attributeValue = (text: string, written: string): number | undefined => {
+  const match = /^[^\s=]+\s*=\s*(["'])/.exec(text)
+  return match && text === `${match[0]}${written}${match[1]}`
+    ? match[0].length
+    : undefined
+}
+
 /** Decode once using the HTML attribute context, then trim URL whitespace. */
 const htmlAddress = (written: string): string => {
   let value = written
@@ -902,28 +937,13 @@ function builtInFindings(
     if (!position || !written) return undefined
     const from = offsetOf(position.start)
     const text = file.text.slice(from, offsetOf(position.end))
-    const places =
+    const at =
       text === written
-        ? [0]
-        : [
-            ...text.matchAll(
-              /\]\([ \t]*(?:\r?\n[ \t]*)?<?|\]:[ \t]*(?:\r?\n[ \t]*)?<?/g,
-            ),
-          ].flatMap((match) => {
-            const at = match.index + match[0].length
-            const after = text[at + written.length]
-            return text.startsWith(written, at) &&
-              (after === undefined || /[\s>)]/.test(after))
-              ? [at]
-              : []
-          })
-    const quoted = [...text.matchAll(/=\s*(["'])/g)].flatMap((match) => {
-      const at = match.index + match[0].length
-      return text.startsWith(`${written}${match[1]}`, at) ? [at] : []
-    })
-    const all = [...places, ...quoted]
-    if (all.length !== 1) return undefined
-    const at = all[0]!
+        ? 0
+        : /^!?\[/.test(text)
+          ? markdownDestination(text, written)
+          : attributeValue(text, written)
+    if (at === undefined) return undefined
     return {
       start: pointAt(file.text, from + at),
       end: pointAt(file.text, from + at + written.length),
@@ -971,9 +991,13 @@ function builtInFindings(
       url.startsWith("/") &&
       !checks.required.some((prefix) => hasPrefix(site, prefix))
     ) {
-      // With one prefix the fix is known: the same path under it.
+      // With one prefix the fix is known: the same path under it, when
+      // that path, read as the site reads it, then is under the prefix.
+      const fixed = `${checks.required[0]?.replace(/\/$/, "")}${reference}`
       const range =
-        checks.required.length === 1 && reference.startsWith("/")
+        checks.required.length === 1 &&
+        reference.startsWith("/") &&
+        hasPrefix(sitePath(fixed, file.sourcePath), checks.required[0]!)
           ? writtenRange(position, reference)
           : undefined
       found.push({
@@ -984,10 +1008,7 @@ function builtInFindings(
         position,
         ...(range
           ? {
-              fix: {
-                text: `${checks.required[0]!.replace(/\/$/, "")}${reference}`,
-                range,
-              },
+              fix: { text: fixed, range },
             }
           : {}),
       })
