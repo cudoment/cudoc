@@ -206,7 +206,7 @@ export default withMDX({
 
 A relative link to a collected document takes that document's route from the library, `/reference#limits` here, with its query and fragment. A relative image becomes an import, which Turbopack and webpack both serve under `/_next/static/media/`. Links an embed brings in already carry routes, and only their images change. The loader takes `localLinks: true` as well, so a page that links to a document compiles again when a route changes. → [Prepared-embed splicing](./api-reference/adapters.md#prepared-embed-splicing)
 
-When a page whose links it rewrote holds no loader marker, the embed plugin warns once per process with the page's path, since a route change would leave its links as compiled. A page the default loader marks for its `cudoc-embed` fence is not warned about.
+When a page whose links it rewrote holds no loader marker, the embed plugin warns once per process with the page's path, since a route change would leave its links as compiled. A page the default loader marks for its `cudoc-embed` fence gets no warning, yet a recollection that changes only routes leaves its rewritten links as compiled; the loader above with `localLinks: true` recompiles it.
 
 ## Step 8 — Optionally export HTML, PDF and Word
 
