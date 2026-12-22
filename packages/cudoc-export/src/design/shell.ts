@@ -41,6 +41,16 @@ export type ShellNavItem =
 
 export type ShellToc = { depth: number; id: string; text: string }[]
 
+/** The foot of a page: the site title alone, or what `footer` and `lastUpdated` ask for. */
+export type ShellFooter =
+  | string
+  | {
+      text?: string
+      links: ShellLink[]
+      /** The date and the words around it. */
+      updated?: { before: string; date: string; after: string }
+    }
+
 export type ShellPage = {
   lang: string
   title: string
@@ -52,6 +62,8 @@ export type ShellPage = {
   /** Where the site title goes; a single page's title links nowhere. */
   homeHref?: string
   headerLinks: ShellLink[]
+  /** Whether the header has a place for the caller's script to fill. */
+  headerSlot: boolean
   languages: ShellLanguage[]
   layout: "site" | "home" | "single"
   navigation?: ShellNavItem[]
@@ -59,7 +71,8 @@ export type ShellPage = {
   toc?: ShellToc
   mainAttributes: string
   body: string
-  footer: string
+  /** Undefined for a page without one. */
+  footer?: ShellFooter
   /** Attributes for `<html>` besides `lang`, already written as HTML. */
   htmlAttributes?: string
 }
@@ -116,17 +129,47 @@ const languageMenu = (languages: ShellLanguage[], ui: UiStrings): string => {
     .join("")}</ul></details></nav>`
 }
 
+const shellLink = (link: ShellLink): string =>
+  `<a data-cudoc-final href="${escapeHtml(link.href)}">${escapeHtml(link.title)}</a>`
+
+/** The footer element, or nothing when there is nothing to say in it. */
+const footerOf = (footer: ShellFooter | undefined): string => {
+  if (footer === undefined) return ""
+  if (typeof footer === "string")
+    return `<footer>${escapeHtml(footer)}</footer>`
+  const { text, links, updated } = footer
+  const parts = [
+    ...(text
+      ? [`<span class="cudoc-footer-text">${escapeHtml(text)}</span>`]
+      : []),
+    ...(links.length
+      ? [
+          `<span class="cudoc-footer-links">${links.map(shellLink).join(" ")}</span>`,
+        ]
+      : []),
+    ...(updated
+      ? [
+          `<span class="cudoc-footer-updated">${escapeHtml(updated.before)}<time datetime="${updated.date}">${updated.date}</time>${escapeHtml(updated.after)}</span>`,
+        ]
+      : []),
+  ]
+  return parts.length
+    ? `<footer class="cudoc-footer">${parts.join(" ")}</footer>`
+    : ""
+}
+
 export function renderShell(page: ShellPage): string {
   const { ui } = page
   const headerEnd =
-    page.headerLinks.length || page.languages.length
+    page.headerSlot || page.headerLinks.length || page.languages.length
       ? `<div class="header-end">${
+          page.headerSlot
+            ? '<span class="cudoc-header-slot" data-cudoc-slot="header-end"></span>'
+            : ""
+        }${
           page.headerLinks.length
             ? `<nav class="header-links">${page.headerLinks
-                .map(
-                  (link) =>
-                    `<a data-cudoc-final href="${escapeHtml(link.href)}">${escapeHtml(link.title)}</a>`,
-                )
+                .map(shellLink)
                 .join("")}</nav>`
             : ""
         }${page.languages.length ? languageMenu(page.languages, ui) : ""}</div>`
@@ -166,7 +209,7 @@ export function renderShell(page: ShellPage): string {
   const toc = page.toc
     ? `<nav class="toc" aria-label="${escapeHtml(ui.onThisPage)}"><p class="nav-title">${escapeHtml(ui.onThisPage)}</p>${tocList(page.toc)}</nav>`
     : ""
-  return `<!doctype html><html lang="${escapeHtml(page.lang)}"${page.htmlAttributes ?? ""}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(page.title)}</title>${page.head}</head><body>${page.skip ? `<a class="skip" href="#main-content">${escapeHtml(ui.skip)}</a>` : ""}<header>${navToggle.header}${title}${headerEnd}</header>${navToggle.input}<div class="${classes}">${sidebar}<main id="main-content"${page.mainAttributes}>${page.body}<footer>${escapeHtml(page.footer)}</footer></main>${toc}</div>${navToggle.after}</body></html>`
+  return `<!doctype html><html lang="${escapeHtml(page.lang)}"${page.htmlAttributes ?? ""}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(page.title)}</title>${page.head}</head><body>${page.skip ? `<a class="skip" href="#main-content">${escapeHtml(ui.skip)}</a>` : ""}<header>${navToggle.header}${title}${headerEnd}</header>${navToggle.input}<div class="${classes}">${sidebar}<main id="main-content"${page.mainAttributes}>${page.body}${footerOf(page.footer)}</main>${toc}</div>${navToggle.after}</body></html>`
 }
 
 /** The page a language opens on when no document is its home. */
@@ -176,8 +219,10 @@ export function renderLanding(page: {
   head: string
   ui: UiStrings
   headerLinks: ShellLink[]
+  headerSlot: boolean
   languages: ShellLanguage[]
   navigation: ShellNavItem[]
+  footer?: ShellFooter
   htmlAttributes?: string
 }): string {
   return renderShell({
@@ -187,7 +232,6 @@ export function renderLanding(page: {
     layout: "home",
     mainAttributes: ' class="landing"',
     body: `<h1>${escapeHtml(page.title)}</h1><nav aria-label="${escapeHtml(page.ui.documents)}">${navList(page.navigation)}</nav>`,
-    footer: page.title,
     navigation: undefined,
   })
 }

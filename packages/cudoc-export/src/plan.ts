@@ -51,6 +51,15 @@ export type OutputPlan = {
   outputPath: (id: string) => string
   /** The same document in another language, when that one is published. */
   counterpart: (doc: StoredDocument, code: string) => StoredDocument | undefined
+  /**
+   * The document a header or footer link names, by the language of the page
+   * that carries it: that language's published translation, else the default
+   * language's. Refuses a name that is not a published document.
+   */
+  linkedDocument: (
+    written: string,
+    where: string,
+  ) => (code: string) => StoredDocument
   /** The bound volume's documents, in order. */
   volume: string[]
   diagnostics: NavigationDiagnostic[]
@@ -217,6 +226,30 @@ export function planOutput(options: PlanOptions): OutputPlan {
     return other && published.has(other) ? other : undefined
   }
 
+  const linkedDocument = (written: string, where: string) => {
+    const key = keyOf(written)
+    const fallback = key && members.get(key)?.get(codes[0]!)
+    if (!key || !fallback) {
+      const id = stripExtension(written)
+      throw new Error(
+        `cudoc-export: ${where}: ${
+          privateDocuments.some(
+            (doc) => nfc(doc.id) === id || nfc(language(doc).key) === id,
+          )
+            ? `${written} is private, and a private document is never published`
+            : key
+              ? `${written} has no ${codes[0]} version, which the other languages fall back to`
+              : `no document ${written}`
+        }`,
+      )
+    }
+    if (!published.has(fallback))
+      throw new Error(
+        `cudoc-export: ${where}: the site does not publish ${fallback.sourcePath}, because the navigation does not list it; add it to the navigation or to hidden`,
+      )
+    return (code: string) => counterpart(fallback, code) ?? fallback
+  }
+
   const volumeCode = codes[0]!
   const members_ = [
     ...flattenNavigation(navigation.entries.get(volumeCode) ?? []),
@@ -257,6 +290,7 @@ export function planOutput(options: PlanOptions): OutputPlan {
     homeFile,
     outputPath,
     counterpart,
+    linkedDocument,
     volume: volume.filter((doc) => writtenSet.has(doc)).map((doc) => doc.id),
     diagnostics: navigation.diagnostics,
   }

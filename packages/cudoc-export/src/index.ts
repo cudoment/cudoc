@@ -98,6 +98,15 @@ export type StandaloneOptions = {
   maxPageBytes?: number
 }
 
+/**
+ * A link the shell writes in the header or the footer: an address elsewhere,
+ * or a document of this site by its source path, such as `guide.md`. A
+ * document link leads each language's pages to that language's translation.
+ */
+export type SiteLink = { title: NavigationTitle } & (
+  { url: string; doc?: never } | { doc: string; url?: never }
+)
+
 export type SiteOptions = DocumentOptions & {
   /** One directory at the top of the library; the shorthand for `roots: [{ dir }]`. */
   sourceRoot?: string
@@ -147,8 +156,24 @@ export type SiteOptions = DocumentOptions & {
   standalone?: StandaloneOptions
   /** The document the site opens on, by file name, such as `README.md`. */
   home?: string
-  /** Links in the header, beside the site title. */
-  header?: { links?: { title: NavigationTitle; url: string }[] }
+  /**
+   * The header beside the site title: `links`, and with `slot` an empty
+   * `<span data-cudoc-slot="header-end">` before them for a script of your
+   * own to fill. An empty slot takes no room.
+   */
+  header?: { links?: SiteLink[]; slot?: boolean }
+  /**
+   * What the foot of each page says: `text`, `links` or both, and nothing
+   * for what is left out. `false` writes no footer. Without it, the site
+   * title. The printed footer is `page.footer`.
+   */
+  footer?: false | { text?: NavigationTitle; links?: SiteLink[] }
+  /**
+   * The date a document last changed, as `YYYY-MM-DD`, written in the footer;
+   * `undefined` writes none. `source` is the document's path in the library.
+   * cudoc reads no clock and no file time, so the date is the caller's.
+   */
+  lastUpdated?: (document: { id: string; source: string }) => string | undefined
   /**
    * The documents the site lists on the left and publishes: a YAML file, or
    * entries written here. Without it, every document, by folder.
