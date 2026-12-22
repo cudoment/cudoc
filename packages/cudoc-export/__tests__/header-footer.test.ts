@@ -301,6 +301,23 @@ describe("links to the site's documents", () => {
       /footer\.links\[1\]\.doc: guide\/start\.md is private/,
     ],
     [
+      "a translation that is not there",
+      {
+        header: { links: [{ title: "X", doc: "notes/메모장.ko.md" }] },
+        locales: LOCALES,
+      },
+      /header\.links\[0\]\.doc: no document notes\/메모장\.ko\.md/,
+    ],
+    [
+      "a private translation of a public document",
+      {
+        header: { links: [{ title: "X", doc: "guide/start.ko.md" }] },
+        private: ["guide/start.ko.md"],
+        locales: LOCALES,
+      },
+      /header\.links\[0\]\.doc: guide\/start\.ko\.md is private/,
+    ],
+    [
       "a public translation of a private document",
       {
         header: { links: [{ title: "X", doc: "guide/start.ko.md" }] },

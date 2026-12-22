@@ -227,26 +227,31 @@ export function planOutput(options: PlanOptions): OutputPlan {
   }
 
   const linkedDocument = (written: string, where: string) => {
-    const key = keyOf(written)
-    const fallback = key && members.get(key)?.get(codes[0]!)
-    if (!key || !fallback) {
-      const id = stripExtension(written)
-      // With a public translation, what is missing is the default language's.
-      const hidden = privateDocuments.find((doc) =>
-        key
-          ? nfc(language(doc).key) === key && language(doc).code === codes[0]
-          : nfc(doc.id) === id || nfc(language(doc).key) === id,
-      )
-      throw new Error(
-        `cudoc-export: ${where}: ${
-          hidden
-            ? `${hidden.sourcePath} is private, and a private document is never published`
-            : key
-              ? `${written} has no ${codes[0]} version, which the other languages fall back to`
-              : `no document ${written}`
-        }`,
-      )
+    const refuse = (reason: string): never => {
+      throw new Error(`cudoc-export: ${where}: ${reason}`)
     }
+    const isPrivate = (doc: StoredDocument): never =>
+      refuse(
+        `${doc.sourcePath} is private, and a private document is never published`,
+      )
+    // The file written has to be there itself, a translation's too: found by
+    // its key alone, a misspelled one would pass for the document it names.
+    const id = stripExtension(written)
+    const named =
+      options.documents.find((doc) => nfc(doc.id) === id) ??
+      refuse(`no document ${written}`)
+    if (named.private) isPrivate(named)
+    const key = nfc(language(named).key)
+    const original = options.documents.find(
+      (doc) =>
+        nfc(language(doc).key) === key && language(doc).code === codes[0],
+    )
+    if (original?.private) isPrivate(original)
+    const fallback =
+      original ??
+      refuse(
+        `${written} has no ${codes[0]} version, which the other languages fall back to`,
+      )
     if (!published.has(fallback))
       throw new Error(
         `cudoc-export: ${where}: the site does not publish ${fallback.sourcePath}, because the navigation does not list it; add it to the navigation or to hidden`,

@@ -12,6 +12,7 @@
 - 추가: `header.links`와 `footer.links`가 사이트의 문서 경로인 `doc`을 받고, 모든 페이지는 자기 언어의 문서로 잇습니다. 없거나 발행하지 않는 문서면 빌드를 멈춥니다. → [머리글과 바닥글](./api-reference/adapters.ko.md#머리글과-바닥글)
 - 추가: 함수 `lastUpdated`가 돌려준 문서별 날짜를 바닥글에 쓰며, 날짜 둘레의 문구는 `ui.lastUpdated`가 정합니다.
 - 추가: `header.slot`이 사용자 스크립트가 그릴 조작 요소의 자리를 머리글에 비워 둡니다.
+- 수정: 리뷰 페이지에서 저장한 사본에서도 테마 메뉴가 동작합니다.
 - 수정: `cudoc init`이 폴더를 `./docs`로 입력해 만든 VitePress 사이트를 인식하고, 인식하지 못하면 어떤 스크립트가 다른지 알립니다.
 - 수정: Eleventy에서 `cudoc init`이 레이아웃에 `/cudoc.css`를 연결하라는 안내도 출력합니다.
 

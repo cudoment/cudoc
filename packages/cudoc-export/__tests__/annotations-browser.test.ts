@@ -840,6 +840,39 @@ suite("review notes in the browser", () => {
     expect(live).toBe("<button>Search</button>")
   }, 60_000)
 
+  it("saves a copy whose theme menu still chooses", async () => {
+    const outDir = path.join(root, "theme")
+    buildSite({
+      sourceRoot: path.join(root, "docs"),
+      outDir,
+      libraryDir: path.join(root, "theme-library"),
+      mode: "annotate",
+      themeSwitch: true,
+    })
+    const context = await browser.newContext({ colorScheme: "light" })
+    try {
+      const themed = await context.newPage()
+      await themed.goto(pathToFileURL(path.join(outDir, "index.html")).href)
+      await themed.waitForSelector(".theme-switch")
+      const saved = path.join(root, "theme-copy.html")
+      fs.writeFileSync(
+        saved,
+        await themed.evaluate(() => window.cudocAnnotations.embeddedCopy()),
+      )
+      await themed.goto(pathToFileURL(saved).href)
+      await themed.click(".theme-switch summary")
+      await themed.click('.theme-switch button[value="dark"]')
+      expect(
+        await themed.evaluate(() => [
+          document.documentElement.dataset.theme,
+          document.querySelectorAll(".theme-switch").length,
+        ]),
+      ).toEqual(["dark", 1])
+    } finally {
+      await context.close()
+    }
+  }, 60_000)
+
   it("loads a saved page larger than a notes file may be", async () => {
     await openFresh()
     await page.evaluate(() =>

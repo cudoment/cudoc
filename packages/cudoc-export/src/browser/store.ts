@@ -276,8 +276,10 @@ export function embeddedCopy(
   root.querySelector(`#${EMBEDDED_DATA_ID}`)?.remove()
   for (const marked of Array.from(root.querySelectorAll(".cudoc-ann-marked")))
     marked.classList.remove("cudoc-ann-marked")
-  // The caller's script fills the header's slot again when the copy opens.
+  // What the page's scripts drew in the header they draw again when the copy
+  // opens: a control left from this page would answer to nothing.
   root.querySelector("body > header [data-cudoc-slot]")?.replaceChildren()
+  root.querySelector("body > header .theme-switch")?.remove()
   const block = doc.createElement("script")
   block.type = "application/json"
   block.id = EMBEDDED_DATA_ID

@@ -981,7 +981,7 @@ describe("cudoc init on the other hosts", () => {
     )
   })
 
-  it("reads ./docs, as typed at vitepress init's prompt, as docs", async () => {
+  it("reads ./docs, typed after the ./ vitepress init prefills, as docs", async () => {
     const root = site(
       {
         ...VITEPRESS_STARTER,

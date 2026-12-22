@@ -253,7 +253,10 @@ const VITEPRESS_SCRIPTS = {
   "docs:preview": "vitepress preview docs",
 }
 
-/** `vitepress init` writes the folder as it was typed: `./docs` is `docs`. */
+/**
+ * `vitepress init` prefills its prompt with `./` and drops one, so `./docs`
+ * typed after it stays `./docs` in the scripts.
+ */
 const isVitePressScript = (written: string | undefined, value: string) =>
   written === value || written === value.replace(/ docs$/, " ./docs")
 
@@ -866,7 +869,7 @@ function setupFor(
             ? ["Run the site with dev to collect the documents."]
             : []),
           "Eleventy reads the documents folder the configuration above names as dir.input; keep the two the same.",
-          'Link the stylesheet the configuration copies from your layout\'s <head>: <link rel="stylesheet" href="/cudoc.css">.',
+          'In your layout\'s <head>, link the stylesheet the configuration copies: <link rel="stylesheet" href="/cudoc.css">.',
           "Restart the dev server after collecting again: the renderer keeps the library it loaded at start.",
         ],
       }
