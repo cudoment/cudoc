@@ -78,6 +78,20 @@ describe("without the options", () => {
   })
 })
 
+describe("a list of links left empty", () => {
+  it("is no link, as a YAML configuration writes one", () => {
+    const p = project()
+    p.build({
+      header: { links: null as never },
+      footer: { text: "Foot", links: null as never },
+    })
+    expect(p.read("index.html")).not.toContain("header-links")
+    expect(p.footer("index.html")).toBe(
+      '<footer class="cudoc-footer"><span class="cudoc-footer-text">Foot</span></footer>',
+    )
+  })
+})
+
 describe("footer", () => {
   it("is left out of every page when false, dates included", () => {
     const p = project({ ...FILES, "index.ko.md": "" })
@@ -425,5 +439,6 @@ it("reaches the site through buildExport, and not the print HTML", async () => {
   const prints = fs
     .readdirSync(p.outDir)
     .filter((file) => file.endsWith(".print.html"))
+  expect(prints).not.toEqual([])
   for (const file of prints) expect(p.read(file)).not.toContain("Foot")
 })

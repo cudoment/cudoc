@@ -426,7 +426,7 @@ type NavigationDiagnostic = {
 }
 ```
 
-`SiteOptions`는 `DocumentOptions`에 아래 필드를 추가합니다. `SiteOptions`, `SiteResult`, `SiteDependency`, `SiteLinkMode`, `HtmlMode`, `OmittedDocument`, `AnnotateOptions`, `StandaloneOptions`, `NavigationOption`, `NavigationSpec`, `NavigationItem`, `NavigationTitle`, `NavigationDiagnostic`, `LocaleOption`, `UiStrings`는 공개 타입이며 반환 경로는 절대 경로입니다. `siteStyles`는 기본 CSS 문자열입니다. 아래 필드도 수집 옵션도 아닌 키를 넘기면 그 키를 밝힌 오류가 납니다. `mode: "annotate"`로 대체된 `annotations`를 넘기면 오류 메시지가 대체할 옵션을 알립니다.
+`SiteOptions`는 `DocumentOptions`에 아래 필드를 추가합니다. `SiteOptions`, `SiteResult`, `SiteDependency`, `SiteLink`, `SiteLinkMode`, `HtmlMode`, `OmittedDocument`, `AnnotateOptions`, `StandaloneOptions`, `NavigationOption`, `NavigationSpec`, `NavigationItem`, `NavigationTitle`, `NavigationDiagnostic`, `LocaleOption`, `UiStrings`는 공개 타입이며 반환 경로는 절대 경로입니다. `siteStyles`는 기본 CSS 문자열입니다. 아래 필드도 수집 옵션도 아닌 키를 넘기면 그 키를 밝힌 오류가 납니다. `mode: "annotate"`로 대체된 `annotations`를 넘기면 오류 메시지가 대체할 옵션을 알립니다.
 
 `files`는 빌더가 직접 쓴 파일을 나열합니다. 페이지, `cudoc.css`, `css` 파일과 그 파일이 불러오는 것, 스크립트, `sitemap.xml`, 인쇄 HTML입니다. 루트에서 복사한 이미지와 파일, 표지 이미지, 마운트한 폴더는 그 옆에 쓰지만 목록에는 없습니다.
 
@@ -607,7 +607,7 @@ front matter `lang`은 그 코드를 더 구체적으로 만들 때만 쓸 수 �
 
 **홈과 출력 경로.** 언어마다 홈은 `home`의 번역이거나(이때 모든 언어에 있어야 합니다) `index`의 번역이며, 기본 언어의 홈은 `index.html`에, 다른 언어의 홈은 `index.<code>.html`에 쓰고, 나머지 문서는 `<id>.html`에 씁니다. 자기 파일이 홈의 파일과 겹치는데 그 홈이 아닌 문서는 오류입니다. 홈이 없는 언어는 그 언어의 탐색을 나열하는 랜딩 페이지를 생성해 받습니다. 단일 페이지는 홈을 쓰지 않으므로 `index`를 포함한 모든 문서가 `<id>.html`입니다.
 
-**페이지 틀.** 사이트 페이지에는 머리글(그 언어의 홈으로 가는 사이트 제목, `header.links`, 언어가 둘 이상일 때의 언어 메뉴, 테마 메뉴), 탐색 사이드바, 본문 열이 있습니다. `toc`나 페이지의 front matter가 끄지 않았고 나열할 제목이 있다면 `toc.depth`까지의 제목 목차도 있습니다. 홈 문서에도 같은 규칙을 적용합니다. 생성된 랜딩 페이지는 탐색 목록을 옆이 아닌 본문에 화면 폭 전체로 나열합니다.
+**페이지 틀.** 사이트 페이지에는 머리글(그 언어의 홈으로 가는 사이트 제목, `header.slot`, `header.links`, 언어가 둘 이상일 때의 언어 메뉴, 테마 메뉴), 탐색 사이드바, [바닥글](#머리글과-바닥글)로 끝나는 본문 열이 있습니다. `toc`나 페이지의 front matter가 끄지 않았고 나열할 제목이 있다면 `toc.depth`까지의 제목 목차도 있습니다. 홈 문서에도 같은 규칙을 적용합니다. 생성된 랜딩 페이지는 탐색 목록을 옆이 아닌 본문에 화면 폭 전체로 나열합니다.
 
 그룹은 `<details>` 요소이며 `collapsed`가 아니거나 현재 페이지를 품고 있으면 열려 있습니다. 단일 페이지에는 제목, 머리글과 바닥글의 외부 주소 링크, 테마 메뉴, 목차가 있고 탐색과 홈 링크, 언어 메뉴는 없습니다.
 
@@ -1032,7 +1032,7 @@ Markdown 보고서는 사실만 적고 지시문을 담지 않습니다. 저자�
 - `host`: 문서를 `hostUrl`과 저장된 경로로 연결하되 기존 기본 경로를 중복 추가하지 않고, 프래그먼트만 있는 링크는 배포된 현재 문서로 연결합니다. 수집하지 않은 `sourceLinks.root` 아래의 파일은 `sourceLinks.url`로 연결하고, 그 밖의 루트 경로는 배포 기본 경로, 상대 경로는 배포된 현재 문서 URL을 기준으로 해석합니다. 외부 스킴 URL과 프로토콜 상대 URL은 유지하며, 원격 링크 검사는 수행하지 않습니다.
 - `none`: `<a>`를 `<span>`으로 바꾸고 `<a>`, `<area>`의 하이퍼링크 속성을 제거하되, 텍스트, ID, 중첩 마크업, 이미지는 보존합니다. 제거한 링크의 대상은 해석하거나 복사하지 않습니다. 스크립트, 이벤트 핸들러 정화가 아닌 하이퍼링크 제거입니다.
 
-본문, raw HTML, 렌더러 콜백, 임베드, 각주, 자동 index를 포함한 전체 페이지에 정책을 적용합니다. 페이지 틀이 만드는 머리말, 탐색, 언어 메뉴, 목차 링크는 해석한 상태로 쓰고 `data-cudoc-final`을 달아 두며, 다시 쓰기 단계는 이 링크를 건너뛰고 속성을 제거합니다. `none`은 이 링크도 제거합니다. 그래서 `host`에서도 목차의 `#id` 링크는 페이지 안에 머물며, 로컬 본문 바로가기 링크는 `relative`에서만 생성합니다. 수집의 `syntax.link`와 별개의 옵션입니다.
+본문, raw HTML, 렌더러 콜백, 임베드, 각주, 자동 index를 포함한 전체 페이지에 정책을 적용합니다. 페이지 틀이 만드는 머리글, 바닥글, 탐색, 언어 메뉴, 목차 링크는 해석한 상태로 쓰고 `data-cudoc-final`을 달아 두며, 다시 쓰기 단계는 이 링크를 건너뛰고 속성을 제거합니다. `none`은 이 링크도 제거합니다. 그래서 `host`에서도 목차의 `#id` 링크는 페이지 안에 머물며, 로컬 본문 바로가기 링크는 `relative`에서만 생성합니다. 수집의 `syntax.link`와 별개의 옵션입니다.
 
 렌더링 자원은 별도로 처리하며, 원본이 로컬인 자원은 모든 모드에서 로컬에 유지합니다. 대상은 모든 요소의 `src`, `srcset`의 각 후보, `<video>`의 `poster`, `<object>`의 `data`, 작성한 스타일시트의 `<link href>`, SVG `<image>`, `<use>`, `<feImage>`의 `href`와 `xlink:href`입니다. `srcset`은 브라우저처럼 읽으므로 URL은 다음 공백까지 이어져 data URL 안의 쉼표는 URL에 속하고, 남는 쉼표가 만든 빈 후보는 버립니다.
 

@@ -310,7 +310,8 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 /** Validates a list of header or footer links before anything is collected. */
 function siteLinks(value: unknown, where: string): SiteLink[] {
-  if (value === undefined) return []
+  // A key left empty in a YAML configuration reads as null.
+  if (value === undefined || value === null) return []
   if (
     !Array.isArray(value) ||
     value.some(
