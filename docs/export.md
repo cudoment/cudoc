@@ -12,12 +12,12 @@ To start from an empty directory, or from the Markdown folder of another tool, f
 
 Finished exports committed with the repository show every option below in its output. The documents are a six-document handbook for a fictional weather API under [`examples/export/showcase/`](../examples/export/showcase/), in English with Korean translations of two of them, and `npm run showcase` inside `examples/export` builds them four ways:
 
-| Output                                                                            | Configuration                                                       | What it shows                                                                                                                                                                                                 |
-| --------------------------------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`showcase-output/`](../examples/export/showcase-output/index.html)               | [`showcase.config.mjs`](../examples/export/showcase.config.mjs)     | The site: a [navigation file](../examples/export/showcase/nav.yml), English and Korean, a header link, a stylesheet of its own and the theme menu, with the bound PDF and Word volume and each document alone |
-| [`standalone-output/`](../examples/export/standalone-output/getting-started.html) | [`standalone.config.mjs`](../examples/export/standalone.config.mjs) | Two pages as single files, each carrying its styles, pictures and theme menu, linking to the published site                                                                                                   |
-| [`annotate-output/`](../examples/export/annotate-output/getting-started.html)     | [`annotate.config.mjs`](../examples/export/annotate.config.mjs)     | One page to send for review, with the note runtime inside it                                                                                                                                                  |
-| [`review-output/`](../examples/export/review-output/)                             | [`review.config.mjs`](../examples/export/review.config.mjs)         | The site with the note runtime beside it, for a static host, with a GitHub [issue form](../examples/export/review/cudoc-review.yml) as its inbox                                                              |
+| Output                                                                            | Configuration                                                       | What it shows                                                                                                                                                                                                           |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`showcase-output/`](../examples/export/showcase-output/index.html)               | [`showcase.config.mjs`](../examples/export/showcase.config.mjs)     | The site: a [navigation file](../examples/export/showcase/nav.yml), English and Korean, a header link, a footer, a stylesheet of its own and the theme menu, with the bound PDF and Word volume and each document alone |
+| [`standalone-output/`](../examples/export/standalone-output/getting-started.html) | [`standalone.config.mjs`](../examples/export/standalone.config.mjs) | Two pages as single files, each carrying its styles, pictures and theme menu, linking to the published site                                                                                                             |
+| [`annotate-output/`](../examples/export/annotate-output/getting-started.html)     | [`annotate.config.mjs`](../examples/export/annotate.config.mjs)     | One page to send for review, with the note runtime inside it                                                                                                                                                            |
+| [`review-output/`](../examples/export/review-output/)                             | [`review.config.mjs`](../examples/export/review.config.mjs)         | The site with the note runtime beside it, for a static host, with a GitHub [issue form](../examples/export/review/cudoc-review.yml) as its inbox                                                                        |
 
 [`review-samples/`](../examples/export/review-samples/) holds the notes a reader returned on the page to review and the [report](../examples/export/review-samples/report.md) `cudoc-export annotations` made from them. The [documentation site](https://cudoment.github.io/cudoc/index.html) publishes the first three under `showcase/`, `samples/standalone/` and `samples/annotate/`, so they open in a browser without a checkout.
 
@@ -395,7 +395,23 @@ A language can take another suffix and its own words for the page's controls: `{
 
 The site opens on `index.md`, or on the document `home` names, such as `home: "README.md"`, which is then written as `index.html` and its translations as `index.<code>.html`. A home must exist in every language, and an `index.md` beside another home is refused, since both would be written to `index.html`. Without either, a landing page listing the navigation is generated.
 
-`header.links` adds links beside the site title, each with a `title` that may name one text per language like a navigation title. The contents on the right list headings down to the level `toc.depth` names, from 2 to 6 and 6 by default; `toc: false` leaves them out everywhere, and front matter `toc: false` on one page. A page with no heading to list has none, and a home document lists its contents like every other page.
+`header.links` adds links beside the site title, each with a `title` that may name one text per language like a navigation title. A link has a `url` elsewhere, or a `doc`, the path of one of the site's documents, which each page links to in its own language. At 768px and narrower the header hides its links; put one a phone needs in the footer.
+
+The contents on the right list headings down to the level `toc.depth` names, from 2 to 6 and 6 by default; `toc: false` leaves them out everywhere, and front matter `toc: false` on one page. A page with no heading to list has none, and a home document lists its contents like every other page.
+
+`footer` sets what each page ends with in place of the site title: a `text`, `links` like the header's, or both. `footer: false` writes none. This is the web page's footer; `page.footer` is the printed one.
+
+```js
+footer: {
+  text: { en: "© 2026 Example", ko: "© 2026 예시" },
+  links: [{ title: "Changes", doc: "release-notes.md" }],
+},
+lastUpdated: ({ source }) => dates[source], // "2026-09-16" or undefined
+```
+
+`lastUpdated` writes the date a document last changed in its footer. You supply the date, from Git or wherever you keep it, because cudoc reads neither the clock nor a file's time. A configuration in JSON or YAML cannot hold the function.
+
+`header: { slot: true }` leaves an empty place in the header for a control your own script draws, so the script does not depend on the header's markup. → [Header and footer](./api-reference/adapters.md#header-and-footer)
 
 ### Look
 

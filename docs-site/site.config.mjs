@@ -34,6 +34,19 @@ export default {
       { title: "npm", url: "https://www.npmjs.com/package/@cudoment/cudoc" },
     ],
   },
+  footer: {
+    text: { en: "MIT License", ko: "MIT 라이선스" },
+    links: [
+      {
+        title: { en: "Release notes", ko: "릴리스 노트" },
+        doc: "docs/release-notes.md",
+      },
+      {
+        title: { en: "Supported versions", ko: "지원 버전" },
+        doc: "docs/README.md",
+      },
+    ],
+  },
   toc: { depth: 3 },
   themeSwitch: true,
   // A link to a file that is not a page, such as a source file or an

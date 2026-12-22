@@ -15,6 +15,20 @@ export default {
   header: {
     links: [{ title: "GitHub", url: "https://github.com/cudoment/cudoc" }],
   },
+  // The foot of every page. The link leads each language's pages to their
+  // own version of the document.
+  footer: {
+    text: {
+      en: "Northlight is a fictional product.",
+      ko: "Northlight는 가상의 제품입니다.",
+    },
+    links: [
+      {
+        title: { en: "Getting started", ko: "시작하기" },
+        doc: "getting-started.md",
+      },
+    ],
+  },
   toc: { depth: 3 },
   // Linked after the built-in stylesheet, with the picture it loads.
   css: ["theme/brand.css"],
