@@ -60,11 +60,30 @@ export const stripLibraryMarker = (source: string): string =>
  * Whether the source holds a `cudoc-embed` fence, found by its opening line
  * as text rather than by parsing: a fence of three or more backticks or
  * tildes, in quotes and list items to any depth too, naming `cudoc-embed`.
+ * The info word is read as the parser reads it, after backslash escapes and
+ * numeric character references; one holding a named reference errs toward
+ * yes.
  */
-export const hasEmbedFence = (source: string): boolean =>
-  /^(?:[ \t>]|[-*+](?=[ \t])|\d{1,9}[.)](?=[ \t]))*(?:`{3,}|~{3,})[ \t]*cudoc-embed(?=[\s{]|$)/m.test(
-    source,
-  )
+const codePoint = (value: number): string =>
+  value > 0 && value <= 0x10ffff ? String.fromCodePoint(value) : "\ufffd"
+
+export const hasEmbedFence = (source: string): boolean => {
+  for (const [, word] of source.matchAll(
+    /^(?:[ \t>]|[-*+](?=[ \t])|\d{1,9}[.)](?=[ \t]))*(?:`{3,}|~{3,})[ \t]*([^\s{`]+)/gm,
+  )) {
+    if (word === "cudoc-embed") return true
+    if (!/[\\&]/.test(word)) continue
+    if (/&[A-Za-z][A-Za-z0-9]*;/.test(word)) return true
+    const decoded = word
+      .replace(/&#[xX]([0-9A-Fa-f]{1,6});/g, (_, hex: string) =>
+        codePoint(Number.parseInt(hex, 16)),
+      )
+      .replace(/&#([0-9]{1,7});/g, (_, dec: string) => codePoint(Number(dec)))
+      .replace(/\\([!-/:-@[-`{-~])/g, "$1")
+    if (decoded === "cudoc-embed") return true
+  }
+  return false
+}
 
 /**
  * Whether the source may link to another document by a relative path, a

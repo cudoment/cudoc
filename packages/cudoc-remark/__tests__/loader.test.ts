@@ -198,6 +198,13 @@ it("finds an embed fence by its opening line, in a quote or a list too", () => {
   expect(hasEmbedFence("~~~~ cudoc-embed\nx\n~~~~\n")).toBe(true)
   expect(hasEmbedFence("> ```cudoc-embed\n> x\n> ```\n")).toBe(true)
   expect(hasEmbedFence("- item\n\n  ```cudoc-embed\n  x\n  ```\n")).toBe(true)
+  // The parser reads the info word after escapes and character references.
+  expect(hasEmbedFence("```cudoc&#45;embed\nx\n```\n")).toBe(true)
+  expect(hasEmbedFence("```cudoc&#x2D;embed\nx\n```\n")).toBe(true)
+  expect(hasEmbedFence("```cudoc\\-embed\nx\n```\n")).toBe(true)
+  expect(hasEmbedFence("```cudoc&hyphen;embed\nx\n```\n")).toBe(true)
+  expect(hasEmbedFence("```cudoc&#45;embedded\nx\n```\n")).toBe(false)
+  expect(hasEmbedFence("```js&#99999999;\nx\n```\n")).toBe(false)
   expect(hasEmbedFence("1. ```cudoc-embed\n   x\n   ```\n")).toBe(true)
   // Containers inside containers, each with its own marker.
   expect(hasEmbedFence("- - ~~~cudoc-embed\n    x\n    ~~~\n")).toBe(true)
