@@ -153,6 +153,10 @@ describe("localLinks", () => {
     const given = await warnings("guide/start.md", "", 2)
     expect(given).toHaveLength(1)
     expect(given[0]).toContain("libraryLoader(outDir, { localLinks: true })")
+    // The page, from the working directory.
+    expect(given[0]).toContain(
+      ` on ${path.relative(process.cwd(), path.join(docs(), "guide/start.md"))}, `,
+    )
   })
 
   it("does not warn for a page the library loader marked", async () => {

@@ -298,8 +298,9 @@ const embed: Plugin<[EmbedPluginOptions?], Root> = function (options = {}) {
         // Without the loader's marker, a route change never recompiles the
         // page, and its links keep the routes read now.
         warnedUnmarked = true
+        const page = file.path || file.history[0]
         console.warn(
-          "cudoc: localLinks rewrote links on a page the library loader did not mark; pass libraryLoader(outDir, { localLinks: true }) so route changes reach compiled pages",
+          `cudoc: localLinks rewrote links on ${page ? path.relative(process.cwd(), page) || page : "a page"}, which the library loader did not mark; pass libraryLoader(outDir, { localLinks: true }) so route changes reach compiled pages`,
         )
       }
       plan.apply()
