@@ -981,6 +981,52 @@ describe("cudoc init on the other hosts", () => {
     )
   })
 
+  it("reads ./docs, as typed at vitepress init's prompt, as docs", async () => {
+    const root = site(
+      {
+        ...VITEPRESS_STARTER,
+        scripts: {
+          "docs:dev": "vitepress dev ./docs",
+          "docs:build": "vitepress build ./docs",
+          "docs:preview": "vitepress preview ./docs",
+        },
+      },
+      VITEPRESS_FILES,
+    )
+    const result = await run(root, ["--yes"])
+    expect(result.code).toBe(0)
+    expect(read(root, "markdown.mjs")).toBe(VITEPRESS_MARKDOWN)
+    expect(JSON.parse(read(root, "package.json")).scripts).toEqual({
+      "docs:dev": "vitepress dev ./docs",
+      "docs:build": "vitepress build ./docs",
+      "docs:preview": "vitepress preview ./docs",
+      collect: "cudoc collect --config cudoc.config.mjs",
+      check: "cudoc check --config cudoc.config.mjs",
+      dev: "cudoc dev --config cudoc.config.mjs --restart -- vitepress dev docs",
+      build: "npm run collect && npm run check && vitepress build docs",
+    })
+    expect(result.out).toContain('docs:dev: kept "vitepress dev ./docs"')
+    expect(result.out).toContain("open http://localhost:5173/cudoc-example/")
+  })
+
+  it("names the VitePress scripts that differ from the starter's", async () => {
+    const root = site(
+      {
+        ...VITEPRESS_STARTER,
+        scripts: {
+          "docs:dev": "vitepress dev docs --port 5174",
+          "docs:build": "vitepress build docs",
+        },
+      },
+      VITEPRESS_FILES,
+    )
+    const { out } = await run(root, ["--yes"])
+    expect(out).toContain(
+      'docs:dev is "vitepress dev docs --port 5174" instead of "vitepress dev docs", docs:preview is missing instead of "vitepress preview docs"',
+    )
+    expect(out).not.toContain("docs:build is")
+  })
+
   it("recognizes the VitePress 1.6.4 default-theme config with a custom title and description", async () => {
     const config = VITEPRESS_STARTER_CONFIG.replace(
       '"My docs"',
@@ -1193,6 +1239,10 @@ describe("cudoc init on the other hosts", () => {
       'createRenderer(loadLibrary(".cudoc/documents"))',
     )
     expect(plan.firstPage?.url).toBe("http://localhost:8080/cudoc-example/")
+    expect(merge.content).toContain('styles.css": "cudoc.css"')
+    expect(plan.notes.join("\n")).toContain(
+      '<link rel="stylesheet" href="/cudoc.css">',
+    )
     applyInit(root, plan)
     expect(read(root, "eleventy.config.js")).toBe(ELEVENTY_STARTER_CONFIG)
     expect(read(root, "content/index.njk")).toBe(home)
