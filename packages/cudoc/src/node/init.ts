@@ -698,6 +698,14 @@ function setupFor(host: InitHost, cwd: string, manifest: Manifest): HostSetup {
         notes: [
           IGNORE_NOTE,
           ...cjsNextNote(host.file, manifest),
+          // twoslash 0.3.10 and later take TypeScript 7 as a peer, and
+          // Nextra 4.6 does not build with it (shuding/nextra#5046).
+          ...(manifest.dependencies?.typescript ||
+          manifest.devDependencies?.typescript
+            ? []
+            : [
+                "Nextra 4.6 does not build with TypeScript 7, which npm installs for twoslash when the site names none: run npm install --save-dev typescript@6 (shuding/nextra#5046).",
+              ]),
           ...(starter
             ? [
                 `A page that shows an image by a relative path out of ${root} fails cudoc check as missing-asset; copy the image into public/ and link it from the site root.`,

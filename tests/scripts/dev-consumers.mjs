@@ -612,6 +612,22 @@ async function check(name, host, tarballs, workspace, browser) {
   }
   write("package.json", `${JSON.stringify(manifest, null, 2)}\n`)
   run("npm", ["install", "--no-audit", "--no-fund", ...packages], site)
+  // A note init printed that names a dev dependency to install, as the
+  // Nextra one names TypeScript 6, at the version the example locks.
+  for (const [, package_] of printed.matchAll(
+    /npm install --save-dev (\S+?)@\d+/g,
+  ))
+    run(
+      "npm",
+      [
+        "install",
+        "--no-audit",
+        "--no-fund",
+        "--save-dev",
+        `${package_}@${exampleVersion(package_)}`,
+      ],
+      site,
+    )
 
   for (const block of plan.blocks) {
     const target = path.join(site, block.file)

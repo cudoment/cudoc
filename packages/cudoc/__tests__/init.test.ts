@@ -557,6 +557,21 @@ describe("cudoc init on the other hosts", () => {
       ),
     )
     expect(nextra.hostFiles[1]!.file).toBe("app/layout.jsx")
+    // A Nextra site that names no TypeScript gets 7 through twoslash, which
+    // Nextra 4.6 does not build with.
+    expect(nextra.notes.join("\n")).toContain(
+      "npm install --save-dev typescript@6",
+    )
+    const typed = await planInit(
+      site(
+        {
+          dependencies: { next: "15.5.0", nextra: "4.6.0" },
+          devDependencies: { typescript: "6.0.3" },
+        },
+        { "app/layout.jsx": "" },
+      ),
+    )
+    expect(typed.notes.join("\n")).not.toContain("typescript@6")
   })
 
   it.each([
