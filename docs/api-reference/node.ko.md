@@ -1084,7 +1084,7 @@ Windows에서 재시작은 5초를 주고 `taskkill /T /F /PID <pid>`로 명령�
 
 | 부분        | `init`이 계획하는 일                                                                                                                                                |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 패키지      | 빠진 가이드 패키지의 설치 명령과, 고정된 Next.js 버전에 맞춘 `@next/mdx`                                                                                            |
+| 패키지      | 빠진 가이드 패키지의 설치 명령과, 고정된 Next.js 버전에 맞춘 `@next/mdx`입니다. Nextra 가이드의 TypeScript 6 단계는 이 명령이 아니라 안내로 출력합니다              |
 | 고정 버전   | Docusaurus와 Nextra에 적용할 고정 버전, npm과 Bun의 `overrides`, Yarn의 `resolutions`, pnpm 11 전의 `package.json` 또는 그 이후 `pnpm-workspace.yaml`의 `overrides` |
 | 파일        | 빠진 `cudoc.config.mjs`, VitePress와 Eleventy의 공용 `markdown.mjs`, Starlight의 `src/styles/tables.css`                                                            |
 | 예시 문서   | `Limits` 절을 담은 `reference.md`와 그 절을 임베드하는 `index.md`                                                                                                   |

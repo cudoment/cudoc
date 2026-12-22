@@ -1082,14 +1082,14 @@ SIGINT, SIGTERM, SIGHUP and, outside Windows, SIGQUIT are passed on to the comma
 
 `init` prints its plan for each host. Use `--dry-run` to show the plan without writing, even before installing the adapter. Planning executes no site code.
 
-| Part               | What `init` plans                                                                                                                                                                    |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Packages           | The install command for missing guide packages, with `@next/mdx` matching an exact Next.js version                                                                                   |
-| Pins               | The guide's pins for Docusaurus and Nextra, using npm or Bun `overrides`, Yarn `resolutions`, or pnpm overrides in `package.json` before pnpm 11 and `pnpm-workspace.yaml` otherwise |
-| Files              | Missing `cudoc.config.mjs`, the shared `markdown.mjs` on VitePress and Eleventy, or `src/styles/tables.css` on Starlight                                                             |
-| Examples           | Two documents, `reference.md` with a `Limits` section and `index.md` that embeds it                                                                                                  |
-| Scripts            | `collect`, `check` and the host's development and build scripts                                                                                                                      |
-| Host configuration | Code to merge, add at the top, save as a new file or adapt to the site                                                                                                               |
+| Part               | What `init` plans                                                                                                                                                                       |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Packages           | The install command for missing guide packages, with `@next/mdx` matching an exact Next.js version. The Nextra guide's TypeScript 6 step is printed as a note, not part of this command |
+| Pins               | The guide's pins for Docusaurus and Nextra, using npm or Bun `overrides`, Yarn `resolutions`, or pnpm overrides in `package.json` before pnpm 11 and `pnpm-workspace.yaml` otherwise    |
+| Files              | Missing `cudoc.config.mjs`, the shared `markdown.mjs` on VitePress and Eleventy, or `src/styles/tables.css` on Starlight                                                                |
+| Examples           | Two documents, `reference.md` with a `Limits` section and `index.md` that embeds it                                                                                                     |
+| Scripts            | `collect`, `check` and the host's development and build scripts                                                                                                                         |
+| Host configuration | Code to merge, add at the top, save as a new file or adapt to the site                                                                                                                  |
 
 Init writes the example pair and any requested agent instructions only when all of these conditions hold.
 

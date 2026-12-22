@@ -572,6 +572,18 @@ describe("cudoc init on the other hosts", () => {
       ),
     )
     expect(typed.notes.join("\n")).not.toContain("typescript@6")
+    // In the site's own package manager.
+    const pnpm = await planInit(
+      site(
+        {
+          dependencies: { next: "15.5.0", nextra: "4.6.0" },
+          packageManager: "pnpm@10.0.0",
+        },
+        { "app/layout.jsx": "" },
+      ),
+    )
+    expect(pnpm.notes.join("\n")).toContain("run pnpm add -D typescript@6 ")
+    expect(pnpm.notes.join("\n")).not.toContain("npm install --save-dev")
   })
 
   it.each([

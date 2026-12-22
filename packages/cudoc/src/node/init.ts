@@ -505,7 +505,18 @@ function cjsNextNote(file: string, manifest: Manifest): string[] {
 const IGNORE_NOTE =
   "Add .cudoc/, the collected library, to .gitignore; every collection rewrites it."
 
-function setupFor(host: InitHost, cwd: string, manifest: Manifest): HostSetup {
+/** The command that adds `spec` as a dev dependency with `manager`. */
+const devInstall = (manager: PackageManager, spec: string): string =>
+  manager === "npm"
+    ? `npm install --save-dev ${spec}`
+    : `${manager} add ${manager === "bun" ? "-d" : "-D"} ${spec}`
+
+function setupFor(
+  host: InitHost,
+  cwd: string,
+  manifest: Manifest,
+  manager: PackageManager,
+): HostSetup {
   switch (host) {
     case "next": {
       const app = nextAppDir(cwd)
@@ -704,7 +715,7 @@ function setupFor(host: InitHost, cwd: string, manifest: Manifest): HostSetup {
           manifest.devDependencies?.typescript
             ? []
             : [
-                "Nextra 4.6 does not build with TypeScript 7, which npm installs for twoslash when the site names none: run npm install --save-dev typescript@6 (shuding/nextra#5046).",
+                `Nextra 4.6 does not build with TypeScript 7, which the package manager installs for twoslash when the site names none: run ${devInstall(manager, "typescript@6")} (shuding/nextra#5046).`,
               ]),
           ...(starter
             ? [
@@ -931,8 +942,8 @@ export function planInit(
     throw new Error(
       `cudoc: no supported host in package.json; give --host with one of ${INIT_HOSTS.join(", ")}, or start without a site generator: ${EXPORT_QUICKSTART_URL}`,
     )
-  const setup = setupFor(found, cwd, manifest)
   const manager = detectPackageManager(cwd, manifest)
+  const setup = setupFor(found, cwd, manifest, manager)
   const dependencies = {
     ...manifest.devDependencies,
     ...manifest.dependencies,
