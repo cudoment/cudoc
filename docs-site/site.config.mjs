@@ -42,7 +42,7 @@ export default {
         doc: "docs/release-notes.md",
       },
       {
-        title: { en: "Supported versions", ko: "지원 버전" },
+        title: { en: "All guides", ko: "전체 가이드" },
         doc: "docs/README.md",
       },
     ],
