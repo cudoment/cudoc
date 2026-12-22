@@ -609,7 +609,7 @@ Every language draws the navigation from the same entries, each document entry, 
 
 **The shell.** A site page has a header (the site title linking to the language's home, `header.slot`, `header.links`, a language menu when there are two or more languages, the theme menu), the navigation sidebar and the main column. The main column ends with the [footer](#header-and-footer). The page also has the contents of headings down to `toc.depth`, unless `toc` or the page's front matter turns it off or the page has no heading to list. A home document is such a page too; a generated landing page lists the navigation in its body, across the whole width, instead of beside it.
 
-Groups are `<details>` elements, open unless `collapsed`, and open around the current page. A single page has the title, the header's and the footer's links to other addresses, the theme menu and the contents, without navigation, home link or language menu.
+Groups are `<details>` elements, open unless `collapsed`, and open around the current page. A single page has the title, `header.slot`, the header's links, the theme menu, the contents and the footer, without navigation, home link or language menu. Its links lead to other addresses, and to the site's documents only under `host`. → [Header and footer](#header-and-footer)
 
 The language menu is a `<details class="menu">` inside `<nav class="languages">`. Its summary shows a globe and the page's language, labelled "<language>: <label>" from the `ui` strings. The summary opens a `.menu-list` that marks the page's own language `aria-current` and links each other language to the same document's published translation, else to that language's home.
 
@@ -653,7 +653,7 @@ A document that is absent, private, not published or without a default-language 
 
 `lastUpdated` is called once for each document the run writes, with its id and its `sourcePath` in the library, and not at all under `footer: false`. It returns a calendar date as `YYYY-MM-DD`, written as it is in every language, or `undefined` for none. Another value, a promise included, is an error naming the document. A generated landing page has no date.
 
-`header.slot: true` writes `<span class="cudoc-header-slot" data-cudoc-slot="header-end"></span>` first in `.header-end` on every page, before the links and the menus. cudoc leaves it empty and an empty one takes no room. A script fills it, whether it comes from `scripts` or is added after the build; once filled, a site title that no longer fits ends in an ellipsis. A review page's saved copy holds the slot empty again.
+`header.slot: true` writes `<span class="cudoc-header-slot" data-cudoc-slot="header-end"></span>` first in `.header-end` on every page, before the links and the menus. cudoc leaves it empty and an empty one takes no room. A script fills it, whether it comes from `scripts` or is added after the build; once filled, a site title that no longer fits ends in an ellipsis.
 
 ### Single pages
 
@@ -976,7 +976,7 @@ A selection that collapses or leaves `main` hides it (`selectionchange`); a touc
 
 The panel starts with a name field (optional, applied as it is typed, remembered in the browser, empty by default). Then come two primary actions, copy a share token and clear this browser's storage, and a collapsed _More_ with the file actions. The file actions are download `<name>.annotations.json`, save `<name>.annotated.html`, and load a `.json` or `.annotated.html` file, also by drag and drop anywhere on the layer. `<name>` is the document id's last segment, so `guide/setup` saves `setup.annotations.json`.
 
-The saved `.annotated.html` is a copy of the page with the notes in a `<script type="application/json" id="cudoc-annotations-data">` block (every `<` escaped) and without the runtime's UI. It opens anywhere when it is a single page, and must sit in the same folder as the original to load its stylesheet when it is a site page.
+The saved `.annotated.html` is a copy of the page with the notes in a `<script type="application/json" id="cudoc-annotations-data">` block (every `<` escaped) and without the runtime's UI. The theme menu and what a script put in `header.slot` are left out too, since the copy's own scripts draw them again. It opens anywhere when it is a single page, and must sit in the same folder as the original to load its stylesheet when it is a site page.
 
 Below them the panel lists this document's notes as cards: state and position pills, author and UTC time, the quoted passage (block boundaries collapsed to spaces, at most three lines), the text and replies. Each card also has icon buttons with tooltips for go to, reply, edit, resolve or reopen, and delete. The panel's header controls are icon buttons too. Highlights are painted with the CSS Custom Highlight API (`::highlight(cudoc-note)`, `-resolved`, `-active`) and never change the DOM; a browser without it marks the block with one class, which the saved copy strips.
 
