@@ -340,7 +340,7 @@ export default {
 npx cudoc-export build --config site.config.mjs
 ```
 
-A configuration may also be JSON or YAML (`.json`, `.yml`, `.yaml`); only callback options, `renderOptions`, `docx.components` and `extractors`, need an ES module. Paths in it are read from the directory the command runs in, and an option cudoc does not know is an error, so a misspelt key never passes silently. This configuration collects Markdown directly; to reuse an existing host library, add `library` and remove the collection options such as `syntax`.
+A configuration may also be JSON or YAML (`.json`, `.yml`, `.yaml`); only callback options, `renderOptions`, `docx.components`, `extractors` and `lastUpdated`, need an ES module. Paths in it are read from the directory the command runs in, and an option cudoc does not know is an error, so a misspelt key never passes silently. This configuration collects Markdown directly; to reuse an existing host library, add `library` and remove the collection options such as `syntax`.
 
 ### The navigation
 
@@ -409,7 +409,7 @@ footer: {
 lastUpdated: ({ source }) => dates[source], // "2026-09-16" or undefined
 ```
 
-`lastUpdated` writes the date a document last changed in its footer. You supply the date, from Git or wherever you keep it, because cudoc reads neither the clock nor a file's time. A configuration in JSON or YAML cannot hold the function.
+`lastUpdated` writes the date a document last changed in its footer. You supply the date, from Git or wherever you keep it, because cudoc reads neither the clock nor a file's time. `source` is read from the collected folder: with `sourceRoot: "docs"`, the file Git calls `docs/guide.md` is `guide.md`. A document the function gives no date shows none, without a warning.
 
 `header: { slot: true }` leaves an empty place in the header for a control your own script draws, so the script does not depend on the header's markup. → [Header and footer](./api-reference/adapters.md#header-and-footer)
 

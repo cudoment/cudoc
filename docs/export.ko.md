@@ -338,7 +338,7 @@ export default {
 npx cudoc-export build --config site.config.mjs
 ```
 
-설정 파일은 JSON이나 YAML(`.json`, `.yml`, `.yaml`)로도 쓸 수 있으며, ES 모듈이 필요한 것은 콜백 옵션인 `renderOptions`, `docx.components`, `extractors`뿐입니다. 설정 안의 경로는 명령을 실행한 디렉터리를 기준으로 읽고, cudoc이 모르는 옵션은 오류이므로 철자를 틀린 키가 조용히 넘어가지 않습니다. 위 설정은 Markdown을 직접 수집합니다. 기존 호스트 라이브러리를 재사용하려면 `library`를 추가하고 `syntax` 같은 수집 옵션은 제거합니다.
+설정 파일은 JSON이나 YAML(`.json`, `.yml`, `.yaml`)로도 쓸 수 있으며, ES 모듈이 필요한 것은 콜백 옵션인 `renderOptions`, `docx.components`, `extractors`, `lastUpdated`뿐입니다. 설정 안의 경로는 명령을 실행한 디렉터리를 기준으로 읽고, cudoc이 모르는 옵션은 오류이므로 철자를 틀린 키가 조용히 넘어가지 않습니다. 위 설정은 Markdown을 직접 수집합니다. 기존 호스트 라이브러리를 재사용하려면 `library`를 추가하고 `syntax` 같은 수집 옵션은 제거합니다.
 
 ### 내비게이션
 
@@ -407,7 +407,7 @@ footer: {
 lastUpdated: ({ source }) => dates[source], // "2026-09-16"이나 undefined
 ```
 
-`lastUpdated`는 문서를 마지막으로 고친 날짜를 그 바닥글에 씁니다. cudoc은 시계도 파일 시각도 읽지 않으므로, 날짜는 Git처럼 직접 관리하는 곳에서 가져와 넘깁니다. JSON이나 YAML 설정에는 함수를 담을 수 없습니다.
+`lastUpdated`는 문서를 마지막으로 고친 날짜를 그 바닥글에 씁니다. cudoc은 시계도 파일 시각도 읽지 않으므로, 날짜는 Git처럼 직접 관리하는 곳에서 가져와 넘깁니다. `source`는 수집한 폴더를 기준으로 하므로, `sourceRoot: "docs"`에서 Git의 `docs/guide.md`는 `guide.md`입니다. 함수가 날짜를 주지 않은 문서에는 경고 없이 날짜가 빠집니다.
 
 `header: { slot: true }`는 사용자 스크립트가 그릴 조작 요소의 자리를 헤더에 비워 둡니다. 스크립트가 헤더의 마크업에 기대지 않아도 됩니다. → [머리글과 바닥글](./api-reference/adapters.ko.md#머리글과-바닥글)
 
