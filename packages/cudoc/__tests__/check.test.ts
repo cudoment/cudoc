@@ -766,6 +766,38 @@ describe("anchors a document declares", () => {
     expect(result.issues[0]!.position?.start.line).toBe(7)
   })
 
+  it("reads no anchor in a heading's link or code", () => {
+    const result = check({
+      "links.md":
+        "# Links\n\n## Target (#target)\n\nOne.\n\n## See [target](#target)\n\n## See [literal (#target)](https://example.com)\n\n## See [ref (#target)][r]\n\n## See [literal (#target)]\n\n## See [literal (#target)][]\n\n## Code `(#target)`\n\n## Last {#target}\n\n[r]: https://example.com\n[literal (#target)]: https://example.com\n",
+    })
+
+    expect(result.issues).toEqual([])
+  })
+
+  it("reads no anchor in a link's title, a comment or an HTML block", () => {
+    const result = check({
+      "other.md": [
+        "# Other",
+        "",
+        "## Target (#target)",
+        "",
+        '## [Section](#target "Version (v2) (#target)")',
+        "",
+        "<!--",
+        "## Old (#target)",
+        "-->",
+        "",
+        "<div>",
+        "## Raw (#target)",
+        "</div>",
+        "",
+      ].join("\n"),
+    })
+
+    expect(result.issues).toEqual([])
+  })
+
   it("reports an anchor marker that carries no id", () => {
     // `(#)` never becomes an anchor. It stays in the heading text and joins the
     // generated slug, so the heading gets an id nobody meant to write.
@@ -1061,6 +1093,33 @@ describe("embed sources read the way the resolver reads them", () => {
 
     expect(codes(result)).toEqual(["missing-embed-anchor"])
     expect(result.issues[0]!.message).toBe("reference: no sections matched")
+  })
+
+  it("reports a table's selection that matches no section once, with no row-level issue", () => {
+    // A table built from sections that do not exist has no rows to judge:
+    // the section is what the author has to fix, and it is reported alone,
+    // not as an empty cell or a near match for every row it would have had.
+    const result = check({
+      "reference.md": REFERENCE,
+      "guide.md": [
+        "# Guide",
+        "",
+        "```cudoc-embed",
+        "sources: [reference.md]",
+        "select:",
+        "  titles: [Limitz]",
+        "render:",
+        "  type: table",
+        "  columns:",
+        "    - { header: Name, value: title }",
+        "    - { header: Field, value: { row: 1, column: 0 } }",
+        "```",
+        "",
+      ].join("\n"),
+    })
+
+    expect(codes(result)).toEqual(["missing-embed-anchor"])
+    expect(result.issues[0]!.message).toMatch(/^reference: /)
   })
 
   it("selects nothing outside the section the source names", () => {

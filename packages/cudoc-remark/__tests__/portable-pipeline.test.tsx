@@ -164,6 +164,6 @@ it.each(["md", "mdx"] as const)(
     )
     // A component pipeline normalizes Markdown pages and leaves MDX pages to
     // its component transforms.
-    expect(html.includes('class="cudoc-table-note"')).toBe(format === "md")
+    expect(html.includes("cudoc-table-note")).toBe(format === "md")
   },
 )

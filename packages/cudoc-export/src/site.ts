@@ -235,6 +235,7 @@ const COLLECTION_KEYS = {
   exclude: true,
   private: true,
   extractors: true,
+  embedPresets: true,
   embedLinks: true,
   outDir: true,
   routeBase: true,
@@ -245,6 +246,7 @@ const COLLECTION_KEYS = {
   previous: true,
   imageSizes: true,
   assetDirs: true,
+  markdownFormat: true,
 } satisfies Record<keyof BuildDocumentsOptions, true>
 
 const SITE_KEYS = {

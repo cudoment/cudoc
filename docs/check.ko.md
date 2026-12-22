@@ -66,7 +66,7 @@ cudoc dev --config cudoc.config.mjs --check -- next dev
 | `missing-asset`               | 오류   | 이미지 파일이 어느 수집 루트에도 자산 디렉터리에도 없음                                                            |
 | `missing-embed-source`        | 오류   | 임베드가 수집되지 않은 문서를, 또는 트리가 나열할 문서가 없는 폴더를 가리킴                                        |
 | `missing-embed-anchor`        | 오류   | 임베드 대상 문서는 있으나 그 절이나 선택한 절이 없음                                                               |
-| `duplicate-anchor`            | 오류   | 한 문서의 제목 둘이 같은 앵커를 선언함                                                                             |
+| `duplicate-anchor`            | 오류   | 한 문서의 제목 둘이 같은 앵커를 선언함. 호스트가 두 번째 이름을 바꿔도 보고함                                      |
 | `empty-anchor`                | 오류   | id 없는 앵커 표기가 제목 글자에 남음                                                                               |
 | `invalid-embed-spec`          | 오류   | 임베드 블록이 파싱되지 않거나 없는 키를 씀                                                                         |
 | `cyclic-embed`                | 오류   | 임베드가 자신을 다시 임베드하는 내용을 복사해 끝나지 않음                                                          |
@@ -263,6 +263,8 @@ guide.md
 
 매핑으로 쓴 열만 보고합니다. 표로 시작하는 절의 축약형 `summary`가 비는 것은 정상입니다. 설정에 등록되지 않은 추출기를 부르는 열은 대신 `invalid-embed-spec` 오류입니다.
 
+`select`가 출처의 어떤 절과도 맞지 않으면 그 출처에 `missing-embed-anchor` 하나를 보고하고, 행마다 빈 셀을 보고하지 않습니다. 표에는 판단할 행이 없고, 고칠 곳은 선택입니다.
+
 ## unmatched-order 경고
 
 [트리](./embedding.ko.md#문서-트리-그리기)의 `order`는 적은 이름을 먼저 둡니다. 첫 층의 어느 줄도 가리키지 않는 항목은 아무것도 옮기지 않고, 트리는 조용히 제목 순서로 남습니다. 그래서 검사기가 그 항목과, 항목이 가리켰을 법한 제목을 함께 알려 줍니다.
@@ -426,9 +428,11 @@ check: {
 
 문법으로 읽은 것만 대상입니다. 코드 블록, 코드 스팬, HTML 주석, MDX 주석은 어떤 규칙에도 걸리지 않으며, MDX로 파싱되지 않는 파일은 Markdown으로 읽으므로 주소와 태그는 그대로 찾습니다.
 
+실수 하나가 문서의 나머지를 가리지 않습니다. MDX로 파싱되지 않는 파일에서도 JSX 블록 안의 링크를 읽고, 닫히지 않은 `{`나 태그 뒤의 텍스트도 읽습니다. 닫히지 않은 `<pre>`, `<script>`, `<style>`, `<textarea>`는 다음 빈 줄에서 끝납니다.
+
 ### 호스트와 자산 경로
 
-`forbiddenHosts: ["example.com"]`은 그 호스트와 모든 하위 도메인의 주소를 보고하고, `"*.example.com"`은 하위 도메인만 보고합니다. 포트나 스킴이 없는 `//` 주소도 같은 결과입니다. 링크, 이미지, 정의, 원시 HTML의 `href`와 `src`, MDX 컴포넌트의 주소 속성을 읽습니다.
+`forbiddenHosts: ["example.com"]`은 그 호스트와 모든 하위 도메인의 주소를 보고하고, `"*.example.com"`은 하위 도메인만 보고합니다. 포트나 스킴이 없는 `//` 주소도 같은 결과이며, 브라우저가 `https:\\example.com`과 `https:example.com`을 읽는 방식도 같습니다. `예시.kr` 같은 이름은 주소에 그대로 쓰든 퓨니코드로 쓰든 일치합니다. 링크, 이미지, 정의, 원시 HTML의 `href`와 `src`, MDX 컴포넌트의 주소 속성을 읽습니다.
 
 HTML 주소에서는 문자 참조를 해석하고 양끝 공백을 제거한 뒤 검사합니다. 결과에는 원문 값을 표시합니다. → [내용 규칙](api-reference/node.ko.md#내용-규칙)
 
@@ -438,11 +442,20 @@ HTML 주소에서는 문자 참조를 해석하고 양끝 공백을 제거한 �
 
 ### 콜아웃과 컴포넌트
 
-`allowedCallouts`에 유형 목록을 지정하면 `info`와 `note`, `danger`와 `caution`을 각각 같은 유형으로 봅니다. `allowedCallouts: { exact: ["NOTE", "CAUTION"] }`은 대소문자와 철자까지 비교하므로 `[!note]`와 `[!INFO]`를 허용하지 않습니다. 편집기는 비슷한 유형을 빠른 수정으로 제안합니다. 콜아웃 문법을 `off`로 설정하면 검사하지 않습니다.
+`allowedCallouts: ["note", "warning"]`은 수집과 같은 방식으로 콜아웃을 읽으므로 `info`와 `note`, `danger`와 `caution`을 각각 같은 유형으로 봅니다. `{ exact: ["NOTE", "CAUTION"] }`은 대소문자와 철자까지 비교하므로 `[!NOTE]`는 통과하고 `[!note]`와 `[!INFO]`는 허용하지 않습니다. 편집기는 비슷한 유형을 빠른 수정으로 제안하며, `--fix`는 `[!note]`를 `[!NOTE]`로 고칩니다. 호스트의 지시문, 컨테이너, 컴포넌트는 이름을 한 가지 대소문자로만 알므로, 수정안으로도 편집기에서도 다른 대소문자를 제안하지 않습니다. `{}`나 철자가 틀린 키처럼 다른 형태로 쓰면 모든 콜아웃을 거부하지 않고 검사가 실패합니다.
+
+읽는 형태는 `syntax.callout`을 따르며, 인용문이나 목록 항목 안에 있어도 읽습니다.
+
+| `syntax.callout` | 읽는 형태                                                                                                                         |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `cudoc`          | `> [!TYPE]`만 읽음                                                                                                                |
+| `host`           | 호스트 고유 형태. Docusaurus와 Starlight의 `:::type`, VitePress와 Eleventy의 `::: type`, VitePress의 `> [!TYPE]`, 콜아웃 컴포넌트 |
+| `both`           | 위 두 행 모두                                                                                                                     |
+| `off`            | 없음. 아무것도 읽지 않음                                                                                                          |
 
 콜아웃 컴포넌트에 유형이 없으면 `note`로 검사합니다. 편집기는 따옴표로 감싼 유형 값을 바꿀 수 있을 때만 빠른 수정을 제안합니다. → [내용 규칙](api-reference/node.ko.md#내용-규칙)
 
-`forbiddenComponents: ["Legacy", "iframe"]`은 MDX 컴포넌트와 원시 HTML 태그를 이름으로 지정합니다. 사용할 때마다 해당 태그 위치에 한 번씩 보고합니다.
+`forbiddenComponents: ["Legacy", "iframe"]`은 MDX 컴포넌트와 원시 HTML 태그를 이름으로 지정합니다. 사용할 때마다 여는 태그의 이름 위치에 한 번씩 보고합니다.
 
 ### MDX 표현식
 
@@ -497,13 +510,45 @@ export default {
 }
 ```
 
-`source(file)`은 문서 하나의 `id`, `sourcePath`, `format`, `private`, `text`, `visibleText`, `tree`를 읽으며 수집이 실패해도 실행됩니다. `visibleText`는 코드, 원시 HTML, 표현식을 공백으로 지우고 위치는 유지한 텍스트이고, 파일이 전혀 파싱되지 않으면 `tree`가 없습니다. `library(library)`는 수집한 라이브러리를 읽고, 결과마다 `documentId`로 문서를, 문서가 없는 파일은 작업 디렉터리 기준 `sourcePath`로 가리킵니다.
+`source(file)`은 문서 하나의 `id`, `sourcePath`, `format`, `private`, `text`, `visibleText`, `tree`를 읽으며 수집이 실패해도 실행됩니다. `visibleText`는 코드, 원시 HTML, JSX 태그, `import`, `export`, 표현식을 공백으로 지우고 위치는 유지한 텍스트이고, 파일이 전혀 파싱되지 않으면 `tree`가 없습니다. `library(library)`는 수집한 라이브러리를 읽고, 결과마다 `documentId`로 문서를, 문서가 없는 파일은 작업 디렉터리 기준 `sourcePath`로 가리킵니다.
 
-결과에는 `message`가 필요하고 `position`, `reference`, `suggestions`, `severity`는 선택입니다. `reference`와 `suggestions`가 있으면 편집기의 빠른 수정이 됩니다. 결과에 `severity`가 없으면 규칙의 `severity`를, 그것도 없으면 `error`를 쓰며, `severity: { "custom-rule": ... }`는 모든 규칙을 덮어씁니다. 규칙이 Promise를 반환하거나 예외를 던지면 규칙 이름과 함께 검사가 실패합니다.
+결과에는 `message`가 필요하고 `position`, `reference`, `suggestions`, `severity`, `fix`는 선택입니다. `reference`와 `suggestions`가 있으면 편집기의 빠른 수정이 되며, `position`이 파일 밖이면 검사가 실패합니다. 결과에 `severity`가 없으면 규칙의 `severity`를, 그것도 없으면 `error`를 쓰며, `severity: { "custom-rule": ... }`는 모든 규칙을 덮어씁니다. 규칙이 Promise를 반환하거나 예외를 던지면 규칙 이름과 함께 검사가 실패합니다.
+
+### 수정안
+
+고칠 값이 정해진 결과에는 `fix: { text, range? }`가 붙습니다. `text`가 범위를, 범위가 없으면 결과의 `position`을 대신합니다. 둘 다 없는 수정안은 검사를 실패시킵니다. `cudoc check --fix`는 모든 수정안을 파일에 쓰고 바꾼 내용을 보고하며, 편집기는 수정안마다 빠른 수정을 제안합니다. 직접 만든 규칙은 다음처럼 수정안을 냅니다.
+
+```js
+{
+  name: "color",
+  source: ({ visibleText }) => {
+    const at = visibleText.indexOf("colour")
+    if (at < 0) return []
+    const lines = visibleText.slice(0, at).split("\n")
+    const start = { line: lines.length, column: lines.at(-1).length + 1 }
+    const end = { line: start.line, column: start.column + 6 }
+    return [{ message: "color로 써야 합니다", position: { start, end }, fix: { text: "color" } }]
+  },
+}
+```
+
+`--fix`는 캐시 없이 모든 결과를 다시 찾고, 검사가 읽은 텍스트를 고칩니다. `cudoc collect` 뒤에 고친 파일은 다음 수집까지 건드리지 않으며, `--source`에서는 검사하는 동안 바뀐 파일을 건드리지 않습니다. 같은 텍스트를 바꾸는 수정안 둘은 첫 번째만 적용하므로, 나머지는 검사를 다시 실행해야 합니다. `--format json` 결과는 적용한 수정안을 `fixed`에, 남긴 수정안을 이유와 함께 `notFixed`에 담습니다. → [CLI](api-reference/node.ko.md#cli)
+
+`cudoc collect` 뒤에 쓴 수정안은 라이브러리를 파일보다 뒤처지게 하므로, 빌드하기 전에 다시 수집해야 합니다. 그때까지 고친 절의 임베드는 예전 텍스트를 보이고, `cudoc-embed` 펜스가 있는 페이지는 오래된 임베드로 빌드에 실패합니다. 텍스트 보고서는 끝에서 이를 알리고, JSON 결과는 `recollect: true`를 씁니다. `--format github`에서는 수정 요약을 주석과 별도로 stderr에 씁니다.
+
+### 캐시
+
+명령은 내용 규칙의 결과를 라이브러리 옆 `<outDir>.check-cache.json`에 보관하므로, 바뀌지 않은 문서는 읽기만 하고 다시 파싱하거나 검사하지 않습니다. 문서, 옵션, 규칙의 함수 본문, 설정 파일이 바뀌면 다시 검사하며, 수정안이 있는 결과를 낸 문서는 항상 다시 검사합니다. 받은 문서 말고 다른 파일을 읽는 규칙은 오래된 결과를 남길 수 있으므로, 그런 규칙에는 `check`에 `cache: false`를 지정해야 합니다. → [내용 규칙](api-reference/node.ko.md#내용-규칙)
+
+규칙은 함수 본문으로 캐시에 들어가며, 본문은 함수가 감싼 값을 보여 주지 않습니다. 명령은 설정 파일의 텍스트를 더하므로 그 파일의 상수는 반영되지만, 설정 파일이 가져오는 모듈의 값은 반영되지 않습니다. 팩토리로 만든 규칙이나 `checkReferences`와 `checkSources`를 직접 부르는 경우에는 그 값과 함께 바뀌는 `cacheKey`를 `check`에 주거나 `cache: false`를 지정해야 합니다.
+
+캐시 파일은 `outDir` 안이 아니라 옆에 놓입니다. 기본값 `.cudoc/documents`에서는 `.cudoc/documents.check-cache.json`이 되어 무시한 `.cudoc/`에 들어갑니다. `outDir`를 `.cudoc/` 밖에 두면 `<outDir>.check-cache.json`을 `.gitignore`에 추가하거나, `cache`를 무시한 파일로 지정해야 합니다.
 
 ### 수집 없이 검사
 
 `cudoc check --config cudoc.config.mjs --source`는 디스크에 저장된 파일을 직접 검사합니다. 내용 규칙과 `source` 규칙을 실행하고 수집 결과가 필요한 검사는 건너뜁니다. 수집에 실패하면 언어 서버도 원문 검사 결과만 갱신하고 나머지 진단은 유지합니다.
+
+`check`에 내용 규칙이나 `source` 규칙이 없으면 `--source`는 아무것도 검사하지 않으며, 보고서가 그렇게 알립니다. 링크, 앵커, 임베드는 라이브러리가 필요하므로 `cudoc collect` 뒤에 `cudoc check`로 검사해야 합니다.
 
 ## 옵션
 
@@ -532,12 +577,14 @@ export default {
 | `forbiddenComponents`    | 문서가 쓰면 안 되는 MDX 컴포넌트와 HTML 태그. [위](#콜아웃과-컴포넌트) 참고                                   |
 | `mdxExpressions`         | `true`면 단독 MDX 표현식을 보고. [위](#mdx-표현식) 참고                                                       |
 | `rules`                  | 직접 만든 동기 규칙. [위](#직접-만든-규칙) 참고                                                               |
+| `cache`                  | 내용 규칙 결과를 보관할 파일. `false`면 매번 모든 문서를 읽음. [위](#캐시) 참고                               |
+| `cacheKey`               | 캐시가 결과를 나눠 보관하는 문자열. 규칙이 감싼 값과 함께 바꿈. [위](#캐시) 참고                              |
 | `withoutBase`            | 루트 상대 경로에서 배포 기준 경로를 떼는 함수. 함수이므로 `.mjs` 설정에서만 줄 수 있음                        |
 | `sourceRoot`             | 라이브러리 자체의 루트를 덮어씀. 디렉터리가 여럿이면 `roots`가 같은 역할                                      |
 
 `severity`로 정한 심각도는 명령줄, `--strict`, 언어 서버가 모두 그대로 봅니다.
 
-명령줄에는 플래그 다섯 개가 더 있습니다.
+명령줄에는 플래그 여섯 개가 더 있습니다.
 
 | 플래그            | 효과                                                                        |
 | ----------------- | --------------------------------------------------------------------------- |
@@ -546,6 +593,7 @@ export default {
 | `--format github` | GitHub Actions 주석을 출력. → [GitHub Actions에서](#github-actions에서)     |
 | `--only <glob>`   | 파일이 패턴에 맞는 문서만 보고. → [GitHub Actions에서](#github-actions에서) |
 | `--source`        | 수집 없이 파일을 검사. → [수집 없이 검사](#수집-없이-검사)                  |
+| `--fix`           | 검사가 찾은 수정안을 파일에 씀. → [수정안](#수정안)                         |
 
 ## GitHub Actions에서
 
@@ -678,7 +726,9 @@ if (result.issues.length) console.log(formatCheckResult(result))
 cudoc lsp --config cudoc.config.mjs
 ```
 
-편집기가 연결될 때와 저장할 때마다 `cudoc collect`가 읽는 설정으로 라이브러리를 `cudoc collect --watch`처럼 증분 수집하고, 설정의 `check` 옵션으로 검사합니다. 각 문제는 해당 파일의 해당 줄에 표시되며, 검사가 제안하는 수정(비슷한 문서 이름, 변수, 대소문자)은 참조 부분만 바꾸는 빠른 수정으로 제공됩니다. `translations`나 `translationGroups`를 설정하면 `cudoc/counterpart` 요청이 문서의 다른 언어 버전을 반환하므로, 번역본을 옆에 여는 명령을 만들 수 있습니다.
+편집기가 연결될 때와 저장할 때마다 `cudoc collect`가 읽는 설정으로 라이브러리를 `cudoc collect --watch`처럼 증분 수집하고, 설정의 `check` 옵션으로 검사합니다. 각 문제는 해당 파일의 해당 줄에 표시되며, 검사가 제안하는 수정(비슷한 문서 이름, 변수, 대소문자)은 참조 부분만 바꾸는 빠른 수정으로 제공됩니다. 파일이 검사한 대로 저장되어 있으면 문제의 [수정안](#수정안)이 먼저 나옵니다.
+
+`translations`나 `translationGroups`를 설정하면 `cudoc/counterpart` 요청이 문서의 다른 언어 버전을 반환하므로, 번역본을 옆에 여는 명령을 만들 수 있습니다.
 
 VS Code처럼 서버 대신 파일을 감시하는 편집기에서는 체크아웃처럼 디스크의 파일이 바뀔 때에도 회차를 실행합니다. 서버가 `outDir`에 직접 쓰는 파일로는 회차를 실행하지 않습니다.
 
@@ -688,7 +738,7 @@ VS Code처럼 서버 대신 파일을 감시하는 편집기에서는 체크아�
 
 ### VS Code에서
 
-cudoc 확장 프로그램 `cudoment.cudoc`은 프로젝트에 설치된 언어 서버를 실행합니다. 패키지 `cudoc-<version>.vsix`는 `vscode-v<version>` [릴리스](https://github.com/cudoment/cudoc/releases)마다 붙어 있습니다. **Extensions: Install from VSIX…** 명령이나 `code --install-extension cudoc-1.8.0.vsix`로 설치하며, Cursor에서도 같은 방법으로 설치합니다.
+cudoc 확장 프로그램 `cudoment.cudoc`은 프로젝트에 설치된 언어 서버를 실행합니다. 패키지 `cudoc-<version>.vsix`는 `vscode-v<version>` [릴리스](https://github.com/cudoment/cudoc/releases)마다 붙어 있습니다. **Extensions: Install from VSIX…** 명령이나 `code --install-extension cudoc-1.9.0.vsix`로 설치하며, Cursor에서도 같은 방법으로 설치합니다.
 
 설정 파일이 있는 작업 영역 폴더마다 서버를 하나씩, 그 파일의 폴더에서 프로젝트가 설치한 `@cudoment/cudoc`로 실행합니다. 이 패키지는 1.2.0 이상이어야 하며, 서버는 Node.js 22 이상으로 실행합니다. 찾을 위치는 두 설정이 정합니다.
 
@@ -713,4 +763,4 @@ cudoc 확장 프로그램 `cudoment.cudoc`은 프로젝트에 설치된 언어 �
 
 - **외부 링크 도달성 확인.** 위에 적은 대로 범위 밖입니다.
 - **저장하지 않은 글의 검사.** 검사는 디스크의 파일을 읽으므로, `cudoc check`와 마찬가지로 편집기에서도 저장할 때 실행됩니다. 편집기 밖에서 변경마다 검사하려면 `onPass`에서 `checkReferences`를 부릅니다.
-- **스스로 고치기.** 보고만 하며, 가까운 대상이 있으면 그럴듯한 수정안을 함께 보여 주고 편집기는 이를 빠른 수정으로 제공합니다. 적용 여부는 작성자의 판단입니다.
+- **수정안 추측.** `--fix`는 고칠 값이 정해진 수정안만 씁니다. 비슷한 이름처럼 그럴듯한 수정은 작성자가 고르는 빠른 수정으로 남습니다.

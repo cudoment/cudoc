@@ -20,8 +20,10 @@
  *   document the build collected;
  * - the script init wrote to start the development server has to show the
  *   page; after only the example's source sentence changes, a host whose
- *   script runs `cudoc dev` shows the new sentence on the same server, and
- *   one whose script collects first shows it after a restart; on the same
+ *   script runs `cudoc dev` shows the new sentence on the same server, one
+ *   whose script runs `cudoc dev --restart` shows it once the server has
+ *   restarted itself, and one whose script collects first shows it after a
+ *   restart by hand; on the same
  *   server, a collection that fails leaves the page as it was until a fix
  *   reaches it, and each host is declared as one kind or the other;
  * - SIGINT has to end the script and the host together.
@@ -246,6 +248,7 @@ export function useMDXComponents(components) {
   vitepress: {
     firstPath: "/cudoc-example/",
     refresh: false,
+    restart: true,
     example: "vitepress",
     dependencies: ["vitepress"],
     scripts: {
@@ -275,6 +278,7 @@ export function useMDXComponents(components) {
   eleventy: {
     firstPath: "/cudoc-example/",
     refresh: false,
+    restart: true,
     example: "eleventy",
     dependencies: [
       "@11ty/eleventy",
@@ -608,6 +612,22 @@ async function check(name, host, tarballs, workspace, browser) {
   }
   write("package.json", `${JSON.stringify(manifest, null, 2)}\n`)
   run("npm", ["install", "--no-audit", "--no-fund", ...packages], site)
+  // A note init printed that names a dev dependency to install, as the
+  // Nextra one names TypeScript 6, at the version the example locks.
+  for (const [, package_] of printed.matchAll(
+    /npm install --save-dev (\S+?)@\d+/g,
+  ))
+    run(
+      "npm",
+      [
+        "install",
+        "--no-audit",
+        "--no-fund",
+        "--save-dev",
+        `${package_}@${exampleVersion(package_)}`,
+      ],
+      site,
+    )
 
   for (const block of plan.blocks) {
     const target = path.join(site, block.file)
@@ -728,9 +748,15 @@ async function check(name, host, tarballs, workspace, browser) {
   // Whether the server shows a change is the host's, declared above; the
   // script init wrote has to be the one that gives it.
   const refresh = host.refresh
-  if (script.startsWith("cudoc dev") !== refresh)
+  // A host that reads the library only when it starts is run by
+  // `cudoc dev --restart`, which starts it again after each collection.
+  const restart = host.restart === true
+  if (
+    script.startsWith("cudoc dev") !== (refresh || restart) ||
+    script.includes(" --restart ") !== restart
+  )
     throw new Error(
-      `${name}: init's ${devScript} script is "${script}", but the host ${refresh ? "shows a collection while it runs" : "needs a restart"}`,
+      `${name}: init's ${devScript} script is "${script}", but the host ${refresh ? "shows a collection while it runs" : restart ? "needs cudoc dev --restart" : "needs a restart"}`,
     )
   const port = String(await freePort())
   const url = `http://localhost:${port}${plan.path}`
@@ -770,11 +796,14 @@ async function check(name, host, tarballs, workspace, browser) {
     )
     console.log(`${name}: ${plan.path} showed the embed in the browser`)
     write(source, read(source).replace(EDITED, AFTER))
-    if (refresh) {
-      await until(`${name}: the changed section on the same server`, async () =>
-        (await pageText()).includes(AFTER),
+    if (refresh || restart) {
+      await until(
+        `${name}: the changed section ${restart ? "after the restart" : "on the same server"}`,
+        async () => (await pageText()).includes(AFTER),
       )
-      console.log(`${name}: a changed source reached the running server`)
+      console.log(
+        `${name}: a changed source reached the ${restart ? "restarted" : "running"} server`,
+      )
       // A collection that fails keeps the last good library: the source
       // loses the section the page embeds, so nothing is published and the
       // page stays as it was, and putting it back reaches the same server.

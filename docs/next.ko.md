@@ -192,7 +192,7 @@ const withMDX = createMDX({
   },
 })
 
-const library = libraryLoader(".cudoc/documents")
+const library = libraryLoader(".cudoc/documents", { localLinks: true })
 
 export default withMDX({
   pageExtensions: ["js", "jsx", "ts", "tsx", "md", "mdx"],
@@ -204,7 +204,9 @@ export default withMDX({
 })
 ```
 
-수집한 문서를 가리키는 상대 링크는 라이브러리에 기록된 문서 경로로 바뀝니다. 여기서는 `/reference#limits`이며 쿼리와 프래그먼트는 유지합니다. 상대 경로로 지정한 이미지는 import로 바뀌고 Turbopack과 webpack이 `/_next/static/media/` 아래에서 제공합니다. 임베드에 포함된 링크는 이미 경로를 담고 있으므로 이미지만 변환합니다. → [준비된 임베드 접합](./api-reference/adapters.ko.md#준비된-임베드-접합)
+수집한 문서를 가리키는 상대 링크는 라이브러리에 기록된 문서 경로로 바뀝니다. 여기서는 `/reference#limits`이며 쿼리와 프래그먼트는 유지합니다. 상대 경로로 지정한 이미지는 import로 바뀌고 Turbopack과 webpack이 `/_next/static/media/` 아래에서 제공합니다. 임베드에 포함된 링크는 이미 경로를 담고 있으므로 이미지만 변환합니다. 로더에도 `localLinks: true`를 주므로, 문서로 링크하는 페이지는 경로가 바뀌면 다시 컴파일됩니다. → [준비된 임베드 접합](./api-reference/adapters.ko.md#준비된-임베드-접합)
+
+링크를 바꾼 페이지에 로더 표식이 없으면 임베드 플러그인은 페이지 경로와 함께 프로세스마다 한 번 경고하는데, 경로가 바뀌어도 링크가 컴파일한 그대로 남기 때문입니다. 기본 로더가 `cudoc-embed` 펜스 때문에 표식을 붙인 페이지는 경고하지 않지만, 경로만 바꾼 재수집 뒤에도 바꾼 링크가 컴파일한 그대로 남으며, 위처럼 `localLinks: true`를 준 로더는 그 페이지를 다시 컴파일합니다.
 
 ## 8단계. HTML, PDF, Word로도 내보내기 (선택)
 

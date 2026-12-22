@@ -8,7 +8,7 @@
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 import { compile } from "@mdx-js/mdx"
 import { Parser } from "acorn"
 import remarkGfm from "remark-gfm"
@@ -119,6 +119,52 @@ const compilePage = async (
   )
 
 describe("localLinks", () => {
+  /**
+   * Compiles `name` with a freshly loaded embed plugin, its warning not yet
+   * given, and returns what it warned.
+   */
+  const warnings = async (name: string, suffix: string, times = 1) => {
+    vi.resetModules()
+    const fresh = (await import("../src/embed.js")).default
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    try {
+      for (let i = 0; i < times; i++)
+        await compile(
+          {
+            value: fs.readFileSync(path.join(docs(), name), "utf8") + suffix,
+            path: path.join(docs(), name),
+          },
+          {
+            format: "md",
+            remarkPlugins: [
+              remarkGfm,
+              [cudocPrepare, { host: "next" }],
+              [fresh, { sourceRoot: docs(), outDir, localLinks: true }],
+            ],
+          },
+        )
+      return warn.mock.calls.map((call) => String(call[0]))
+    } finally {
+      warn.mockRestore()
+    }
+  }
+
+  it("warns once when it rewrites a page the library loader did not mark", async () => {
+    const given = await warnings("guide/start.md", "", 2)
+    expect(given).toHaveLength(1)
+    expect(given[0]).toContain("libraryLoader(outDir, { localLinks: true })")
+    // The page, from the working directory.
+    expect(given[0]).toContain(
+      ` on ${path.relative(process.cwd(), path.join(docs(), "guide/start.md"))}, `,
+    )
+  })
+
+  it("does not warn for a page the library loader marked", async () => {
+    expect(
+      await warnings("guide/start.md", "\n\n[cudoc-library]: #0123abcd\n"),
+    ).toEqual([])
+  })
+
   it("points a relative link to a collected document at its route, keeping the query and fragment", async () => {
     const code = await compilePage("guide/start.md")
     expect(code).toContain('href: "/handbook/reference/limits/#limits"')
@@ -198,6 +244,37 @@ describe("localLinks", () => {
     expect(code).toContain('import _cudocImage7 from "../assets/flow.png"')
     expect(code).toContain('import _cudocImage8 from "../assets/logo.svg"')
     // The module the bundler reads declares each name once.
+    expect(() =>
+      Parser.parse(code, { ecmaVersion: "latest", sourceType: "module" }),
+    ).not.toThrow()
+  })
+
+  it("names an embedded image's import apart from the page's own bindings too", async () => {
+    // The page as collected embeds a section with an image; compiled here
+    // with a binding of its own, the snapshot read from the file.
+    const value = `export const _cudocImage0 = 1\n\n${fs.readFileSync(path.join(docs(), "index.md"), "utf8")}`
+    const code = String(
+      await compile(
+        { value, path: path.join(docs(), "index.md") },
+        {
+          format: "mdx",
+          remarkPlugins: [
+            [
+              embed,
+              {
+                sourceRoot: docs(),
+                outDir,
+                localLinks: true,
+                sourceFromFile: true,
+              },
+            ],
+          ],
+        },
+      ),
+    )
+    expect(code).toMatch(
+      /import _cudocImage[1-9]\d* from "\.\/assets\/flow\.png"/,
+    )
     expect(() =>
       Parser.parse(code, { ecmaVersion: "latest", sourceType: "module" }),
     ).not.toThrow()

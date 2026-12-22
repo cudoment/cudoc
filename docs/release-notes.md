@@ -4,6 +4,30 @@
 
 This page lists each version's changes, newest first. All nine packages share one version; [Supported versions](./README.md#supported-versions) says what each kind of release may change.
 
+## 1.9.0
+
+Notes stay whole, checks read callouts the way hosts do and can fix what they find, and embeds take named presets.
+
+- Changed: on the `docs` profile, one `<Footnote>` is one note whatever paragraphs, lists or `<br />` lines it holds, and each note is drawn through the profile's `Footnote` again. Consecutive notes form a `div.cudoc-notes` group wherever they stand, and a group right after a table also has `cudoc-table-note`. Move note styles to `.cudoc-notes` and `.cudoc-note`. → [Table notes](./syntax.md#table-notes)
+- Changed: on every host with `tableNote: "cudoc"` or `"both"`, a table note renders as `div.cudoc-notes.cudoc-table-note > div.cudoc-note > p` where 1.8.0 rendered `div.cudoc-table-note > p`; the `docs` profile draws each note as its `Footnote`, a single paragraph unwrapped. A stored table-note group holds `note` blockquotes rather than paragraphs, every stored tree is rewritten by the first collection after the upgrade, and until then only the check reads a 1.8.0 library's table notes. Update styles that select `.cudoc-table-note > p`, and code that reads the stored tree, to go through `.cudoc-note`.
+- Changed: an empty `Footnote` is dropped and reported as `EMPTY_NOTE`.
+- Changed: the `docs` host draws headings of depth 2 to 5 with `<Anchor headerLevel id badge>`, the names normalization reads. Provide an `Anchor` component and remove code that moved the heading id into it.
+- Changed: `allowedCallouts` reads host callouts inside quotes, list items and VitePress or Eleventy `::: type` containers, so more callouts may be reported. It accepts only a list or `{ exact: [...] }`; any other value fails the check.
+- Changed: `forbidden-component` and MDX attribute-address diagnostics point at the opening tag's name and the attribute value, and `disallowed-callout` at the type word, `TIP`, rather than the whole `[!TIP]`. Docusaurus and Nextra report a repeated `(#id)` as `duplicate-anchor`.
+- Changed: a rule finding whose position or fix range lies outside the file fails the check with an error naming the rule, rather than being reported.
+- Changed: a rule's `visibleText` blanks inline HTML tags and JSX tags with their attributes too, where 1.8.0 blanked only HTML blocks. On VitePress and Eleventy it reads blocks as the host's markdown-it does, so Eleventy no longer takes indented lines for code. A rule that checked text in attribute values or inside tags reads `text` or `tree` instead. → [Your own rules](./check.md#your-own-rules)
+- Added: a rule finding may carry `fix`. `cudoc check --fix` writes fixes only into the configured source files, never through a link, and the language server offers them as quick fixes. The one built-in fix respells a `[!type]` callout under `{ exact }`. → [Fixes](./check.md#fixes)
+- Changed: set `check.cache: false` for a rule that reads files other than the document it is given. Content-rule findings are now cached in `<outDir>.check-cache.json` by default, so such a rule keeps old results. A rule closing over values outside the configuration file needs a `cacheKey` that changes with them. → [The cache](./check.md#the-cache)
+- Added: `embedPresets` names `select`, `render`, `sources` and `replace` once, and a fence calls one with `preset: name`. → [Embedding](./embedding.md)
+- Added: an extractor's `version` is optional; its identity hashes the `extract` source and the files in `sources`. Without `version`, a change to the function or to a `sources` file marks its embeds stale.
+- Changed: `\(=name)` shows a variable marker as text, defined or not, in code spans, code blocks and raw HTML too: an odd run of backslashes before a marker loses one. In 1.8.0 a marker there was replaced with the backslash kept, `\value`. To keep a backslash before the value write `\\(=name)`, which code shows with both backslashes. → [Variables](./syntax.md#variables)
+- Added: `@cudoment/cudoc/node/reader` reads a collected library without loading a compiler. The prepared-embeds errors carry codes, `planPreparedEmbeds` finds a page's blocks before splicing them, and `cudoc-remark/embed` takes `waitForPrepared` for development servers.
+- Changed: a Nextra site installs `typescript@6` as a dev dependency, in step 1 of the Nextra guide, until Nextra builds with TypeScript 7 ([shuding/nextra#5046](https://github.com/shuding/nextra/issues/5046)). `cudoc init` prints that step as a note for a Nextra site whose `package.json` names no TypeScript. → [Nextra](./nextra.md#step-1--install)
+- Changed: `cudoc-remark/loader` ties to the library only a page with a `cudoc-embed` fence and, given `localLinks: true`, a page with a relative document link or a reference-style link, so a recollection no longer recompiles the others. `libraryLoader` and `libraryFingerprint` take `localLinks`, false by default, and then hash only the routes of `pages.json`. Pass `libraryLoader(outDir, { localLinks: true })` where the embed plugin sets `localLinks`, as on Next.js; otherwise the embed plugin warns once, naming a page without the loader's marker.
+- Added: `cudoc dev --restart` restarts the host after each collection that changed something. A restart that cannot confirm the host stopped starts nothing and ends `dev` with 1. `cudoc init` writes it for VitePress and Eleventy; existing sites change their `dev` script by hand.
+- Added: `markdownFormat: "mdx"` reads `.md` as MDX on a Docusaurus site that keeps `format: "mdx"`. `createLayoutTable` splits cells at `break` nodes and lowered lists, keeps a split list's `id` on the first column only, and keeps an `ol` whose item sets `value` whole.
+- Fixed: links in JSX blocks of MDX that fails to parse, text after unclosed braces, tags and raw blocks, `https:\\host` addresses and internationalized host names are checked.
+
 ## 1.8.0
 
 You can set writing rules for your project. Source checks still run when MDX compilation fails.

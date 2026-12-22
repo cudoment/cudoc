@@ -62,17 +62,26 @@ describe("TableExtractor types", () => {
       { version: "v1" },
       { version: "v1", extract: null },
       { version: "v1", extract: "function" },
-      { extract() {} },
-      { version: "", extract() {} },
-      { version: 1, extract() {} },
     ]
     for (const value of invalid) {
       expect(() =>
         rowExtractor(value as Parameters<typeof rowExtractor>[0]),
-      ).toThrow(
-        "cudoc: rowExtractor needs a version string and an extract function",
-      )
+      ).toThrow("cudoc: rowExtractor needs an extract function")
     }
+    for (const value of [
+      { version: "", extract() {} },
+      { version: 1, extract() {} },
+    ])
+      expect(() =>
+        rowExtractor(value as Parameters<typeof rowExtractor>[0]),
+      ).toThrow(
+        "cudoc: rowExtractor needs version, when given, to be a non-empty string",
+      )
+    expect(() =>
+      rowExtractor({ sources: "a.mjs", extract() {} } as never),
+    ).toThrow(
+      "cudoc: rowExtractor needs sources, when given, to be a list of file paths",
+    )
   })
 
   it("marks the wrapper and passes only the row context", () => {
@@ -93,16 +102,23 @@ describe("TableExtractor types", () => {
       node,
     })
   })
-  it("keeps the 1.4.0 shape", () => {
+  it("keeps the 1.4.0 shape, with version optional and sources added", () => {
     expectTypeOf<Parameters<TableExtractor["extract"]>[1]>().toEqualTypeOf<{
       library: Library
       documentId: string
       column: TableColumn
       node?: TreeNode
     }>()
-    expectTypeOf<TableExtractor["version"]>().toEqualTypeOf<string>()
-    // No property beyond 1.4.0's, so a site's own `scope` never collides.
-    expectTypeOf<keyof TableExtractor>().toEqualTypeOf<"version" | "extract">()
+    expectTypeOf<TableExtractor["version"]>().toEqualTypeOf<
+      string | undefined
+    >()
+    expectTypeOf<TableExtractor["sources"]>().toEqualTypeOf<
+      string[] | undefined
+    >()
+    // No property beyond these, so a site's own `scope` never collides.
+    expectTypeOf<keyof TableExtractor>().toEqualTypeOf<
+      "version" | "sources" | "extract"
+    >()
     expectTypeOf(labelled).toExtend<TableExtractor>()
     expectTypeOf(ownScope).toExtend<TableExtractor>()
     expect(Object.keys(registered)).toEqual(["ownScope", "labelled"])

@@ -21,6 +21,7 @@ import type Renderer from "markdown-it/lib/renderer.mjs"
 import type { RenderRule } from "markdown-it/lib/renderer.mjs"
 import type { Root, PhrasingContent } from "mdast"
 import {
+  ESCAPED_VARIABLE_PAREN,
   normalizeDocument,
   nodeText,
   replaceVariables,
@@ -35,7 +36,12 @@ import {
   resolveEmbed,
   parseEmbedSpec,
 } from "@cudoment/cudoc/node/resolve-embed"
-import { tokensToAst, WRITTEN_ADDRESS, WRITTEN_INFO } from "./tokens.js"
+import {
+  ESCAPED_PAREN_TOKEN,
+  tokensToAst,
+  WRITTEN_ADDRESS,
+  WRITTEN_INFO,
+} from "./tokens.js"
 import { resolveHostOptions, type HostPluginOptions } from "./options.js"
 import type { MarkdownItHost } from "./host.js"
 import { markdownItText } from "./text.js"
@@ -46,6 +52,31 @@ const cloneToken = (token: Token): Token =>
     attrs: token.attrs?.map((pair) => [...pair]) ?? null,
     children: token.children?.map(cloneToken) ?? null,
   })
+
+/**
+ * Marks the `(` of each variable marker an inline token list escapes,
+ * `\(=name)`: markdown-it reads the escape as a `text_special` token, which
+ * `text_join` would merge into the text around it. The token becomes an
+ * `ESCAPED_PAREN_TOKEN` instead, which the host renders as `(` and the
+ * conversion reads as an escaped marker's.
+ */
+const markEscapedMarkers = (tokens: Token[]): void => {
+  tokens.forEach((token, index) => {
+    if (token.children) markEscapedMarkers(token.children)
+    if (
+      token.type !== "text_special" ||
+      token.info !== "escape" ||
+      token.content !== "("
+    )
+      return
+    let after = ""
+    for (const next of tokens.slice(index + 1)) {
+      if (next.type !== "text" && next.type !== "text_special") break
+      after += next.content
+    }
+    if (/^=[A-Za-z_][\w.-]*\)/.test(after)) token.type = ESCAPED_PAREN_TOKEN
+  })
+}
 
 /** A document cudoc normalized, waiting for the renderer. */
 type Pending = {
@@ -245,6 +276,23 @@ export function installHostPlugin(
       }
     })
 
+  // `\(=name)` keeps a variable marker as text. The mark is made before
+  // `text_join`, where markdown-it 13 and later join escapes into the text,
+  // and only where the page spells no `ESCAPED_VARIABLE_PAREN` itself, as
+  // normalization reads it.
+  if (options.variables) {
+    md.renderer.rules[ESCAPED_PAREN_TOKEN] = () => "("
+    const markEscapes = (state: { src: string; tokens: Token[] }) => {
+      if (!state.src.includes(ESCAPED_VARIABLE_PAREN))
+        markEscapedMarkers(state.tokens)
+    }
+    try {
+      md.core.ruler.before("text_join", "cudoc-escaped-markers", markEscapes)
+    } catch {
+      md.core.ruler.after("inline", "cudoc-escaped-markers", markEscapes)
+    }
+  }
+
   md.core.ruler.push("cudoc", (state) => {
     if (addressVariables)
       replaceAddressVariables(md, state.tokens, addressVariables)
@@ -336,6 +384,8 @@ export function installHostPlugin(
         const inline: Token[] = []
         const env = { ...state.env, links: [] }
         md.inline.parse(source, md, env, inline)
+        if (options.variables && !state.src.includes(ESCAPED_VARIABLE_PAREN))
+          markEscapedMarkers(inline)
         for (const token of inline) {
           if (token.type !== "text_special") continue
           // Where the host's text keeps references, a brace written as one
@@ -549,10 +599,14 @@ export function installHostPlugin(
         if (!node.children) return
         node.children = node.children.flatMap((child) => {
           if (child.type === "code" && child.lang === "cudoc-embed")
-            return resolveEmbed(library, parseEmbedSpec(child.value!), {
-              documentId,
-              prefix: `embed-${++index}`,
-            }).children as unknown as DocumentNode[]
+            return resolveEmbed(
+              library,
+              parseEmbedSpec(child.value!, library.embedPresets),
+              {
+                documentId,
+                prefix: `embed-${++index}`,
+              },
+            ).children as unknown as DocumentNode[]
           expand(child)
           return [child]
         })

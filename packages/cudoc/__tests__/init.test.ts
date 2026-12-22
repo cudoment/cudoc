@@ -557,6 +557,33 @@ describe("cudoc init on the other hosts", () => {
       ),
     )
     expect(nextra.hostFiles[1]!.file).toBe("app/layout.jsx")
+    // A Nextra site that names no TypeScript gets 7 through twoslash, which
+    // Nextra 4.6 does not build with.
+    expect(nextra.notes.join("\n")).toContain(
+      "npm install --save-dev typescript@6",
+    )
+    const typed = await planInit(
+      site(
+        {
+          dependencies: { next: "15.5.0", nextra: "4.6.0" },
+          devDependencies: { typescript: "6.0.3" },
+        },
+        { "app/layout.jsx": "" },
+      ),
+    )
+    expect(typed.notes.join("\n")).not.toContain("typescript@6")
+    // In the site's own package manager.
+    const pnpm = await planInit(
+      site(
+        {
+          dependencies: { next: "15.5.0", nextra: "4.6.0" },
+          packageManager: "pnpm@10.0.0",
+        },
+        { "app/layout.jsx": "" },
+      ),
+    )
+    expect(pnpm.notes.join("\n")).toContain("run pnpm add -D typescript@6 ")
+    expect(pnpm.notes.join("\n")).not.toContain("npm install --save-dev")
   })
 
   it.each([
@@ -945,7 +972,7 @@ describe("cudoc init on the other hosts", () => {
     expect(JSON.parse(read(root, "package.json")).scripts).toMatchObject({
       "docs:dev": "vitepress dev docs",
       "docs:build": "vitepress build docs",
-      dev: "npm run collect && vitepress dev docs",
+      dev: "cudoc dev --config cudoc.config.mjs --restart -- vitepress dev docs",
       build: "npm run collect && npm run check && vitepress build docs",
     })
     expect(result.out).toContain('docs:dev: kept "vitepress dev docs"')
@@ -1184,7 +1211,7 @@ describe("cudoc init on the other hosts", () => {
     )
     expect(JSON.parse(read(root, "package.json")).scripts).toMatchObject({
       start: "npx @11ty/eleventy --serve --quiet",
-      dev: "npm run collect && eleventy --serve",
+      dev: "cudoc dev --config cudoc.config.mjs --restart -- eleventy --serve",
       build: "npm run collect && npm run check && eleventy",
     })
     fs.writeFileSync(path.join(root, merge.file), merge.content)
@@ -1856,7 +1883,7 @@ describe("cudoc init's example documents", () => {
       'With the host files shown below in place, run "npm run dev" and open http://localhost:5173/cudoc-example/.',
     )
     expect(out).toContain(
-      'change that sentence in docs/cudoc-example/reference.md. Run "npm run dev" again to see the change.',
+      "change that sentence in docs/cudoc-example/reference.md. The server restarts after each collection; reload the page to see the change.",
     )
     const refresh = describePlan(await planInit(site()), false)
     expect(refresh).toContain(
@@ -1920,7 +1947,7 @@ describe("cudoc init's script table", () => {
       manifest: VITEPRESS_STARTER,
       files: VITEPRESS_FILES,
       devName: "dev",
-      dev: "npm run collect && vitepress dev docs",
+      dev: "cudoc dev --config cudoc.config.mjs --restart -- vitepress dev docs",
       build: "npm run collect && npm run check && vitepress build docs",
     },
     {
@@ -1938,7 +1965,7 @@ describe("cudoc init's script table", () => {
         },
       },
       devName: "dev",
-      dev: "npm run collect && eleventy --serve",
+      dev: "cudoc dev --config cudoc.config.mjs --restart -- eleventy --serve",
       build: "npm run collect && npm run check && eleventy",
     },
     {

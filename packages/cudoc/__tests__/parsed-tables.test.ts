@@ -9,7 +9,7 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { createRequire } from "node:module"
-import { readTables } from "../src/node/parsed-tables.js"
+import { readContainers, readTables } from "../src/node/parsed-tables.js"
 import {
   sourceTableIssues,
   sourceTables,
@@ -316,6 +316,70 @@ describe("tables through the checker", () => {
       }
     } finally {
       process.chdir(cwd)
+    }
+  })
+})
+
+describe("the site's markdown-it, once loaded", () => {
+  it("is loaded again when another one appears where it is looked up", () => {
+    const root = fs.realpathSync(
+      fs.mkdtempSync(path.join(os.tmpdir(), "cudoc-md-memo-")),
+    )
+    try {
+      const docs = path.join(root, "docs")
+      fs.mkdirSync(docs)
+      const from = [docs, process.cwd()]
+      const source = "> ::: danger\n> x\n> :::\n"
+      // The working directory's markdown-it first.
+      expect(
+        readContainers(source, { host: "vitepress", from })?.map(
+          (container) => container.name,
+        ),
+      ).toEqual(["danger"])
+      // One installed beside the documents, which counts what it makes.
+      const own = path.join(root, "node_modules", "markdown-it")
+      fs.mkdirSync(own, { recursive: true })
+      fs.writeFileSync(
+        path.join(own, "package.json"),
+        '{"name":"markdown-it","version":"0.0.0","main":"index.js"}',
+      )
+      fs.writeFileSync(
+        path.join(own, "index.js"),
+        `const MarkdownIt = require(${JSON.stringify(createRequire(import.meta.url).resolve("markdown-it"))})\nmodule.exports = function (options) { globalThis.cudocOwnMarkdownIt = (globalThis.cudocOwnMarkdownIt ?? 0) + 1; return new MarkdownIt(options) }\n`,
+      )
+      readContainers(source, { host: "vitepress", from })
+      expect(
+        (globalThis as { cudocOwnMarkdownIt?: number }).cudocOwnMarkdownIt,
+      ).toBe(1)
+      // One that cannot be loaded, a file it needs missing, is used once
+      // that file is there.
+      const broken = path.join(root, "broken")
+      const brokenOwn = path.join(broken, "node_modules", "markdown-it")
+      fs.mkdirSync(path.join(broken, "docs"), { recursive: true })
+      fs.mkdirSync(brokenOwn, { recursive: true })
+      fs.writeFileSync(
+        path.join(brokenOwn, "package.json"),
+        '{"name":"markdown-it","version":"0.0.1","main":"index.js"}',
+      )
+      fs.writeFileSync(
+        path.join(brokenOwn, "index.js"),
+        'module.exports = require("./needed.js")\n',
+      )
+      const brokenFrom = [path.join(broken, "docs")]
+      expect(
+        readContainers(source, { host: "vitepress", from: brokenFrom }),
+      ).toBeUndefined()
+      fs.writeFileSync(
+        path.join(brokenOwn, "needed.js"),
+        fs.readFileSync(path.join(own, "index.js"), "utf8"),
+      )
+      readContainers(source, { host: "vitepress", from: brokenFrom })
+      expect(
+        (globalThis as { cudocOwnMarkdownIt?: number }).cudocOwnMarkdownIt,
+      ).toBe(2)
+    } finally {
+      delete (globalThis as { cudocOwnMarkdownIt?: number }).cudocOwnMarkdownIt
+      fs.rmSync(root, { recursive: true, force: true })
     }
   })
 })

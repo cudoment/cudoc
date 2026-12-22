@@ -38,19 +38,19 @@ Markdown 파일은 항상 공통 정규화를 사용하므로 컴포넌트 전�
 
 `cudoc-remark`의 각 하위 경로는 어댑터의 한 부분을 내보냅니다.
 
-| Import                             | Export, 역할                                                                                                                                                                            |
-| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `cudoc-remark`                     | 기본, 이름 export `cudocPrepare`, 옵션 타입, 해석, 변환, TOC 도우미, 제목 ID 반영, 호스트 팩토리, `createCompilerCapture`, `CompilerCaptureOptions`                                     |
-| `cudoc-remark/prepare`             | 준비 플러그인, 변환, 소스 도우미                                                                                                                                                        |
-| `cudoc-remark/heading-ids`         | 기본, 이름 export `promoteAnchorIds`; 설정된 앵커 ID를 제목 HTML 데이터로 복사                                                                                                          |
-| `cudoc-remark/host-plugins`        | `createHostPlugins`, `HostPluginOptions`                                                                                                                                                |
-| `cudoc-remark/badge`               | 배지 변환, 해석, 기본값                                                                                                                                                                 |
-| `cudoc-remark/table-cell-list`     | 셀 목록 변환과 파싱. `@cudoment/cudoc/transforms/table-cell-list`를 다시 내보냅니다                                                                                                     |
-| `cudoc-remark/table-column-layout` | 배치 변환, 옵션, 표 생성, 분할. `@cudoment/cudoc/transforms/table-column-layout`을 다시 내보냅니다                                                                                      |
-| `cudoc-remark/toc`                 | `createToc`, `resolveTocOptions`, `collectHeadingToc`, `addTocExport`, TOC 타입, 기본 export 이름                                                                                       |
-| `cudoc-remark/embed`               | 준비된 임베드 접합 플러그인(`localLinks` 포함), `restoreExpressions`                                                                                                                    |
-| `cudoc-remark/loader`              | 문서를 준비된 라이브러리에 묶는 번들러 로더(기본 export). `libraryLoader`, `libraryFingerprint`, `stripLibraryMarker`, `LIBRARY_LOADER`, `LIBRARY_MARKER_LABEL`, `LibraryLoaderOptions` |
-| `cudoc-remark/components`          | 하위 컴포넌트 출력용 `Anchor`, `Badge`, `cudocComponents`                                                                                                                               |
+| Import                             | Export, 역할                                                                                                                                                                                                             |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `cudoc-remark`                     | 기본, 이름 export `cudocPrepare`, 옵션 타입, 해석, 변환, TOC 도우미, 제목 ID 반영, 호스트 팩토리, `createCompilerCapture`, `CompilerCaptureOptions`                                                                      |
+| `cudoc-remark/prepare`             | 준비 플러그인, 변환, 소스 도우미                                                                                                                                                                                         |
+| `cudoc-remark/heading-ids`         | 기본, 이름 export `promoteAnchorIds`; 설정된 앵커 ID를 제목 HTML 데이터로 복사                                                                                                                                           |
+| `cudoc-remark/host-plugins`        | `createHostPlugins`, `HostPluginOptions`                                                                                                                                                                                 |
+| `cudoc-remark/badge`               | 배지 변환, 해석, 기본값                                                                                                                                                                                                  |
+| `cudoc-remark/table-cell-list`     | 셀 목록 변환과 파싱. `@cudoment/cudoc/transforms/table-cell-list`를 다시 내보냅니다                                                                                                                                      |
+| `cudoc-remark/table-column-layout` | 배치 변환, 옵션, 표 생성, 분할. `@cudoment/cudoc/transforms/table-column-layout`을 다시 내보냅니다                                                                                                                       |
+| `cudoc-remark/toc`                 | `createToc`, `resolveTocOptions`, `collectHeadingToc`, `addTocExport`, TOC 타입, 기본 export 이름                                                                                                                        |
+| `cudoc-remark/embed`               | 준비된 임베드 접합 플러그인(`localLinks` 포함), `restoreExpressions`                                                                                                                                                     |
+| `cudoc-remark/loader`              | 문서를 준비된 라이브러리에 묶는 번들러 로더(기본 export). `libraryLoader`, `libraryFingerprint`, `stripLibraryMarker`, `hasEmbedFence`, `hasLocalLink`, `LIBRARY_LOADER`, `LIBRARY_MARKER_LABEL`, `LibraryLoaderOptions` |
+| `cudoc-remark/components`          | 하위 컴포넌트 출력용 `Anchor`, `Badge`, `cudocComponents`                                                                                                                                                                |
 
 변환 함수는 프로세스 안에서 실행할 수 있지만 함수 옵션은 JSON 전용 번들러 worker 경계를 통과하지 못합니다. Next.js Turbopack에는 패키지 이름 문자열과 직렬화 가능한 옵션을 전달합니다.
 
@@ -84,11 +84,11 @@ Docusaurus는 `@site/static/img/logo.png`를 사이트 디렉터리에서 읽어
 
 `cudoc-remark/embed` 플러그인은 준비된 임베드 블록을 컴파일하는 페이지에 접합하고, `cudoc-remark/loader`는 번들러가 그 블록이 나온 라이브러리를 알아차리게 합니다. 소스: [embed.ts](../../packages/cudoc-remark/src/embed.ts), [local-links.ts](../../packages/cudoc-remark/src/local-links.ts), [loader.ts](../../packages/cudoc-remark/src/loader.ts).
 
-`cudoc-remark/embed`의 기본 export는 `{ sourceRoot?: string, roots?: SourceRoot[], outDir?: string, sourceFromFile?: boolean, localLinks?: boolean }`를 받으며 기본값은 `sourceRoot: "docs"`, `.cudoc/documents`입니다. 수집에 쓴 것과 같은 `roots`를 주면 같은 ID를 얻습니다. `file.path`를 담는 가장 안쪽 루트의 기준 경로 뒤에 그 아래 경로를 잇고 확장자를 뗀 값입니다. 루트는 코드 블록을 만났을 때에만 해석하므로, 어느 루트에도 속하지 않는 파일도 임베드가 없으면 그대로 컴파일되고 임베드가 있으면 파일 이름을 알리며 실패합니다.
+`cudoc-remark/embed`의 기본 export는 `{ sourceRoot?: string, roots?: SourceRoot[], outDir?: string, sourceFromFile?: boolean, localLinks?: boolean, waitForPrepared?: number }`를 받으며 기본값은 `sourceRoot: "docs"`, `.cudoc/documents`입니다. 수집에 쓴 것과 같은 `roots`를 주면 같은 ID를 얻습니다. `file.path`를 담는 가장 안쪽 루트의 기준 경로 뒤에 그 아래 경로를 잇고 확장자를 뗀 값입니다. 루트는 코드 블록을 만났을 때에만 해석하므로, 어느 루트에도 속하지 않는 파일도 임베드가 없으면 그대로 컴파일되고 임베드가 있으면 파일 이름을 알리며 실패합니다.
 
 `sourceFromFile: true`는 Astro처럼 머리말을 뺀 페이지를 컴파일러에 넘기는 호스트를 위해, 디스크의 파일을 읽어 스냅숏과 비교합니다.
 
-`localLinks: true`는 `@next/mdx`처럼 로컬 주소를 쓴 그대로 두는 호스트를 위해, 그 주소를 사이트가 제공하는 주소로 바꿉니다. 경로는 `<outDir>/pages.json`에서 읽으므로 수집에 쓴 `routeBase`, `routeSuffix`, `routes`가 그대로 적용되며, 루트는 모든 페이지에서 해석합니다. `pages.json`이 없거나 값이 불리언이 아니면 오류를 던집니다. 기본값은 꺼짐입니다. Nextra는 `.md` 링크를 직접 해석하고 이 옵션이 `.md` 페이지에 쓰는 이미지 요소를 컴파일하지 못하므로, Nextra에서는 끕니다.
+`localLinks: true`는 `@next/mdx`처럼 로컬 주소를 쓴 그대로 두는 호스트를 위해, 그 주소를 사이트가 제공하는 주소로 바꿉니다. 경로는 `<outDir>/pages.json`에서 읽으므로 수집에 쓴 `routeBase`, `routeSuffix`, `routes`가 그대로 적용되며, 루트는 모든 페이지에서 해석합니다. `pages.json`이 없으면 `code: "CUDOC_ROUTES_MISSING"`인 오류를, 값이 불리언이 아니면 오류를 던집니다. 기본값은 꺼짐입니다. Nextra는 `.md` 링크를 직접 해석하고 이 옵션이 `.md` 페이지에 쓰는 이미지 요소를 컴파일하지 못하므로, Nextra에서는 끕니다.
 
 | 주소                                 | 바뀐 결과                                                                                                                                                           |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -98,11 +98,19 @@ Docusaurus는 `@site/static/img/logo.png`를 사이트 디렉터리에서 읽어
 | 임베드로 들어온 이미지               | `/assets/flow.png` 같은 라이브러리 경로가 루트 아래에서 가리키는 파일의 import                                                                                      |
 | 그 밖의 주소                         | 그대로 둠. 외부 URL, 루트 기준 URL, 프래그먼트, 없거나 수집되지 않은 파일                                                                                           |
 
-페이지 자신의 주소는 `file.path`에서 해석하므로, 어느 루트에도 속하지 않는 페이지도 수집된 문서로 링크합니다. 이미지는 확장자가 `.avif`, `.bmp`, `.gif`, `.ico`, `.jpg`, `.jpeg`, `.png`, `.svg`, `.webp` 가운데 하나이고 파일이 있을 때만 바뀝니다. 요소의 `src`는 import 자체이거나, Next.js가 정적 이미지 import로 주는 객체의 `src` 필드입니다. 요소는 Markdown 이미지처럼 페이지의 `img` 컴포넌트로 그립니다. 로더는 `pages.json`의 지문도 계산하므로, 경로를 바꾼 재수집이 이미 컴파일된 페이지에도 닿습니다.
+페이지 자신의 주소는 `file.path`에서 해석하므로, 어느 루트에도 속하지 않는 페이지도 수집된 문서로 링크합니다. 이미지는 확장자가 `.avif`, `.bmp`, `.gif`, `.ico`, `.jpg`, `.jpeg`, `.png`, `.svg`, `.webp` 가운데 하나이고 파일이 있을 때만 바뀝니다. 요소의 `src`는 import 자체이거나, Next.js가 정적 이미지 import로 주는 객체의 `src` 필드입니다. 요소는 Markdown 이미지처럼 페이지의 `img` 컴포넌트로 그립니다. 로더에도 `localLinks: true`를 주면 `pages.json`의 경로로 지문을 계산하므로, 경로를 바꾼 재수집이 이미 컴파일된 페이지에도 닿습니다.
 
-접합 자체는 `@cudoment/cudoc/node/prepare-embeds`의 `expandPreparedEmbeds`가 수행하며, markdown-it 어댑터와 `cudoc-export`도 같은 함수를 씁니다([준비된 임베드](./node.ko.md#준비된-임베드)). 블록 번호를 매기며 로더의 표식을 뗀 `file.value`로 준비 데이터의 최신 상태를 검사하고, 각 코드 블록을 `embeds.json`에서 읽은 준비 블록의 자식 노드로 바꿉니다. 복제한 노드를 코드 블록이 있던 자리에 접합합니다.
+플러그인이 페이지 자신의 링크를 경로로 바꿨는데 원문에 로더의 표식이 없으면, 페이지 경로와 함께 `libraryLoader(outDir, { localLinks: true })`를 넘기라는 `console.warn`을 프로세스마다 한 번 호출합니다. `localLinks` 없는 로더가 `cudoc-embed` 펜스 때문에 표식을 붙인 페이지는 경고하지 않습니다. 플러그인은 그 페이지의 링크도 바꾸지만 그 로더는 `embeds.json`에만 묶으므로, 경로만 바꾼 재수집 뒤에도 링크는 컴파일한 그대로 남습니다. `libraryLoader(outDir, { localLinks: true })`는 그 페이지를 경로에도 묶습니다.
 
-코드 블록이 있는 문서만 준비 데이터를 읽습니다. 다른 원문으로 준비한 데이터는 `cudoc: stale prepared embeds for <id>; recollect documents`로, 준비 블록이 없는 코드 블록은 `cudoc: prepared embed missing in <id>; recollect documents`로 실패합니다.
+접합 자체는 `@cudoment/cudoc/node/prepare-embeds`의 `planPreparedEmbeds`가 수행하며, markdown-it 어댑터와 `cudoc-export`는 그 계획을 적용하는 `expandPreparedEmbeds`를 씁니다([준비된 임베드](./node.ko.md#준비된-임베드)). 블록 번호를 매기며 로더의 표식을 뗀 `file.value`로 준비 데이터의 최신 상태를 검사하고, 각 코드 블록을 `embeds.json`에서 읽은 준비 블록의 자식 노드로 바꿉니다. 복제한 노드를 코드 블록이 있던 자리에 접합합니다.
+
+코드 블록이 있는 문서만 준비 데이터를 읽습니다.
+
+다른 원문으로 준비한 데이터는 `cudoc: stale prepared embeds for <id>; recollect documents`(`code: "CUDOC_EMBED_STALE"`)로, `embeds.json`이 없으면 `cudoc: prepared embeds not found; …`(`CUDOC_EMBEDS_MISSING`)로, 준비 블록이 없는 코드 블록은 `cudoc: prepared embed missing in <id>; recollect documents`(`CUDOC_EMBED_BLOCK_MISSING`)로 실패합니다.
+
+`waitForPrepared`는 밀리초 단위의 숫자이며 기본값은 0입니다. 수집기가 공개하기 전에 페이지가 컴파일될 수 있는 개발 서버가 설정합니다. 0보다 크면 플러그인이 프로미스를 반환합니다. 위 세 코드나 `localLinks`의 `CUDOC_ROUTES_MISSING`으로 실패하면 시간이 다할 때까지 약 250ms마다 다시 시도한 뒤 마지막 오류를 던집니다. 다른 오류는 바로 던집니다.
+
+시도마다 경로를 읽고 `planPreparedEmbeds`로 트리를 바꾸지 않은 채 모든 블록을 찾으므로, 실패한 시도는 아무것도 바꾸지 않습니다. 모든 블록을 찾은 시도가 그 경로로 페이지 자신의 링크를 바꾸고 블록을 접합합니다. 빌드는 0으로 두고 첫 오류에서 실패합니다. 0 이상의 유한한 숫자가 아닌 값은 플러그인을 설정할 때 `cudoc: waitForPrepared must be a number of milliseconds, 0 or more`를 던집니다.
 
 접합된 노드는 그때부터 보통의 mdast입니다. 호스트의 나머지 remark 플러그인, remark-rehype, 컴포넌트 매핑이 문서 자신의 내용과 똑같이 다루므로, 임베드된 절 안의 컴포넌트는 호스트의 컴포넌트로 렌더링되고 코드 블록은 호스트의 강조기에 닿습니다. HTML 문자열로 렌더링하지 않고, 감싸는 요소를 넣지 않으며, 런타임 컴포넌트나 데이터 import를 생성하지 않습니다. 작성자는 cudoc 컴포넌트를 등록하지 않습니다.
 
@@ -118,13 +126,17 @@ Docusaurus는 `@site/static/img/logo.png`를 사이트 디렉터리에서 읽어
 
 `cudoc-remark/loader`는 같은 파일에 MDX 로더보다 앞서 거는 webpack, Turbopack 로더입니다. 컴파일된 페이지가 이제 라이브러리 내용을 담아 `embeds.json`에 의존하는데, 번들러는 remark 플러그인이 읽은 파일을 볼 수 없기 때문입니다. 로더는 세 가지 일을 합니다.
 
-- `addDependency`로 `embeds.json`과, `localLinks`가 읽는 경로인 `pages.json`을 모듈의 의존성으로 선언합니다. 개발 서버와 webpack의 영구 캐시가 이 의존성을 지켜봅니다.
+- `addDependency`로 `embeds.json`을, `localLinks`를 주면 플러그인이 경로를 읽는 `pages.json`도 모듈의 의존성으로 선언합니다. 개발 서버와 webpack의 영구 캐시가 이 의존성을 지켜봅니다.
 - 원문 끝에 빈 줄을 두고 `[cudoc-library]: #<지문>` 한 줄을 덧붙입니다. Markdown에서도 MDX에서도 아무것도 렌더링하지 않는 링크 참조 정의이며, 그 덕에 라이브러리가 바뀔 때마다 MDX 로더의 입력이 바뀝니다. Turbopack은 작업의 출력을 비교해 캐시하므로 원문을 건드리지 않는 로더로는 그 뒤의 컴파일에 닿을 수 없습니다.
 - 번들러 설정을 평가하는 시점에 계산한 라이브러리의 `fingerprint`를 옵션에 담습니다. 이것이 Turbopack의 영구 빌드 캐시가 두 빌드 사이에 이 로더를 다시 실행하게 만드는 조건입니다.
 
-임베드 플러그인은 원문을 라이브러리 스냅숏과 비교하기 전에 `stripLibraryMarker`로 표식을 떼어 내므로 최신 상태 검사는 파일을 쓴 그대로 봅니다. 로더를 두 번 거쳐도 표식이 쌓이지 않습니다. `libraryFingerprint(outDir?)`는 `embeds.json`에 `pages.json`(있을 때)을 이어 계산한 SHA-256이며, `embeds.json`이 없으면 `""`입니다. 두 파일의 크기와 수정 시각을 키로 캐시합니다.
+소스에 `cudoc-embed` 코드 블록이 없는 페이지는 `embeds.json`에 의존하지 않으므로, 아무것도 임베드하지 않는 페이지는 재수집해도 다시 컴파일되지 않습니다. `hasEmbedFence(source)`는 코드 블록을 파싱하지 않고 텍스트로 찾습니다. 백틱이나 물결표 세 개 이상으로 열고 `cudoc-embed`를 이름으로 쓴 줄이며, 깊이와 관계없이 인용문이나 목록 항목 안도 포함합니다. 이름은 파서처럼 백슬래시 이스케이프와 숫자 문자 참조를 푼 뒤 읽고, 이름 문자 참조가 든 이름은 코드 블록으로 봅니다.
 
-`libraryLoader(outDir?)`는 webpack `use` 항목이나 Turbopack `loaders` 항목으로 쓸 수 있는 순수 JSON `{ loader: "cudoc-remark/loader", options: { outDir, fingerprint } }`를 돌려줍니다. 빌드 스크립트에서는 설정 평가가 `cudoc collect` 뒤에 일어나므로 fingerprint는 새 라이브러리에서 계산한 값입니다.
+`localLinks`를 주면 이런 페이지가 상대 경로로 `.md`나 `.mdx` 파일에 링크하거나 `linkReferences`가 레이블을 정할 수 있는 참조 링크를 담을 때 `pages.json`에만 의존하고, 그 경로의 해시를 표식으로 씁니다. `hasLocalLink(source)`는 주소를 디코딩하고 확장자의 대소문자를 가리지 않고 텍스트에서 그런 링크를 찾으므로, 바뀐 경로가 그 페이지에 닿습니다. 둘 다 없는 페이지에는 의존성도 표식도 붙이지 않으며, 앞선 실행이 남긴 표식은 떼어 냅니다.
+
+임베드 플러그인은 원문을 라이브러리 스냅숏과 비교하기 전에 `stripLibraryMarker`로 표식을 떼어 내므로 최신 상태 검사는 파일을 쓴 그대로 봅니다. 로더를 두 번 거쳐도 표식이 쌓이지 않습니다. `libraryFingerprint(outDir?, { localLinks? })`는 `embeds.json`에, `localLinks`를 주면 `pages.json`(있을 때)의 페이지마다 id와 경로를 이어 계산한 SHA-256이며, `embeds.json`이 없으면 `""`입니다. 두 파일의 크기와 수정 시각을 키로 캐시합니다.
+
+`libraryLoader(outDir?, { localLinks? })`는 webpack `use` 항목이나 Turbopack `loaders` 항목으로 쓸 수 있는 순수 JSON `{ loader: "cudoc-remark/loader", options: { outDir, fingerprint, localLinks } }`를 돌려줍니다. `localLinks`는 임베드 플러그인에 준 값이며 기본값은 false입니다. 빌드 스크립트에서는 설정 평가가 `cudoc collect` 뒤에 일어나므로 fingerprint는 새 라이브러리에서 계산한 값입니다.
 
 Next.js 예제에서 확인한 결과, 로더가 있으면 `.next/cache`를 유지한 두 `next build` 사이의 재수집이 두 번들러 모두에서 임베드하는 페이지에 반영됩니다. 로더가 없으면 이전 라이브러리로 컴파일된 페이지가 자기 파일이 바뀌거나 캐시를 지울 때까지 그대로 제공됩니다.
 
@@ -300,9 +312,11 @@ VitePress의 `code-group`, `raw`나 사이트가 등록한 컨테이너처럼 �
 - 호스트가 제목 없는 `> [!TIP]`에 자기 타입 이름을 제목으로 넣는 경우, 타입을 그대로 반복하는 제목은 제거하므로 같은 Markdown이 모든 호스트에서 같은 콜아웃이 됩니다.
 - VitePress가 알림의 `[!TYPE] Title` 줄을 잘라 내고 남긴 빈 문단은 제거합니다. 그래서 제목만 있는 줄 뒤에 빈 `<p>`가 생기지 않습니다.
 
-플러그인은 자신의 `md.core` 규칙을 맨 뒤에 추가하므로, cudoc이 읽는 시점에 네이티브 앵커, 링크, 컨테이너가 이미 토큰으로 존재합니다. 그 전에 실행되는 core 규칙 두 개가 이를 준비합니다.
+플러그인은 자신의 `md.core` 규칙을 맨 뒤에 추가하므로, cudoc이 읽는 시점에 네이티브 앵커, 링크, 컨테이너가 이미 토큰으로 존재합니다. 그 전에 실행되는 core 규칙들이 이를 준비합니다.
 
 `block` 뒤의 `cudoc-fence-info`는 markdown-it-attrs 같은 플러그인이 `{2,4-5}`를 떼어 내기 전에 펜스마다 쓴 그대로의 info를 보관하므로, 코드 블록의 제목과 줄은 이 사본에서 읽습니다. `linkReferences`를 주면 `inline` 앞의 `cudoc-link-references`가 페이지가 직접 정의하지 않은 공유 정의를 `env.references`에 추가합니다. 그래서 호스트가 `[text][label]`을 링크로 읽고 자기 정의와 같은 방식으로 주소를 정규화하며, `validateLink`가 거부하는 정의는 건너뜁니다.
+
+`variables`를 주면 `text_join` 앞의 `cudoc-escaped-markers`가 변수 표지의 나머지가 뒤따르는 `\(` 이스케이프 토큰을 찾습니다. 그 토큰의 타입을 `cudoc_escaped_paren`(`ESCAPED_PAREN_TOKEN`)으로 바꾸므로 `text_join`이 이를 텍스트에 합치지 않고, 렌더 규칙은 `(`로 그립니다. 변환은 이 토큰과 이 토큰이 든 이미지 대체 텍스트를 `ESCAPED_VARIABLE_PAREN`으로 읽으므로, 정규화가 표지를 글자로 둡니다([문서 옵션](./document.ko.md#문서-옵션)). 원문에 U+FDD0이 있는 페이지는 건드리지 않습니다.
 
 호스트는 이 규칙보다 먼저 모든 제목을 slug로 바꾸는데, 이때는 cudoc이 `(#id)`에서 확정하는 ID를 알지 못합니다. 그래서 명시 ID가 없는 제목에 호스트가 준 ID는 정규화하는 동안 따로 보관해 중복 검사가 문서에 적힌 ID만 보게 하고, 정규화가 끝나면 이미 쓰인 ID를 피해 번호를 붙여 되돌려 놓습니다. `## Intro (#setup)` 다음에 `## Setup`이 오면 다른 호스트와 마찬가지로 `setup`과 `setup-1`이 됩니다.
 
@@ -438,6 +452,7 @@ type NavigationDiagnostic = {
 | `externalPaths`  | `string[]`, `[]`                                                   | 같은 호스트에서 다른 애플리케이션이 담당하는 루트 상대 접두어(`/sdk` 등)입니다. 그 아래로 가는 링크는 외부로 봅니다. `relative`와 `host`에서는 쓴 그대로 두고 `none`에서는 제거하며, 해석하거나 복사하지 않습니다.                                                                                                                                                           |
 | `embedLinks`     | `"route"` 또는 `"relative"`, 수집 전용                             | 수집할 때 임베드의 문서 링크 표기를 정합니다. 기본값은 `"route"`입니다.                                                                                                                                                                                                                                                                                                      |
 | `extractors`     | `Record<string, TableExtractor>`, 수집 전용                        | 임베드 표가 부를 수 있는 셀 추출기이며 수집에 전달합니다. [임베드](./node.ko.md#임베드)를 참고합니다.                                                                                                                                                                                                                                                                        |
+| `embedPresets`   | `Record<string, EmbedPreset>`, 수집 전용                           | 펜스가 `preset: 이름`으로 부르는, 이름 붙인 임베드 설정이며 수집에 전달합니다. [임베드](./node.ko.md#임베드)를 참고합니다.                                                                                                                                                                                                                                                   |
 | `outDir`         | 필수 `string`                                                      | 소스, 라이브러리, 자산, 마운트 루트와 분리한 전용 출력 경로입니다.                                                                                                                                                                                                                                                                                                           |
 | `title`          | `string`, `"Documentation"`                                        | 사이트 머리말과 페이지 제목 접미사입니다.                                                                                                                                                                                                                                                                                                                                    |
 | `mode`           | `HtmlMode`, `"site"`                                               | `site`는 공유 스타일시트, 탐색, 홈, 인쇄 HTML과 함께 게시하는 모든 페이지를 쓰고, `standalone`은 [단일 페이지](#단일-페이지)를 쓰며, `annotate`는 `annotate.target`에 따라 단일 페이지나 사이트에 메모 런타임을 싣습니다.                                                                                                                                                    |

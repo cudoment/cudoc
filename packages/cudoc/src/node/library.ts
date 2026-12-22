@@ -3,15 +3,11 @@ import path from "node:path"
 import type { Root } from "mdast"
 import type { CompiledDocument } from "../markdown.js"
 import type { DocumentOptions } from "../document.js"
-import type { TableExtractor } from "./resolve-embed.js"
-import { validateAstContract } from "../internal/core/ast/validate.js"
-import { hash, safePath, publishDirectory } from "./storage.js"
-import { resolveRoots, type ResolvedRoot, type SourceRoot } from "./roots.js"
-import {
-  collectLibrary,
-  collectLibraryAsync,
-  LIBRARY_SCHEMA_VERSION,
-} from "./collect.js"
+import type { EmbedPresets, TableExtractor } from "./resolve-embed.js"
+import { publishDirectory } from "./storage.js"
+import type { ResolvedRoot, SourceRoot } from "./roots.js"
+import { collectLibrary, collectLibraryAsync } from "./collect.js"
+import { libraryOf, resolveLoadedRoots } from "../internal/library-files.js"
 
 export type { SourceRoot, ResolvedRoot } from "./roots.js"
 export {
@@ -20,7 +16,7 @@ export {
   libraryPathOf,
   sourceFileOf,
 } from "./roots.js"
-export { LIBRARY_SCHEMA_VERSION } from "./collect.js"
+export { LIBRARY_SCHEMA_VERSION } from "../internal/library-files.js"
 /** The glob dialect of `exclude` and `private`, for a consumer naming documents the same way. */
 export { globMatcher, globToRegExp } from "./glob.js"
 
@@ -75,6 +71,8 @@ export type Library = {
   bases?: string[]
   /** Cell extractors an embed table may name. Runtime only; their versions are in the configuration. */
   extractors?: Record<string, TableExtractor>
+  /** Named embed configurations a fence may call with `preset: name`. Stored in the manifest. */
+  embedPresets?: EmbedPresets
   compiler?: DocumentCompiler
   asyncCompiler?: AsyncDocumentCompiler
   /** What an incremental build did. Runtime only; present when `previous` was given. */
@@ -102,11 +100,25 @@ export type BuildDocumentsOptions = DocumentOptions & {
    * stale when an extractor's output changes.
    */
   extractors?: Record<string, TableExtractor>
+  /**
+   * Named embed configurations. A fence says `preset: name` to start from
+   * one, and every key the fence writes replaces that key of the preset
+   * whole. They enter the configuration hash, so changing one marks the
+   * prepared embeds stale.
+   */
+  embedPresets?: EmbedPresets
   outDir?: string
   routeBase?: string
   routeSuffix?: string
   /** Override document URLs when the host uses custom routing or frontmatter slugs. */
   routes?: Record<string, string>
+  /**
+   * How `.md` files are read: `detect`, the default, by their extension, and
+   * `mdx` as MDX, as Docusaurus compiles them under its own default
+   * `markdown.format: "mdx"`. Only for the `docusaurus` host. The compiler
+   * is given the format and the check reads the source the same way.
+   */
+  markdownFormat?: "detect" | "mdx"
   /** Supply the host's real compiler; mandatory for framework-specific collection. */
   compiler?: DocumentCompiler
   /** Identifies external compiler/plugins/configuration for persisted metadata. */
@@ -168,10 +180,13 @@ export type LoadLibraryOptions = {
 const loaded = new Map<string, { manifest: string; library: Library }>()
 
 /**
- * Reads a published library back. `roots` restores where the documents live
- * on disk, which replacement and asset resolution need; a single directory is
- * the shorthand for one root at the top. The bases given have to be the ones
- * the library was collected with, because ids were derived from them.
+ * Reads a published library back, with the compiler a caller supplies.
+ * `roots` restores where the documents live on disk, which replacement and
+ * asset resolution need; a single directory is the shorthand for one root at
+ * the top. The bases given have to be the ones the library was collected
+ * with, because ids were derived from them. The reading is `readLibrary` of
+ * `@cudoment/cudoc/node/reader`, which a program that needs no compiler
+ * imports instead.
  */
 export function loadLibrary(
   outDir = ".cudoc/documents",
@@ -196,45 +211,7 @@ export function loadLibrary(
       ...(resolved ? { roots: resolved } : {}),
     }
   }
-  const manifest = JSON.parse(manifestText)
-  if (
-    manifest.schemaVersion !== LIBRARY_SCHEMA_VERSION ||
-    !Array.isArray(manifest.documents) ||
-    !Array.isArray(manifest.roots)
-  )
-    throw new Error("cudoc: incompatible document manifest; rebuild documents")
-  const documents: StoredDocument[] = manifest.documents.map(
-    (
-      entry: Omit<StoredDocument, "tree" | "source"> & {
-        hash: string
-        astHash: string
-        snapshotHash: string
-      },
-    ) => {
-      const tree = JSON.parse(
-        fs.readFileSync(safePath(outDir, `documents/${entry.id}.json`), "utf8"),
-      )
-      const source: SourceSnapshot = JSON.parse(
-        fs.readFileSync(safePath(outDir, `sources/${entry.id}.json`), "utf8"),
-      )
-      validateAstContract(tree, { requireVersion: true })
-      if (
-        source.hash !== entry.hash ||
-        hash(source.text) !== entry.hash ||
-        hash(JSON.stringify(tree)) !== entry.astHash ||
-        hash(JSON.stringify(source)) !== entry.snapshotHash
-      )
-        throw new Error(`cudoc: stored document hash mismatch: ${entry.id}`)
-      return { ...entry, tree, source }
-    },
-  )
-  const library: Library = {
-    documents,
-    options: manifest.options,
-    ...(manifest.embedLinks ? { embedLinks: manifest.embedLinks } : {}),
-    configuration: manifest.configuration,
-    bases: (manifest.roots as { base: string }[]).map((root) => root.base),
-  }
+  const library = libraryOf(outDir, manifestText)
   const resolved =
     roots === undefined ? undefined : resolveLoadedRoots(roots, library)
   if (options.cache) loaded.set(key, { manifest: manifestText, library })
@@ -243,23 +220,4 @@ export function loadLibrary(
     compiler,
     ...(resolved ? { roots: resolved } : {}),
   }
-}
-
-/** The roots a caller gives a loaded library, checked against the bases it was collected with. */
-function resolveLoadedRoots(
-  roots: string | SourceRoot[],
-  library: Library,
-): ResolvedRoot[] {
-  const resolved = resolveRoots(
-    typeof roots === "string" ? { sourceRoot: roots } : { roots },
-  )
-  const stored = [...(library.bases ?? [])].sort()
-  const given = resolved.map((root) => root.base).sort()
-  if (JSON.stringify(stored) !== JSON.stringify(given))
-    throw new Error(
-      `cudoc: roots do not match the library; it was collected with bases [${stored
-        .map((base) => JSON.stringify(base))
-        .join(", ")}]`,
-    )
-  return resolved
 }

@@ -121,6 +121,8 @@ export type InitPlan = {
     source: string
     /** Whether the server reloads collected content without a restart. */
     refresh: boolean
+    /** Whether `cudoc dev --restart` restarts the server to show a change. */
+    restart?: boolean
   }
   /** What the reader still does by hand, one line each. */
   notes: string[]
@@ -420,9 +422,13 @@ type HostSetup = {
   hostFiles: HostFile[]
   /**
    * Whether `cudoc dev` runs the development server: the host shows a
-   * collection without a restart. Otherwise the script collects first.
+   * collection without a restart. Otherwise the script collects first, or,
+   * with `restart`, `cudoc dev --restart` starts the host again after each
+   * collection.
    */
   refresh: boolean
+  /** The host reads the collection only at start: `cudoc dev` restarts it. */
+  restart?: boolean
   /** Why the host's document paths must be set by hand. */
   pathsUnknown?: string
   /** Why init cannot verify the host's configuration. */
@@ -499,7 +505,18 @@ function cjsNextNote(file: string, manifest: Manifest): string[] {
 const IGNORE_NOTE =
   "Add .cudoc/, the collected library, to .gitignore; every collection rewrites it."
 
-function setupFor(host: InitHost, cwd: string, manifest: Manifest): HostSetup {
+/** The command that adds `spec` as a dev dependency with `manager`. */
+const devInstall = (manager: PackageManager, spec: string): string =>
+  manager === "npm"
+    ? `npm install --save-dev ${spec}`
+    : `${manager} add ${manager === "bun" ? "-d" : "-D"} ${spec}`
+
+function setupFor(
+  host: InitHost,
+  cwd: string,
+  manifest: Manifest,
+  manager: PackageManager,
+): HostSetup {
   switch (host) {
     case "next": {
       const app = nextAppDir(cwd)
@@ -692,6 +709,14 @@ function setupFor(host: InitHost, cwd: string, manifest: Manifest): HostSetup {
         notes: [
           IGNORE_NOTE,
           ...cjsNextNote(host.file, manifest),
+          // twoslash 0.3.10 and later take TypeScript 7 as a peer, and
+          // Nextra 4.6 does not build with it (shuding/nextra#5046).
+          ...(manifest.dependencies?.typescript ||
+          manifest.devDependencies?.typescript
+            ? []
+            : [
+                `Nextra 4.6 does not build with TypeScript 7, which the package manager installs for twoslash when the site names none: run ${devInstall(manager, "typescript@6")} (shuding/nextra#5046).`,
+              ]),
           ...(starter
             ? [
                 `A page that shows an image by a relative path out of ${root} fails cudoc check as missing-asset; copy the image into public/ and link it from the site root.`,
@@ -756,6 +781,7 @@ function setupFor(host: InitHost, cwd: string, manifest: Manifest): HostSetup {
           })(),
         ],
         refresh: false,
+        restart: true,
         frontMatter: false,
         pathsUnknown,
         page: (folder) => servedAt("", folder, true),
@@ -820,6 +846,7 @@ function setupFor(host: InitHost, cwd: string, manifest: Manifest): HostSetup {
             : `init cannot confirm the publishing paths from ${config.file}; Eleventy can publish Markdown from the site's top-level folder`),
         hostFiles: [config],
         refresh: false,
+        restart: true,
         frontMatter: false,
         page: (folder) => servedAt("", folder, true),
         port: 8080,
@@ -915,8 +942,8 @@ export function planInit(
     throw new Error(
       `cudoc: no supported host in package.json; give --host with one of ${INIT_HOSTS.join(", ")}, or start without a site generator: ${EXPORT_QUICKSTART_URL}`,
     )
-  const setup = setupFor(found, cwd, manifest)
   const manager = detectPackageManager(cwd, manifest)
+  const setup = setupFor(found, cwd, manifest, manager)
   const dependencies = {
     ...manifest.devDependencies,
     ...manifest.dependencies,
@@ -968,7 +995,9 @@ export function planInit(
   const collect = runScript(manager, "collect")
   const devValue = setup.refresh
     ? `cudoc dev --config cudoc.config.mjs -- ${command(dev)}`
-    : `${collect} && ${command(dev)}`
+    : setup.restart
+      ? `cudoc dev --config cudoc.config.mjs --restart -- ${command(dev)}`
+      : `${collect} && ${command(dev)}`
   const buildValue = `${collect} && ${runScript(manager, "check")} && ${command(build)}`
   const devChange = starterChange(
     dev,
@@ -1045,6 +1074,7 @@ export function planInit(
           // Only the original pair demonstrates the first embed as described.
           ...(automatic.templates ? { sentence: EXAMPLE_SENTENCE } : {}),
           refresh: setup.refresh,
+          ...(setup.restart ? { restart: true } : {}),
           source: automatic.files[0]!.file,
         }
       : undefined
@@ -1593,7 +1623,7 @@ export function describePlan(plan: InitPlan, written: boolean): string {
     )
   lines.push("", "Still to do:", ...plan.notes.map((note) => `  - ${note}`))
   if (plan.firstPage) {
-    const { script, url, sentence, source, refresh } = plan.firstPage
+    const { script, url, sentence, source, refresh, restart } = plan.firstPage
     const command = runScript(plan.packageManager, script)
     const run = plan.hostFiles.length
       ? "With the host files shown below in place, run"
@@ -1611,7 +1641,9 @@ export function describePlan(plan: InitPlan, written: boolean): string {
     } else {
       const result = refresh
         ? "The same page shows the change."
-        : `Run "${command}" again to see the change.`
+        : restart
+          ? "The server restarts after each collection; reload the page to see the change."
+          : `Run "${command}" again to see the change.`
       lines.push(
         `  It shows "${sentence}". To update it, change that sentence in ${source}. ${result}`,
       )

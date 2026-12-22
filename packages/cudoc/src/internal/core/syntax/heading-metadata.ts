@@ -110,6 +110,15 @@ export const resolveHeadingMetadataOptions = (
   }
 }
 
+/**
+ * The anchor element and attribute names when none are given: `Anchor`
+ * with `id`, `headerLevel` (`h2` for a depth-2 heading) and `badge`.
+ * Normalization reads a heading's id and badge from this element, and the
+ * `docs` host's presentation writes them back to it.
+ */
+export const DEFAULT_HEADING_METADATA: ResolvedHeadingMetadataOptions =
+  resolveHeadingMetadataOptions()
+
 const isMetadataContainer = (
   node: PhrasingContent,
 ): node is PhrasingContent & { children: PhrasingContent[] } =>

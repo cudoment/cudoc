@@ -867,12 +867,15 @@ details[open] summary {
   color: var(--ink);
   font-weight: 700;
 }
-.cudoc-table-note {
-  margin: calc(-1 * var(--space-2)) 0 var(--space-6);
+.cudoc-notes {
+  margin: var(--space-4) 0;
   color: var(--faint);
   font-size: var(--text-sm);
 }
-.cudoc-table-note > p {
+.cudoc-table-note {
+  margin: calc(-1 * var(--space-2)) 0 var(--space-6);
+}
+.cudoc-note > * {
   margin: var(--space-1) 0;
 }
 .cudoc-callout-warning {

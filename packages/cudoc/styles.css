@@ -153,12 +153,12 @@
     border-top: 0;
   }
 }
-.cudoc-table-note {
+.cudoc-notes {
   margin: 0.5rem 0 1rem;
   font-size: 0.875em;
   opacity: 0.8;
 }
-.cudoc-table-note > p {
+.cudoc-note > * {
   margin: 0.25rem 0;
 }
 .cudoc-badge {

@@ -4,6 +4,30 @@
 
 버전별 변경 사항을 최신순으로 안내합니다. 아홉 패키지는 같은 버전 번호를 사용합니다. 버전별 변경 범위는 [지원 버전](./README.ko.md#지원-버전)을 참고합니다.
 
+## 1.9.0
+
+주석이 나뉘지 않고, 검사가 호스트와 같은 방식으로 콜아웃을 읽고 찾은 문제를 고칠 수 있으며, 임베드에 이름 붙인 프리셋을 씁니다.
+
+- 변경: `docs` 프로필에서 `<Footnote>` 하나는 문단, 목록, `<br />` 줄을 몇 개 담든 주석 하나이며, 각 주석은 다시 프로필의 `Footnote`로 그립니다. 이어진 주석은 위치와 관계없이 `div.cudoc-notes` 그룹이 되고, 표 바로 뒤의 그룹은 `cudoc-table-note`도 가집니다. 주석 스타일을 `.cudoc-notes`와 `.cudoc-note`로 옮겨야 합니다. → [표 주석](./syntax.ko.md#표-주석)
+- 변경: `tableNote: "cudoc"`나 `"both"`를 쓰는 모든 호스트에서 표 주석은 1.8.0의 `div.cudoc-table-note > p` 대신 `div.cudoc-notes.cudoc-table-note > div.cudoc-note > p`로 그리며, `docs` 프로필은 각 주석을 문단 하나면 풀어서 `Footnote`로 그립니다. 저장한 표 주석 그룹은 문단 대신 `note` 인용 블록을 담고, 업그레이드 뒤 첫 수집이 저장한 트리를 모두 다시 쓰며, 그 전까지는 검사만 1.8.0 라이브러리의 표 주석을 읽습니다. `.cudoc-table-note > p`를 고르는 스타일과 저장한 트리를 읽는 코드는 `.cudoc-note`를 거치도록 고쳐야 합니다.
+- 변경: 빈 `Footnote`는 빼고 `EMPTY_NOTE`로 보고합니다.
+- 변경: `docs` 호스트는 단계 2~5 제목을 정규화가 읽는 이름 그대로 `<Anchor headerLevel id badge>`로 그립니다. `Anchor` 컴포넌트를 제공하고, 제목 ID를 옮기던 자체 코드를 지워야 합니다.
+- 변경: `allowedCallouts`가 인용문과 목록 안의 호스트 콜아웃, VitePress와 Eleventy의 `::: type` 컨테이너도 읽으므로 새로 보고되는 콜아웃이 있을 수 있습니다. 값은 목록이나 `{ exact: [...] }`만 받고, 다른 값이면 검사가 실패합니다.
+- 변경: `forbidden-component`와 MDX 속성 주소 진단이 여는 태그 이름과 속성값을 가리키고, `disallowed-callout`은 `[!TIP]` 전체가 아니라 유형 단어 `TIP`을 가리킵니다. Docusaurus와 Nextra도 반복한 `(#id)`를 `duplicate-anchor`로 보고합니다.
+- 변경: 위치나 수정 범위가 파일 밖에 있는 규칙 결과는 보고하지 않고, 규칙 이름을 담은 오류로 검사를 실패시킵니다.
+- 변경: 규칙의 `visibleText`는 이제 인라인 HTML 태그와 JSX 태그도 속성과 함께 지우며, 1.8.0은 HTML 블록만 지웠습니다. VitePress와 Eleventy에서는 호스트의 markdown-it처럼 블록을 읽으므로, Eleventy에서 들여쓴 줄을 더 이상 코드로 보지 않습니다. 속성 값이나 태그 안의 텍스트를 검사하던 규칙은 `text`나 `tree`를 읽어야 합니다. → [직접 만든 규칙](./check.ko.md#직접-만든-규칙)
+- 추가: 규칙 결과에 `fix`를 붙일 수 있습니다. `cudoc check --fix`는 설정의 원문 파일에만, 링크를 거치지 않고 쓰며, 언어 서버는 빠른 수정으로 제안합니다. 기본 수정안은 `{ exact }`에서 `[!type]` 콜아웃의 대소문자를 고치는 것 하나입니다. → [수정안](./check.ko.md#수정안)
+- 변경: 받은 문서 말고 다른 파일을 읽는 규칙에는 `check.cache: false`를 지정해야 합니다. 이제 내용 규칙 결과를 기본으로 `<outDir>.check-cache.json`에 캐시하므로, 그런 규칙은 오래된 결과를 남깁니다. 설정 파일 밖의 값을 감싼 규칙에는 그 값과 함께 바뀌는 `cacheKey`를 지정해야 합니다. → [캐시](./check.ko.md#캐시)
+- 추가: `embedPresets`가 `select`, `render`, `sources`, `replace`에 이름을 붙이고, 펜스는 `preset: 이름`으로 부릅니다. → [임베드](./embedding.ko.md)
+- 추가: 추출기의 `version`은 선택입니다. 식별값은 `extract` 원문과 `sources` 파일을 해시합니다. `version`이 없으면 함수나 `sources` 파일이 바뀔 때 그 임베드를 오래된 것으로 표시합니다.
+- 변경: `\(=name)`은 변수가 정의되었든 아니든 코드 스팬, 코드 블록, 원시 HTML에서도 변수 표지를 글자로 보이며, 표지 앞의 홀수 개 백슬래시는 하나가 빠집니다. 1.8.0은 이런 곳의 표지를 바꾸고 백슬래시를 남겨 `\value`로 보였습니다. 값 앞에 백슬래시를 남기려면 `\\(=name)`을 써야 하며, 코드에서는 백슬래시 둘이 그대로 보입니다. → [변수](./syntax.ko.md#변수)
+- 추가: `@cudoment/cudoc/node/reader`는 컴파일러를 불러오지 않고 수집한 라이브러리를 읽습니다. 준비된 임베드 오류에 코드가 붙고, `planPreparedEmbeds`는 접합하기 전에 페이지의 블록을 찾으며, `cudoc-remark/embed`는 개발 서버용 `waitForPrepared`를 받습니다.
+- 변경: Nextra 사이트는 Nextra가 TypeScript 7로 빌드할 때까지 Nextra 가이드 1단계대로 `typescript@6`을 개발 의존성으로 설치합니다([shuding/nextra#5046](https://github.com/shuding/nextra/issues/5046)). `cudoc init`은 `package.json`에 TypeScript가 없는 Nextra 사이트에 이 단계를 안내로 출력합니다. → [Nextra](./nextra.ko.md#1단계-설치)
+- 변경: `cudoc-remark/loader`는 `cudoc-embed` 펜스가 있는 페이지와, `localLinks: true`를 주면 상대 경로 문서 링크나 참조 링크가 있는 페이지만 라이브러리에 묶으므로, 재수집해도 나머지 페이지는 다시 컴파일하지 않습니다. `libraryLoader`와 `libraryFingerprint`는 기본값이 false인 `localLinks`를 받으며, 그때는 `pages.json`의 경로만 해시합니다. Next.js처럼 임베드 플러그인에 `localLinks`를 준 사이트는 `libraryLoader(outDir, { localLinks: true })`로 넘겨야 하며, 그러지 않으면 임베드 플러그인이 로더 표식 없는 페이지를 밝혀 한 번 경고합니다.
+- 추가: `cudoc dev --restart`는 바뀐 것이 있는 수집이 끝날 때마다 호스트를 다시 시작합니다. 호스트가 멈췄는지 확인하지 못한 재시작은 아무것도 시작하지 않고 `dev`를 종료 코드 1로 끝냅니다. `cudoc init`이 VitePress와 Eleventy에 이 플래그를 쓰며, 기존 사이트는 `dev` 스크립트를 직접 고쳐야 합니다.
+- 추가: `format: "mdx"`를 쓰는 Docusaurus 사이트는 `markdownFormat: "mdx"`로 `.md`를 MDX로 읽습니다. `createLayoutTable`이 `break` 노드와 요소로 바뀐 목록에서도 셀을 나누고, 나눈 목록의 `id`는 첫 열에만 남기며, 항목이 `value`를 정한 `ol`은 나누지 않습니다.
+- 수정: 파싱되지 않는 MDX의 JSX 블록 안 링크, 닫히지 않은 중괄호와 태그와 원시 블록 뒤 텍스트, `https:\\host` 주소, 국제화 호스트 이름을 검사합니다.
+
 ## 1.8.0
 
 프로젝트의 문서 작성 규칙을 설정할 수 있습니다. MDX 컴파일에 실패해도 원문 검사는 계속됩니다.

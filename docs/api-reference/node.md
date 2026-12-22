@@ -42,22 +42,24 @@ The dialect is small, and patterns are matched against library paths:
 
 `BuildDocumentsOptions` extends `DocumentOptions`:
 
-| Property      | Default                    | Meaning                                                                                                                   |
-| ------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `sourceRoot`  | One of the two is required | One input directory at the top of the library; shorthand for `roots: [{ dir: sourceRoot }]`                               |
-| `roots`       | One of the two is required | `{ dir, base? }[]`: directories to collect, each under its base. Giving both `sourceRoot` and `roots` is an error         |
-| `exclude`     | `[]`                       | Glob patterns for files and directories that are not documents; matched against library paths                             |
-| `private`     | `[]`                       | Glob patterns for documents collected and checked but never exported or put in a dataset                                  |
-| `outDir`      | `.cudoc/documents`         | Owned library output directory                                                                                            |
-| `routeBase`   | `/`                        | Prefix for default document routes                                                                                        |
-| `routeSuffix` | `""`                       | Suffix such as `.html`                                                                                                    |
-| `embedLinks`  | `"route"`                  | `"route"` or `"relative"` for document links in embeds                                                                    |
-| `routes`      | `{}`                       | Overrides keyed by extensionless document ID                                                                              |
-| `compiler`    | Standalone compiler        | Actual host compiler callback when supplied                                                                               |
-| `compilerId`  | Required with `compiler`   | Caller-managed compiler/configuration identity                                                                            |
-| `previous`    | none                       | A library collected earlier; documents whose text is unchanged are taken from it instead of compiled                      |
-| `imageSizes`  | `false`                    | Also write `images.json`, the pixel size of each local image every document shows                                         |
-| `assetDirs`   | `[]`                       | Directories, such as `public` or `static`, where an image address is also looked up at its library path for `images.json` |
+| Property         | Default                    | Meaning                                                                                                                   |
+| ---------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `sourceRoot`     | One of the two is required | One input directory at the top of the library; shorthand for `roots: [{ dir: sourceRoot }]`                               |
+| `roots`          | One of the two is required | `{ dir, base? }[]`: directories to collect, each under its base. Giving both `sourceRoot` and `roots` is an error         |
+| `exclude`        | `[]`                       | Glob patterns for files and directories that are not documents; matched against library paths                             |
+| `private`        | `[]`                       | Glob patterns for documents collected and checked but never exported or put in a dataset                                  |
+| `outDir`         | `.cudoc/documents`         | Owned library output directory                                                                                            |
+| `routeBase`      | `/`                        | Prefix for default document routes                                                                                        |
+| `routeSuffix`    | `""`                       | Suffix such as `.html`                                                                                                    |
+| `embedLinks`     | `"route"`                  | `"route"` or `"relative"` for document links in embeds                                                                    |
+| `routes`         | `{}`                       | Overrides keyed by extensionless document ID                                                                              |
+| `compiler`       | Standalone compiler        | Actual host compiler callback when supplied                                                                               |
+| `compilerId`     | Required with `compiler`   | Caller-managed compiler/configuration identity                                                                            |
+| `previous`       | none                       | A library collected earlier; documents whose text is unchanged are taken from it instead of compiled                      |
+| `imageSizes`     | `false`                    | Also write `images.json`, the pixel size of each local image every document shows                                         |
+| `embedPresets`   | none                       | Named embed configurations a fence calls with `preset: name`; see [Embedding](#embedding)                                 |
+| `assetDirs`      | `[]`                       | Directories, such as `public` or `static`, where an image address is also looked up at its library path for `images.json` |
+| `markdownFormat` | `"detect"`                 | `"mdx"` reads `.md` as MDX, as Docusaurus compiles it under its own default `markdown.format: "mdx"`; Docusaurus only     |
 
 Every root scans `.md` and `.mdx` recursively, skipping dot entries and `node_modules` and rejecting symlinks. `resolveRoots` resolves the roots by these rules and is what every consumer calls:
 
@@ -94,13 +96,15 @@ type DocumentCompiler = (
 // AsyncDocumentCompiler has the same arguments and returns Promise<CompiledDocument>.
 ```
 
-`filePath` is absolute and `options.format` is inferred per file. Return a position-bearing tree before export removes source positions. Collection prints returned diagnostics to stderr as `<library path>:<line>: <code>: <message>`, so a file under a root with a base shows that base. It snapshots source ranges and validates/version-tags the export.
+`filePath` is absolute and `options.format` is inferred per file: `mdx` for `.mdx`, and for `.md` too under `markdownFormat: "mdx"`. That option is for the `docusaurus` host alone, and any other value than `"detect"` or `"mdx"` fails collection and the check. The stored `source.format` and the check read the same format.
+
+Return a position-bearing tree before export removes source positions. Collection prints returned diagnostics to stderr as `<library path>:<line>: <code>: <message>`, so a file under a root with a base shows that base. It snapshots source ranges and validates/version-tags the export.
 
 Nothing is written until every document has compiled; the library is then published by one [`publishDirectory`](#storage) call, so a document that fails to compile leaves the previous library as it was. The publication replaces every entry of the directory, so an `embeds.json` written by an earlier preparation does not survive it: `prepareEmbeds` writes it again, and [`collectDocuments`](#watching) publishes both together. The async builder compiles each file before publishing and retains the async compiler for replacements.
 
 With `previous`, a document is taken from that library as it is (tree, snapshot, front matter, `private`, `imports`) when the configuration hash is the same, its library path is the same and its source text hashes to the stored hash. Everything else compiles as usual, a document that disappeared from disk is dropped, and the published directory is complete either way. A reused document's diagnostics are not printed again. The result carries `incremental: { compiled, reused }` naming the document ids each way.
 
-A configuration change reuses nothing: options, routing, roots, patterns, extractor versions and whether `rowExtractor` wraps them, `compilerId` or the `@cudoment/cudoc` version. That is also why a host upgrade must change `compilerId`: the hash cannot see what the compiler does.
+A configuration change reuses nothing: options, routing, roots, patterns, embed presets, extractor identities and whether `rowExtractor` wraps them, `compilerId` or the `@cudoment/cudoc` version. That is also why a host upgrade must change `compilerId`: the hash cannot see what the compiler does.
 
 `Library` has `documents: StoredDocument[]`, `options`, `configuration` (hash), `bases: string[]` (the roots' bases as collected, `[""]` for one root at the top), optional runtime `roots: ResolvedRoot[]` (absolute `dir`, normalized `base`), `compiler` and `asyncCompiler`. Compiler functions and the absolute root directories are not serialized; the manifest records each root's `base` only.
 
@@ -111,6 +115,12 @@ Each `StoredDocument` has `id`, `sourcePath`, `route`, `tree`, `source: SourceSn
 `loadLibrary` defaults to `.cudoc/documents`, validates the manifest version, AST contract and stored hashes, and reconstructs the library. It does not compare files on disk with current source documents or infer current compiler settings. Recollect to refresh source/configuration.
 
 Supply `roots`, a directory for the single-root shorthand or the same `{ dir, base }` list collection used, to restore where documents live, which replacement compilation and asset resolution need. The bases given must be the ones recorded in the manifest, because the IDs were derived from them, and a mismatch is an error naming the recorded bases.
+
+`@cudoment/cudoc/node/reader` ([reader.ts](../../packages/cudoc/src/node/reader.ts)) reads a published library without loading a Markdown or MDX compiler, for a loader, a dataset script or a site that only reads the files. `readManifest(outDir?)` returns the validated `manifest.json`, `readPages(outDir?)` returns the `pages.json` entries in library order, `readStoredDocuments(outDir?, manifest?)` returns every `StoredDocument` after checking the hashes the manifest records, and `readLibrary(outDir?, roots?)` returns the whole `Library` with no compiler attached.
+
+`readStoredDocument(outDir, entry)` reads the one document an entry of the manifest's `documents` names. It throws `cudoc: stored document hash mismatch: <id>` when the stored files differ from the recorded hashes. `LibraryManifest` is the part of `manifest.json` a reader uses: `schemaVersion`, `configuration`, `options`, `roots`, `documents`, and `embedLinks`, `compilerId` and `embedPresets` when collection recorded them. Each `ManifestDocument` is a `StoredDocument` without `tree` and `source`, plus the `hash`, `astHash` and `snapshotHash` checked on reading.
+
+`LIBRARY_SCHEMA_VERSION`, `PAGES_SCHEMA_VERSION`, `PageEntry`, `resolveRoots`, `documentIdOf`, `libraryPathOf` and `sourceFileOf` are exported from it too. A missing `pages.json` throws `cudoc: <file> does not exist; run cudoc collect first`, and a manifest or `pages.json` of another schema is rejected as incompatible. `loadLibrary` is this reading plus the `compiler` argument and the `cache` option.
 
 Pass the original sync compiler for replacement, or attach the original callback to `library.asyncCompiler` and use async APIs. A preloaded library used only with prepared embeds needs no compiler.
 
@@ -131,18 +141,18 @@ A published library is one directory, `outDir`, holding these files:
   embeds.json              # Added by prepareEmbeds and collectDocuments
 ```
 
-| File                  | Contract                                                                                                                                                     |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `manifest.json`       | `schemaVersion: 2`, configuration hash, document options, optional `embedLinks`, optional compiler ID, `roots: [{ base }]`, per-document metadata and hashes |
-| `documents/<id>.json` | Versioned mdast root; `data.cudocAstVersion: 1`; export strips `position`/`estree` and drops `mdxjsEsm`, `yaml` and `toml`                                   |
-| `sources/<id>.json`   | Original text, SHA-256 hash, format and section offsets                                                                                                      |
-| `embeds.json`         | `schemaVersion: 3`; prepared embedded AST blocks, the documents each block read, what each block took, and freshness metadata                                |
-| `pages.json`          | `schemaVersion: 1`; `pages`, one entry per document in library order, for a site's titles, descriptions and navigation                                       |
-| `images.json`         | `schemaVersion: 1`; `documents`, each document's local images by the address it writes, with `type`, `width` and `height`                                    |
+| File                  | Contract                                                                                                                                                                              |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `manifest.json`       | `schemaVersion: 2`, configuration hash, document options, optional `embedLinks`, optional compiler ID, optional `embedPresets`, `roots: [{ base }]`, per-document metadata and hashes |
+| `documents/<id>.json` | Versioned mdast root; `data.cudocAstVersion: 1`; export strips `position`/`estree` and drops `mdxjsEsm`, `yaml` and `toml`                                                            |
+| `sources/<id>.json`   | Original text, SHA-256 hash, format and section offsets                                                                                                                               |
+| `embeds.json`         | `schemaVersion: 3`; prepared embedded AST blocks, the documents each block read, what each block took, and freshness metadata                                                         |
+| `pages.json`          | `schemaVersion: 1`; `pages`, one entry per document in library order, for a site's titles, descriptions and navigation                                                                |
+| `images.json`         | `schemaVersion: 1`; `documents`, each document's local images by the address it writes, with `type`, `width` and `height`                                                             |
 
 Manifest document entries contain `id`, `sourcePath`, `route`, `frontmatter`, `hash`, `astHash`, `snapshotHash`, `private: true` for a private document, and `imports`, the local names the document's own `import` statements bind, when it has any. AST/snapshot hashes cover `JSON.stringify` of their objects; the source hash covers original text.
 
-`configuration` hashes options, routing, the root bases, the `exclude` and `private` patterns, the extractor versions and whether `rowExtractor` wraps them, the compiler identity and the `@cudoment/cudoc` version, so changing any of them invalidates prepared embeds. A library and its `embeds.json` are always written together with one hash, so they keep agreeing after an upgrade until the next collection, which reuses nothing and replaces both. Nothing compares the hash with the running release when a library is read.
+`configuration` hashes options, routing, the root bases, the `exclude` and `private` patterns, the embed presets, the extractor identities and whether `rowExtractor` wraps them, the compiler identity and the `@cudoment/cudoc` version, so changing any of them invalidates prepared embeds. A library and its `embeds.json` are always written together with one hash, so they keep agreeing after an upgrade until the next collection, which reuses nothing and replaces both. Nothing compares the hash with the running release when a library is read.
 
 `LIBRARY_SCHEMA_VERSION` exports the current version; a manifest with another version is rejected with "incompatible document manifest". Use public functions to produce these files; do not hand-edit them.
 
@@ -224,6 +234,7 @@ type EmbedSpec = {
   render?: "section" | { type: "table"; columns?: TableColumn[] } | TreeRender
   replace?: Replacement[]
 }
+type EmbedInput = EmbedSpec | (Partial<EmbedSpec> & { preset: string })
 type EmbedContext = { documentId: string; prefix?: string }
 type EmbedRow = {
   document: StoredDocument
@@ -233,7 +244,8 @@ type EmbedRow = {
 }
 type ExtractedCell = { text: string; url?: string; nodes?: unknown[] }
 type TableExtractor = {
-  version: string
+  version?: string
+  sources?: string[]
   extract(
     row: EmbedRow,
     context: { library: Library; documentId: string; column: TableColumn; node?: TreeNode },
@@ -257,23 +269,25 @@ type TreeSource =
   | { folder: string; documents: StoredDocument[] }
   | { document: StoredDocument; anchor?: string }
 
-parseEmbedSpec(value: string): EmbedSpec
+parseEmbedSpec(value: string, presets?: EmbedPresets): EmbedSpec
+checkEmbedPresets(presets: unknown): EmbedPresets
 resolveDocumentReference(library: Library, reference: string, from: string): {
   document: StoredDocument; anchor?: string
 }
-resolveEmbed(library: Library, spec: EmbedSpec, context: EmbedContext): Root
+resolveEmbed(library: Library, spec: EmbedInput, context: EmbedContext): Root
 resolveDocumentEmbeds(library: Library, documentId: string): Root
 buildEmbedRow(document: StoredDocument, anchorId: string | undefined, tree: Root): EmbedRow
 extractCell(library: Library, column: TableColumn, row: EmbedRow, context: EmbedContext, node?: TreeNode): {
   cell: ExtractedCell; problem?: string
 }
 buildEmbedTable(library: Library, columns: TableColumn[], rows: EmbedRow[], context: EmbedContext, relocate?: (cell: Root, document: StoredDocument) => void): Root
-resolveTree(library: Library, spec: EmbedSpec, context: EmbedContext): TreeNode[]
+resolveTree(library: Library, spec: EmbedInput, context: EmbedContext): TreeNode[]
 resolveTreeSource(library: Library, reference: string, from: string, page?: string): TreeSource
 buildEmbedTree(nodes: TreeNode[], render: TreeRender): Root
 namesTreeNode(entry: string, node: Pick<TreeNode, "name" | "title">): boolean
 rowExtractor(extractor: {
-  version: string
+  version?: string
+  sources?: string[]
   extract(row: EmbedRow, context: TableExtractorContext): string | ExtractedCell | undefined
 }): TableExtractor
 isRowExtractor(extractor: TableExtractor | undefined): boolean
@@ -283,6 +297,14 @@ isRowExtractor(extractor: TableExtractor | undefined): boolean
 ```
 
 `parseEmbedSpec` parses YAML and validates supported top-level, selection and replacement keys, source lists, rendering choices and replacement rules. Unknown keys are rejected at all three levels and the message lists the known ones; `flags` without `regex: true` is an error rather than a silently ignored value. `sources` must be nonempty. Selection behavior is defined in [document queries](./document.md#sections-and-queries).
+
+A fence may write `preset: name`, a key `parseEmbedSpec` knows only with `presets`, the `EmbedPresets` (`{ [name]: { sources?, select?, render?, replace? } }`) of the collection. The preset is copied, every key the fence writes replaces that key whole, and the merged mapping is validated as any embed is, so the result carries no `preset`. A name that is not an own key of `presets` throws `cudoc: unknown embed preset "<name>". Known presets: <names>`, or `No embedPresets are configured` when there are none, which `cudoc check` reports as `invalid-embed-spec`.
+
+`resolveEmbed`, `resolveEmbedAsync` and `resolveTree` take the same `preset` in an `EmbedInput`, read with the library's `embedPresets`.
+
+`BuildDocumentsOptions.embedPresets` is checked by `checkEmbedPresets` when the options are read: each name is non-empty, each preset is a mapping of the four keys, and with `sources` filled in when it has none it is a valid embed.
+
+The checked presets, in name order, are `Library.embedPresets` and the manifest's `embedPresets`, so a loaded library resolves preset fences, and `cudoc check` uses the ones stored with the library, not its configuration's. They enter the configuration hash with their keys sorted at every level, so a changed preset marks prepared embeds stale and recollects every document, and a reordered one does not. `resolveEmbed`, `resolveTree`, `prepareEmbeds`, the checker and the markdown-it adapters read them from `library.embedPresets`, and a spec given to `resolveEmbed` in code may name a preset the same way.
 
 `parseEmbedBlock(value, documentId, number?)` wraps it so a failure names the document, the block and, for a parser error, its line and column.
 
@@ -324,9 +346,15 @@ A cell mapping also returns `nodes`, a copy of the cell's inline nodes, when the
 
 An extractor can return `nodes` alongside nonempty `text`. A table copies formatting under the same rules as a cell mapping and moves links from the row's source document. Unformatted nodes or nodes without visible text fall back to `text`. An extractor's `url` or a column's `link` suppresses `nodes` to avoid nesting links. Tree lines use only text and the cell link.
 
-Extractors come from `BuildDocumentsOptions.extractors`, a name-to-`{ version, extract }` map. `version` must be a non-empty string and enters the configuration hash as `{ name: version }` sorted by name, so a changed extractor recollects like a changed compiler. An extractor made by `rowExtractor` enters as `{ name: { version, scope: "row" } }` instead, so wrapping or unwrapping one also recollects. Any other property of an extractor, a `scope` of its own included, plays no part.
+Extractors come from `BuildDocumentsOptions.extractors`, a name-to-`{ version?, sources?, extract }` map. Each extractor has an identity that enters the configuration hash as `{ name: identity }` sorted by name, so a changed extractor recollects like a changed compiler. The identity is `version` when it is given, a non-empty string that replaces everything else.
 
-`rowExtractor` declares that a cell depends only on the row, the column, the page's `documentId` and a tree's `node`. It throws immediately if its argument is missing, `version` is not a non-empty string, or `extract` is not a function. It type checks `extract` against `TableExtractorContext`, which has no `library`, and returns a `TableExtractor` whose `extract` is a new wrapper. The wrapper hands the callback only `documentId`, `column` and `node`, so a direct call leaves `library` out too. `isRowExtractor` recognises the wrapper by a `Symbol.for` mark, and collection and resolution both decide with it.
+Without a `version`, the identity is `fn:` and a SHA-256 of the `extract` function's source and of the bytes of each file in `sources`, paths read from the working directory at collection time. A listed file that cannot be read throws `cudoc: extractor "<name>" lists the source file <path>, which cannot be read`. A function made by `rowExtractor` is identified by the source of the callback it was given, not of its wrapper.
+
+An extractor made by `rowExtractor` enters as `{ name: { version: identity, scope: "row" } }` instead, so wrapping or unwrapping one also recollects. Any other property of an extractor, a `scope` of its own included, plays no part.
+
+`rowExtractor` declares that a cell depends only on the row, the column, the page's `documentId` and a tree's `node`. It throws immediately if its argument is missing, `extract` is not a function, `version` is given and is not a non-empty string, or `sources` is given without a `version` and is not a list of paths. With a `version`, `sources` is not read, so an extractor that carries other data under that name keeps working.
+
+It type checks `extract` against `TableExtractorContext`, which has no `library`, and returns a `TableExtractor` whose `extract` is a new wrapper. The wrapper hands the callback only `documentId`, `column` and `node`, so a direct call leaves `library` out too. `isRowExtractor` recognises the wrapper by a `Symbol.for` mark, and collection and resolution both decide with it.
 
 A block is reused only when every extractor it runs is a row extractor, those of nested embeds included. Even then it resolves again when the page, a document it reads, the document set or the configuration changes, as [incremental preparation](#prepared-embeds) lists. Any other extractor receives `library` and its block resolves again after every change. Spreading a row extractor keeps the wrapper, while replacing `extract` or registering the original function again gives an ordinary extractor.
 
@@ -447,6 +475,11 @@ expandPreparedEmbeds(
   target: PreparedTarget | (() => PreparedTarget),
   onBlock?: (block: Root, documentId: string) => void,
 ): Root
+planPreparedEmbeds(
+  tree: Root,
+  target: PreparedTarget | (() => PreparedTarget),
+  onBlock?: (block: Root, documentId: string) => void,
+): { apply(): void }
 readExpandedDocument(outDir: string, documentId: string): Root
 type PreparedTarget = { outDir: string; documentId: string; source: string }
 ```
@@ -465,7 +498,7 @@ A take that stands on the page as copied text also carries `copy`, read after `r
 
 `embeds.json` and `manifest.json` are parsed once per resolved `outDir` and kept while neither file's inode, size and modification time change, so a host that asks once per page, or once per block, does not parse them again. Every publication replaces both, so the next call after a recollection reads the new files.
 
-`expandPreparedEmbeds` is the splice every host integration performs: it replaces each `cudoc-embed` fence in `tree`, in document order, with the children of a copy of its prepared block, and returns the same tree, modified in place. The remark embed plugin, the markdown-it adapter and `cudoc-export`'s `library` mode all splice through it.
+`expandPreparedEmbeds` is the splice every host integration performs: it replaces each `cudoc-embed` fence in `tree`, in document order, with the children of a copy of its prepared block, and returns the same tree, modified in place. `planPreparedEmbeds` finds every block the same way without changing the tree, throwing as `expandPreparedEmbeds` would, and its `apply()` then splices them. The remark embed plugin, the markdown-it adapter and `cudoc-export`'s `library` mode all splice through it.
 
 Each block marks its top-level nodes with `data.cudoc.embedded = { render }`, where `render` is `"section"`, `"table"` or `"tree"` as the block's fence says, merged beside the node's own `data.cudoc`.
 
@@ -473,7 +506,9 @@ A node a block nested in the copy spliced keeps that block's mark, so a table ne
 
 `readExpandedDocument` reads `documents/<id>.json` from the library in `outDir` and splices its prepared blocks through `expandPreparedEmbeds`, with the source text of `sources/<id>.json` as the target's `source`. A stale `embeds.json` therefore throws as it does for a host build. A private document is read like any other, and an id the manifest lacks throws `cudoc: missing document <id> in <outDir>`. It returns a new tree.
 
-`target` names the published library (`outDir`), the embedding document and its source as collected. It is read only when the first fence is met, so a document without embeds needs no library, and a function defers the work of finding the target until then. `onBlock` receives each copy before it is spliced in. A fence without a prepared block throws `cudoc: prepared embed missing in <id>; recollect documents`.
+`target` names the published library (`outDir`), the embedding document and its source as collected. It is read only when the first fence is met, so a document without embeds needs no library, and a function defers the work of finding the target until then. `onBlock` receives each copy before it is spliced in. A fence without a prepared block throws `cudoc: prepared embed missing in <id>; recollect documents`. Every block is found before the first fence is replaced, so a failed call leaves the tree as it was.
+
+The three errors of reading prepared embeds carry a `code` property: `CUDOC_EMBEDS_MISSING` (no `embeds.json`), `CUDOC_EMBED_STALE` (prepared from other sources or another configuration) and `CUDOC_EMBED_BLOCK_MISSING` (no block for a fence). `isPreparedEmbedsError(error)` tests for them, and the remark plugin's [`waitForPrepared`](./adapters.md#prepared-embed-splicing) retries on them.
 
 With `previous`, a block is taken from that result unresolved when four things hold:
 
@@ -503,7 +538,7 @@ type CollectionPass = {
 collectDocuments(config: CollectConfig, previous?: CollectionState): Promise<CollectionPass>
 previousCollection(outDir?: string): CollectionState
 watchDocuments(config: CollectConfig, options?: {
-  debounce?: number; reuseOutput?: boolean
+  debounce?: number; reuseOutput?: boolean; ignore?: string[]
   onPass?(pass: CollectionPass): void; onError?(error: unknown): void
 }): { ready: Promise<void>; first: Promise<boolean>; close(): void }
 ```
@@ -512,7 +547,7 @@ watchDocuments(config: CollectConfig, options?: {
 
 The pass reports the document ids it compiled (every id on a full pass), how many documents and blocks it reused, and its wall-clock time. `previousCollection(outDir)` loads what a finished run left in `outDir`, the library through `loadLibrary` and the preparation when its schema is current, so a new process continues from the last run. A library that is missing, unreadable or incompatible gives `{}`, and a preparation that is gives `{ library }` alone.
 
-`watchDocuments` runs a pass, then another whenever a `.md` or `.mdx` file under any root is created, changed, renamed or deleted, after `debounce` milliseconds of quiet (default 150). It uses `fs.watch` recursively on each root directory. A change during a pass queues one more pass. Unless `reuseOutput: false`, the first pass starts from `previousCollection(outDir)`.
+`watchDocuments` runs a pass, then another whenever a `.md` or `.mdx` file under any root is created, changed, renamed or deleted, after `debounce` milliseconds of quiet (default 150). It uses `fs.watch` recursively on each root directory. A change during a pass queues one more pass. Unless `reuseOutput: false`, the first pass starts from `previousCollection(outDir)`. A change to a file in `ignore`, or to one named after it as `<file>.*`, starts no pass; `cudoc dev --check` passes its check cache there.
 
 A change to a directory, or to an entry that is no longer there, starts a pass too, because it may be a directory renamed, moved or deleted with documents inside. The entry is looked at on disk rather than judged by its name, so `v1.5/` counts. Changes under dot entries and `node_modules`, which collection never reads, are ignored.
 
@@ -552,6 +587,7 @@ Each `ReferenceIssue` carries these fields:
 | `position`                    | Optional                                                                                                                                                                                                                                                                                    |
 | `available`                   | On `missing-anchor` and `missing-embed-anchor`, the anchors the target document really has; for `missing-embed-anchor` its heading ids only, since an id raw HTML declares can be linked to but starts no section to embed. On `unmatched-tree-order`, the titles on the tree's first level |
 | `suggestions`                 | On `missing-document`, `missing-asset`, `missing-anchor`, `path-case-mismatch`, `undefined-variable` and `undefined-link-reference`, up to three corrections nearest first; absent when nothing is close enough                                                                             |
+| `fix`                         | `{ text, range }`, the edit that fixes the issue, `text` in place of the 1-based `range` of the source: from a rule's finding and a `[!type]` marker's `disallowed-callout` under `{ exact }` when an allowed type differs only in letter case → [Content rules](#content-rules)            |
 
 A name, or a path's file name, is close enough when it differs only in letter case or by at most one edit for every three characters of the longer one, and always one. So `api` suggests `app` but not `cli`. A link to a file that is no page, such as `/file/a.csv`, is corrected to a file with the same extension under the roots or an asset directory rather than to a document.
 
@@ -640,6 +676,8 @@ Links and images are checked as the tree stores them. A reference-style one, whi
 | `forbiddenComponents`    | MDX component names and raw HTML tag names no document may use                                                                                                                                                                                         |
 | `mdxExpressions`         | `true` reports bare MDX expressions as `mdx-expression`                                                                                                                                                                                                |
 | `rules`                  | `CheckRule[]`: synchronous rules of your own                                                                                                                                                                                                           |
+| `cache`                  | The path of a file the content rules keep their findings in, or `false`; none by default. The commands default to `<outDir>.check-cache.json` → [Content rules](#content-rules)                                                                        |
+| `cacheKey`               | A string the cache keeps findings under besides the options; none by default. The commands put a hash of the configuration file's text before it → [Content rules](#content-rules)                                                                     |
 
 A document link resolves in library coordinates: a relative path against the document's library path and a root-relative path as a library path directly. When `withoutBase` is given, a root-relative path is looked up once more with the deployment base removed, the way the exporter looks a route up. A relative path that climbs above the top of the library names no document.
 
@@ -704,7 +742,7 @@ The checker rejects overlapping prefix and suffix patterns across all languages 
 
 For each document and each other language, a missing counterpart is `missing-translation` (its `reference` is the expected id). Explicit anchors the document has and the counterpart lacks, compared against every anchor the counterpart offers, are one `translation-anchor-mismatch` on the counterpart naming up to five of them. A published document with a private counterpart is `translation-visibility` on the published one. These three are placed at 1:1.
 
-When the library was collected with `variables`, every `(=name)` marker its trees still hold in the fields normalization replaces, a tab's label and a code block's title included, outside `cudoc-` fences, names a variable the library does not define. It is `undefined-variable` (an error), once per marker and document, with the closest defined names as `(=name)` suggestions.
+When the library was collected with `variables`, every `(=name)` marker its trees still hold in the fields normalization replaces, a tab's label and a code block's title included, outside `cudoc-` fences, names a variable the library does not define. It is `undefined-variable` (an error), once per marker and document, with the closest defined names as `(=name)` suggestions. A marker the source writes only escaped, after an odd run of backslashes, is text the author meant and is not reported.
 
 A link made from a shared link reference has its issues placed at the `[label]` it came from, with ` (the shared link reference [label] in linkReferences)` added to the message and no `suggestions`, since the correction belongs in the configuration. Such a link is one normalization marked `data.cudoc.kind: "reference"`, or, on a markdown-it host that resolved it itself, one whose address the source does not spell in any form `sourceForms` tries and that a `linkReferences` address does.
 
@@ -712,9 +750,9 @@ When the library was collected with `linkReferences`, a full reference `[text][l
 
 It is placed at the label where the source first spells the reference outside code and after no odd run of backslashes. That search passes over an example in a fenced, indented or raw HTML block, front matter, an MDX expression or a code span, one running over a paragraph's lines included.
 
-When collection read table notes, `syntax.tableNote` taking cudoc syntax or the `docs` host, whose `Footnote` is one unless `tableNote` is `off`, every table is compared with the `tableNote`s right after it. It is compared with every one of them, since each `Footnote` of the `docs` profile is a note of its own. A table is a GFM `table` or one written or rebuilt by a layout rule as elements under the HTML names, which the `docs` host gives its `Table` components too. A table drawn under other component names, as a layout rule's `components` may give it, is not read.
+When collection read table notes, `syntax.tableNote` taking cudoc syntax or the `docs` host, whose `Footnote` is one unless `tableNote` is `off`, every table is compared with the `tableNote` group right after it. Each note in it counts once, its mark read where its first paragraph opens, since a `docs` profile `Footnote` is one note. A table is a GFM `table` or one written or rebuilt by a layout rule as elements under the HTML names, which the `docs` host gives its `Table` components too. A table drawn under other component names, as a layout rule's `components` may give it, is not read.
 
-The marks a table's cells carry are matched against the marks its note paragraphs start with. A cell's words are read whole across bold and other formatting, a line break or a list in the cell separating words as white space does. A mark is a run of `*`, `†` or `‡`, or of superscript digits optionally closed by `⁾`. It stands right after a letter, digit, closing bracket or quote or a code span, and is followed by the end, white space or punctuation, as in `X*`, `**X**\*` or `` `id`† ``. Marks come one or several in a row, as in `X¹⁾²⁾`, never inside code.
+The marks a table's cells carry are matched against the marks its notes start with. A cell's words are read whole across bold and other formatting, a line break or a list in the cell separating words as white space does. A mark is a run of `*`, `†` or `‡`, or of superscript digits optionally closed by `⁾`. It stands right after a letter, digit, closing bracket or quote or a code span, and is followed by the end, white space or punctuation, as in `X*`, `**X**\*` or `` `id`† ``. Marks come one or several in a row, as in `X¹⁾²⁾`, never inside code.
 
 A note numbered `1)`, as the `docs` profile's `Footnote` often is, gives the same number in superscript, `¹⁾`, which is how a cell writes it, and is reported as it is written. Superscript digits alone count only when a note starts with them, since `m²` writes a unit.
 
@@ -836,27 +874,69 @@ A copy and a table are judged by their sources. A tree is judged by every docume
 
 The content rules read each document's source text and need no collected library. Source: [source-rules.ts](../../packages/cudoc/src/node/source-rules.ts), whose `checkSources` and rule types `@cudoment/cudoc/node/check` re-exports; the other helpers of the file are internal.
 
-`checkReferences` checks source snapshots and `checkSources` checks files on disk. Both run the six content checks and `source` rules in the same order. The parser reads GFM and front matter and enables MDX for `.mdx` files. Built-in rules skip code, HTML comments and comment-only MDX expressions.
+`checkReferences` checks source snapshots and `checkSources` checks files on disk. Both run the six content checks and `source` rules in the same order. The parser reads GFM and front matter, enables MDX for a document whose format is `mdx`, and on Docusaurus and Starlight adds remark-directive, as their collection does. On Docusaurus it first rewrites `:::type Title` to `:::type[Title]`, as `mdx1Compat.admonitions` does, and positions stay those of the text as written. Built-in rules skip code, HTML comments and comment-only MDX expressions.
 
-If MDX parsing fails, a Markdown parse recovers links and raw tags. The fallback scan excludes addresses inside comment-only MDX expressions and inline code spans, including in recovered indented text.
+If MDX parsing fails, a Markdown parse recovers links and raw tags. It also reads the Markdown links and images in what it takes for raw HTML or indented code, which MDX reads inside a JSX element. A tag's attributes are values there, so a link written in one is not read. The fallback scan excludes addresses inside HTML comments, comment-only MDX expressions and inline code spans.
 
-`checkSources(config, options?): CheckResult` takes the collection configuration, of which it reads the roots, `exclude`, `private`, `host`, `syntax`, `calloutTypes`, `components` and `componentUrlAttributes`, and the `CheckOptions`. Its roots are `options.roots` or `options.sourceRoot` when given, otherwise the configuration's. A missing folder, duplicate output or id containing `#` raises the same error as collection. It reads files without compiling, skips `library` rules and returns 0 for `checkedReferences`. A malformed option throws a `TypeError` naming it.
+A block of raw HTML at the top of a document that opens with `<pre>`, `<script>`, `<style>` or `<textarea>` and never reaches its closing tag ends at its first blank line, and what follows is read as Markdown. CommonMark runs such a block to the end of the file, so one missing closing tag would hide every later finding. An inline element of the four, or `<title>`, holds the nodes after it only when its closing tag follows somewhere in the file.
+
+`checkSources(config, options?): CheckResult` takes the collection configuration, of which it reads the roots, `exclude`, `private`, `markdownFormat`, `host`, `syntax`, `calloutTypes`, `components` and `componentUrlAttributes`, and the `CheckOptions`. Its roots are `options.roots` or `options.sourceRoot` when given, otherwise the configuration's. A missing folder, duplicate output or id containing `#` raises the same error as collection. It reads files without compiling, skips `library` rules and returns 0 for `checkedReferences`. A malformed option throws a `TypeError` naming it.
 
 Address checks cover links, images, reference definitions, HTML `href` and `src` attributes and MDX attributes listed in `componentUrlAttributes`. `forbiddenHosts` ignores the port, case and trailing host dot in absolute and protocol-relative URLs. Local checks resolve relative paths from the document folder, strip queries and fragments and apply `decodeURI`. Prefixes ending in `/` match literally and others match at segment boundaries. `requiredAssetPrefix` covers root-relative Markdown images, definitions used by images, and HTML and MDX `<img src>` paths.
+
+`forbiddenHosts` reads an `http`, `https`, `ws`, `wss` or `ftp` address as the WHATWG URL parser does, so `https:\\host` and `https:host` name `host`, and so do `\\host` and `/\host`. A host name in any script is compared in punycode, so `예시.kr` in the list matches `https://예시.kr/` and `https://xn--vv4b11d.kr/`; the message shows it in its own script.
 
 The raw HTML scanner reads complete attribute names and values. A quoted value can contain `>` and text that looks like another attribute. The scanner checks opening attributes of elements such as `script` and `textarea` and treats their contents as text.
 
 For an HTML address attribute, the policy decodes character references once and trims surrounding whitespace. The diagnostic keeps the attribute value as written and covers its original range.
 
-`allowedCallouts` follows `syntax.callout`. Both cudoc and VitePress use `> [!TYPE]`. Host syntax also covers `:::type` directives in Docusaurus and Starlight and the `typeAttribute` of callout components. Types are compared after `canonicalCalloutType`, or exactly as written with `{ exact }`.
+`allowedCallouts` follows `syntax.callout`. Both cudoc and VitePress use `> [!TYPE]`. Host syntax also covers the `typeAttribute` of callout components and the host's own containers, read from the parse wherever they stand, in a quote, a list item or another container:
+
+| Host       | Container            | Names read as a callout                                                       |
+| ---------- | -------------------- | ----------------------------------------------------------------------------- |
+| Docusaurus | `:::type` directive  | `note`, `tip`, `info`, `warning`, `danger`, the five types and `calloutTypes` |
+| Starlight  | `:::type` directive  | `note`, `tip`, `caution`, `danger`, the five types and `calloutTypes`         |
+| VitePress  | `::: type` container | `tip`, `info`, `warning`, `danger`, the five types and `calloutTypes`         |
+| Eleventy   | `::: type` container | The names cudoc-markdown-it maps to a callout and `calloutTypes`              |
+
+VitePress and Eleventy containers are read with the site's markdown-it, loaded from the roots or the working directory as for [tables](#reference-checking); without one, a line of the text outside code that opens a container stands in. Under `callout: "cudoc"` the host's containers and components are not callouts, and nothing in them is read. Types are compared after `canonicalCalloutType`, or exactly as written with `{ exact }`.
+
+`allowedCallouts` takes a `string[]` or an object whose only key is `exact`, holding a `string[]`. An empty list allows no callout. Any other shape, `{}` or a misspelt key included, throws a `TypeError` naming it, so it cannot refuse every callout by accident.
 
 Host callout components use `typeAttribute`, which defaults to `type`. A missing or null value means `note`, and the check skips components with dynamic attributes. Suggestions for component types require a quoted attribute value whose source text matches the diagnostic reference. The edit replaces that value alone.
 
 `mdxExpressions` checks `mdxFlowExpression` and `mdxTextExpression` nodes. If MDX parsing fails, it scans the source for expressions, including unclosed ones. Both paths skip JSX attributes and expressions that contain only comments or whitespace. Code between comments still counts as an expression.
 
+`forbidden-component` on an MDX element stands on `<` and the element's name, as on a raw HTML tag. An address an MDX attribute holds is placed on the quoted value, else on the attribute.
+
 A `CheckRule` is `{ name, severity?, source }` or `{ name, severity?, library }`, with a unique non-empty name and exactly one function. `source(file)` receives `{ id, sourcePath, format, private, text, visibleText, tree? }` and `library(library)` the `Library`.
 
-Both functions return `CheckRuleFinding[]` or nothing synchronously. A promise, malformed finding or exception fails the check with the rule name. Each finding has `{ message, position?, reference?, suggestions?, severity? }`. Library rules add `documentId` or, for a file outside the collection, a working-directory-relative `sourcePath` without a position.
+`visibleText` is `text` with these blanked to spaces, line breaks and offsets kept:
+
+- front matter, fenced and indented code, and code spans, as the host's parser reads the blocks
+- raw HTML, a block or an inline tag, while the text between an inline element's tags stays
+- a JSX element's opening and closing tags with their attributes, while its children stay
+- MDX expressions, `import` and `export`
+
+An expression or a tag that never closes, which only a document MDX refuses holds, is text from its opening on rather than the rest of the file.
+
+Both functions return `CheckRuleFinding[]` or nothing synchronously. A promise, malformed finding or exception fails the check with the rule name. Each finding has `{ message, position?, reference?, suggestions?, severity?, fix? }`. Library rules add `documentId` or, for a file outside the collection, a working-directory-relative `sourcePath` without a position or a fix.
+
+A `position` or a fix's `range` outside the document's text throws: a line past its last, or a column more than one past its line's end.
+
+`fix: { text, range? }` is the edit that fixes a finding: `text` replaces `range`, or the finding's `position` without one, and an empty range inserts. A fix with neither throws, naming the rule. The issue carries it as `fix: { text, range }` with 1-based lines and columns.
+
+One built-in code carries one: `disallowed-callout` in a `[!type]` marker, when `{ exact }` allows one type that differs only in letter case, gets that type on the written type alone. `missing-asset-prefix` carries none, since where an address is written, decoded or escaped, is not certain enough to edit.
+
+`cudoc check --fix` writes the fixes into the files and the language server offers each as a quick fix. → [CLI](#cli)
+
+`cache`, a file path, keeps each document's content findings by a hash of its text, id, library path, format and `private`. The settings enter as a hash of the resolved options, the host settings, `cacheKey`, and each `source` rule's name, severity and function text. On VitePress and Eleventy they also hold the file and version of the markdown-it the site loads, or that it fails to load; one replaced in place at the same path and version needs a running server restarted.
+
+A document whose key is in the file is not parsed and no rule runs on it. The cache keeps no document with a finding that carries a fix, and takes no entry that holds one, so a fix is always found anew.
+
+`severity` applies after the cache, so changing it checks nothing again. The file holds `format: "cudoc-check-cache"`, the two settings used last and the documents each last saw, and a different `@cudoment/cudoc` version starts it afresh. A `cache` path naming a directory, a checked document's file or a file without that format fails the check and the file stays as it is. A rule that reads anything besides the document it is given, such as another file, can keep a stale finding, so such a project sets `cache: false`.
+
+Function text does not show the values a rule closes over. `cudoc check`, `cudoc lsp` and `cudoc dev` put the SHA-256 of the configuration file's text before any `cacheKey` it gives, so a changed constant there reads every document again. A caller whose rules close over other values passes a `cacheKey` that changes with them, or sets `cache: false`. A `cacheKey` that is not a string throws a `TypeError`.
 
 Each finding produces a `custom-rule` issue. Text and GitHub reports show the rule name and JSON carries it in `rule`. The default `reference` is `""`. Severity comes from the finding, then the rule, then `error`, subject to `check.severity`.
 
@@ -945,20 +1025,20 @@ The `cudoc` command runs collection, checking, dataset generation, the language 
 
 ```sh
 cudoc collect --config cudoc.config.mjs [--watch]
-cudoc check --config cudoc.config.mjs [--format text|json|github] [--strict] [--only <glob>]... [--source]
+cudoc check --config cudoc.config.mjs [--format text|json|github] [--strict] [--only <glob>]... [--source] [--fix]
 cudoc dataset --config dataset.config.json
 cudoc lsp --config cudoc.config.mjs
-cudoc dev --config cudoc.config.mjs [--check] -- <command> [arguments]
+cudoc dev --config cudoc.config.mjs [--check] [--restart] -- <command> [arguments]
 cudoc init [--host <host>] [--agents [file]] [--dry-run] [--yes]
 ```
 
-All commands except `init` take `--config <path>`. `dev` passes everything after the first `--` to the host. Each of these prints `Usage: cudoc <collect|check|dataset|lsp> --config config.mjs [--watch] [--format text|json|github] [--strict] [--only <glob>] [--source] | cudoc dev --config config.mjs [--check] -- <command> | cudoc init [--host <host>] [--agents [file]] [--dry-run] [--yes]` and exits 1:
+All commands except `init` take `--config <path>`. `dev` passes everything after the first `--` to the host. Each of these prints `Usage: cudoc <collect|check|dataset|lsp> --config config.mjs [--watch] [--format text|json|github] [--strict] [--only <glob>] [--source] [--fix] | cudoc dev --config config.mjs [--check] [--restart] -- <command> | cudoc init [--host <host>] [--agents [file]] [--dry-run] [--yes]` and exits 1:
 
 - another command, or a missing `--config` value
 - a `--format` other than `text`, `json` or `github`, or an `--only` without a pattern
 - `--format github` or `--only` on a command other than `check`
-- `--check` on a command other than `dev`
-- `--source` on a command other than `check`
+- `--check` or `--restart` on a command other than `dev`
+- `--source` or `--fix` on a command other than `check`
 - `dev` without a command, or a command after `--` on anything but `dev`
 - for `init`, an argument other than `--host <host>`, `--agents [file]`, `--dry-run` and `--yes`, a `--host` without a value, `--host` or `--agents` given twice, or anything after `--`
 
@@ -986,7 +1066,15 @@ Without the flag, `dev` does not run this check.
 
 When the first pass fails it prints the error, starts nothing and exits 1. A later failed pass prints its error, and the command keeps serving the last good library.
 
-SIGINT and SIGTERM are passed on to the command and every process under it, since a shell or `npm run` passes no signal on to the server it starts. A Ctrl-C, which the terminal sends the command too, therefore reaches it twice. On Windows they reach `cmd.exe` alone. `dev` closes the watcher and exits with the command's exit code when it ends, or 128 plus the signal's number when a signal ended it. Source: [dev.ts](../../packages/cudoc/src/node/dev.ts).
+With `--restart`, each successful pass after the first that changed something stops the command and starts it again, for a host that reads the collected library only when it starts, as VitePress and Eleventy do. A pass changed something when it compiled a document, resolved an embed block again or left a different number of documents; one that did not restarts nothing.
+
+A restart prints `cudoc dev: restarting <command>` and sends SIGTERM to the command and every process under it, as `ps` lists them with when each started. After 5 seconds it sends SIGKILL to what is left: the command, and each listed process that is still the one that started then, with what is under it now. Once all are gone it starts the command again. That exit is deliberate and does not end `dev`. The restart needs a `ps` that lists `pid`, `ppid` and `lstart`; BusyBox's `ps` has no `lstart`.
+
+On Windows a restart ends the command and every process under it at once with `taskkill /T /F /PID <pid>`, given 5 seconds. The restart fails when `ps` cannot be read, a process is still there 5 seconds after SIGKILL, or taskkill fails, runs out of time or leaves the command running 5 seconds later. Then nothing starts again: the command is killed by its handle, the watcher and signal forwarding stop, and `dev` exits with 1.
+
+A pass that arrives during a restart makes one more restart after it, and a signal that arrives during one ends `dev` without starting the command again. A failed pass restarts nothing, and a command that has exited on its own is not started again. Without the flag the command starts once.
+
+SIGINT, SIGTERM, SIGHUP and, outside Windows, SIGQUIT are passed on to the command and every process `ps` lists under it, by `pid` and `ppid`, since a shell or `npm run` passes no signal on to the server it starts. A Ctrl-C, which the terminal sends the command too, therefore reaches it twice, and closing the terminal ends the server through SIGHUP. On Windows they reach `cmd.exe` alone. `dev` closes the watcher and exits with the command's exit code when it ends, or 128 plus the signal's number when a signal ended it. Source: [dev.ts](../../packages/cudoc/src/node/dev.ts).
 
 `init` sets up the site in the working directory. Unless `--host` selects one, it tries these dependencies in order: `@astrojs/starlight`, `nextra`, `@docusaurus/core`, `vitepress`, `@11ty/eleventy` and `next`. If none matches, it reports the flag and the export quickstart. It uses `packageManager` first. It then checks for the pnpm, Yarn or Bun lockfile and defaults to npm.
 
@@ -994,14 +1082,14 @@ SIGINT and SIGTERM are passed on to the command and every process under it, sinc
 
 `init` prints its plan for each host. Use `--dry-run` to show the plan without writing, even before installing the adapter. Planning executes no site code.
 
-| Part               | What `init` plans                                                                                                                                                                    |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Packages           | The install command for missing guide packages, with `@next/mdx` matching an exact Next.js version                                                                                   |
-| Pins               | The guide's pins for Docusaurus and Nextra, using npm or Bun `overrides`, Yarn `resolutions`, or pnpm overrides in `package.json` before pnpm 11 and `pnpm-workspace.yaml` otherwise |
-| Files              | Missing `cudoc.config.mjs`, the shared `markdown.mjs` on VitePress and Eleventy, or `src/styles/tables.css` on Starlight                                                             |
-| Examples           | Two documents, `reference.md` with a `Limits` section and `index.md` that embeds it                                                                                                  |
-| Scripts            | `collect`, `check` and the host's development and build scripts                                                                                                                      |
-| Host configuration | Code to merge, add at the top, save as a new file or adapt to the site                                                                                                               |
+| Part               | What `init` plans                                                                                                                                                                       |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Packages           | The install command for missing guide packages, with `@next/mdx` matching an exact Next.js version. The Nextra guide's TypeScript 6 step is printed as a note, not part of this command |
+| Pins               | The guide's pins for Docusaurus and Nextra, using npm or Bun `overrides`, Yarn `resolutions`, or pnpm overrides in `package.json` before pnpm 11 and `pnpm-workspace.yaml` otherwise    |
+| Files              | Missing `cudoc.config.mjs`, the shared `markdown.mjs` on VitePress and Eleventy, or `src/styles/tables.css` on Starlight                                                                |
+| Examples           | Two documents, `reference.md` with a `Limits` section and `index.md` that embeds it                                                                                                     |
+| Scripts            | `collect`, `check` and the host's development and build scripts                                                                                                                         |
+| Host configuration | Code to merge, add at the top, save as a new file or adapt to the site                                                                                                                  |
 
 Init writes the example pair and any requested agent instructions only when all of these conditions hold.
 
@@ -1048,7 +1136,7 @@ Init compares the full development and build values by host and script name. It 
 | Eleventy   | `dev`: Add if missing                | `build`: `npx @11ty/eleventy`  |
 | Starlight  | `dev`: `astro dev`                   | `build`: `astro build`         |
 
-Generated scripts use the detected package manager's `run` to call `collect` and `check` before the host build. For development, VitePress and Eleventy run `collect` before the host command. The other hosts run the server through `cudoc dev --config cudoc.config.mjs --`. For Nextra, the generated commands use `next dev` and `next build`, both with `--webpack` on Next.js 16 or later.
+Generated scripts use the detected package manager's `run` to call `collect` and `check` before the host build. For development, VitePress and Eleventy run the server through `cudoc dev --config cudoc.config.mjs --restart --`, since they read the library only when they start. The other hosts run it through `cudoc dev --config cudoc.config.mjs --`. For Nextra, the generated commands use `next dev` and `next build`, both with `--webpack` on Next.js 16 or later.
 
 Next.js and Nextra accept a `next` version of the form `x.y.z`, `^x.y.z` or `~x.y.z` for automatic script selection. Other version declarations leave both scripts for manual setup and get examples for 15 and 16.
 
@@ -1070,13 +1158,21 @@ The instructions use the site's package manager. The check command prints JSON a
 
 Running init again on its unchanged output writes nothing. When it writes, it preserves the manifest's indentation, line endings and byte order mark. It replaces existing files whole and rolls back earlier writes if a later one fails. → [init.ts](../../packages/cudoc/src/node/init.ts)
 
-`check` reads the library the last collection published in `outDir` (default `.cudoc/documents`) through `loadLibrary`, and runs [reference checking](#reference-checking) against it with the optional `check` key of the same configuration, which takes every [`CheckOptions`](#reference-checking) field. It collects nothing and writes nothing, so it needs no compiler. A host whose collector is a script of its own gives `check` a configuration naming the same `outDir`.
+`check` reads the library the last collection published in `outDir` (default `.cudoc/documents`) through `loadLibrary`, and runs [reference checking](#reference-checking) against it with the optional `check` key of the same configuration, which takes every [`CheckOptions`](#reference-checking) field. It collects nothing and needs no compiler. The one file it writes is the content rules' cache, `<outDir>.check-cache.json` beside the library, unless `check.cache` names another file or is `false`; `lsp` and `dev --check` keep the same one. → [Content rules](#content-rules) A host whose collector is a script of its own gives `check` a configuration naming the same `outDir`.
 
-`check` passes the `embeds.json` that collection published beside the library as `prepared`, and fails when that file is stale. Without an `embeds.json`, it resolves each block itself, and the standalone compiler reads any copy `replace` rules rewrite.
+`check` passes the `embeds.json` that collection published beside the library as `prepared`, and fails when that file is stale. Preset fences are read with the `embedPresets` stored with the library, not the configuration's, which can have changed since the collection. Without an `embeds.json`, it resolves each block itself, and the standalone compiler reads any copy `replace` rules rewrite.
 
 `roots` or `sourceRoot` at the top level of the configuration are handed to `loadLibrary`, so they must carry the bases the library was collected with. They tell the check where documents live on disk. Without them, at the top level or under `check`, a path is checked only against the collected documents: an image with no file and a link that names neither a document nor a file are not reported. Without a collected library it fails with `cudoc: no collected library in <outDir>; collect documents before checking them`.
 
-`check --source` calls [`checkSources`](#content-rules) with the configuration and its `check` options. It needs neither a library nor `embeds.json`. It uses `check.roots`, `check.sourceRoot` or the configured collection roots. Without `--source`, a missing library fails with a message that names the flag.
+`check --source` calls [`checkSources`](#content-rules) with the configuration and its `check` options. It needs neither a library nor `embeds.json`. It uses `check.roots`, `check.sourceRoot` or the configured collection roots. Without `--source`, a missing library fails with a message that names the flag. When `check` sets no content rule and no `source` rule, `--source` has nothing to check, and its text report says so on a line before the result.
+
+`check --fix` passes every printed issue that carries a `fix` to an internal `applyFixes` in [fix.ts](../../packages/cudoc/src/node/fix.ts), which writes them into the files. The check runs without the cache. A fix goes only into the file the configuration lists now for the document it was found in, at the same library path, and never into a symbolic link or a file with more than one hard link. A file whose text differs from what the check read, the collected snapshot or the file as `--source` read it, is left alone.
+
+An edit with the same range and text as one already made is made once, wherever it stands. Of two edits whose ranges overlap, or two different insertions at one place, only the first is made.
+
+The text report starts with `fixed <n> issues in <n> files`, then a `file:line:column  code: "text"` line for each fix and a `not fixed, <reason>` line for each fix left. The JSON result adds `fixed`, the issues fixed, and `notFixed`, `{ issue, reason }` for each fix left with the reason the text gives. The issues fixed leave the result, and the exit code counts the rest.
+
+A run that wrote a file against a collected library ends the text report with `cudoc check --fix: the fixed files differ from the collected library; collect again before building`. The JSON result's `recollect` is then true, and false otherwise. With `--format github` the fix summary and that line go to stderr, and the annotations alone to stdout.
 
 `--format text`, the default, prints what `formatCheckResult` renders; `--format json` prints the whole result, and `--format github` what `formatGithubAnnotations` writes. Each `--only <glob>` adds a pattern, and the result passes through `selectDocuments` with them before it is printed. `selectDocuments` and `--format github` find a document's file through the roots the check read, `check.sourceRoot` or `check.roots` when set. Its exit code is 1 when any error is reported, or when `--strict` is given and anything at all is, counting only what is printed.
 
@@ -1097,16 +1193,16 @@ serveLanguageServer(
 
 It reads JSON-RPC 2.0 messages framed by `Content-Length` headers from `input`, writes its own to `output` and nothing else there, and implements this part of the Language Server Protocol:
 
-| Message                                         | Behaviour                                                                                                                                                                                                                                                                                                                                                                                                             |
-| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `initialize`                                    | Replies with `capabilities` holding `textDocumentSync` `{ openClose: true, change: 1, save: { includeText: false } }` and `codeActionProvider` `{ codeActionKinds: ["quickfix"] }`, and with `serverInfo` `{ name: "cudoc", version }`. Notes whether the client's `capabilities.workspace.didChangeWatchedFiles.dynamicRegistration` is true                                                                         |
-| `initialized`, `textDocument/didSave`           | `initialized` first sends the request `client/registerCapability` for `workspace/didChangeWatchedFiles` with the watcher `**/*` when the client registers dynamically. Both then run a pass: `collectDocuments(config without check, previous)`, starting from `previousCollection(outDir)`, then `checkReferences(library, config.check, prepared)`. One pass runs at a time; saves during it ask for one more after |
-| `workspace/didChangeWatchedFiles`               | Runs a pass when a change names a file outside `outDir`, the lock and the staging, backup and committed directories named after it, `.git` and `node_modules`. A checkout or another tool's write reaches the check this way, without a save                                                                                                                                                                          |
-| `textDocument/didOpen`, `didChange`, `didClose` | Keeps the editor's text of each open document (full sync), which code actions read                                                                                                                                                                                                                                                                                                                                    |
-| `textDocument/codeAction`                       | Offers, for each diagnostic carrying suggestions, one `quickfix` per suggestion, the first preferred, replacing the first occurrence of the diagnostic's `reference` within its range with the suggestion; a `custom-rule` diagnostic whose `reference` stands twice in its range gets none                                                                                                                           |
-| `cudoc/counterpart`                             | Answers `{ textDocument: { uri } }` with `{ language, uri }[]`, the existing counterparts in the document’s `check.translations` set or `check.translationGroups` group; `[]` without a matching language                                                                                                                                                                                                             |
-| `shutdown`                                      | Replies `null` once a pass in progress has published                                                                                                                                                                                                                                                                                                                                                                  |
-| `exit`, or the end of `input`                   | Stops reading `input` and resolves with 0 after `shutdown`, 1 without it                                                                                                                                                                                                                                                                                                                                              |
+| Message                                         | Behaviour                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `initialize`                                    | Replies with `capabilities` holding `textDocumentSync` `{ openClose: true, change: 1, save: { includeText: false } }` and `codeActionProvider` `{ codeActionKinds: ["quickfix"] }`, and with `serverInfo` `{ name: "cudoc", version }`. Notes whether the client's `capabilities.workspace.didChangeWatchedFiles.dynamicRegistration` is true                                                                                                       |
+| `initialized`, `textDocument/didSave`           | `initialized` first sends the request `client/registerCapability` for `workspace/didChangeWatchedFiles` with the watcher `**/*` when the client registers dynamically. Both then run a pass: `collectDocuments(config without check, previous)`, starting from `previousCollection(outDir)`, then `checkReferences(library, config.check, prepared)`. One pass runs at a time; saves during it ask for one more after                               |
+| `workspace/didChangeWatchedFiles`               | Runs a pass when a change names a file outside `outDir`, the lock and the staging, backup and committed directories named after it, the `check.cache` file and its temporary files, `.git` and `node_modules`. A checkout or another tool's write reaches the check this way, without a save                                                                                                                                                        |
+| `textDocument/didOpen`, `didChange`, `didClose` | Keeps the editor's text of each open document (full sync), which code actions read                                                                                                                                                                                                                                                                                                                                                                  |
+| `textDocument/codeAction`                       | Offers, for a diagnostic whose issue carries a `fix`, the preferred `quickfix` that makes it, while the editor's text is the file's on disk. Then, for each diagnostic carrying suggestions, one `quickfix` per suggestion, replacing the first occurrence of the diagnostic's `reference` within its range; the first is preferred when there is no fix. A `custom-rule` diagnostic whose `reference` stands twice in its range gets no suggestion |
+| `cudoc/counterpart`                             | Answers `{ textDocument: { uri } }` with `{ language, uri }[]`, the existing counterparts in the document’s `check.translations` set or `check.translationGroups` group; `[]` without a matching language                                                                                                                                                                                                                                           |
+| `shutdown`                                      | Replies `null` once a pass in progress has published                                                                                                                                                                                                                                                                                                                                                                                                |
+| `exit`, or the end of `input`                   | Stops reading `input` and resolves with 0 after `shutdown`, 1 without it                                                                                                                                                                                                                                                                                                                                                                            |
 
 Any other request is answered with error `-32601`; any other notification, and the client's reply to the registration, is ignored. A request whose handler throws, as `cudoc/counterpart` does for a URI that names no file, is answered with error `-32603` and the error's message.
 
@@ -1114,6 +1210,8 @@ A pass publishes `textDocument/publishDiagnostics` for every file with issues an
 
 A pass that fails, whether collection, preparation or the compiler check, logs its message with type 1 and then runs `checkSources` over the files. It publishes those issues together with the previous successful pass's issues that are not source-stage, which stay as they were, and clears the files of source-stage issues that are gone. A path of an issue without a document is sent only when it is relative and stays inside the working directory.
 
-A diagnostic carries `severity` (1 for errors, 2 for warnings), `code`, `source: "cudoc"`, `message` and `data: { reference, suggestions, rule? }`. The server sends `window/logMessage` with type 3 for counts and type 1 for errors. On collection failure it refreshes source diagnostics and keeps earlier diagnostics that require a collection. Compilation writes diagnostics to stderr.
+A diagnostic carries `severity` (1 for errors, 2 for warnings), `code`, `source: "cudoc"`, `message` and `data: { reference, suggestions, rule?, fix? }`, where `fix` is `{ text, range, checked }` with the range in 0-based lines and characters and `checked` the SHA-256 of the text the check read. The quick fix is offered only while the file on disk hashes to `checked` and the buffer holds the same text. The fix's title is `Fix: replace with <text>`, `Fix: insert <text>` for an empty range or `Fix: remove the text` for empty text.
+
+The server sends `window/logMessage` with type 3 for counts and type 1 for errors. On collection failure it refreshes source diagnostics and keeps earlier diagnostics that require a collection. Compilation writes diagnostics to stderr.
 
 Before each pass the server reads `manifest.json` in `outDir`. When the library there was collected with another `compilerId` or for another `host` than the configuration names, the pass collects nothing and sends type 1 naming both, since writing would replace the library the site's build reads. A configuration or manifest without `compilerId` counts as the standalone compiler, and one without `host` as `markdown`. Without a readable `manifest.json` the pass collects as configured.

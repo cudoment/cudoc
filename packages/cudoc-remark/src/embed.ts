@@ -31,7 +31,10 @@ import {
   resolveRoots,
   type SourceRoot,
 } from "@cudoment/cudoc/node/roots"
-import { expandPreparedEmbeds } from "@cudoment/cudoc/node/prepare-embeds"
+import {
+  planPreparedEmbeds,
+  isPreparedEmbedsError,
+} from "@cudoment/cudoc/node/prepare-embeds"
 import {
   presentDocument,
   type PresentationTarget,
@@ -40,6 +43,7 @@ import { stripLibraryMarker } from "./loader.js"
 import {
   addImageImports,
   libraryRoutes,
+  declarePageNames,
   rewriteLocalLinks,
   type LocalLinkContext,
 } from "./local-links.js"
@@ -62,7 +66,29 @@ export type EmbedPluginOptions = {
    * both as written. Off by default.
    */
   localLinks?: boolean
+  /**
+   * Milliseconds to keep trying when the prepared embeds are missing or stale
+   * (`CUDOC_EMBEDS_MISSING`, `CUDOC_EMBED_STALE`, `CUDOC_EMBED_BLOCK_MISSING`),
+   * polling about every 250 ms, before the error is thrown. For a development
+   * server that compiles a page before the collector has published. Defaults
+   * to 0: a build fails at once.
+   */
+  waitForPrepared?: number
 }
+
+const POLL_MS = 250
+
+/** The wait the options ask for, in milliseconds. */
+const waitOf = (options: EmbedPluginOptions): number => {
+  const wait = options.waitForPrepared ?? 0
+  if (typeof wait !== "number" || !Number.isFinite(wait) || wait < 0)
+    throw new TypeError(
+      "cudoc: waitForPrepared must be a number of milliseconds, 0 or more",
+    )
+  return wait
+}
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /** What rewriting a page's local links needs, or nothing when it is off. */
 const localLinkContext = (
@@ -208,6 +234,7 @@ const collectedHost = (outDir: string): Host => {
 
 /** Splice prepared embeds into the current host compilation. */
 const embed: Plugin<[EmbedPluginOptions?], Root> = function (options = {}) {
+  const wait = waitOf(options)
   return (tree, file) => {
     // A .md route can use either compiler. Inspect the active parser instead
     // of guessing from the path or from the source document's syntax.
@@ -218,53 +245,101 @@ const embed: Plugin<[EmbedPluginOptions?], Root> = function (options = {}) {
     const mdx = extensions
       .flat()
       .some((extension) => extension.enter?.mdxJsxFlowTag !== undefined)
-    let spliced = false
-    const links = localLinkContext(options, file.path)
-    // The page's own links first, before any copy is in the tree: a copy's
-    // links are written for this page already.
-    if (links) rewriteLocalLinks(tree as unknown as DocumentNode, links, false)
-    expandPreparedEmbeds(
-      tree,
-      // Resolved only when a fence is met: a file outside every root is fine
-      // as long as it embeds nothing.
-      () => {
-        const roots = resolveRoots(
-          options.roots === undefined && options.sourceRoot === undefined
-            ? { sourceRoot: "docs" }
-            : options,
+    /** Where the embeds come from, resolved only when a fence is met. */
+    const context = () => {
+      // A file outside every root is fine as long as it embeds nothing.
+      const roots = resolveRoots(
+        options.roots === undefined && options.sourceRoot === undefined
+          ? { sourceRoot: "docs" }
+          : options,
+      )
+      const documentId = documentIdOf(roots, file.path)
+      if (documentId === undefined)
+        throw new Error(
+          `cudoc: ${file.path} is outside every collection root, so its embeds have no prepared data`,
         )
-        const documentId = documentIdOf(roots, file.path)
-        if (documentId === undefined)
-          throw new Error(
-            `cudoc: ${file.path} is outside every collection root, so its embeds have no prepared data`,
-          )
-        return {
-          outDir: options.outDir ?? ".cudoc/documents",
-          documentId,
-          // The loader may have appended its marker line; the snapshot was
-          // taken from the file itself.
-          source:
-            options.sourceFromFile && file.path
-              ? fs.readFileSync(file.path, "utf8")
-              : stripLibraryMarker(String(file.value)),
-        }
-      },
-      (block, documentId) => {
+      return {
+        outDir: options.outDir ?? ".cudoc/documents",
+        documentId,
+        // The loader may have appended its marker line; the snapshot was
+        // taken from the file itself.
+        source:
+          options.sourceFromFile && file.path
+            ? fs.readFileSync(file.path, "utf8")
+            : stripLibraryMarker(String(file.value)),
+      }
+    }
+    /**
+     * Reads the routes and finds every prepared block, without changing
+     * the tree, then rewrites the page's links with those routes, splices
+     * the blocks and presents the page. A missing or stale preparation
+     * throws before anything changes.
+     */
+    const run = () => {
+      let spliced = false
+      const links = localLinkContext(options, file.path)
+      // The page's own bindings first, which an embedded image's import
+      // must not take.
+      if (links) declarePageNames(tree as unknown as DocumentNode, links)
+      const plan = planPreparedEmbeds(tree, context, (block, documentId) => {
         spliced = true
         restoreExpressions(block as unknown as DocumentNode, documentId, mdx)
         if (links)
           rewriteLocalLinks(block as unknown as DocumentNode, links, true)
-      },
-    )
-    if (links) addImageImports(tree, links)
-    if (spliced)
-      presentDocument(
-        tree,
-        (file.data.cudocPresentation as PresentationTarget | undefined) ?? {
-          host: collectedHost(options.outDir ?? ".cudoc/documents"),
-          format: file.extname === ".md" ? "md" : "mdx",
-        },
-      )
+      })
+      // The page's own links before any copy is in the tree: a copy's
+      // links are written for this page already.
+      if (
+        links &&
+        rewriteLocalLinks(tree as unknown as DocumentNode, links, false) &&
+        !warnedUnmarked &&
+        stripLibraryMarker(String(file.value)) === String(file.value)
+      ) {
+        // Without the loader's marker, a route change never recompiles the
+        // page, and its links keep the routes read now.
+        warnedUnmarked = true
+        const page = file.path || file.history[0]
+        console.warn(
+          `cudoc: localLinks rewrote links on ${page ? path.relative(process.cwd(), page) || page : "a page"}, which the library loader did not mark; pass libraryLoader(outDir, { localLinks: true }) so route changes reach compiled pages`,
+        )
+      }
+      plan.apply()
+      if (links) addImageImports(tree, links)
+      if (spliced)
+        presentDocument(
+          tree,
+          (file.data.cudocPresentation as PresentationTarget | undefined) ?? {
+            host: collectedHost(options.outDir ?? ".cudoc/documents"),
+            format: file.extname === ".md" ? "md" : "mdx",
+          },
+        )
+    }
+    if (wait === 0) {
+      run()
+      return
+    }
+    // A try that finds a block missing or stale changes nothing, so it is
+    // made again until one finds them all, with the routes read then.
+    const deadline = Date.now() + wait
+    const attempt = async (): Promise<void> => {
+      for (;;) {
+        try {
+          run()
+          return
+        } catch (error) {
+          const left = deadline - Date.now()
+          const routesMissing =
+            (error as { code?: unknown }).code === "CUDOC_ROUTES_MISSING"
+          if ((!isPreparedEmbedsError(error) && !routesMissing) || left <= 0)
+            throw error
+          await sleep(Math.min(POLL_MS, left))
+        }
+      }
+    }
+    return attempt()
   }
 }
 export default embed
+
+/** Whether the warning about a page without the loader's marker was given. */
+let warnedUnmarked = false

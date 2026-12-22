@@ -128,6 +128,20 @@ const CASES: Case[] = [
     markdown: "# A (#)\n\ntext\n",
   },
   {
+    // Docusaurus and Nextra rename the second heading `same-1` before the
+    // tree is stored; the source still holds the repeat, and the issue
+    // stands on its marker on every host.
+    code: "duplicate-anchor",
+    markdown: "# A (#a)\n\n## One (#same)\n\nx\n\n## Two (#same)\n\ny\n",
+    also: (result) => {
+      expect(result.issues[0]!.position?.start).toMatchObject({
+        line: 7,
+        column: 8,
+      })
+      expect(result.issues[0]!.reference).toBe("(#same)")
+    },
+  },
+  {
     code: "unstable-anchor-link",
     severity: "warning",
     markdown: "# A (#a)\n\n[moves](reference.md#repeated-1)\n",
@@ -460,8 +474,12 @@ const PLACED: {
   },
 ]
 
-/** A document with nothing wrong, present in every run as a control. */
-const CLEAN = "# Clean (#clean)\n\n[fine](reference.md#limits)\n"
+/**
+ * A document with nothing wrong, present in every run as a control. The
+ * marker in a heading link's title and the one in a comment are no anchors.
+ */
+const CLEAN =
+  '# Clean (#clean)\n\n[fine](reference.md#limits)\n\n## [Section](#clean "Version (v2) (#clean)")\n\n<!--\n## Old (#clean)\n-->\n'
 
 for (const host of HOST_CASES) {
   const suite = host.compiler ? describe : describe.skip
@@ -777,10 +795,10 @@ for (const host of HOST_CASES) {
     it("never lets two headings keep one anchor between them", () => {
       // Docusaurus and Nextra run a slug-shaped heading id through their
       // slugger after cudoc, so a duplicate explicit anchor is disambiguated
-      // before it reaches the tree and there is nothing left to report. The
-      // other hosts keep the ids cudoc settled, and the checker reports it.
-      // Either way the document must not ship two headings that answer to the
-      // same anchor, which is the property that matters.
+      // before it reaches the tree; the checker reads the repeat from the
+      // source there. The other hosts keep the ids cudoc settled. Either way
+      // the document must not ship two headings that answer to the same
+      // anchor, and the author hears of the repeat once.
       const subject = duplicate.library.documents.find(
         (doc) => doc.id === "subject",
       )!
@@ -796,13 +814,13 @@ for (const host of HOST_CASES) {
         (issue) => issue.code === "duplicate-anchor",
       )
 
-      if (host.name === "nextra" || host.name === "docusaurus") {
-        expect(ids).toEqual(["a", "same", "same-1"])
-        expect(reported).toHaveLength(0)
-      } else {
-        expect(ids).toEqual(["a", "same", "same"])
-        expect(reported).toHaveLength(1)
-      }
+      expect(ids).toEqual(
+        host.name === "nextra" || host.name === "docusaurus"
+          ? ["a", "same", "same-1"]
+          : ["a", "same", "same"],
+      )
+      expect(reported).toHaveLength(1)
+      expect(reported[0]!.position?.start.line).toBe(7)
     })
 
     it("compares independently named translation groups", async () => {
@@ -1129,13 +1147,12 @@ describe("diagnostic coverage", () => {
     } satisfies Record<ReferenceIssueCode, true>)
 
     // Three are asserted separately, because whether they can occur at all
-    // depends on the host rather than on the document: Docusaurus and Nextra
-    // re-slug away a duplicate anchor, and the markdown-it hosts cannot parse
-    // the MDX a copied or imported component would have to come from.
+    // depends on the host rather than on the document: the markdown-it hosts
+    // cannot parse the MDX a copied or imported component, or an expression,
+    // would have to come from.
     expect(
       new Set([
         ...CASES.map((entry) => entry.code),
-        "duplicate-anchor",
         "mdx-expression",
         "unportable-embed-component",
         "imported-embed-component",

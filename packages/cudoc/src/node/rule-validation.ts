@@ -54,7 +54,12 @@ const KNOWN_CODES: ReadonlySet<string> = new Set(REFERENCE_ISSUE_CODES)
 export const validateSourceOptions = ({
   severity: value,
   ignore,
+  cacheKey,
 }: CheckOptions): Map<ReferenceIssueCode, "error" | "warning"> => {
+  // Whether or not a cache is kept, so a configuration is refused alike
+  // by every command.
+  if (cacheKey !== undefined && typeof cacheKey !== "string")
+    throw new TypeError("cudoc: check cacheKey must be a string")
   if (
     ignore !== undefined &&
     (!Array.isArray(ignore) || ignore.some((code) => !KNOWN_CODES.has(code)))
@@ -101,7 +106,7 @@ export function validateFinding(finding: CheckRuleFinding, name: string): void {
     !finding.message.trim()
   )
     invalid("without a message")
-  const { severity, position, reference, suggestions } = finding
+  const { severity, position, reference, suggestions, fix } = finding
   if (severity !== undefined && severity !== "error" && severity !== "warning")
     invalid("with an invalid severity")
   if (reference !== undefined && typeof reference !== "string")
@@ -112,14 +117,29 @@ export function validateFinding(finding: CheckRuleFinding, name: string): void {
       suggestions.some((value) => typeof value !== "string"))
   )
     invalid("with invalid suggestions")
-  if (
-    position !== undefined &&
-    (!position ||
-      !validPoint(position.start) ||
-      !validPoint(position.end) ||
-      position.end.line < position.start.line ||
-      (position.end.line === position.start.line &&
-        position.end.column < position.start.column))
-  )
+  const validRange = (range: unknown): boolean => {
+    const value = range as CheckRuleFinding["position"]
+    return (
+      !!value &&
+      validPoint(value.start) &&
+      validPoint(value.end) &&
+      (value.end.line > value.start.line ||
+        (value.end.line === value.start.line &&
+          value.end.column >= value.start.column))
+    )
+  }
+  if (position !== undefined && !validRange(position))
     invalid("with an invalid position")
+  if (
+    fix !== undefined &&
+    (!fix ||
+      typeof fix !== "object" ||
+      typeof fix.text !== "string" ||
+      (fix.range !== undefined && !validRange(fix.range)))
+  )
+    invalid("with an invalid fix, which takes { text, range? }")
+  // Placed nowhere, a fix would be written at the start of the file, and
+  // again on every run.
+  if (fix !== undefined && fix.range === undefined && position === undefined)
+    invalid("with a fix that has no range and no position to stand in")
 }

@@ -72,14 +72,14 @@ import {
   type LocalTargetRoots,
 } from "./local-target.js"
 import { localCandidates } from "./local-candidates.js"
-import { resolveRoots, type SourceRoot } from "./roots.js"
+import { resolveRoots, sourceFileOf, type SourceRoot } from "./roots.js"
 import {
   EXTERNAL_URL,
   componentId,
   decodeComponent,
   idsInNode,
 } from "./references.js"
-import { withoutCode } from "./source-tables.js"
+import { withoutCode, withoutFrontMatter } from "./source-tables.js"
 import { readTables } from "./parsed-tables.js"
 import {
   asUrlPath,
@@ -99,6 +99,7 @@ import { globMatcher, globToRegExp } from "./glob.js"
 import {
   libraryRuleFindings,
   resolveSourceChecks,
+  sourceCacheFor,
   sourceFindings,
   type CheckRule,
 } from "./source-rules.js"
@@ -149,6 +150,15 @@ export type ReferenceIssue = {
    * fixes the issue.
    */
   suggestions?: string[]
+  /**
+   * The edit that fixes the issue, where it is known: `text` in place of
+   * `range`, 1-based as `position`, in the document's source. A rule of
+   * `check.rules` gives one; of the built-in codes, only
+   * `disallowed-callout` in a `[!type]` marker spelled in another case
+   * under `{ exact }`. `cudoc check --fix` applies it, and the language
+   * server offers it as a quick fix.
+   */
+  fix?: { text: string; range: Position }
 }
 
 /** One rule of `CheckOptions.embedSources`. */
@@ -275,6 +285,24 @@ export type CheckOptions = Omit<LocalTargetRoots, "roots"> & {
    * reported. A comment-only expression is not reported. Default false.
    */
   mdxExpressions?: boolean
+  /**
+   * A file the content rules keep their findings in, by each document's
+   * text and the settings that decide them, so a document that has not
+   * changed is read but not parsed or checked again; one whose findings
+   * carry a fix is not kept. `cudoc check`, `cudoc lsp` and
+   * `cudoc dev --check` use `<outDir>.check-cache.json` unless this is
+   * `false`; called directly, the check keeps none unless given a path.
+   */
+  cache?: string | false
+  /**
+   * A string the cache keeps findings under besides the options, so
+   * findings kept under another key are read again. A rule enters the
+   * cache by the text of its function alone, so a caller whose rules close
+   * over values, such as a factory's arguments, passes a key that changes
+   * with them. The commands pass a hash of the configuration file's text,
+   * followed by this key when one is given.
+   */
+  cacheKey?: string
 }
 
 /** The shape of a heading id a slugger disambiguated, such as `overview-1`. */
@@ -456,6 +484,110 @@ const locateInText = (
     }
   }
   return undefined
+}
+
+/**
+ * `line` with each inline link or full reference, `[text](destination
+ * "title")` or `[text][label]`, blanked to spaces. A destination is read to
+ * its closing parenthesis past balanced ones, escapes and a quoted title;
+ * one left open is no link and stays.
+ */
+const blankLinks = (line: string): string => {
+  const link = /!?\[(?:[^[\]\\]|\\.|\[(?:[^[\]\\]|\\.)*\])*\](\[[^\]]*\]|\()?/g
+  let out = line
+  for (let match; (match = link.exec(line));) {
+    let end = match.index + match[0].length
+    if (match[1] === "(") {
+      // The destination, to the parenthesis that closes the one opened.
+      let depth = 1
+      let quote: string | undefined
+      for (; end < line.length && depth; end++) {
+        const character = line[end]!
+        if (character === "\\") end++
+        else if (quote) {
+          if (character === quote) quote = undefined
+        } else if (/["']/.test(character) && /\s/.test(line[end - 1]!))
+          // A title, which follows the destination after a space.
+          quote = character
+        else if (character === "(") depth++
+        else if (character === ")") depth--
+      }
+      if (depth) continue
+    } else if (!match[1]) continue
+    out =
+      out.slice(0, match.index) + " ".repeat(end - match.index) + out.slice(end)
+    link.lastIndex = end
+  }
+  return out
+}
+
+/**
+ * The anchor markers written at the end of each ATX heading of `visible`,
+ * the source with its code blanked, as `mode` reads them: `(#id)` for
+ * cudoc's syntax, the host's `{#id}`, or on Nextra `[#id]`, for its own.
+ */
+const writtenAnchors = (
+  visible: string,
+  mode: string,
+  host: string | undefined,
+): {
+  id: string
+  position: Position & { start: { offset: number }; end: { offset: number } }
+}[] => {
+  const forms = [
+    ...(mode === "cudoc" || mode === "both" ? ["\\(#([^()\\s]+)\\)"] : []),
+    ...(mode === "host" || mode === "both"
+      ? [host === "nextra" ? "\\[#([^\\[\\]\\s]+)\\]" : "\\{#([^{}\\s]+)\\}"]
+      : []),
+  ]
+  if (!forms.length) return []
+  const marker = new RegExp(forms.join("|"), "g")
+  const found: ReturnType<typeof writtenAnchors> = []
+  // The labels the document defines, which make `[label]` and `[label][]`
+  // a link too.
+  const label = (text: string) => text.trim().replace(/\s+/g, " ").toLowerCase()
+  const defined = new Set(
+    [...visible.matchAll(/^[ \t]{0,3}\[((?:[^[\]\\]|\\.)+)\]:/gm)].map(
+      (match) => label(match[1]!),
+    ),
+  )
+  let offset = 0
+  visible.split("\n").forEach((line, index) => {
+    const heading =
+      /^(?:[ \t]{0,3}>[ \t]?)*(?:[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+)?[ \t]{0,3}#{1,6}[ \t]/.exec(
+        line,
+      )
+    if (heading) {
+      let last: RegExpExecArray | undefined
+      marker.lastIndex = heading[0].length
+      // A link, its text and its destination, `[text (#id)](#id)` or
+      // `[text][label]`, holds no marker, as normalization reads none in
+      // a link; it is blanked, offsets kept. Code is blank already.
+      const scanned = blankLinks(line).replace(
+        /!?\[((?:[^[\]\\]|\\.)+)\](?:\[\])?/g,
+        (link, text: string) =>
+          defined.has(label(text)) ? " ".repeat(link.length) : link,
+      )
+      for (let match; (match = marker.exec(scanned));) last = match
+      if (last) {
+        const at = offset + last.index
+        const column = last.index + 1
+        found.push({
+          id: last.slice(1).find((group) => group !== undefined)!,
+          position: {
+            start: { line: index + 1, column, offset: at },
+            end: {
+              line: index + 1,
+              column: column + last[0].length,
+              offset: at + last[0].length,
+            },
+          },
+        })
+      }
+    }
+    offset += line.length + 1
+  })
+  return found
 }
 
 /** The visible text of a heading, used to spot an anchor that failed to parse. */
@@ -1150,16 +1282,28 @@ export function checkReferences(
         const from = lines?.start ?? after
         // Each note's mark, the mark as the note writes it, and the words it
         // opens with up to the first line break or formatting, which the
-        // source spells the same. Every note right after the table is read,
-        // since each `Footnote` of the docs profile is a note of its own.
+        // source spells the same. A note is one whatever blocks it holds,
+        // and its mark opens its first paragraph.
         const notes = new Map<string, { written: string; opening: string }>()
+        // The group after the table; a library 1.8.0 collected may hold
+        // several in a row, one for each Footnote.
+        const groups: DocumentNode[] = []
         for (
           let next = index + 1;
           children[next]?.data?.cudoc?.kind === "tableNote";
           next++
         )
-          for (const paragraph of children[next]!.children ?? []) {
-            const first = paragraph.children?.[0]
+          groups.push(children[next]!)
+        for (const group of groups)
+          for (const note of group.children ?? []) {
+            // A library 1.8.0 collected holds each note's paragraph in the
+            // group itself, until it is collected again.
+            const paragraph =
+              note.type === "paragraph" ? note : note.children?.[0]
+            const first =
+              paragraph?.type === "paragraph"
+                ? paragraph.children?.[0]
+                : undefined
             const opening = first?.type === "text" ? (first.value ?? "") : ""
             const marker = noteMarker(opening)
             if (marker && !notes.has(marker))
@@ -1613,7 +1757,7 @@ export function checkReferences(
             return
           let nested: EmbedSpec
           try {
-            nested = parseEmbedSpec(node.value ?? "")
+            nested = parseEmbedSpec(node.value ?? "", library.embedPresets)
           } catch {
             return // reported where it is written
           }
@@ -1703,7 +1847,11 @@ export function checkReferences(
     const trace: EmbedProvenance = { fences: [], takes: [] }
     embedTraces.set(context, trace)
     try {
-      resolveEmbed(resolving, parseEmbedBlock(value, doc.id, number), context)
+      resolveEmbed(
+        resolving,
+        parseEmbedBlock(value, doc.id, number, library.embedPresets),
+        context,
+      )
     } catch (error) {
       // What it took before failing is still judged; the rest cannot be.
       const message = (error as Error).message.replace(/^cudoc: /, "")
@@ -1728,7 +1876,7 @@ export function checkReferences(
     withoutReplace = false,
   ): string | undefined {
     try {
-      const spec = parseEmbedBlock(value, doc.id, number)
+      const spec = parseEmbedBlock(value, doc.id, number, library.embedPresets)
       resolveEmbed(
         resolving,
         withoutReplace ? { ...spec, replace: undefined } : spec,
@@ -2133,6 +2281,26 @@ export function checkReferences(
     // Anchors the document declares, before anything references them.
     const seen = new Set<string>()
     const counts = new Map<string, number>()
+    // The markers as written, where a repeated anchor is reported.
+    const markers = doc.source
+      ? writtenAnchors(
+          visibleSource(doc),
+          resolveSyntax(library.options.syntax).headingAnchor,
+          library.options.host,
+        )
+      : []
+    const markerOf = (id: string, index: number) => {
+      const marker = markers.filter((entry) => entry.id === id)[index]
+      return marker && doc.source
+        ? {
+            reference: doc.source.text.slice(
+              marker.position.start.offset,
+              marker.position.end.offset,
+            ),
+            position: marker.position,
+          }
+        : undefined
+    }
     walkNodes(doc.tree as unknown as DocumentNode, (node) => {
       if (node.type !== "heading") return
       const id = node.data?.hProperties?.id
@@ -2146,6 +2314,7 @@ export function checkReferences(
               severity: "error",
               message: `duplicate heading anchor #${id}`,
               reference: `#${id}`,
+              ...markerOf(id, before),
             },
             before,
           )
@@ -2181,6 +2350,24 @@ export function checkReferences(
           reference: empty[0],
         })
     })
+    // Docusaurus and Nextra give a repeated id the next free one, `same-1`,
+    // before the tree is stored, so the source is where the author's second
+    // `(#same)` still shows. A repeat the tree already holds is reported
+    // above.
+    {
+      const written = new Map<string, number>()
+      for (const marker of markers) {
+        const index = written.get(marker.id) ?? 0
+        written.set(marker.id, index + 1)
+        if (index && (counts.get(marker.id) ?? 0) < 2)
+          report(doc, {
+            code: "duplicate-anchor",
+            severity: "error",
+            message: `duplicate heading anchor #${marker.id}: an earlier heading sets it, so the host gives this one another id and a link to #${marker.id} never reaches it`,
+            ...markerOf(marker.id, index)!,
+          })
+      }
+    }
 
     if (
       options.requireTitle &&
@@ -2201,8 +2388,40 @@ export function checkReferences(
       })
 
     // A marker that names no variable is left in the stored tree as written.
+    // So is one the source escapes, `\(=name)`, after an odd run of
+    // backslashes, which the author meant as text and is not reported when
+    // the source writes it no other way.
     if (variables) {
       const reported = new Set<string>()
+      // Outside the front matter and an MDX page's module code, which
+      // normalization takes off the tree, and cudoc's own fences, which
+      // the check skips too. Line endings are read as line feeds.
+      const blank = (text: string) => text.replace(/[^\n]/g, " ")
+      let written = withoutFrontMatter(
+        (doc.source?.text ?? "").replace(/\r\n?/g, "\n"),
+      ).replace(
+        /^([ \t]*)(`{3,}|~{3,})[ \t]*cudoc-[^\n]*\n[\s\S]*?^\1?\2[ \t]*$/gm,
+        blank,
+      )
+      if (doc.source?.format === "mdx")
+        written = written.replace(
+          /^(?:import|export)\b[\s\S]*?(?=\n[ \t]*\n|(?![\s\S]))/gm,
+          blank,
+        )
+      const escapedOnly = (marker: string) => {
+        let found = false
+        for (
+          let at = written.indexOf(marker);
+          at >= 0;
+          at = written.indexOf(marker, at + 1)
+        ) {
+          let slashes = 0
+          while (written[at - 1 - slashes] === "\\") slashes++
+          if (slashes % 2 === 0) return false
+          found = true
+        }
+        return found
+      }
       walkNodes(doc.tree as unknown as DocumentNode, (node) => {
         if (node.type === "code" && /^cudoc-/.test(String(node.lang ?? "")))
           return
@@ -2221,7 +2440,11 @@ export function checkReferences(
         for (const text of texts) {
           if (typeof text !== "string") continue
           for (const [marker, name] of text.matchAll(VARIABLE_MARKER)) {
-            if (Object.hasOwn(variables, name!) || reported.has(marker))
+            if (
+              Object.hasOwn(variables, name!) ||
+              reported.has(marker) ||
+              escapedOnly(marker)
+            )
               continue
             reported.add(marker)
             report(doc, {
@@ -2229,6 +2452,14 @@ export function checkReferences(
               severity: "error",
               message: `${marker} names no variable, so it is shown as written. Define ${name} in variables, or correct the name.`,
               reference: marker,
+              // The occurrence the source does not escape, outside code
+              // first: an escaped one is text the author meant.
+              ...((): { position?: Position } => {
+                const position =
+                  locateInText(visibleSource(doc), marker) ??
+                  locateInText(written, marker)
+                return position ? { position } : {}
+              })(),
               ...(closestNames(name!, Object.keys(variables)).length
                 ? {
                     suggestions: closestNames(
@@ -2513,7 +2744,7 @@ export function checkReferences(
       const fence = fences[blockNumber++]
       let spec: ReturnType<typeof parseEmbedSpec>
       try {
-        spec = parseEmbedSpec(node.value ?? "")
+        spec = parseEmbedSpec(node.value ?? "", library.embedPresets)
       } catch (error) {
         const position =
           fence &&
@@ -2893,6 +3124,22 @@ export function checkReferences(
   // What the source text and the project's own rules say, found the same
   // way when collection failed and only the files on disk could be read.
   if (sourceChecks.active) {
+    const settings = {
+      ...library.options,
+      from: [...(roots ?? []).map((root) => root.dir), process.cwd()],
+    }
+    const cache = sourceCacheFor(
+      options,
+      sourceChecks,
+      settings,
+      ignore,
+      roots
+        ? library.documents.flatMap((doc) => {
+            const file = sourceFileOf(roots, doc.sourcePath)
+            return file ? [file] : []
+          })
+        : [],
+    )
     for (const doc of library.documents)
       if (sourceChecks.sourceStage && doc.source)
         issues.push(
@@ -2905,10 +3152,12 @@ export function checkReferences(
               text: doc.source.text,
             },
             sourceChecks,
-            library.options,
+            settings,
             ignore,
+            cache,
           ),
         )
+    cache?.save()
     issues.push(...libraryRuleFindings(library, sourceChecks, ignore))
   }
 

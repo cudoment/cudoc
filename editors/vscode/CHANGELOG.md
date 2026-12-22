@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.0
+
+The workspace language server in `@cudoment/cudoc` 1.9.0 offers rule fixes as quick fixes and caches content-rule findings.
+
 ## 1.8.0
 
 The workspace language server in `@cudoment/cudoc` 1.8.0 reports project rules alongside built-in diagnostics. Enable the checks you need in your cudoc configuration.

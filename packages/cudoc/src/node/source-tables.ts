@@ -385,6 +385,28 @@ export function rowIssues(
  * and so is a quoted attribute value in a tag.
  */
 const withoutMdxExpressions = (lines: string[]): string[] => {
+  // A `{` or a tag that never closes would hold the rest of the file. MDX
+  // refuses such a document, and the check still reads it: the opening that
+  // is left open at the end is text, and the lines are read again.
+  const literal = new Set<string>()
+  for (;;) {
+    const { out, open } = blankExpressions(lines, literal)
+    if (open === undefined || literal.has(open)) return out
+    literal.add(open)
+  }
+}
+
+/**
+ * One reading of `withoutMdxExpressions`, with the openings in `literal`,
+ * as `row:column`, read as text. `open` is the opening of what is still
+ * open at the end, if anything is.
+ */
+const blankExpressions = (
+  lines: string[],
+  literal: ReadonlySet<string>,
+): { out: string[]; open?: string } => {
+  /** Where the outermost opening still open was read. */
+  let opened: string | undefined
   let fence: { char: string; length: number } | undefined
   /**
    * What the reader is inside: an expression `{`, a string, template or
@@ -461,7 +483,7 @@ const withoutMdxExpressions = (lines: string[]): string[] => {
     }
     return false
   }
-  return lines.map((line, row) => {
+  const blanked = lines.map((line, row) => {
     if (!line.trim()) ticks = 0
     if (!stack.length && !ticks) {
       const text = content(line, true).text
@@ -500,14 +522,21 @@ const withoutMdxExpressions = (lines: string[]): string[] => {
           out += character
           continue
         }
+        if (literal.has(`${row}:${i}`)) {
+          out += character
+          continue
+        }
         if (character === "{") {
+          opened = `${row}:${i}`
           stack.push("{")
           last = "{"
           out += " "
           continue
         }
-        if (character === "<" && /[A-Za-z/>]/.test(line[i + 1] ?? ""))
+        if (character === "<" && /[A-Za-z/>]/.test(line[i + 1] ?? "")) {
+          opened = `${row}:${i}`
           stack.push(line[i + 1] === "/" ? "</" : "<")
+        }
         out += character
         continue
       }
@@ -705,6 +734,7 @@ const withoutMdxExpressions = (lines: string[]): string[] => {
     while (stack.at(-1) === "'" || stack.at(-1) === '"') stack.pop()
     return out
   })
+  return stack.length ? { out: blanked, open: opened } : { out: blanked }
 }
 
 /**
@@ -1091,8 +1121,18 @@ function scanTables(
       if (!mdx) {
         const raw = htmlStart(text, continued !== undefined)
         if (raw) {
-          if (raw.end === "blank" || !raw.end.test(text.slice(raw.from)))
-            html = { end: raw.end, depth, base }
+          // `<pre>`, `<script>`, `<style>` and `<textarea>` run to their
+          // closing tag. One that never comes would make the rest of the
+          // file raw HTML, so a missing closing tag would hide every later
+          // table and finding; it ends at a blank line instead.
+          const end =
+            raw.end === HTML_RAW_END &&
+            !HTML_RAW_END.test(text.slice(raw.from)) &&
+            !lines.slice(index + 1).some((later) => HTML_RAW_END.test(later))
+              ? "blank"
+              : raw.end
+          if (end === "blank" || !end.test(text.slice(raw.from)))
+            html = { end, depth, base }
           code.add(index)
           continue
         }

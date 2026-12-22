@@ -251,7 +251,7 @@ const rowOnly = rowExtractor({ version: "v1", extract: (row, context) => row.tit
 assert.equal(isRowExtractor(rowOnly), true)
 assert.equal(isRowExtractor({ version: "v1", extract: () => "" }), false)
 assert.equal(rowOnly.extract({ title: "row" }, { documentId: "api", column: {}, library }), "rowapi")
-assert.throws(() => rowExtractor({ version: "v1" }), /version string and an extract function/)
+assert.throws(() => rowExtractor({ version: "v1" }), /an extract function/)
 assert.match(renderDocument(compileDocument("Literal {value}").tree), /{value}/)
 assert.ok(fs.existsSync(new URL(import.meta.resolve("@cudoment/cudoc/styles.css"))))
 // The documented import path, not the source file: the unit tests reach

@@ -26,11 +26,14 @@ Init이 예시 문장을 인용하면 `Limits` 절을 고칩니다. 공식 스�
 
 ## 1단계. 설치
 
-<a id="1단계--설치"></a>cudoc, remark 어댑터, Nextra 어댑터를 설치합니다.
+<a id="1단계--설치"></a>cudoc, remark 어댑터, Nextra 어댑터를 설치합니다. 두 번째 줄은 `package.json`에 TypeScript가 없거나 TypeScript 7을 지정한 사이트에서 실행합니다.
 
 ```sh
 npm install @cudoment/cudoc cudoc-remark cudoc-nextra
+npm install --save-dev typescript@6
 ```
+
+Nextra 4.6은 TypeScript 7로 빌드하지 못하며, cudoc 사용 여부와는 관계없습니다. 사이트가 TypeScript를 지정하지 않으면 npm이 Nextra의 `twoslash` 의존성의 피어로 TypeScript 7을 설치합니다([shuding/nextra#5046](https://github.com/shuding/nextra/issues/5046)). TypeScript 7로 빌드하는 Nextra 릴리스가 나오면 이 고정을 지웁니다.
 
 cudoc이 검증했고 설치한 그대로 빌드되는 Nextra 4.6.0을 유지합니다. `npm ls nextra`가 4.6.1을 보여 주면 `npm install --save-exact nextra@4.6.0 nextra-theme-docs@4.6.0`을 실행합니다. 지금 npm이 설치하는 Nextra 4.6.1은 자체 범위로 설치되는 zod 4.4 이상과 함께 쓰면 cudoc 사용 여부와 관계없이 페이지를 하나도 빌드하지 못합니다([shuding/nextra#4989](https://github.com/shuding/nextra/issues/4989)). → [지원 버전](./README.ko.md#지원-버전)
 

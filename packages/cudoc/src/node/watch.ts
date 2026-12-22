@@ -154,6 +154,12 @@ export type WatchOptions = {
    * Default true.
    */
   reuseOutput?: boolean
+  /**
+   * Files whose changes start no pass, each with the files named after it,
+   * `<file>.*`: the check cache `cudoc dev --check` writes, which may stand
+   * under a root. Default none.
+   */
+  ignore?: string[]
 }
 
 export type CollectionWatcher = {
@@ -242,8 +248,33 @@ export function watchDocuments(
     })
     return running
   }
+  // Each as given and through its folder's real path, as a root may be
+  // spelled either way.
+  const ignored = (options.ignore ?? []).flatMap((file) => {
+    const given = path.resolve(file)
+    try {
+      return [
+        given,
+        path.join(fs.realpathSync(path.dirname(given)), path.basename(given)),
+      ]
+    } catch {
+      return [given]
+    }
+  })
   const schedule = (root: string, filename: string | Buffer | null) => {
     if (closed || !isSource(root, filename)) return
+    if (filename !== null) {
+      const file = path.join(root, String(filename))
+      if (
+        ignored.some(
+          (own) =>
+            file === own ||
+            (file.startsWith(`${own}.`) &&
+              /^\.[0-9a-f]{16}\.tmp$/.test(file.slice(own.length))),
+        )
+      )
+        return
+    }
     if (timer) clearTimeout(timer)
     timer = setTimeout(() => {
       timer = undefined

@@ -49,7 +49,7 @@ const withMDX = createMDX({
  * persistent build caches. The rule is plain JSON, which is what Turbopack's
  * worker needs.
  */
-const library = libraryLoader(".cudoc/documents")
+const library = libraryLoader(".cudoc/documents", { localLinks: true })
 
 /**
  * The documentation site publishes this example under a path of its own

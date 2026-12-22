@@ -62,9 +62,10 @@ cudoc에는 Node.js 22 이상이 필요하며 모든 패키지는 ESM입니다. 
 - **지원 범위**는 그 안에서 생긴 문제를 cudoc의 결함으로 받아 고치는 범위입니다. 범위 안이라도 **검증한 버전**과 **새로 설치해 확인한 조합**에 없는 버전은 실행해 본 적이 없습니다.
 - **선언한 피어 범위**는 지원 범위가 시작하는 버전에서 시작합니다. 따라서 어댑터가 호스트를 피어로 선언한 경우, npm은 지원하는 호스트 버전 옆에만 어댑터를 설치합니다. 사이트가 선언한 범위 안에서 호스트를 지원 버전으로 올리거나, Docusaurus 3.5에서처럼 `ERESOLVE`로 설치를 거부합니다.
 
-다음 네 가지 구성은 지원하지 않습니다.
+다음 다섯 가지 구성은 지원하지 않습니다.
 
 - **zod 4.4 이상과 함께 쓰는 Nextra 4.6.1.** Nextra 4.6.1의 `^4.1.12` 범위로는 지금 이 버전이 설치되며, 이 조합에서는 `nextra-theme-docs`가 `children`을 뺀 레이아웃 props를 검사하다가 `expected nonoptional, received undefined`로 실패하므로 cudoc 사용 여부와 관계없이 어떤 Nextra 사이트도 빌드되지 않습니다. Nextra는 이 문제를 [shuding/nextra#4989](https://github.com/shuding/nextra/issues/4989)로 관리하며, 수정은 병합되었지만 4.6.1 이후 이를 담은 릴리스가 없습니다. 자체적으로 zod를 고정한 Nextra 4.6.0을 유지하거나 zod를 4.3.6으로 고정하면 빌드되며, 두 방법 모두 [Nextra 가이드](./nextra.ko.md#1단계-설치)가 밝힌 권고를 고치기 전의 zod를 씁니다.
+- **TypeScript 7과 함께 쓰는 Nextra.** Nextra 4.6.0과 4.6.1은 cudoc 사용 여부와 관계없이 `TypeScript 7.1 is not supported by the synchronous API`로 `next build`에 실패합니다. TypeScript를 지정하지 않은 사이트는 `twoslash` 0.3.10 이상의 피어로 7을 받습니다. Nextra는 이 문제를 [shuding/nextra#5046](https://github.com/shuding/nextra/issues/5046)으로 관리하며, [Nextra 가이드](./nextra.ko.md#1단계-설치)처럼 `typescript@6`을 개발 의존성으로 설치합니다.
 - **Turbopack으로 빌드하는 Nextra.** 어댑터가 Nextra에 플러그인 함수를 넘기는데 Turbopack은 이를 직렬화하지 못하므로, 사이트는 webpack으로 빌드하고 서비스합니다. Next.js 15는 기본이 webpack이고, Next.js 16은 `next dev`와 `next build`에 `--webpack`을 주지 않으면 Turbopack으로 빌드합니다.
 - **VitePress 2.** vitepress.dev의 시작 안내가 설치하는 알파 버전(`vitepress@next`)입니다. `cudoc-vitepress`는 `^1.6.4`를 선언하므로 npm이 2.0 알파와 함께 설치하기를 거부합니다. VitePress 2는 페이지를 렌더링하는 방식과 include 안의 링크를 처리하는 방식을 바꾸었으며 베타에 이르면 부 버전에서 지원할 계획이므로, 그때까지는 `npm install vitepress`가 설치하는 VitePress 1로 시작합니다.
 - **markdown-it 15.** npm이 기본으로 설치하는 markdown-it 버전입니다. markdown-it 어댑터는 `^14.1.0`을 선언하고, VitePress 1과 Eleventy 3은 14를 설치하며, cudoc을 15에서 실행해 본 적은 없습니다.

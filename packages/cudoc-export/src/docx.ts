@@ -1448,7 +1448,12 @@ function block(
     return [paragraph]
   }
   if (node.data?.cudoc?.kind === "callout") return calloutBlocks(node, context)
-  if (node.data?.cudoc?.kind === "tableNote")
+  // A group of notes, a table's or any other, is set in the note style, each
+  // note's blocks in turn.
+  if (
+    node.data?.cudoc?.kind === "tableNote" ||
+    node.data?.cudoc?.kind === "notes"
+  )
     return blocksOf(node.children ?? [], context, "CudocTableNote")
   // A page cannot switch tabs, so each is written under its label in turn.
   if (node.data?.cudoc?.kind === "tab")

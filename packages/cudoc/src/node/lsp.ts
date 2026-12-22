@@ -15,6 +15,7 @@
  * `Content-Length` header each.
  */
 
+import crypto from "node:crypto"
 import fs from "node:fs"
 import path from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
@@ -31,9 +32,10 @@ import {
   type ReferenceIssue,
 } from "./check.js"
 import {
-  checkSources,
+  readSources,
   hasSourceChecks,
   isSourceStageIssue,
+  withCommandCache,
 } from "./source-rules.js"
 import { resolveRoots, sourceFileOf, type ResolvedRoot } from "./roots.js"
 import {
@@ -67,7 +69,16 @@ type Diagnostic = {
   code: string
   source: "cudoc"
   message: string
-  data: { reference: string; suggestions: string[]; rule?: string }
+  data: {
+    reference: string
+    suggestions: string[]
+    rule?: string
+    /**
+     * The issue's own fix, as an edit of the file the check read, and the
+     * SHA-256 of that text, so it is offered only while the file holds it.
+     */
+    fix?: { text: string; range: Range; checked: string }
+  }
 }
 
 const VERSION = (() => {
@@ -127,7 +138,7 @@ function readMessages(
 }
 
 /** An issue's place as an editor range, from unist's 1-based points. */
-const rangeOf = (issue: ReferenceIssue): Range => {
+const rangeOf = (issue: Pick<ReferenceIssue, "position">): Range => {
   const point = (line?: number, column?: number): Position => ({
     line: Math.max(0, (line ?? 1) - 1),
     character: Math.max(0, (column ?? 1) - 1),
@@ -193,7 +204,11 @@ export function serveLanguageServer(
   config: LanguageServerConfig,
   { input, output }: LanguageServerStreams,
 ): Promise<number> {
-  const { check: checkOptions = {}, ...collectConfig } = config
+  const { check: givenCheck = {}, ...collectConfig } = config
+  const checkOptions = withCommandCache(
+    givenCheck,
+    collectConfig.outDir ?? ".cudoc/documents",
+  )
   const translationSets = resolveTranslationGroups(checkOptions)
   let state: CollectionState = previousCollection(
     collectConfig.outDir ?? ".cudoc/documents",
@@ -210,21 +225,39 @@ export function serveLanguageServer(
    */
   const written = (() => {
     const outDir = path.resolve(collectConfig.outDir ?? ".cudoc/documents")
-    const prefixes = new Set([outDir])
-    try {
-      prefixes.add(
-        path.join(fs.realpathSync(path.dirname(outDir)), path.basename(outDir)),
-      )
-    } catch {
-      // A parent that does not exist yet has no other spelling.
+    // The check's cache, wherever it is named, and its temporary files,
+    // which every pass may write too.
+    const spellings = (file: string) => {
+      const names = new Set([file])
+      try {
+        names.add(
+          path.join(fs.realpathSync(path.dirname(file)), path.basename(file)),
+        )
+      } catch {
+        // A parent that does not exist yet has no other spelling.
+      }
+      return [...names]
     }
-    return [...prefixes]
+    // The library's own names start with outDir; the cache is the named file
+    // or one of its random temporary files, never a document sharing its stem.
+    const tests = spellings(outDir).map(
+      (prefix) => (file: string) => file.startsWith(prefix),
+    )
+    if (typeof checkOptions.cache === "string")
+      for (const cache of spellings(path.resolve(checkOptions.cache)))
+        tests.push(
+          (file) =>
+            file === cache ||
+            (file.startsWith(`${cache}.`) &&
+              /^\.[0-9a-f]{16}\.tmp$/.test(file.slice(cache.length))),
+        )
+    return tests
   })()
   /** Whether a change on disk is one a pass should read. */
   const readable = (uri: string) => {
     if (!uri.startsWith("file:")) return false
     const file = fileURLToPath(uri)
-    if (written.some((prefix) => file.startsWith(prefix))) return false
+    if (written.some((owns) => owns(file))) return false
     return !file
       .split(path.sep)
       .some((segment) => segment === ".git" || segment === "node_modules")
@@ -276,6 +309,10 @@ export function serveLanguageServer(
 
   /** Issues of the last successful check, kept while collection fails. */
   let lastIssues: ReferenceIssue[] = []
+  /** The text that check read of each document, by id. */
+  let lastTexts = new Map<string, string | undefined>()
+  const sha = (text: string) =>
+    crypto.createHash("sha256").update(text).digest("hex")
 
   /**
    * Publishes diagnostics for `groups`, each issue found through its
@@ -283,13 +320,19 @@ export function serveLanguageServer(
    * one has not.
    */
   const publish = (
-    groups: { issues: ReferenceIssue[]; roots?: readonly ResolvedRoot[] }[],
+    groups: {
+      issues: ReferenceIssue[]
+      roots?: readonly ResolvedRoot[]
+      /** The text the check read of each document, which a fix edits. */
+      texts: ReadonlyMap<string, string | undefined>
+    }[],
   ) => {
     const byFile = new Map<string, Diagnostic[]>()
-    for (const { issues, roots } of groups)
+    for (const { issues, roots, texts } of groups)
       for (const issue of issues) {
         const file = fileOf(issue, roots)
         if (!file) continue
+        const checked = issue.fix ? texts.get(issue.documentId) : undefined
         const uri = pathToFileURL(file).href
         const list = byFile.get(uri) ?? []
         list.push({
@@ -302,6 +345,15 @@ export function serveLanguageServer(
             reference: issue.reference,
             suggestions: issue.suggestions ?? [],
             ...(issue.rule ? { rule: issue.rule } : {}),
+            ...(issue.fix && checked !== undefined
+              ? {
+                  fix: {
+                    text: issue.fix.text,
+                    range: rangeOf({ position: issue.fix.range }),
+                    checked: sha(checked),
+                  },
+                }
+              : {}),
           },
         })
         byFile.set(uri, list)
@@ -325,7 +377,10 @@ export function serveLanguageServer(
         result.prepared,
       )
       lastIssues = checked.issues
-      publish([{ issues: checked.issues }])
+      lastTexts = new Map(
+        result.library.documents.map((doc) => [doc.id, doc.source?.text]),
+      )
+      publish([{ issues: checked.issues, texts: lastTexts }])
       log(
         3,
         `cudoc: checked ${result.documentCount} documents (${result.compiled.length} compiled), ${checked.issues.length} issues`,
@@ -341,7 +396,10 @@ export function serveLanguageServer(
         // Without anything that reads source text the last diagnostics
         // stay as they were and the files are not read again.
         if (!hasSourceChecks(checkOptions)) return
-        const source = checkSources(collectConfig, checkOptions)
+        const { result: source, texts } = readSources(
+          collectConfig,
+          checkOptions,
+        )
         const roots =
           checkOptions.roots !== undefined ||
           checkOptions.sourceRoot !== undefined
@@ -352,8 +410,15 @@ export function serveLanguageServer(
             issues: lastIssues.filter(
               (issue) => !isSourceStageIssue(issue, checkOptions),
             ),
+            texts: lastTexts,
           },
-          { issues: source.issues, roots },
+          {
+            issues: source.issues,
+            roots,
+            texts: new Map(
+              [...texts].map(([id, { text }]) => [id, text] as const),
+            ),
+          },
         ])
         log(
           3,
@@ -387,43 +452,82 @@ export function serveLanguageServer(
     const uri = (params.textDocument as { uri: string }).uri
     const diagnostics =
       (params.context as { diagnostics?: Diagnostic[] }).diagnostics ?? []
-    let text = open.get(uri)
-    if (text === undefined)
-      try {
-        text = fs.readFileSync(fileURLToPath(uri), "utf8")
-      } catch {
-        return []
-      }
+    let onDisk: string | undefined
+    try {
+      onDisk = fs.readFileSync(fileURLToPath(uri), "utf8")
+    } catch {
+      // A buffer the editor has open may still be read.
+    }
+    const text = open.get(uri) ?? onDisk
+    if (text === undefined) return []
     return diagnostics.flatMap((diagnostic) => {
-      const { reference, suggestions = [] } = diagnostic.data ?? {
+      const {
+        reference,
+        suggestions = [],
+        fix,
+      } = diagnostic.data ?? {
         reference: "",
       }
-      if (!reference || !suggestions.length) return []
+      // An issue's own fix is an edit of the file as the check read it, so
+      // it is offered only while the file and the buffer hold that text.
+      const fixAction =
+        fix &&
+        onDisk !== undefined &&
+        text === onDisk &&
+        fix.checked === sha(onDisk)
+          ? [
+              {
+                title: fix.text
+                  ? `Fix: ${
+                      offsetOf(text, fix.range.start) ===
+                      offsetOf(text, fix.range.end)
+                        ? "insert"
+                        : "replace with"
+                    } ${fix.text}`
+                  : "Fix: remove the text",
+                kind: "quickfix",
+                diagnostics: [diagnostic],
+                isPreferred: true,
+                edit: {
+                  changes: {
+                    [uri]: [{ range: fix.range, newText: fix.text }],
+                  },
+                },
+              },
+            ]
+          : []
+      if (!reference || !suggestions.length) return fixAction
       // The issue covers the node the reference is in, such as a whole
       // link; the edit replaces the reference alone.
       const from = offsetOf(text!, diagnostic.range.start)
       const to = Math.max(from, offsetOf(text!, diagnostic.range.end))
       const covered = text!.slice(from, to)
       const at = covered.indexOf(reference)
-      if (at < 0) return []
+      if (at < 0) return fixAction
       // A rule's own suggestion may name text that stands twice in the
       // range; which one it meant is not known, so none is offered.
       if (
         diagnostic.data?.rule !== undefined &&
         covered.indexOf(reference, at + 1) >= 0
       )
-        return []
+        return fixAction
       const range = {
         start: positionOf(text!, from + at),
         end: positionOf(text!, from + at + reference.length),
       }
-      return suggestions.map((suggestion, index) => ({
-        title: `Replace with ${suggestion}`,
-        kind: "quickfix",
-        diagnostics: [diagnostic],
-        ...(index === 0 ? { isPreferred: true } : {}),
-        edit: { changes: { [uri]: [{ range, newText: suggestion }] } },
-      }))
+      return [
+        ...fixAction,
+        ...suggestions
+          // The fix already offers its own text.
+          .filter((suggestion) => suggestion !== fix?.text || !fixAction.length)
+          .map((suggestion, index) => ({
+            title: `Replace with ${suggestion}`,
+            kind: "quickfix",
+            diagnostics: [diagnostic],
+            ...(index === 0 && !fixAction.length ? { isPreferred: true } : {}),
+            edit: { changes: { [uri]: [{ range, newText: suggestion }] } },
+          })),
+      ]
     })
   }
 

@@ -19,7 +19,7 @@ const TOUR = path.join(import.meta.dirname, "tour")
 
 /**
  * The variable whose value is `(=`. cudoc replaces `(=name)` inside a code
- * block too and has no escape, so the source panel spells each `(=` as
+ * block too, so the source panel spells each `(=` as
  * `(=tour.open)`, which cudoc replaces once, leaving `(=name)` as written.
  * `options.mjs` defines it.
  */

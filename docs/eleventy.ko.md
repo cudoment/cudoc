@@ -20,7 +20,7 @@ Init은 인식한 `eleventy-base-blog` 스타터의 입력 폴더와 수집 루�
 
 출력한 설정을 적용합니다. Init이 예시 주소를 안내하면 `npm run dev`를 실행합니다. `/cudoc-example/`을 엽니다.
 
-Init이 예시 문장을 인용하면 `content/cudoc-example/reference.md`의 `Limits` 절을 고칩니다. 서버를 재시작해 변경 내용을 확인합니다.
+Init이 예시 문장을 인용하면 `content/cudoc-example/reference.md`의 `Limits` 절을 고칩니다. 서버는 수집할 때마다 다시 시작하므로 페이지를 새로 고쳐 변경 내용을 확인합니다.
 
 예시 주소가 나오지 않으면 아래 절차에 따라 사이트 문서에서 임베드를 확인합니다.
 
@@ -177,7 +177,7 @@ export default function (eleventyConfig) {
   "scripts": {
     "collect": "cudoc collect --config cudoc.config.mjs",
     "check": "cudoc check --config cudoc.config.mjs",
-    "dev": "npm run collect && eleventy --serve",
+    "dev": "cudoc dev --config cudoc.config.mjs --restart -- eleventy --serve",
     "build": "npm run collect && npm run check && eleventy"
   }
 }
@@ -189,7 +189,9 @@ export default function (eleventyConfig) {
 
 `/img/logo.png` 같은 루트 기준 이미지는 수집 루트 아래에서 찾습니다. passthrough가 그 밖의 디렉터리에서 이미지를 복사한다면 `cudoc.config.mjs`의 `check: { assetDirs: [...] }`에, 8단계에서는 `--asset-dir`로 그 디렉터리를 적습니다.
 
-원본 문서를 고친 뒤에는 수집을 다시 실행하고 **개발 서버도 재시작**해야 합니다. `cudoc collect --config cudoc.config.mjs --watch`는 변경마다 수집합니다. 플러그인은 설정을 평가할 때 불러온 라이브러리를 계속 사용합니다. 라이브러리를 다시 불러오기 전까지 원문이 오래되었다고 보고하므로 서버를 재시작해야 합니다. → [참조 검사](./check.ko.md)
+원본 문서를 고치면 `dev`가 다시 수집하고 서버를 재시작하며, 그다음에 페이지를 새로 고칩니다. `cudoc dev --restart`는 무언가 바뀐 수집이 성공할 때마다 이 일을 합니다. 명령과 그 아래 프로세스를 멈추고, 모두 끝나기를 기다린 뒤 다시 시작합니다. 재시작이 필요한 이유는 플러그인이 설정을 평가할 때 불러온 라이브러리를 계속 들고 있어서, 다시 불러오기 전까지는 원문이 오래되었다고 보고하기 때문입니다. 수집이 실패하면 재시작하지 않고 서버는 마지막 성공 라이브러리를 그대로 씁니다. → [참조 검사](./check.ko.md)
+
+Alpine Linux의 BusyBox `ps`는 프로세스가 시작된 시각을 알려 주지 않아서, 재시작은 이전 서버가 끝났는지 확인할 수 없습니다. 그래서 서버를 멈추고 `dev`를 종료 코드 1로 끝냅니다. 이 환경에서는 스크립트에서 `--restart`를 빼고, 수집이 끝나면 서버를 직접 다시 시작해야 합니다. `--init` 없는 `docker run`처럼 PID 1이 고아 프로세스를 거두지 않는 컨테이너에서는 `--init`이나 tini로 실행해야 하는데, 거두지 않은 프로세스는 살아 있는 것으로 보여 재시작이 실패하기 때문입니다. → [CLI](./api-reference/node.ko.md#cli)
 
 frontmatter는 변경으로 치지 않습니다. Eleventy는 frontmatter를 뺀 페이지를 렌더러에 넘기며, frontmatter 뒤의 본문이 수집한 내용과 같으면 최신 상태로 봅니다.
 

@@ -18,7 +18,7 @@ Use `--dry-run` to preview the setup. When init prints the examples or agent ins
 
 Apply the printed settings. Run `npm run dev` if init gives an example URL. Open `/cudoc-example/`.
 
-When init quotes the example sentence, edit the `Limits` section in `docs/cudoc-example/reference.md`. Restart the server to see the change.
+When init quotes the example sentence, edit the `Limits` section in `docs/cudoc-example/reference.md`. The server restarts after each collection; reload the page to see the change.
 
 When init gives no example URL, follow the steps below to check embedding in your site's documents.
 
@@ -138,7 +138,7 @@ Add the scripts to `package.json`:
   "scripts": {
     "collect": "cudoc collect --config cudoc.config.mjs",
     "check": "cudoc check --config cudoc.config.mjs",
-    "dev": "npm run collect && vitepress dev docs",
+    "dev": "cudoc dev --config cudoc.config.mjs --restart -- vitepress dev docs",
     "build": "npm run collect && npm run check && vitepress build docs"
   }
 }
@@ -148,7 +148,9 @@ Run the site with these, not with the `docs:dev` and `docs:build` scripts that `
 
 `cudoc check` runs after `collect` with the same configuration: it reads the library `collect` published and collects nothing. `cudoc lsp` and the VS Code extension read it too, and collect as you save.
 
-After editing a source document, run collection again **and restart the dev server**. `cudoc collect --config cudoc.config.mjs --watch` collects on every change. The restart is needed because the plugin holds the library it loaded when the configuration was evaluated, and reports a stale source until it is reloaded. → [Reference checking](./check.md)
+After editing a source document, `dev` collects again and restarts the server, then you reload the page. `cudoc dev --restart` does this after each successful collection that changed something: it stops the command and everything below it, waits for them to exit and starts it again. The restart is needed because the plugin holds the library it loaded when the configuration was evaluated, and reports a stale source until it is reloaded. A failed collection restarts nothing, and the server keeps the last good library. → [Reference checking](./check.md)
+
+On Alpine Linux, whose BusyBox `ps` cannot report when a process started, a restart cannot confirm the old server is gone, so it stops the server and ends `dev` with exit code 1. There, drop `--restart` from the script and restart the server yourself after a collection. In a container whose PID 1 does not reap orphans, such as one `docker run` starts without `--init`, run with `--init` or tini, since an unreaped process counts as alive and the restart fails. → [CLI](./api-reference/node.md#cli)
 
 ## Step 7 — Optionally export HTML, PDF and Word
 

@@ -192,7 +192,9 @@ With `tableNote: "cudoc"`, the paragraphs right after a table that start with a 
 
 A mark is a run of `*`, `†` or `‡`, or superscript digits such as `¹⁾`. The note is set in small type under the table, kept with the table on a printed page, and written in Word's `CudocTableNote` style. Escape `*` as `\*`, or a line starting with it becomes a list.
 
-The default is `host`, so plain paragraphs after a table stay paragraphs until a site turns this on. The `docs` profile reads its `<Footnote>` component as the same note under `tableNote: "host"` or `"both"`, joins the ones that follow a table into its note, and draws each line with `Footnote` again on the page. A `Footnote` numbered `1)` explains the cells marked `¹⁾`.
+The default is `host`, so plain paragraphs after a table stay paragraphs until a site turns this on. The `docs` profile reads each `<Footnote>` component as one note under `tableNote: "host"` or `"both"`, whatever paragraphs, lists or `<br />` lines it holds. Consecutive notes form one group wherever they stand, and only a group right after a table is that table's note. An empty `Footnote` is left out and reported as `EMPTY_NOTE`. A `Footnote` numbered `1)` explains the cells marked `¹⁾`.
+
+On the page each group is a `div` with the class `cudoc-notes`, and a table's group also has `cudoc-table-note`. Each note in it is a `div` with `cudoc-note`, or the profile's own `Footnote` again, so a stylesheet styles all notes with one rule. → [Document options](./api-reference/document.md#document-options)
 
 [`cudoc check`](./check.md) looks for a note starting with `*` below a table containing `X*`. If any cell has a marker, each note needs a reference. A mismatch raises an `unmatched-table-note` warning. Without cell markers, the checker accepts one kind of note marker for the whole table.
 
@@ -262,7 +264,9 @@ const options = {
 
 Every `(=name)` that names a variable is replaced in text, inline code and code blocks, raw HTML, link and image addresses, titles and alternative text, and static component attributes. So the version in an install command, a script tag and a sentence is one value. A name starts with a letter or `_` and may hold letters, digits, `_`, `.` and `-`. The marker is not `${…}`, `{…}` or `{{…}}`, because code samples, MDX and VitePress already give those a meaning. A `(@…)` badge ends at its first `)`, so it cannot hold a marker.
 
-A marker that names no variable stays on the page as written. Collection reports it as `UNDEFINED_VARIABLE`, and [`cudoc check`](./check.md) as `undefined-variable` with the closest defined name. Without `variables` nothing is replaced, so a site that does not use them can write the marker as text; with them a marker has no escape, and one in a code span is replaced too. An embed block, a page-break fence and an MDX expression, import or export are code and keep their text. VitePress and Eleventy give a heading its id before cudoc replaces a marker in it, so give a heading that holds a variable an explicit `(#id)`.
+A marker that names no variable stays on the page as written. Collection reports it as `UNDEFINED_VARIABLE`, and [`cudoc check`](./check.md) as `undefined-variable` with the closest defined name. Without `variables` nothing is replaced, so a site that does not use them can write the marker as text. An embed block, a page-break fence and an MDX expression, import or export are code and keep their text. VitePress and Eleventy give a heading its id before cudoc replaces a marker in it, so give a heading that holds a variable an explicit `(#id)`.
+
+To show a marker as text, write a backslash before it: `\(=sdk.version)` shows `(=sdk.version)`, and neither step reports it. The escape works in a code span, a code block, raw HTML and a component attribute too, where cudoc takes that backslash off, so a page can document the marker itself. A backslash written twice, `\\(=sdk.version)`, is a backslash before a replaced marker. A link or image address has no escape. → [Document options](./api-reference/document.md#document-options)
 
 ## Shared link references
 
