@@ -198,6 +198,45 @@ describe("links to the site's documents", () => {
     ])
   })
 
+  it("reach a document the navigation only hides", () => {
+    const p = project()
+    p.build({
+      header: { links: [{ title: "Start", doc: "guide/start.md" }] },
+      navigation: { items: ["index.md"], hidden: ["guide/start.md"] },
+      locales: LOCALES,
+    })
+    expect(links(p.page("index.ko.html"), ".header-links")).toEqual([
+      ["Start", "guide/start.ko.html"],
+    ])
+  })
+
+  it("follow the roots' bases and a reused library as the navigation does", () => {
+    const p = project()
+    const libraryDir = path.join(path.dirname(p.outDir), "library")
+    const options = {
+      sourceRoot: undefined,
+      roots: [{ dir: p.sourceRoot, base: "manual" }],
+      home: "manual/index.md",
+      footer: { links: [{ title: "Start", doc: "manual/guide/start.md" }] },
+      lastUpdated: ({ source }: { source: string }) =>
+        source.startsWith("manual/") ? "2026-02-28" : undefined,
+      locales: LOCALES,
+    }
+    const check = () => {
+      expect(links(p.page("index.html"), ".cudoc-footer-links")).toEqual([
+        ["Start", "manual/guide/start.html"],
+      ])
+      expect(
+        links(p.page("manual/notes/메모장.html"), ".cudoc-footer-links"),
+      ).toEqual([["Start", "../guide/start.html"]])
+      expect(p.footer("index.html")).toContain('datetime="2026-02-28"')
+    }
+    p.build({ ...options, libraryDir })
+    check()
+    p.build({ ...options, library: libraryDir })
+    check()
+  })
+
   it("follow the link policy", () => {
     const p = project()
     p.build({ ...options, links: "host", hostUrl: "https://h.example/base/" })
@@ -260,6 +299,15 @@ describe("links to the site's documents", () => {
         hostUrl: "https://h.example/",
       },
       /footer\.links\[1\]\.doc: guide\/start\.md is private/,
+    ],
+    [
+      "a public translation of a private document",
+      {
+        header: { links: [{ title: "X", doc: "guide/start.ko.md" }] },
+        private: ["guide/start.md"],
+        locales: LOCALES,
+      },
+      /header\.links\[0\]\.doc: guide\/start\.md is private/,
     ],
     [
       "a document the navigation leaves out",

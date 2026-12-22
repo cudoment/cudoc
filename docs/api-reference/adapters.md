@@ -653,7 +653,7 @@ A document that is absent, private, not published or without a default-language 
 
 `lastUpdated` is called once for each document the run writes, with its id and its `sourcePath` in the library, and not at all under `footer: false`. It returns a calendar date as `YYYY-MM-DD`, written as it is in every language, or `undefined` for none. Another value, a promise included, is an error naming the document. A generated landing page has no date.
 
-`header.slot: true` writes `<span class="cudoc-header-slot" data-cudoc-slot="header-end"></span>` first in `.header-end` on every page, before the links and the menus. cudoc leaves it empty and an empty one takes no room. A script fills it, whether it comes from `scripts` or is added after the build; once filled, a site title that no longer fits ends in an ellipsis.
+`header.slot: true` writes `<span class="cudoc-header-slot" data-cudoc-slot="header-end"></span>` first in `.header-end` on every page, before the links and the menus. cudoc leaves it empty and an empty one takes no room. A script fills it, whether it comes from `scripts` or is added after the build; once filled, a site title that no longer fits ends in an ellipsis. A review page's saved copy holds the slot empty again.
 
 ### Single pages
 

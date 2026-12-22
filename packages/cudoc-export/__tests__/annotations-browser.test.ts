@@ -94,6 +94,7 @@ suite("review notes in the browser", () => {
       outDir: path.join(root, "site"),
       title: "Demo",
       mode: "annotate",
+      header: { slot: true },
     })
     url = pathToFileURL(path.join(root, "site", "index.html")).href
     browser = await launchBrowser()
@@ -826,6 +827,17 @@ suite("review notes in the browser", () => {
     expect(await page.evaluate(() => window.cudocAnnotations.list())).toEqual(
       [],
     )
+  }, 60_000)
+
+  it("saves a copy with the header slot empty, for the script to fill again", async () => {
+    await openFresh()
+    const [copy, live] = await page.evaluate(() => {
+      const slot = document.querySelector("[data-cudoc-slot]")!
+      slot.innerHTML = "<button>Search</button>"
+      return [window.cudocAnnotations.embeddedCopy(), slot.innerHTML]
+    })
+    expect(parse(copy).querySelector("[data-cudoc-slot]")!.innerHTML).toBe("")
+    expect(live).toBe("<button>Search</button>")
   }, 60_000)
 
   it("loads a saved page larger than a notes file may be", async () => {

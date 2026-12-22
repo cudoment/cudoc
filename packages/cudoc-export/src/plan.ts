@@ -231,12 +231,16 @@ export function planOutput(options: PlanOptions): OutputPlan {
     const fallback = key && members.get(key)?.get(codes[0]!)
     if (!key || !fallback) {
       const id = stripExtension(written)
+      // With a public translation, what is missing is the default language's.
+      const hidden = privateDocuments.find((doc) =>
+        key
+          ? nfc(language(doc).key) === key && language(doc).code === codes[0]
+          : nfc(doc.id) === id || nfc(language(doc).key) === id,
+      )
       throw new Error(
         `cudoc-export: ${where}: ${
-          privateDocuments.some(
-            (doc) => nfc(doc.id) === id || nfc(language(doc).key) === id,
-          )
-            ? `${written} is private, and a private document is never published`
+          hidden
+            ? `${hidden.sourcePath} is private, and a private document is never published`
             : key
               ? `${written} has no ${codes[0]} version, which the other languages fall back to`
               : `no document ${written}`

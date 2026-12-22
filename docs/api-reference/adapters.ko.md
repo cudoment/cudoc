@@ -653,7 +653,7 @@ type SiteLink = { title: NavigationTitle } & (
 
 `lastUpdated`는 실행이 쓰는 문서마다 한 번, 문서 ID와 라이브러리의 `sourcePath`로 부르며 `footer: false`에서는 부르지 않습니다. 달력에 있는 날짜를 `YYYY-MM-DD`로 돌려주면 모든 언어에 그대로 쓰고, `undefined`는 날짜가 없다는 뜻입니다. Promise를 비롯한 다른 값은 문서 이름을 밝힌 오류입니다. 생성된 랜딩 페이지에는 날짜가 없습니다.
 
-`header.slot: true`는 모든 페이지의 `.header-end` 맨 앞, 링크와 메뉴보다 앞에 `<span class="cudoc-header-slot" data-cudoc-slot="header-end"></span>`을 씁니다. cudoc은 이 칸을 비워 두며, 빈 칸은 자리를 차지하지 않습니다. `scripts`의 스크립트나 빌드 뒤에 더한 스크립트가 칸을 채우며, 채운 뒤 자리가 모자란 사이트 제목은 말줄임표로 끝납니다.
+`header.slot: true`는 모든 페이지의 `.header-end` 맨 앞, 링크와 메뉴보다 앞에 `<span class="cudoc-header-slot" data-cudoc-slot="header-end"></span>`을 씁니다. cudoc은 이 칸을 비워 두며, 빈 칸은 자리를 차지하지 않습니다. `scripts`의 스크립트나 빌드 뒤에 더한 스크립트가 칸을 채우며, 채운 뒤 자리가 모자란 사이트 제목은 말줄임표로 끝납니다. 리뷰 페이지를 저장한 사본에서는 칸이 다시 비어 있습니다.
 
 ### 단일 페이지
 
