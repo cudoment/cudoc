@@ -62,7 +62,7 @@ cudoc에는 Node.js 22 이상이 필요하며 모든 패키지는 ESM입니다. 
 - **지원 범위**는 그 안에서 생긴 문제를 cudoc의 결함으로 받아 고치는 범위입니다. 범위 안이라도 **검증한 버전**과 **새로 설치해 확인한 조합**에 없는 버전은 실행해 본 적이 없습니다.
 - **선언한 피어 범위**는 지원 범위가 시작하는 버전에서 시작합니다. 따라서 어댑터가 호스트를 피어로 선언한 경우, npm은 지원하는 호스트 버전 옆에만 어댑터를 설치합니다. 사이트가 선언한 범위 안에서 호스트를 지원 버전으로 올리거나, Docusaurus 3.5에서처럼 `ERESOLVE`로 설치를 거부합니다.
 
-다음 네 가지 구성은 지원하지 않습니다.
+다음 다섯 가지 구성은 지원하지 않습니다.
 
 - **zod 4.4 이상과 함께 쓰는 Nextra 4.6.1.** Nextra 4.6.1의 `^4.1.12` 범위로는 지금 이 버전이 설치되며, 이 조합에서는 `nextra-theme-docs`가 `children`을 뺀 레이아웃 props를 검사하다가 `expected nonoptional, received undefined`로 실패하므로 cudoc 사용 여부와 관계없이 어떤 Nextra 사이트도 빌드되지 않습니다. Nextra는 이 문제를 [shuding/nextra#4989](https://github.com/shuding/nextra/issues/4989)로 관리하며, 수정은 병합되었지만 4.6.1 이후 이를 담은 릴리스가 없습니다. 자체적으로 zod를 고정한 Nextra 4.6.0을 유지하거나 zod를 4.3.6으로 고정하면 빌드되며, 두 방법 모두 [Nextra 가이드](./nextra.ko.md#1단계-설치)가 밝힌 권고를 고치기 전의 zod를 씁니다.
 - **TypeScript 7과 함께 쓰는 Nextra.** Nextra 4.6.0과 4.6.1은 cudoc 사용 여부와 관계없이 `TypeScript 7.1 is not supported by the synchronous API`로 `next build`에 실패합니다. TypeScript를 지정하지 않은 사이트는 `twoslash` 0.3.10 이상의 피어로 7을 받습니다. Nextra는 이 문제를 [shuding/nextra#5046](https://github.com/shuding/nextra/issues/5046)으로 관리하며, [Nextra 가이드](./nextra.ko.md#1단계-설치)처럼 `typescript@6`을 개발 의존성으로 설치합니다.

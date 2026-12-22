@@ -62,7 +62,7 @@ The four columns mean the following:
 - **Supported** is the range in which a failure is a cudoc defect to report and fix. A release in it that neither **Tested** nor **Checked on a fresh install** names has not been run.
 - **Declared peer range** starts where support starts. So where an adapter names its host as a peer, npm installs it only beside a supported host release. npm then raises the host to one the site's own range allows, or refuses with `ERESOLVE`, as it does beside Docusaurus 3.5.
 
-Four setups are outside support:
+Five setups are outside support:
 
 - **Nextra 4.6.1 with zod 4.4 or later**, which its `^4.1.12` range installs today: no Nextra site builds then, with or without cudoc, because `nextra-theme-docs` checks the layout's props without `children` and fails with `expected nonoptional, received undefined`. Nextra tracks it as [shuding/nextra#4989](https://github.com/shuding/nextra/issues/4989); the fix is merged, but no release since 4.6.1 carries it. Stay on Nextra 4.6.0, which pins its own zod, or pin zod to 4.3.6; both build, and both run a zod from before the fix for an advisory the [Nextra guide](./nextra.md#step-1--install) names.
 - **Nextra with TypeScript 7.** Nextra 4.6.0 and 4.6.1 fail `next build` with `TypeScript 7.1 is not supported by the synchronous API`, with or without cudoc. A site that does not name TypeScript gets 7 as a peer of `twoslash` 0.3.10 and later. Nextra tracks it as [shuding/nextra#5046](https://github.com/shuding/nextra/issues/5046); install `typescript@6` as a dev dependency, as the [Nextra guide](./nextra.md#step-1--install) does.

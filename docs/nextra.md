@@ -26,14 +26,14 @@ When init gives no example URL, follow the steps below to check embedding in you
 
 ## Step 1 — Install
 
-Install cudoc, its remark adapter and the Nextra adapter, and hold TypeScript at 6:
+Install cudoc, its remark adapter and the Nextra adapter. The second line is for a site whose `package.json` names no TypeScript, or names TypeScript 7:
 
 ```sh
 npm install @cudoment/cudoc cudoc-remark cudoc-nextra
 npm install --save-dev typescript@6
 ```
 
-Nextra 4.6 cannot build with TypeScript 7, which npm otherwise installs as a peer of Nextra's `twoslash` dependency, with or without cudoc ([shuding/nextra#5046](https://github.com/shuding/nextra/issues/5046)). Remove the pin once a Nextra release builds with TypeScript 7.
+Nextra 4.6 cannot build with TypeScript 7, which npm installs as a peer of Nextra's `twoslash` dependency when the site names none, with or without cudoc ([shuding/nextra#5046](https://github.com/shuding/nextra/issues/5046)). Remove the pin once a Nextra release builds with TypeScript 7.
 
 Stay on Nextra 4.6.0, the release cudoc is tested with, which builds as installed. If `npm ls nextra` shows 4.6.1, run `npm install --save-exact nextra@4.6.0 nextra-theme-docs@4.6.0`. Nextra 4.6.1, the release npm installs today, builds no page beside zod 4.4 or later, which its own range installs, with or without cudoc ([shuding/nextra#4989](https://github.com/shuding/nextra/issues/4989)). → [Supported versions](./README.md#supported-versions)
 
