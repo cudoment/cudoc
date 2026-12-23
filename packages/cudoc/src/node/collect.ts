@@ -513,7 +513,7 @@ export function collectLibrary(
         : compileDocument(text, config)
     } catch (error) {
       if (error instanceof SourceChanged) throw error
-      throw compileFailure(error, sourcePath)
+      throw compileFailure(error, sourcePath, text)
     }
     for (const diagnostic of compiled.diagnostics)
       if (onDiagnostic) onDiagnostic({ ...diagnostic, sourcePath })
@@ -723,7 +723,7 @@ export async function collectLibraryAsync(
         options: { ...documentOptions, format: entry.format },
       })
     } catch (error) {
-      throw compileFailure(error, entry.sourcePath)
+      throw compileFailure(error, entry.sourcePath, source)
     }
     compiled.set(entry.id, { source, result })
   }

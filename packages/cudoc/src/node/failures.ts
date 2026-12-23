@@ -12,8 +12,11 @@ export type FailurePlace = {
   column?: number
   endLine?: number
   endColumn?: number
-  /** The 1-based number of the embed block that failed. */
-  embed?: number
+  /**
+   * The embed block that failed: its 1-based number among the document's
+   * `values`, and the text and format they were read from.
+   */
+  embed?: { number: number; values: string[]; text: string; mdx: boolean }
 }
 
 const places = new WeakMap<Error, FailurePlace[]>()
@@ -34,13 +37,19 @@ export const failurePlaces = (error: unknown): FailurePlace[] =>
 /**
  * A compiler's error, naming the document. A compiler reads one text and
  * often names no file; MDX puts the place of an unclosed tag at the end of
- * the message, `(3:1-3:7)`, rather than on the error.
+ * the message, `(3:1-3:7)`, rather than on the error, and YAML counts from
+ * the line after the `---` that opens the front matter.
  */
-export function compileFailure(error: unknown, sourcePath: string): Error {
+export function compileFailure(
+  error: unknown,
+  sourcePath: string,
+  source = "",
+): Error {
   const given = error as {
     message?: string
     line?: number
     column?: number
+    linePos?: [{ line: number; col: number }, ...unknown[]]
     place?: {
       line?: number
       column?: number
@@ -48,24 +57,36 @@ export function compileFailure(error: unknown, sourcePath: string): Error {
       end?: { line: number; column: number }
     }
   } | null
-  const message = (
+  const yaml = /^---[ \t]*\r?\n/.test(source) ? given?.linePos?.[0] : undefined
+  let message = (
     error instanceof Error ? error.message : String(error)
   ).replace(/^cudoc: /, "")
+  // YAML's own coordinate counts from another line than the one reported.
+  if (yaml)
+    message = message
+      .split("\n")[0]!
+      .replace(/\s*at line \d+, column \d+:?\s*$/, "")
   const written = message.match(/\((\d+):(\d+)(?:-(\d+):(\d+))?\)\s*$/)
   const start = given?.place?.start ?? given?.place
   const line =
-    given?.line ?? start?.line ?? (written ? +written[1]! : undefined)
+    given?.line ??
+    start?.line ??
+    (yaml ? yaml.line + 1 : written ? +written[1]! : undefined)
   const column =
-    given?.column ?? start?.column ?? (written ? +written[2]! : undefined)
+    given?.column ??
+    start?.column ??
+    (yaml ? yaml.col : written ? +written[2]! : undefined)
   const end = given?.place?.end
   const endLine = end?.line ?? (written?.[3] ? +written[3] : undefined)
   const endColumn = end?.column ?? (written?.[4] ? +written[4] : undefined)
   const at = line ? `:${line}${column ? `:${column}` : ""}` : ""
+  // Named already only as a path of its own: `data.md` does not name `a.md`.
+  const named = message
+    .split(/[\s"'`()]+/)
+    .some((word) => word.replace(/[:,.]+$/, "") === `${sourcePath}${at}`)
   return withPlaces(
     new Error(
-      message.includes(sourcePath)
-        ? `cudoc: ${message}`
-        : `cudoc: ${sourcePath}${at}: ${message}`,
+      named ? `cudoc: ${message}` : `cudoc: ${sourcePath}${at}: ${message}`,
       { cause: error },
     ),
     [

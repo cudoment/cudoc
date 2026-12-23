@@ -645,10 +645,7 @@ type Fence = { line: number; column: number; value: string }
  * source is parsed as Markdown with GFM and front matter, as MDX for an `.mdx`
  * file.
  */
-export const parsedFences = (
-  text: string,
-  mdx: boolean,
-): Fence[] | undefined => {
+const parsedFences = (text: string, mdx: boolean): Fence[] | undefined => {
   try {
     const processor = unified()
       .use(remarkParse)
@@ -730,7 +727,7 @@ const comparable = (value: string) =>
  * order: a host whose syntax reads a block differently from Markdown would
  * otherwise put a block's error on another block's fence.
  */
-const embedFences = (
+export const embedFences = (
   text: string,
   mdx: boolean,
   values: string[],

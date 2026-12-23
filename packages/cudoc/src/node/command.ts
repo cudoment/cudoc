@@ -64,7 +64,16 @@ export const describeError = (value: unknown): unknown => {
     cause = cause instanceof Error ? cause.cause : undefined
   ) {
     const reason = cause instanceof Error ? cause.message : String(cause)
-    if (!text.includes(reason.replace(/^cudoc[\w-]*: /, "")))
+    // A plugin that breaks inside a compiler is a fault as well, and only its
+    // stack says which one it was.
+    if (
+      (cause instanceof TypeError ||
+        cause instanceof ReferenceError ||
+        cause instanceof RangeError) &&
+      !/^cudoc[\w-]*: /.test(reason)
+    )
+      text += `\n  caused by: ${cause.stack ?? reason}`
+    else if (!text.includes(reason.replace(/^cudoc[\w-]*: /, "")))
       text += `\n  caused by: ${reason}`
   }
   return text

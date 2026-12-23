@@ -730,7 +730,7 @@ When the editor connects, and after every save, it collects the library incremen
 
 With `translations` or `translationGroups` configured, the request `cudoc/counterpart` returns the other languages' versions of a document, for a command that opens the translation beside it.
 
-An editor that watches files for the server, as VS Code does, also starts a pass when a file changes on disk, as a checkout changes it. A file the server writes itself, in `outDir`, starts none, and neither does a build folder that starts with a dot, such as `.next`.
+An editor that watches files for the server, as VS Code does, also starts a pass when a file changes on disk, as a checkout changes it. A file the server writes itself, in `outDir`, starts none, and neither does a build folder such as `.next`.
 
 A document that does not compile, or an embed whose source is gone, stops the collection. The editor then shows the reason as an error on that line, and the other documents keep the issues of the last check.
 

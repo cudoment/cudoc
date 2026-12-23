@@ -508,6 +508,12 @@ describe("printed failures", () => {
       "cudoc: dataset projection failed for a.json\n  caused by: unsupported AST version\n  caused by: missing cudocAstVersion",
     )
     const fault = new TypeError("x is not a function")
+    // One inside a compiler keeps its stack below the document it broke on.
+    expect(
+      describeError(
+        new Error("cudoc: a.md: x is not a function", { cause: fault }),
+      ),
+    ).toBe(`cudoc: a.md: x is not a function\n  caused by: ${fault.stack}`)
     expect(describeError(fault)).toBe(fault)
     expect(describeError("text")).toBe("text")
   })

@@ -1,4 +1,4 @@
-import { withPlaces } from "./failures.js"
+import { withPlaces, type FailurePlace } from "./failures.js"
 import fs from "node:fs"
 import path from "node:path"
 import type { Root } from "mdast"
@@ -7,6 +7,14 @@ import type { Library } from "./library.js"
 import { hash, safePath } from "./storage.js"
 import { snapshotText } from "./snapshot-text.js"
 import { embedTraces, type EmbedProvenance } from "./embed-trace.js"
+
+/** The text of every `cudoc-embed` block, in the order they are numbered. */
+const embedValues = (node: DocumentNode): string[] => [
+  ...(node.type === "code" && node.lang === "cudoc-embed"
+    ? [node.value ?? ""]
+    : []),
+  ...(node.children ?? []).flatMap(embedValues),
+]
 
 /** The `embeds.json` layout this version writes and reads. */
 export const PREPARED_EMBEDS_SCHEMA_VERSION = 3
@@ -103,7 +111,7 @@ export async function prepareEmbeds(
   const failures: {
     block: string
     sourcePath: string
-    embed: number
+    embed: NonNullable<FailurePlace["embed"]>
     error: unknown
   }[] = []
   for (const document of library.documents) {
@@ -148,7 +156,12 @@ export async function prepareEmbeds(
           failures.push({
             block: `${document.sourcePath}, embed ${number}`,
             sourcePath: document.sourcePath,
-            embed: number,
+            embed: {
+              number,
+              values: embedValues(document.tree as unknown as DocumentNode),
+              text: document.source.text,
+              mdx: document.source.format === "mdx",
+            },
             error,
           })
           return

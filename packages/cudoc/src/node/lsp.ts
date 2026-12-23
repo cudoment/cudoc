@@ -28,7 +28,7 @@ import {
 } from "./watch.js"
 import {
   checkReferences,
-  parsedFences,
+  embedFences,
   type CheckOptions,
   type ReferenceIssue,
 } from "./check.js"
@@ -169,6 +169,21 @@ const positionOf = (text: string, offset: number): Position => {
   return { line, character: offset - (before.lastIndexOf("\n") + 1) }
 }
 
+/**
+ * Folders a development server or a tool writes to all the time, which hold
+ * nothing a collection reads.
+ */
+const BUILD_FOLDERS = new Set([
+  "node_modules",
+  ".git",
+  ".next",
+  ".astro",
+  ".docusaurus",
+  ".vite",
+  ".cache",
+  ".turbo",
+])
+
 /** A file through its real path, as a root may be spelled another way. */
 const realFile = (file: string): string => {
   try {
@@ -269,45 +284,67 @@ export function serveLanguageServer(
     if (!uri.startsWith("file:")) return false
     const file = fileURLToPath(uri)
     if (written.some((owns) => owns(file))) return false
-    // Read from the configuration's folder down, so a checkout under a dot
-    // folder of its own is read. Collection reads no dot entry either, and a
-    // development server writes its build, `.next` or `.astro`, all the time.
-    return !path
-      .relative(process.cwd(), file)
-      .split(path.sep)
-      .some(
-        (segment) =>
-          segment === "node_modules" ||
-          (segment.startsWith(".") && segment !== ".."),
-      )
+    // Read from the configuration's folder down, so a checkout under a
+    // folder of one of these names is read. Other dot folders are too: a
+    // root may be one, and a page may show an image in one.
+    const relative = path.relative(process.cwd(), file).split(path.sep)
+    return !relative.some(
+      (segment, index) =>
+        BUILD_FOLDERS.has(segment) ||
+        (segment === ".vitepress" &&
+          /^(?:cache|dist|\.temp)$/.test(relative[index + 1] ?? "")),
+    )
+  }
+  /**
+   * Whether an address is a folder. A folder changes when an entry of it
+   * does, which is reported on its own, and the one `outDir` is in changes
+   * with every pass: read as a change, each pass would start the next.
+   */
+  const isFolder = (uri: string) => {
+    try {
+      return fs.statSync(fileURLToPath(uri)).isDirectory()
+    } catch {
+      return false
+    }
   }
   /** Whether the last pass collected and checked, so its texts are current. */
   let settled = false
-  /** What was saved or changed since the last pass started; `undefined` asks for one whatever it holds. */
-  let changed: Set<string> | undefined = new Set()
+  /**
+   * What changed since the last pass started, by URI, and whether the editor
+   * saved it rather than its watcher reporting it; `undefined` asks for a
+   * pass whatever the files hold.
+   */
+  let changed: Map<string, boolean> | undefined = new Map()
+  /** The text of each changed file as the last pass started. */
+  let begun = new Map<string, string | undefined>()
+  const textOf = (uri: string) => {
+    try {
+      const file = realFile(fileURLToPath(uri))
+      return { file, text: fs.readFileSync(file, "utf8") }
+    } catch {
+      return { file: uri, text: undefined }
+    }
+  }
   /**
    * Whether the changes still say something the last pass did not read. An
    * editor reports one save twice, as saved and as changed on disk, and the
-   * second report often arrives while the pass of the first runs.
+   * second report often arrives while the pass of the first runs. After a
+   * pass that failed, a save always asks for another.
    */
   const unread = () => {
-    if (!changed || !settled) return true
-    const texts = new Map<string, string | undefined>()
-    for (const doc of state.library?.documents ?? []) {
-      const file =
-        state.library!.roots &&
-        sourceFileOf(state.library!.roots, doc.sourcePath)
-      if (file) texts.set(realFile(file), doc.source?.text)
-    }
-    return [...changed].some((uri) => {
-      const file = realFile(fileURLToPath(uri))
-      const text = texts.get(file)
-      if (text === undefined) return true
-      try {
-        return fs.readFileSync(file, "utf8") !== text
-      } catch {
-        return true
+    if (!changed) return true
+    const read = settled ? new Map<string, string | undefined>() : begun
+    if (settled)
+      for (const doc of state.library?.documents ?? []) {
+        const file =
+          state.library!.roots &&
+          sourceFileOf(state.library!.roots, doc.sourcePath)
+        if (file) read.set(realFile(file), doc.source?.text)
       }
+    return [...changed].some(([uri, saved]) => {
+      if (saved && !settled) return true
+      const { file, text } = textOf(uri)
+      return text === undefined || read.get(file) !== text
     })
   }
   let watchFiles = false
@@ -433,20 +470,15 @@ export function serveLanguageServer(
         line: place.endLine ?? start.line,
         column: place.endColumn ?? start.column,
       }
-      if (place.embed !== undefined)
-        try {
-          const text = fs.readFileSync(file, "utf8")
-          const fence = parsedFences(text, /\.mdx$/i.test(file))?.[
-            place.embed - 1
-          ]
-          if (fence) {
-            const line = text.split(/\r?\n/)[fence.line - 1] ?? ""
-            start = { line: fence.line, column: fence.column }
-            end = { line: fence.line, column: line.trimEnd().length + 1 }
-          }
-        } catch {
-          // The file is gone too; the diagnostic stands at its start.
+      if (place.embed) {
+        const { text, mdx, values, number } = place.embed
+        const fence = embedFences(text, mdx, values)[number - 1]
+        if (fence) {
+          const line = text.split(/\r?\n/)[fence.line - 1] ?? ""
+          start = { line: fence.line, column: fence.column }
+          end = { line: fence.line, column: line.trimEnd().length + 1 }
         }
+      }
       const diagnostic: Diagnostic = {
         range: rangeOf({
           position: { start, end } as ReferenceIssue["position"],
@@ -485,8 +517,8 @@ export function serveLanguageServer(
 
   const check = async () => {
     try {
-      refuseOtherCompiler(collectConfig)
       settled = false
+      refuseOtherCompiler(collectConfig)
       const result = await collectDocuments(collectConfig, state)
       state = { library: result.library, prepared: result.prepared }
       const checked = checkReferences(
@@ -565,18 +597,29 @@ export function serveLanguageServer(
    * during a pass asks for one more after it; without them a pass runs
    * whatever the files hold.
    */
-  const schedule = (uris?: string[]) => {
+  const schedule = (uris?: string[], saved = false) => {
     if (!uris) changed = undefined
-    else for (const uri of uris) changed?.add(uri)
+    else
+      for (const uri of uris)
+        changed?.set(uri, saved || changed.get(uri) === true)
     running ??= (async () => {
-      // The reports of one save arrive together; they are one change.
-      await new Promise((settle) => setTimeout(settle, 50))
-      while ((!changed || changed.size) && unread()) {
-        changed = new Set()
-        await pass()
+      try {
+        // The reports of one save arrive together; they are one change.
+        await new Promise((settle) => setTimeout(settle, 50))
+        while ((!changed || changed.size) && unread()) {
+          begun = new Map(
+            [...(changed?.keys() ?? [])].map((uri) => {
+              const { file, text } = textOf(uri)
+              return [file, text] as const
+            }),
+          )
+          changed = new Map()
+          await pass()
+        }
+      } finally {
+        changed = new Map()
+        running = undefined
       }
-      changed = new Set()
-      running = undefined
     })()
     return running
   }
@@ -761,8 +804,13 @@ export function serveLanguageServer(
         void schedule()
         return
       case "workspace/didChangeWatchedFiles": {
-        const changes = (params.changes as { uri: string }[] | undefined) ?? []
-        const uris = changes.map(({ uri }) => uri).filter(readable)
+        const changes =
+          (params.changes as { uri: string; type?: number }[] | undefined) ?? []
+        const uris = changes
+          .filter(
+            ({ uri, type }) => readable(uri) && !(type === 2 && isFolder(uri)),
+          )
+          .map(({ uri }) => uri)
         if (uris.length) void schedule(uris)
         return
       }
@@ -783,7 +831,12 @@ export function serveLanguageServer(
         return
       case "textDocument/didSave": {
         const { uri } = params.textDocument as { uri: string }
-        void schedule(uri.startsWith("file:") ? [uri] : undefined)
+        // Without a watcher a save is the only word of any change, an image
+        // added or a branch checked out, so it always asks for a pass.
+        void schedule(
+          watchFiles && uri.startsWith("file:") ? [uri] : undefined,
+          true,
+        )
         return
       }
       case "textDocument/codeAction":

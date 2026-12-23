@@ -47,6 +47,30 @@ describe("compileFailure", () => {
     ])
   })
 
+  it("names a document whose name only ends another's", () => {
+    expect(
+      compileFailure(new Error("cannot read data.md"), "a.md").message,
+    ).toBe("cudoc: a.md: cannot read data.md")
+  })
+
+  it("counts front matter from the top of the file", () => {
+    const error = Object.assign(
+      new Error("Flow sequence must end with a ] at line 2, column 9:\n\ntags"),
+      { linePos: [{ line: 2, col: 9 }] },
+    )
+    const failure = compileFailure(
+      error,
+      "a.md",
+      "---\ntitle: A\ntags: [x\n---\n",
+    )
+    expect(failure.message).toBe(
+      "cudoc: a.md:3:9: Flow sequence must end with a ]",
+    )
+    expect(failurePlaces(failure)).toEqual([
+      expect.objectContaining({ line: 3, column: 9 }),
+    ])
+  })
+
   it("does not name a document twice", () => {
     expect(
       compileFailure(new Error("cudoc: a.md is odd"), "a.md").message,

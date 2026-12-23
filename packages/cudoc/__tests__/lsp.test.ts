@@ -440,10 +440,13 @@ describe("the configured cache file", () => {
 })
 
 describe("what starts a pass", () => {
-  const started = async () => {
+  const WATCHES = {
+    workspace: { didChangeWatchedFiles: { dynamicRegistration: true } },
+  }
+  const started = async (capabilities = {}) => {
     const space = workspace()
     const editor = client(space.config)
-    await editor.request("initialize", {})
+    await editor.request("initialize", { capabilities })
     const checked = () =>
       editor.wait(
         (m) =>
@@ -469,7 +472,7 @@ describe("what starts a pass", () => {
   }
 
   it("runs one pass for a save the editor reports twice", async () => {
-    const { editor, count, file, uri, settle } = await started()
+    const { editor, count, file, uri, settle } = await started(WATCHES)
     fs.appendFileSync(file, "\nMore.\n")
     editor.notify("textDocument/didSave", { textDocument: { uri } })
     // The watcher's report of the same write comes while the pass runs.
@@ -492,6 +495,30 @@ describe("what starts a pass", () => {
     await editor.served
   })
 
+  it("runs a pass for every save of an editor that watches no files", async () => {
+    const { editor, count, uri, settle } = await started()
+    editor.notify("textDocument/didSave", { textDocument: { uri } })
+    await settle()
+    expect(count.passes).toBe(1)
+    editor.notify("exit")
+    await editor.served
+  })
+
+  it("keeps running after a save whose address names no file", async () => {
+    const { editor, count, file, uri, settle } = await started(WATCHES)
+    editor.notify("textDocument/didSave", {
+      textDocument: { uri: "file:///tmp/a%2Fb.md" },
+    })
+    await settle()
+    const before = count.passes
+    fs.appendFileSync(file, "\nMore.\n")
+    editor.notify("textDocument/didSave", { textDocument: { uri } })
+    await settle()
+    expect(count.passes).toBe(before + 1)
+    editor.notify("exit")
+    await editor.served
+  })
+
   it("passes over what a development server builds, and reads an image", async () => {
     const { space, editor, count, settle } = await started()
     const cwd = vi.spyOn(process, "cwd").mockReturnValue(space.root)
@@ -502,6 +529,8 @@ describe("what starts a pass", () => {
         changes: [
           { uri: uriOf(".next/server/app.js"), type: 2 },
           { uri: uriOf("node_modules/a/index.js"), type: 2 },
+          // The folder a pass writes its library in, changed by the pass.
+          { uri: uriOf("docs"), type: 2 },
         ],
       })
       await settle()
@@ -511,6 +540,12 @@ describe("what starts a pass", () => {
       })
       await settle()
       expect(count.passes).toBe(1)
+      // A page may show an image a dot folder holds.
+      editor.notify("workspace/didChangeWatchedFiles", {
+        changes: [{ uri: uriOf("docs/.gitbook/assets/x.png"), type: 1 }],
+      })
+      await settle()
+      expect(count.passes).toBe(2)
     } finally {
       cwd.mockRestore()
     }
@@ -567,6 +602,29 @@ describe("a pass that fails", () => {
       }),
     ])
     expect(failure(await save("# Install\n\nText.\n"))).toEqual([])
+    editor.notify("exit")
+    await editor.served
+  })
+
+  it("fails once for a save the editor's watcher reports too", async () => {
+    const { editor, uri, save } = await opened({
+      capabilities: {
+        workspace: { didChangeWatchedFiles: { dynamicRegistration: true } },
+      },
+    })
+    await save("# Install\n\n```cudoc-embed\nsources: [gone.md]\n```\n")
+    const errors = () =>
+      Promise.race([
+        editor.wait(
+          (m) => m.method === "window/logMessage" && m.params?.type === 1,
+        ),
+        new Promise((resolve) => setTimeout(() => resolve("none"), 800)),
+      ])
+    expect(await errors()).not.toBe("none")
+    editor.notify("workspace/didChangeWatchedFiles", {
+      changes: [{ uri, type: 2 }],
+    })
+    expect(await errors()).toBe("none")
     editor.notify("exit")
     await editor.served
   })
