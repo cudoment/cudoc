@@ -521,6 +521,12 @@ const blankLinks = (line: string): string => {
   return out
 }
 
+/** A marker written in a heading, `(#id)` or `(#)`, and where it stands. */
+type HeadingMarker = {
+  id: string
+  position: Position & { start: { offset: number }; end: { offset: number } }
+}
+
 /**
  * The anchor markers written at the end of each ATX heading of `visible`,
  * the source with its code blanked, as `mode` reads them: `(#id)` for
@@ -530,19 +536,20 @@ const writtenAnchors = (
   visible: string,
   mode: string,
   host: string | undefined,
-): {
-  id: string
-  position: Position & { start: { offset: number }; end: { offset: number } }
-}[] => {
+): HeadingMarker[] => {
   const forms = [
     ...(mode === "cudoc" || mode === "both" ? ["\\(#([^()\\s]+)\\)"] : []),
     ...(mode === "host" || mode === "both"
       ? [host === "nextra" ? "\\[#([^\\[\\]\\s]+)\\]" : "\\{#([^{}\\s]+)\\}"]
       : []),
   ]
-  if (!forms.length) return []
+  return forms.length ? headingMarkers(visible, forms) : []
+}
+
+/** The last match of `forms` in each ATX heading of `visible`, outside its links. */
+const headingMarkers = (visible: string, forms: string[]): HeadingMarker[] => {
   const marker = new RegExp(forms.join("|"), "g")
-  const found: ReturnType<typeof writtenAnchors> = []
+  const found: HeadingMarker[] = []
   // The labels the document defines, which make `[label]` and `[label][]`
   // a link too.
   const label = (text: string) => text.trim().replace(/\s+/g, " ").toLowerCase()
@@ -598,6 +605,24 @@ const headingText = (node: DocumentNode): string => {
       text += child.value
   })
   return text
+}
+
+/**
+ * The marker with no id a heading holds, `(#)` or `{#}`. A link's text holds
+ * no marker, as normalization reads none there.
+ */
+const emptyMarker = (node: DocumentNode): string | undefined => {
+  const text = (parent: DocumentNode): string =>
+    (parent.children ?? [])
+      .map((child) =>
+        child.type === "link" || child.type === "linkReference"
+          ? "\n"
+          : child.type === "text"
+            ? String(child.value ?? "")
+            : text(child),
+      )
+      .join("")
+  return /\(#\)|\{#\}/.exec(text(node))?.[0]
 }
 
 /** Where an embed fence opens, and the text of its block. */
@@ -2281,6 +2306,7 @@ export function checkReferences(
     // Anchors the document declares, before anything references them.
     const seen = new Set<string>()
     const counts = new Map<string, number>()
+    const empties: { text: string; reference: string }[] = []
     // The markers as written, where a repeated anchor is reported.
     const markers = doc.source
       ? writtenAnchors(
@@ -2340,16 +2366,30 @@ export function checkReferences(
       }
       // An anchor marker with no id never becomes an anchor. It stays in the
       // heading text instead, and silently joins the generated slug.
-      const text = headingText(node)
-      const empty = text.match(/\((#)\)|\{(#)\}/)
-      if (empty)
-        report(doc, {
+      const empty = emptyMarker(node)
+      if (empty) empties.push({ text: headingText(node), reference: empty })
+    })
+    // Each stands on its own heading's marker. A heading the source spells
+    // another way leaves the two lists uneven, and the text is searched.
+    const written =
+      empties.length && doc.source
+        ? headingMarkers(visibleSource(doc), ["\\((#)\\)", "\\{(#)\\}"])
+        : []
+    empties.forEach(({ text, reference }, index) =>
+      report(
+        doc,
+        {
           code: "empty-anchor",
           severity: "error",
           message: `empty anchor marker left in the heading text: "${text.trim()}"`,
-          reference: empty[0],
-        })
-    })
+          reference,
+          ...(written.length === empties.length && {
+            position: written[index]!.position,
+          }),
+        },
+        index,
+      ),
+    )
     // Docusaurus and Nextra give a repeated id the next free one, `same-1`,
     // before the tree is stored, so the source is where the author's second
     // `(#same)` still shows. A repeat the tree already holds is reported

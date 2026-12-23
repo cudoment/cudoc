@@ -806,6 +806,32 @@ describe("anchors a document declares", () => {
     expect(codes(result)).toEqual(["empty-anchor"])
   })
 
+  it("points at each heading whose marker carries no id", () => {
+    const result = check({
+      "empty.md":
+        "# Guide\n\nAn empty (#) in prose.\n\n## One (#)\n\nx\n\n## Two (#)\n\ny\n",
+    })
+
+    expect(
+      result.issues.map(({ code, position }) => [
+        code,
+        position?.start.line,
+        position?.start.column,
+      ]),
+    ).toEqual([
+      ["empty-anchor", 5, 8],
+      ["empty-anchor", 9, 8],
+    ])
+  })
+
+  it("reads no marker in a link's text", () => {
+    const result = check({
+      "link.md": "# Guide\n\n## [Empty (#)](#a) (#a)\n\nx\n",
+    })
+
+    expect(result.issues).toEqual([])
+  })
+
   it("accepts repeated headings, which hosts disambiguate the same way", () => {
     const result = check({
       "repeat.md": "# R\n\n## Over\n\nx\n\n## Over\n\ny\n",
