@@ -98,6 +98,8 @@ Tools that read your documents get the same single source.
 
 ## Documentation
 
+If your site already runs cudoc and you only write its pages, two guides are enough: [Markdown syntax](./docs/syntax.md) and [Document embedding](./docs/embedding.md).
+
 This README and the guides are also a [website](https://cudoment.github.io/cudoc/index.html), exported by cudoc itself.
 
 | Looking for                                  | Go to                                           |

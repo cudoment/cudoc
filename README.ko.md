@@ -98,6 +98,8 @@ cudoc의 기능은 세 가지이며, 어느 것부터 시작해도 됩니다.
 
 ## 문서
 
+이미 cudoc을 쓰는 사이트에서 글만 쓴다면 [Markdown 문법](./docs/syntax.ko.md)과 [문서 임베드](./docs/embedding.ko.md) 두 가지만 보면 됩니다.
+
 이 README와 가이드는 cudoc이 직접 내보낸 [웹사이트](https://cudoment.github.io/cudoc/index.ko.html)로도 읽을 수 있습니다.
 
 | 찾는 것                         | 문서                                              |
