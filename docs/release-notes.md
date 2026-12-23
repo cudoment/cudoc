@@ -4,6 +4,21 @@
 
 This page lists each version's changes, newest first. All nine packages share one version; [Supported versions](./README.md#supported-versions) says what each kind of release may change.
 
+## 1.10.0
+
+An exported site says what its header and footer hold.
+
+- Added: `footer` sets each page's `text` and `links` in place of the site title, or leaves the footer out with `false`. → [Home, header and contents](./export.md#home-header-and-contents)
+- Added: `header.links` and `footer.links` take `doc`, the path of one of the site's documents, which every page links to in its own language. A document that is missing or not published stops the build. → [Header and footer](./api-reference/adapters.md#header-and-footer)
+- Added: `lastUpdated`, a function, writes the date you give for a document in its footer, and `ui.lastUpdated` holds the words around it.
+- Added: `header.slot` leaves an empty place in the header for a control your own script draws.
+- Fixed: the theme menu works in the copy a reader saves from a review page.
+- Fixed: `cudoc init` recognizes a VitePress site whose folder was typed as `./docs`, and names the scripts that differ when it does not recognize one.
+- Fixed: on Eleventy, `cudoc init` also says to link `/cudoc.css` from the layout.
+- Fixed: the Docusaurus guide and `cudoc init` pin `postcss-selector-parser` 7.1.8, which fixes [GHSA-67xj-gfww-g738](https://github.com/advisories/GHSA-67xj-gfww-g738). Raise the version in the `overrides` of a site you already set up.
+
+The site options are additions: without them a page's HTML is what 1.9.0 wrote, and the built-in stylesheet gains rules for the new elements. Two exported types change. `UiStrings` has a `lastUpdated` key, so declare an object that sets some of the words as `Partial<UiStrings>`. A header link is a `SiteLink`, whose `url` is `undefined` when it has a `doc`.
+
 ## 1.9.0
 
 Notes stay whole, checks read callouts the way hosts do and can fix what they find, and embeds take named presets.

@@ -51,6 +51,15 @@ export type OutputPlan = {
   outputPath: (id: string) => string
   /** The same document in another language, when that one is published. */
   counterpart: (doc: StoredDocument, code: string) => StoredDocument | undefined
+  /**
+   * The document a header or footer link names, by the language of the page
+   * that carries it: that language's published translation, else the default
+   * language's. Refuses a name that is not a published document.
+   */
+  linkedDocument: (
+    written: string,
+    where: string,
+  ) => (code: string) => StoredDocument
   /** The bound volume's documents, in order. */
   volume: string[]
   diagnostics: NavigationDiagnostic[]
@@ -217,6 +226,39 @@ export function planOutput(options: PlanOptions): OutputPlan {
     return other && published.has(other) ? other : undefined
   }
 
+  const linkedDocument = (written: string, where: string) => {
+    const refuse = (reason: string): never => {
+      throw new Error(`cudoc-export: ${where}: ${reason}`)
+    }
+    const isPrivate = (doc: StoredDocument): never =>
+      refuse(
+        `${doc.sourcePath} is private, and a private document is never published`,
+      )
+    // The file written has to be there itself, a translation's too: found by
+    // its key alone, a misspelled one would pass for the document it names.
+    const id = stripExtension(written)
+    const named =
+      options.documents.find((doc) => nfc(doc.id) === id) ??
+      refuse(`no document ${written}`)
+    if (named.private) isPrivate(named)
+    const key = nfc(language(named).key)
+    const original = options.documents.find(
+      (doc) =>
+        nfc(language(doc).key) === key && language(doc).code === codes[0],
+    )
+    if (original?.private) isPrivate(original)
+    const fallback =
+      original ??
+      refuse(
+        `${written} has no ${codes[0]} version, which the other languages fall back to`,
+      )
+    if (!published.has(fallback))
+      throw new Error(
+        `cudoc-export: ${where}: the site does not publish ${fallback.sourcePath}, because the navigation does not list it; add it to the navigation or to hidden`,
+      )
+    return (code: string) => counterpart(fallback, code) ?? fallback
+  }
+
   const volumeCode = codes[0]!
   const members_ = [
     ...flattenNavigation(navigation.entries.get(volumeCode) ?? []),
@@ -257,6 +299,7 @@ export function planOutput(options: PlanOptions): OutputPlan {
     homeFile,
     outputPath,
     counterpart,
+    linkedDocument,
     volume: volume.filter((doc) => writtenSet.has(doc)).map((doc) => doc.id),
     diagnostics: navigation.diagnostics,
   }

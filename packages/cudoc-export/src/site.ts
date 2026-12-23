@@ -119,6 +119,7 @@ import {
 import {
   renderLanding,
   renderShell,
+  type ShellFooter,
   type ShellLanguage,
   type ShellLink,
   type ShellNavItem,
@@ -126,6 +127,7 @@ import {
 import type {
   MissingTargetDiagnostic,
   SiteDependency,
+  SiteLink,
   SiteOptions,
   SiteResult,
 } from "./index.js"
@@ -261,6 +263,8 @@ const SITE_KEYS = {
   standalone: true,
   home: true,
   header: true,
+  footer: true,
+  lastUpdated: true,
   navigation: true,
   locales: true,
   toc: true,
@@ -304,6 +308,39 @@ function checkKeys(options: object, keys: Record<string, true>): void {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === "object" && !Array.isArray(value)
 
+/** Validates a list of header or footer links before anything is collected. */
+function siteLinks(value: unknown, where: string): SiteLink[] {
+  // A key left empty in a YAML configuration reads as null.
+  if (value === undefined || value === null) return []
+  if (
+    !Array.isArray(value) ||
+    value.some(
+      (link) =>
+        !isRecord(link) ||
+        !isNavigationTitle(link.title) ||
+        Object.keys(link).some(
+          (key) => !["title", "url", "doc"].includes(key),
+        ) ||
+        (link.url === undefined) === (link.doc === undefined) ||
+        (link.url !== undefined &&
+          (typeof link.url !== "string" ||
+            !/^(?:https?:|mailto:)/i.test(link.url))) ||
+        (link.doc !== undefined &&
+          (typeof link.doc !== "string" || !/\.mdx?$/i.test(link.doc))),
+    )
+  )
+    throw new Error(
+      `cudoc-export: ${where} is a list of { title, url } with absolute http(s) or mailto addresses, or { title, doc } naming a document file such as guide.md`,
+    )
+  return value as SiteLink[]
+}
+
+/** A day written as `YYYY-MM-DD` that the calendar has. */
+const isDate = (value: string): boolean =>
+  /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+  !Number.isNaN(Date.parse(`${value}T00:00:00Z`)) &&
+  new Date(`${value}T00:00:00Z`).toISOString().startsWith(value)
+
 /** Resolves a title written once or per language. */
 const titleIn = (
   title: NavigationTitle,
@@ -346,6 +383,8 @@ export function stageSite(
     standalone: standaloneOptions = {},
     home,
     header = {},
+    footer,
+    lastUpdated,
     navigation,
     locales: localeOptions,
     toc: tocOption = {},
@@ -472,22 +511,28 @@ export function stageSite(
       "cudoc-export: toc is false or { depth }, the deepest heading level listed, 2 to 6",
     )
   const tocDepth = tocOption === false ? 0 : (tocOption.depth ?? 6)
-  if (!isRecord(header) || Object.keys(header).some((key) => key !== "links"))
-    throw new Error("cudoc-export: header is { links }")
-  const headerLinks = header.links ?? []
   if (
-    !Array.isArray(headerLinks) ||
-    headerLinks.some(
-      (link) =>
-        !isRecord(link) ||
-        typeof link.url !== "string" ||
-        !/^(?:https?:|mailto:)/i.test(link.url) ||
-        !isNavigationTitle(link.title) ||
-        Object.keys(link).some((key) => !["title", "url"].includes(key)),
-    )
+    !isRecord(header) ||
+    Object.keys(header).some((key) => !["links", "slot"].includes(key))
+  )
+    throw new Error("cudoc-export: header is { links, slot }")
+  if (header.slot !== undefined && typeof header.slot !== "boolean")
+    throw new Error("cudoc-export: header.slot must be true or false")
+  const headerLinks = siteLinks(header.links, "header.links")
+  if (
+    footer !== undefined &&
+    footer !== false &&
+    (!isRecord(footer) ||
+      Object.keys(footer).some((key) => !["text", "links"].includes(key)) ||
+      (footer.text !== undefined && !isNavigationTitle(footer.text)))
   )
     throw new Error(
-      "cudoc-export: header.links is a list of { title, url } with absolute http(s) or mailto addresses",
+      "cudoc-export: footer is false or { text, links }; the printed footer is page.footer",
+    )
+  const footerLinks = footer ? siteLinks(footer.links, "footer.links") : []
+  if (lastUpdated !== undefined && typeof lastUpdated !== "function")
+    throw new Error(
+      "cudoc-export: lastUpdated is a function that gives a document's date as YYYY-MM-DD, or undefined",
     )
   const cssFiles = css === undefined ? [] : Array.isArray(css) ? css : [css]
   for (const file of cssFiles)
@@ -667,13 +712,15 @@ export function stageSite(
       "cudoc-export: syntax/compiler options belong to collection when reusing a library",
     )
   const locales = resolveLocales(localeOptions)
-  headerLinks.forEach((link, index) =>
-    checkLanguageTitle(
-      link.title as NavigationTitle,
-      `header.links[${index}]`,
-      locales,
-    ),
-  )
+  for (const [where, list] of [
+    ["header.links", headerLinks],
+    ["footer.links", footerLinks],
+  ] as const)
+    list.forEach((link, index) =>
+      checkLanguageTitle(link.title, `${where}[${index}]`, locales),
+    )
+  if (footer && footer.text !== undefined)
+    checkLanguageTitle(footer.text, "footer.text", locales)
   const page = resolvePageOptions(pageOptions)
   const resolvedTokens = resolveTokens(tokens)
   const library = existingLibrary
@@ -732,6 +779,17 @@ export function stageSite(
     volumeOrder: volume.order,
     title: (doc) => titles.get(doc.id)!,
   })
+  // The links' documents are the configuration's, so one that is not there
+  // fails once, named by its place, as `home` and the navigation do.
+  const linkDocuments = (list: SiteLink[], where: string) =>
+    list.map((link, index) => ({
+      title: link.title,
+      ...(link.doc === undefined
+        ? { url: link.url }
+        : { doc: plan.linkedDocument(link.doc, `${where}[${index}].doc`) }),
+    }))
+  const headerTargets = linkDocuments(headerLinks, "header.links")
+  const footerTargets = linkDocuments(footerLinks, "footer.links")
   const written = plan.written
   const publishedSet = new Set(plan.published)
   const writtenSet = new Set(written)
@@ -1450,11 +1508,56 @@ export function stageSite(
             children,
           }
         })
-      const shellLinks = (code: string): ShellLink[] =>
-        headerLinks.map((link) => ({
-          title: titleIn(link.title as NavigationTitle, code, fallbackCode),
-          href: link.url,
-        }))
+      // A single page is read on its own, so it carries no link to a page
+      // beside it; under `host` the link names the deployed page.
+      const shellLinks = (
+        list: typeof headerTargets,
+        doc: StoredDocument,
+        code: string,
+      ): ShellLink[] =>
+        list.flatMap((link) => {
+          const title = titleIn(link.title, code, fallbackCode)
+          if ("url" in link) return [{ title, href: link.url }]
+          if (singlePages && links !== "host") return []
+          return [
+            { title, href: documentLink(sourceRef(doc, link.doc(code)), doc) },
+          ]
+        })
+      /** The date `lastUpdated` gives a document, held to one form. */
+      const updatedDate = (doc: StoredDocument): string | undefined => {
+        const date: unknown = lastUpdated?.({
+          id: doc.id,
+          source: doc.sourcePath,
+        })
+        if (date === undefined) return undefined
+        if (typeof date !== "string" || !isDate(date))
+          throw new Error(
+            `cudoc-export: lastUpdated gave ${
+              date instanceof Promise ? "a promise" : JSON.stringify(date)
+            } for ${doc.sourcePath}; it returns a date as YYYY-MM-DD, or undefined, without waiting`,
+          )
+        return date
+      }
+      /** `document` is the page's own, which a generated landing page has not. */
+      const shellFooter = (
+        from: StoredDocument,
+        code: string,
+        ui: UiStrings,
+        document?: StoredDocument,
+      ): ShellFooter | undefined => {
+        if (footer === false) return undefined
+        if (footer === undefined && lastUpdated === undefined) return title
+        const text = footer ? footer.text : title
+        const date = document && updatedDate(document)
+        const [before = "", after = ""] = ui.lastUpdated.split("{date}")
+        return {
+          ...(text === undefined
+            ? {}
+            : { text: titleIn(text, code, fallbackCode) }),
+          links: shellLinks(footerTargets, from, code),
+          ...(date ? { updated: { before, date, after } } : {}),
+        }
+      }
       const languageLinks = (
         doc: StoredDocument,
         code: string,
@@ -1628,7 +1731,8 @@ export function stageSite(
           skip: links === "relative",
           siteTitle: title,
           ...(singlePages ? {} : { homeHref: homeHref(doc, code) }),
-          headerLinks: shellLinks(code),
+          headerLinks: shellLinks(headerTargets, doc, code),
+          headerSlot: header.slot === true,
           languages: singlePages ? [] : languageLinks(doc, code),
           layout: singlePages ? "single" : isHome ? "home" : "site",
           ...(singlePages
@@ -1643,7 +1747,7 @@ export function stageSite(
           ...(toc.length ? { toc } : {}),
           mainAttributes,
           body: toHtml(body),
-          footer: title,
+          footer: shellFooter(doc, code, ui, doc),
         })
         writePage(pageHtml, doc, file)
         printable.push({ doc, tree, hast, headings, lang })
@@ -1669,7 +1773,9 @@ export function stageSite(
               head: head(file),
               htmlAttributes: themeAttribute(ui),
               ui,
-              headerLinks: shellLinks(code),
+              headerLinks: shellLinks(headerTargets, landing, code),
+              headerSlot: header.slot === true,
+              footer: shellFooter(landing, code, ui),
               // Each language's own home, generated or written.
               languages:
                 locales && plan.codes.length > 1

@@ -25,7 +25,7 @@ The CLI equivalent is `npx cudoc-export build docs --out-dir site`. Open `site/i
 
 The generated shell needs no JavaScript or CDN and does not execute React components. `themeSwitch: true` adds the theme menu's script, a local file that makes no network request, and `scripts` adds files of your own after cudoc's, under the same policy.
 
-`navigation` (a YAML file or a list) decides what the site lists and publishes, `locales` adds languages found by file suffix, and `home`, `header`, `toc`, `css`, `sourceLinks` and `mounts` shape the rest.
+`navigation` (a YAML file or a list) decides what the site lists and publishes, `locales` adds languages found by file suffix, and `home`, `header`, `footer`, `lastUpdated`, `toc`, `css`, `sourceLinks` and `mounts` shape the rest.
 
 `mode: "standalone"` writes each document as one HTML file that carries its styles and pictures, to send on its own. `mode: "annotate"` writes pages that collect review notes, as single files or, with `annotate.target: "hosted"`, as a site with a GitHub issue form as its inbox.
 

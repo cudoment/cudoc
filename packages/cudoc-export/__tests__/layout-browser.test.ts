@@ -188,6 +188,86 @@ suite("the site's layout in the browser", () => {
     }
   }
 
+  it("keeps an empty header slot out of the way, and gives a filled one room beside a long title", async () => {
+    const sourceRoot = path.join(root, "slot-docs")
+    fs.mkdirSync(sourceRoot)
+    fs.writeFileSync(path.join(sourceRoot, "index.md"), "# Home\n\nText.\n")
+    fs.writeFileSync(path.join(sourceRoot, "terms.md"), "# Terms\n\nText.\n")
+    const options = {
+      sourceRoot,
+      title: "A site title much longer than the header of a phone can hold",
+      themeSwitch: true,
+      footer: {
+        text: "Footer text",
+        links: [{ title: "Terms", doc: "terms.md" }],
+      },
+    }
+    const links = [{ title: "Elsewhere", url: "https://example.com/" }]
+    for (const [dir, header] of [
+      ["slot", { links, slot: true }],
+      ["no-slot", { links }],
+    ] as const)
+      buildSite({
+        ...options,
+        header,
+        outDir: path.join(root, dir),
+        libraryDir: path.join(root, `${dir}-library`),
+      })
+    const page = await browser.newPage()
+    const boxes = () =>
+      page.evaluate(() => {
+        const box = (selector: string) => {
+          const { left, right, width } = document
+            .querySelector(selector)!
+            .getBoundingClientRect()
+          return { left, right, width }
+        }
+        const title = document.querySelector<HTMLElement>("body > header > a")!
+        return {
+          title: box("body > header > a"),
+          cut: title.scrollWidth > title.clientWidth,
+          end: box(".header-end"),
+          theme: box(".theme-switch"),
+          overflow: document.documentElement.scrollWidth > innerWidth,
+        }
+      })
+    try {
+      for (const width of [360, 1280]) {
+        await page.setViewportSize({ width, height: 800 })
+        await page.goto(
+          pathToFileURL(path.join(root, "no-slot/index.html")).href,
+        )
+        const without = await boxes()
+        await page.goto(pathToFileURL(path.join(root, "slot/index.html")).href)
+        expect(await boxes(), `empty at ${width}`).toEqual(without)
+
+        await page.$eval('[data-cudoc-slot="header-end"]', (slot) => {
+          slot.innerHTML = '<button type="button">Search</button>'
+        })
+        const filled = await boxes()
+        const slot = await page.$eval("[data-cudoc-slot]", (element) => {
+          const { left, right, width } = element.getBoundingClientRect()
+          return { left, right, width }
+        })
+        expect(slot.width).toBeGreaterThan(20)
+        expect(filled.title.right).toBeLessThanOrEqual(slot.left)
+        expect(slot.right).toBeLessThanOrEqual(filled.theme.left)
+        expect(filled.end.right).toBeLessThanOrEqual(width)
+        expect(filled.cut).toBe(width === 360)
+        expect(filled.overflow).toBe(false)
+        // The header hides its links on a phone; the footer keeps its own.
+        expect(await page.locator(".header-links").isVisible()).toBe(
+          width !== 360,
+        )
+        expect(await page.locator(".cudoc-footer-links a").isVisible()).toBe(
+          true,
+        )
+      }
+    } finally {
+      await page.close()
+    }
+  })
+
   /** Where the panel and its parts, the page and the checkbox stand. */
   const panelState = (page: Page) =>
     page.evaluate(() => {

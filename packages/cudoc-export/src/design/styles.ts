@@ -151,6 +151,29 @@ header > span {
   display: flex;
   gap: var(--space-4);
 }
+/*
+ * Where a caller's script puts its own control. Empty, it takes no room;
+ * filled, the site title gives way to it with an ellipsis.
+ */
+.cudoc-header-slot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.cudoc-header-slot:empty {
+  display: none;
+}
+header:has(.cudoc-header-slot:not(:empty)) > :is(a, span) {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+header:has(.cudoc-header-slot:not(:empty)) > .header-end {
+  flex: none;
+  padding-left: var(--space-4);
+}
 /* Header navigation draws as plain links, not as the sidebar's rows. */
 .header-end nav a {
   border: 0;
@@ -827,6 +850,22 @@ footer {
   border-top: 1px solid var(--line);
   color: var(--faint);
   font-size: var(--text-sm);
+}
+.cudoc-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+.cudoc-footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+.cudoc-footer-links a {
+  color: var(--muted);
+}
+.cudoc-footer-updated {
+  margin-left: auto;
 }
 
 /* ---------- responsive ---------- */

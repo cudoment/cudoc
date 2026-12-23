@@ -5,13 +5,14 @@
 import showcase from "./showcase.config.mjs"
 
 // The documents, syntax, tables and tokens are the showcase's; the formats,
-// the paper and the site's header are not a single page's concern.
+// the paper and the site's header and footer are not a single page's concern.
 const {
   formats,
   granularity,
   page,
   volume,
   header,
+  footer,
   toc,
   outDir,
   libraryDir,

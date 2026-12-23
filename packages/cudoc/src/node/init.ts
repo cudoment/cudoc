@@ -253,6 +253,13 @@ const VITEPRESS_SCRIPTS = {
   "docs:preview": "vitepress preview docs",
 }
 
+/**
+ * `vitepress init` prefills its prompt with `./` and drops one, so `./docs`
+ * typed after it stays `./docs` in the scripts.
+ */
+const isVitePressScript = (written: string | undefined, value: string) =>
+  written === value || written === value.replace(/ docs$/, " ./docs")
+
 // tests/scripts/dev-consumers.mjs and init.test.ts hold the starters pinned in demos/*/README.md.
 const STARTER_SCRIPTS: Record<
   InitHost,
@@ -592,7 +599,7 @@ function setupFor(
       return {
         packages: ["@cudoment/cudoc", "cudoc-remark", "cudoc-docusaurus"],
         overrides: {
-          "postcss-selector-parser": "7.1.6",
+          "postcss-selector-parser": "7.1.8",
           "serialize-javascript": "7.1.3",
           tinypool: "2.2.0",
           uuid: "11.1.1",
@@ -741,10 +748,16 @@ function setupFor(
           ),
         ["docs/.vitepress/config/index"],
       )
-      const pathsUnknown = !Object.entries(VITEPRESS_SCRIPTS).every(
-        ([name, value]) => manifest.scripts?.[name] === value,
+      const otherScripts = Object.entries(VITEPRESS_SCRIPTS).filter(
+        ([name, value]) => !isVitePressScript(manifest.scripts?.[name], value),
       )
-        ? "docs:dev, docs:build and docs:preview must match the VitePress starter's values for docs"
+      const pathsUnknown = otherScripts.length
+        ? `docs:dev, docs:build and docs:preview must match the VitePress starter's values for docs, and ${otherScripts
+            .map(([name, value]) => {
+              const written = manifest.scripts?.[name]
+              return `${name} is ${written === undefined ? "missing" : JSON.stringify(written)} instead of ${JSON.stringify(value)}`
+            })
+            .join(", ")}`
         : (nameIssue ??
           (!guide.isVitePressStarterConfig(config.current ?? "", config.content)
             ? `init cannot confirm the document folder from ${config.file}`
@@ -856,6 +869,7 @@ function setupFor(
             ? ["Run the site with dev to collect the documents."]
             : []),
           "Eleventy reads the documents folder the configuration above names as dir.input; keep the two the same.",
+          'In your layout\'s <head>, link the stylesheet the configuration copies: <link rel="stylesheet" href="/cudoc.css">.',
           "Restart the dev server after collecting again: the renderer keeps the library it loaded at start.",
         ],
       }
@@ -1013,7 +1027,7 @@ export function planInit(
   if (found === "vitepress" && !printOnly) {
     // These scripts establish the paths the plan uses.
     for (const [name, value] of Object.entries(VITEPRESS_SCRIPTS))
-      changes.push({ name, value, action: "keep" })
+      changes.push({ name, value: scripts[name] ?? value, action: "keep" })
   }
 
   const agentName = agentFileName(cwd, options.agents ?? "AGENTS.md")

@@ -13,6 +13,7 @@ const {
   page,
   volume,
   header,
+  footer,
   toc,
   outDir,
   libraryDir,

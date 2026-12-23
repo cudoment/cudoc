@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.10.0
+
+The extension is unchanged; its version follows `@cudoment/cudoc` 1.10.0.
+
 ## 1.9.0
 
 The workspace language server in `@cudoment/cudoc` 1.9.0 offers rule fixes as quick fixes and caches content-rule findings.

@@ -1119,7 +1119,7 @@ Eleventy collects from `content` for the recorded `eleventy-base-blog` configura
 
 Starlight uses a recognized loader configuration at `src/content.config.ts`. A starter loader found only at `src/content/config.ts` gets manual placement instructions.
 
-VitePress needs the recorded `docs:dev`, `docs:build` and `docs:preview` values and a recognized configuration in `docs/.vitepress/`. Init recognizes the VitePress 1.6.4 default-theme configuration, its merge with the printed Markdown settings and the printed configuration itself. The generated title and description can vary. The scripts have the values `vitepress dev docs`, `vitepress build docs` and `vitepress preview docs`. If init cannot confirm the paths, it prints the files and script changes for you to adapt.
+VitePress needs the recorded `docs:dev`, `docs:build` and `docs:preview` values and a recognized configuration in `docs/.vitepress/`. Init recognizes the VitePress 1.6.4 default-theme configuration, its merge with the printed Markdown settings and the printed configuration itself. The generated title and description can vary. The scripts have the values `vitepress dev docs`, `vitepress build docs` and `vitepress preview docs`, or name the folder `./docs`. If init cannot confirm the paths, it prints the files and script changes for you to adapt.
 
 Nextra's official docs starter and its recognized merge use `src/content` under `/docs`. Init recognizes their configurations when `content` is absent, even if `src/content` still needs to be created. The merge keeps `contentDirBasePath: "/docs"`. Automatic setup also needs the expected `[[...mdxPath]]` page under the route prefix.
 

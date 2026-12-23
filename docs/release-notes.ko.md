@@ -4,6 +4,21 @@
 
 버전별 변경 사항을 최신순으로 안내합니다. 아홉 패키지는 같은 버전 번호를 사용합니다. 버전별 변경 범위는 [지원 버전](./README.ko.md#지원-버전)을 참고합니다.
 
+## 1.10.0
+
+내보낸 사이트의 머리글과 바닥글에 담을 내용을 정할 수 있습니다.
+
+- 추가: `footer`가 사이트 제목 대신 각 페이지의 `text`와 `links`를 정하며, `false`면 바닥글을 뺍니다. → [홈, 헤더, 목차](./export.ko.md#홈-헤더-목차)
+- 추가: `header.links`와 `footer.links`가 사이트의 문서 경로인 `doc`을 받고, 모든 페이지는 자기 언어의 문서로 잇습니다. 없거나 발행하지 않는 문서면 빌드를 멈춥니다. → [머리글과 바닥글](./api-reference/adapters.ko.md#머리글과-바닥글)
+- 추가: 함수 `lastUpdated`가 돌려준 문서별 날짜를 바닥글에 쓰며, 날짜 둘레의 문구는 `ui.lastUpdated`가 정합니다.
+- 추가: `header.slot`이 사용자 스크립트가 그릴 조작 요소의 자리를 머리글에 비워 둡니다.
+- 수정: 리뷰 페이지에서 저장한 사본에서도 테마 메뉴가 동작합니다.
+- 수정: `cudoc init`이 폴더를 `./docs`로 입력해 만든 VitePress 사이트를 인식하고, 인식하지 못하면 어떤 스크립트가 다른지 알립니다.
+- 수정: Eleventy에서 `cudoc init`이 레이아웃에 `/cudoc.css`를 연결하라는 안내도 출력합니다.
+- 수정: Docusaurus 가이드와 `cudoc init`이 `postcss-selector-parser`를 7.1.8로 고정해 [GHSA-67xj-gfww-g738](https://github.com/advisories/GHSA-67xj-gfww-g738)을 해결합니다. 이미 설정한 사이트는 `overrides`의 버전을 올려야 합니다.
+
+사이트 옵션은 모두 추가 기능입니다. 지정하지 않으면 페이지의 HTML은 1.9.0과 같고, 기본 스타일시트에는 새 요소의 규칙이 더해집니다. 공개 타입 둘은 바뀝니다. `UiStrings`에 `lastUpdated` 키가 생겼으므로, 일부 문구만 정한 객체는 `Partial<UiStrings>`로 선언해야 합니다. 머리글 링크의 타입은 `SiteLink`이며, `doc`이 있는 링크의 `url`은 `undefined`입니다.
+
 ## 1.9.0
 
 주석이 나뉘지 않고, 검사가 호스트와 같은 방식으로 콜아웃을 읽고 찾은 문제를 고칠 수 있으며, 임베드에 이름 붙인 프리셋을 씁니다.

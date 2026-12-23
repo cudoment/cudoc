@@ -94,6 +94,7 @@ suite("review notes in the browser", () => {
       outDir: path.join(root, "site"),
       title: "Demo",
       mode: "annotate",
+      header: { slot: true },
     })
     url = pathToFileURL(path.join(root, "site", "index.html")).href
     browser = await launchBrowser()
@@ -826,6 +827,50 @@ suite("review notes in the browser", () => {
     expect(await page.evaluate(() => window.cudocAnnotations.list())).toEqual(
       [],
     )
+  }, 60_000)
+
+  it("saves a copy with the header slot empty, for the script to fill again", async () => {
+    await openFresh()
+    const [copy, live] = await page.evaluate(() => {
+      const slot = document.querySelector("[data-cudoc-slot]")!
+      slot.innerHTML = "<button>Search</button>"
+      return [window.cudocAnnotations.embeddedCopy(), slot.innerHTML]
+    })
+    expect(parse(copy).querySelector("[data-cudoc-slot]")!.innerHTML).toBe("")
+    expect(live).toBe("<button>Search</button>")
+  }, 60_000)
+
+  it("saves a copy whose theme menu still chooses", async () => {
+    const outDir = path.join(root, "theme")
+    buildSite({
+      sourceRoot: path.join(root, "docs"),
+      outDir,
+      libraryDir: path.join(root, "theme-library"),
+      mode: "annotate",
+      themeSwitch: true,
+    })
+    const context = await browser.newContext({ colorScheme: "light" })
+    try {
+      const themed = await context.newPage()
+      await themed.goto(pathToFileURL(path.join(outDir, "index.html")).href)
+      await themed.waitForSelector(".theme-switch")
+      const saved = path.join(root, "theme-copy.html")
+      fs.writeFileSync(
+        saved,
+        await themed.evaluate(() => window.cudocAnnotations.embeddedCopy()),
+      )
+      await themed.goto(pathToFileURL(saved).href)
+      await themed.click(".theme-switch summary")
+      await themed.click('.theme-switch button[value="dark"]')
+      expect(
+        await themed.evaluate(() => [
+          document.documentElement.dataset.theme,
+          document.querySelectorAll(".theme-switch").length,
+        ]),
+      ).toEqual(["dark", 1])
+    } finally {
+      await context.close()
+    }
   }, 60_000)
 
   it("loads a saved page larger than a notes file may be", async () => {

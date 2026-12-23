@@ -737,6 +737,8 @@
     root.querySelector(`#${EMBEDDED_DATA_ID}`)?.remove();
     for (const marked of Array.from(root.querySelectorAll(".cudoc-ann-marked")))
       marked.classList.remove("cudoc-ann-marked");
+    root.querySelector("body > header [data-cudoc-slot]")?.replaceChildren();
+    root.querySelector("body > header .theme-switch")?.remove();
     const block = doc.createElement("script");
     block.type = "application/json";
     block.id = EMBEDDED_DATA_ID;

@@ -12,12 +12,12 @@
 
 저장소에 커밋된 완성 내보내기 결과가 아래 옵션 하나하나를 산출물로 보여 줍니다. 문서는 가상의 날씨 API를 다루는 여섯 개짜리 핸드북으로 [`examples/export/showcase/`](../examples/export/showcase/)에 있으며, 영어로 썼고 그중 두 개에는 한국어 번역이 있습니다. `examples/export` 안에서 `npm run showcase`를 실행하면 이 문서들을 네 가지 형태로 만듭니다.
 
-| 출력                                                                              | 설정                                                                | 보여 주는 것                                                                                                                                                                        |
-| --------------------------------------------------------------------------------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`showcase-output/`](../examples/export/showcase-output/index.html)               | [`showcase.config.mjs`](../examples/export/showcase.config.mjs)     | 사이트: [내비게이션 파일](../examples/export/showcase/nav.yml), 영어와 한국어, 헤더 링크, 사이트 고유 스타일시트, 테마 메뉴. 한 권으로 묶은 PDF, Word와 문서별 파일도 함께 있습니다 |
-| [`standalone-output/`](../examples/export/standalone-output/getting-started.html) | [`standalone.config.mjs`](../examples/export/standalone.config.mjs) | 스타일, 이미지, 테마 메뉴가 각각 포함된 단일 파일 페이지 두 개. 링크는 게시된 사이트를 가리킵니다                                                                                   |
-| [`annotate-output/`](../examples/export/annotate-output/getting-started.html)     | [`annotate.config.mjs`](../examples/export/annotate.config.mjs)     | 리뷰를 받으려고 보내는 페이지 하나. 메모 런타임이 페이지 안에 들어 있습니다                                                                                                         |
-| [`review-output/`](../examples/export/review-output/)                             | [`review.config.mjs`](../examples/export/review.config.mjs)         | 정적 호스트에 올리도록 메모 런타임을 페이지 옆에 둔 사이트. GitHub [이슈 양식](../examples/export/review/cudoc-review.yml)으로 메모를 받습니다                                      |
+| 출력                                                                              | 설정                                                                | 보여 주는 것                                                                                                                                                                                |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`showcase-output/`](../examples/export/showcase-output/index.html)               | [`showcase.config.mjs`](../examples/export/showcase.config.mjs)     | 사이트: [내비게이션 파일](../examples/export/showcase/nav.yml), 영어와 한국어, 헤더 링크, 바닥글, 사이트 고유 스타일시트, 테마 메뉴. 한 권으로 묶은 PDF, Word와 문서별 파일도 함께 있습니다 |
+| [`standalone-output/`](../examples/export/standalone-output/getting-started.html) | [`standalone.config.mjs`](../examples/export/standalone.config.mjs) | 스타일, 이미지, 테마 메뉴가 각각 포함된 단일 파일 페이지 두 개. 링크는 게시된 사이트를 가리킵니다                                                                                           |
+| [`annotate-output/`](../examples/export/annotate-output/getting-started.html)     | [`annotate.config.mjs`](../examples/export/annotate.config.mjs)     | 리뷰를 받으려고 보내는 페이지 하나. 메모 런타임이 페이지 안에 들어 있습니다                                                                                                                 |
+| [`review-output/`](../examples/export/review-output/)                             | [`review.config.mjs`](../examples/export/review.config.mjs)         | 정적 호스트에 올리도록 메모 런타임을 페이지 옆에 둔 사이트. GitHub [이슈 양식](../examples/export/review/cudoc-review.yml)으로 메모를 받습니다                                              |
 
 [`review-samples/`](../examples/export/review-samples/)에는 리뷰용 페이지에서 독자가 돌려준 메모와, `cudoc-export annotations`가 그 메모로 만든 [보고서](../examples/export/review-samples/report.md)가 있습니다. [문서 사이트](https://cudoment.github.io/cudoc/index.ko.html)가 앞의 세 가지를 `showcase/`, `samples/standalone/`, `samples/annotate/` 아래에 게시하므로, 저장소를 받지 않아도 브라우저에서 열어 볼 수 있습니다.
 
@@ -338,7 +338,7 @@ export default {
 npx cudoc-export build --config site.config.mjs
 ```
 
-설정 파일은 JSON이나 YAML(`.json`, `.yml`, `.yaml`)로도 쓸 수 있으며, ES 모듈이 필요한 것은 콜백 옵션인 `renderOptions`, `docx.components`, `extractors`뿐입니다. 설정 안의 경로는 명령을 실행한 디렉터리를 기준으로 읽고, cudoc이 모르는 옵션은 오류이므로 철자를 틀린 키가 조용히 넘어가지 않습니다. 위 설정은 Markdown을 직접 수집합니다. 기존 호스트 라이브러리를 재사용하려면 `library`를 추가하고 `syntax` 같은 수집 옵션은 제거합니다.
+설정 파일은 JSON이나 YAML(`.json`, `.yml`, `.yaml`)로도 쓸 수 있으며, ES 모듈이 필요한 것은 콜백 옵션인 `renderOptions`, `docx.components`, `extractors`, `lastUpdated`뿐입니다. 설정 안의 경로는 명령을 실행한 디렉터리를 기준으로 읽고, cudoc이 모르는 옵션은 오류이므로 철자를 틀린 키가 조용히 넘어가지 않습니다. 위 설정은 Markdown을 직접 수집합니다. 기존 호스트 라이브러리를 재사용하려면 `library`를 추가하고 `syntax` 같은 수집 옵션은 제거합니다.
 
 ### 내비게이션
 
@@ -393,7 +393,23 @@ locales: { en: "English", ko: "한국어" }
 
 사이트는 `index.md`에서 열리거나, `home: "README.md"`처럼 `home`이 지정한 문서에서 열립니다. 그 문서는 `index.html`로, 번역본은 `index.<코드>.html`로 씁니다. 홈 문서는 모든 언어에 있어야 합니다. 다른 문서를 홈으로 지정한 상태에서 `index.md`가 함께 있으면 둘 다 `index.html`로 쓰이게 되므로 거부합니다. 둘 다 없으면 내비게이션을 나열하는 시작 페이지를 생성합니다.
 
-`header.links`는 사이트 제목 옆에 링크를 더합니다. 각 링크의 `title`에는 내비게이션 제목처럼 언어마다 다른 글자를 지정할 수 있습니다. 오른쪽 목차는 `toc.depth`가 지정한 단계까지의 제목을 나열하며, 2부터 6까지 지정할 수 있고 기본값은 6입니다. `toc: false`는 모든 페이지에서 목차를 빼고, frontmatter의 `toc: false`는 그 페이지에서만 뺍니다. 나열할 제목이 없는 페이지에는 목차가 없으며, 홈 문서도 다른 페이지처럼 목차를 표시합니다.
+`header.links`는 사이트 제목 옆에 링크를 더합니다. 각 링크의 `title`에는 내비게이션 제목처럼 언어마다 다른 글자를 지정할 수 있습니다. 링크에는 외부 주소인 `url`이나 이 사이트의 문서 경로인 `doc`을 적으며, 각 페이지는 `doc`을 자기 언어의 문서로 잇습니다. 768px 이하에서는 헤더의 링크를 숨기므로, 휴대폰에서도 필요한 링크는 바닥글에 둡니다.
+
+오른쪽 목차는 `toc.depth`가 지정한 단계까지의 제목을 나열하며, 2부터 6까지 지정할 수 있고 기본값은 6입니다. `toc: false`는 모든 페이지에서 목차를 빼고, frontmatter의 `toc: false`는 그 페이지에서만 뺍니다. 나열할 제목이 없는 페이지에는 목차가 없으며, 홈 문서도 다른 페이지처럼 목차를 표시합니다.
+
+`footer`는 각 페이지의 끝에 사이트 제목 대신 쓸 내용을 정합니다. `text`와 헤더에 쓰는 것과 같은 `links` 가운데 하나나 둘을 지정하며, `footer: false`는 바닥글을 쓰지 않습니다. 이 옵션은 웹 페이지의 바닥글이고, 인쇄본의 바닥글은 `page.footer`입니다.
+
+```js
+footer: {
+  text: { en: "© 2026 Example", ko: "© 2026 예시" },
+  links: [{ title: "Changes", doc: "release-notes.md" }],
+},
+lastUpdated: ({ source }) => dates[source], // "2026-09-16"이나 undefined
+```
+
+`lastUpdated`는 문서를 마지막으로 고친 날짜를 그 바닥글에 씁니다. cudoc은 시계도 파일 시각도 읽지 않으므로, 날짜는 Git처럼 직접 관리하는 곳에서 가져와 넘깁니다. `source`는 수집한 폴더를 기준으로 하므로, `sourceRoot: "docs"`에서 Git의 `docs/guide.md`는 `guide.md`입니다. 함수가 날짜를 주지 않은 문서에는 경고 없이 날짜가 빠집니다.
+
+`header: { slot: true }`는 사용자 스크립트가 그릴 조작 요소의 자리를 헤더에 비워 둡니다. 스크립트가 헤더의 마크업에 기대지 않아도 됩니다. → [머리글과 바닥글](./api-reference/adapters.ko.md#머리글과-바닥글)
 
 ### 모양
 

@@ -233,6 +233,29 @@ header > span {
   display: flex;
   gap: var(--space-4);
 }
+/*
+ * Where a caller's script puts its own control. Empty, it takes no room;
+ * filled, the site title gives way to it with an ellipsis.
+ */
+.cudoc-header-slot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.cudoc-header-slot:empty {
+  display: none;
+}
+header:has(.cudoc-header-slot:not(:empty)) > :is(a, span) {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+header:has(.cudoc-header-slot:not(:empty)) > .header-end {
+  flex: none;
+  padding-left: var(--space-4);
+}
 /* Header navigation draws as plain links, not as the sidebar's rows. */
 .header-end nav a {
   border: 0;
@@ -937,6 +960,22 @@ footer {
   border-top: 1px solid var(--line);
   color: var(--faint);
   font-size: var(--text-sm);
+}
+.cudoc-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+.cudoc-footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+.cudoc-footer-links a {
+  color: var(--muted);
+}
+.cudoc-footer-updated {
+  margin-left: auto;
 }
 
 /* ---------- responsive ---------- */
@@ -1982,7 +2021,7 @@ html.cudoc-ann-push body {
     document.addEventListener("DOMContentLoaded", mount);
   else mount();
 })();
-</script></head><body><header><span>Northlight Weather API</span></header><div class="layout single"><main id="main-content" data-cudoc-document="getting-started" data-cudoc-ast-hash="b8ab2d485bea2deda19334b8d8de514359f4e563db690b3e9f564cca4f622203" data-cudoc-source-hash="95600f07866959a2262bac2d947577b37bc29fc7aa169b9d93c0b9d406cdec50" data-cudoc-site="northlight-getting-started" data-cudoc-generator="cudoc-export 1.9.0" data-cudoc-separator=" · "><h1 id="getting-started" data-cudoc-block="getting-started:831d0f72">Getting started</h1>
+</script></head><body><header><span>Northlight Weather API</span></header><div class="layout single"><main id="main-content" data-cudoc-document="getting-started" data-cudoc-ast-hash="b8ab2d485bea2deda19334b8d8de514359f4e563db690b3e9f564cca4f622203" data-cudoc-source-hash="95600f07866959a2262bac2d947577b37bc29fc7aa169b9d93c0b9d406cdec50" data-cudoc-site="northlight-getting-started" data-cudoc-generator="cudoc-export 1.10.0" data-cudoc-separator=" · "><h1 id="getting-started" data-cudoc-block="getting-started:831d0f72">Getting started</h1>
 <p data-cudoc-block="getting-started:1e389f8f">Four steps take you from nothing to a first forecast in production: a key, a
 request, a look at the response, and a polling schedule that respects the
 cache. The whole flow is plain HTTPS with a key in a header; there is no SDK to
@@ -2998,6 +3037,8 @@ system, not in the data layer; the station's IANA time zone is in its
     root.querySelector(`#${EMBEDDED_DATA_ID}`)?.remove();
     for (const marked of Array.from(root.querySelectorAll(".cudoc-ann-marked")))
       marked.classList.remove("cudoc-ann-marked");
+    root.querySelector("body > header [data-cudoc-slot]")?.replaceChildren();
+    root.querySelector("body > header .theme-switch")?.remove();
     const block = doc.createElement("script");
     block.type = "application/json";
     block.id = EMBEDDED_DATA_ID;

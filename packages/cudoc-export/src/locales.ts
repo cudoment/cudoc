@@ -23,6 +23,8 @@ export type UiStrings = {
   theme: string
   light: string
   dark: string
+  /** The footer's date line; `{date}` is where the date goes. */
+  lastUpdated: string
 }
 
 const BUILT_IN: Record<string, UiStrings> = {
@@ -36,6 +38,7 @@ const BUILT_IN: Record<string, UiStrings> = {
     theme: "Theme",
     light: "Light",
     dark: "Dark",
+    lastUpdated: "Last updated {date}",
   },
   ko: {
     skip: "본문으로 건너뛰기",
@@ -47,6 +50,7 @@ const BUILT_IN: Record<string, UiStrings> = {
     theme: "테마",
     light: "라이트",
     dark: "다크",
+    lastUpdated: "마지막 수정 {date}",
   },
 }
 
@@ -123,6 +127,10 @@ export function resolveLocales(
         )
       if (typeof text !== "string" || !text.trim())
         throw new Error(`cudoc-export: locales.${code}.ui.${key} must be text`)
+      if (key === "lastUpdated" && text.split("{date}").length !== 2)
+        throw new Error(
+          `cudoc-export: locales.${code}.ui.lastUpdated needs {date} once, where the date goes`,
+        )
       ui[key as keyof UiStrings] = text
     }
     return { code, label: spec.label, suffix, ui }

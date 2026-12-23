@@ -1119,7 +1119,7 @@ Eleventy는 기록한 `eleventy-base-blog` 설정과 출력한 병합본에서 `
 
 Starlight는 `src/content.config.ts`에서 확인한 로더 설정을 씁니다. 스타터의 로더가 `src/content/config.ts`에만 있으면 수동 배치를 안내합니다.
 
-VitePress는 기록한 `docs:dev`, `docs:build`, `docs:preview` 원문과 확인 가능한 `docs/.vitepress/` 설정이 필요합니다. VitePress 1.6.4 기본 테마 설정과 출력한 Markdown 설정을 합친 파일, 출력한 설정 자체를 인식합니다. 생성한 제목과 설명은 달라도 됩니다. 스크립트 값은 각각 `vitepress dev docs`, `vitepress build docs`, `vitepress preview docs`입니다. 경로를 확인할 수 없으면 사이트에 맞춰 적용할 파일과 스크립트 변경 예를 출력합니다.
+VitePress는 기록한 `docs:dev`, `docs:build`, `docs:preview` 원문과 확인 가능한 `docs/.vitepress/` 설정이 필요합니다. VitePress 1.6.4 기본 테마 설정과 출력한 Markdown 설정을 합친 파일, 출력한 설정 자체를 인식합니다. 생성한 제목과 설명은 달라도 됩니다. 스크립트 값은 각각 `vitepress dev docs`, `vitepress build docs`, `vitepress preview docs`이며, 폴더를 `./docs`로 적은 값도 인식합니다. 경로를 확인할 수 없으면 사이트에 맞춰 적용할 파일과 스크립트 변경 예를 출력합니다.
 
 Nextra의 공식 문서 스타터와 확인한 병합본은 `src/content`를 `/docs`에서 제공합니다. `content` 폴더가 없으면 `src/content`가 아직 없어도 init은 이 설정을 인식합니다. 병합본은 `contentDirBasePath: "/docs"`를 유지합니다. 자동으로 설정하려면 해당 경로 아래에 `[[...mdxPath]]` 페이지가 있어야 합니다.
 
