@@ -46,7 +46,7 @@ The [example site](../examples/docusaurus/package.json) builds and runs its deve
 ```json
 {
   "overrides": {
-    "postcss-selector-parser": "7.1.6",
+    "postcss-selector-parser": "7.1.8",
     "serialize-javascript": "7.1.3",
     "tinypool": "2.2.0",
     "uuid": "11.1.1"

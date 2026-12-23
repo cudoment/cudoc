@@ -15,6 +15,7 @@ An exported site says what its header and footer hold.
 - Fixed: the theme menu works in the copy a reader saves from a review page.
 - Fixed: `cudoc init` recognizes a VitePress site whose folder was typed as `./docs`, and names the scripts that differ when it does not recognize one.
 - Fixed: on Eleventy, `cudoc init` also says to link `/cudoc.css` from the layout.
+- Fixed: the Docusaurus guide and `cudoc init` pin `postcss-selector-parser` 7.1.8, which fixes [GHSA-67xj-gfww-g738](https://github.com/advisories/GHSA-67xj-gfww-g738). Raise the version in the `overrides` of a site you already set up.
 
 The site options are additions: without them a page's HTML is what 1.9.0 wrote, and the built-in stylesheet gains rules for the new elements. Two exported types change. `UiStrings` has a `lastUpdated` key, so declare an object that sets some of the words as `Partial<UiStrings>`. A header link is a `SiteLink`, whose `url` is `undefined` when it has a `doc`.
 

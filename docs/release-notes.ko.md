@@ -15,6 +15,7 @@
 - 수정: 리뷰 페이지에서 저장한 사본에서도 테마 메뉴가 동작합니다.
 - 수정: `cudoc init`이 폴더를 `./docs`로 입력해 만든 VitePress 사이트를 인식하고, 인식하지 못하면 어떤 스크립트가 다른지 알립니다.
 - 수정: Eleventy에서 `cudoc init`이 레이아웃에 `/cudoc.css`를 연결하라는 안내도 출력합니다.
+- 수정: Docusaurus 가이드와 `cudoc init`이 `postcss-selector-parser`를 7.1.8로 고정해 [GHSA-67xj-gfww-g738](https://github.com/advisories/GHSA-67xj-gfww-g738)을 해결합니다. 이미 설정한 사이트는 `overrides`의 버전을 올려야 합니다.
 
 사이트 옵션은 모두 추가 기능입니다. 지정하지 않으면 페이지의 HTML은 1.9.0과 같고, 기본 스타일시트에는 새 요소의 규칙이 더해집니다. 공개 타입 둘은 바뀝니다. `UiStrings`에 `lastUpdated` 키가 생겼으므로, 일부 문구만 정한 객체는 `Partial<UiStrings>`로 선언해야 합니다. 머리글 링크의 타입은 `SiteLink`이며, `doc`이 있는 링크의 `url`은 `undefined`입니다.
 

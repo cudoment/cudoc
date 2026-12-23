@@ -454,7 +454,7 @@ describe("cudoc init on the other hosts", () => {
     })
     expect(fs.existsSync(path.join(root, "docs/cudoc-example"))).toBe(false)
     expect(result.out).toContain("--- index.md ---")
-    expect(result.out).toContain('"postcss-selector-parser": "7.1.6"')
+    expect(result.out).toContain('"postcss-selector-parser": "7.1.8"')
     expect(result.out).toContain(
       "--- docusaurus.config.ts (merge into the file, keeping the site's other settings) ---",
     )

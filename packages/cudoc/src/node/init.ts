@@ -599,7 +599,7 @@ function setupFor(
       return {
         packages: ["@cudoment/cudoc", "cudoc-remark", "cudoc-docusaurus"],
         overrides: {
-          "postcss-selector-parser": "7.1.6",
+          "postcss-selector-parser": "7.1.8",
           "serialize-javascript": "7.1.3",
           tinypool: "2.2.0",
           uuid: "11.1.1",
