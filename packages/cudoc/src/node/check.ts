@@ -597,6 +597,16 @@ const headingMarkers = (visible: string, forms: string[]): HeadingMarker[] => {
   return found
 }
 
+/**
+ * What `withoutCode` made of a document's source, for as long as the
+ * document lives: an editor's language server and `cudoc dev --check` check
+ * after every save, and every document that did not change is the same one.
+ */
+const VISIBLE = new WeakMap<
+  StoredDocument,
+  { text: string; read: string; visible: string }
+>()
+
 /** The visible text of a heading, used to spot an anchor that failed to parse. */
 const headingText = (node: DocumentNode): string => {
   let text = ""
@@ -635,7 +645,10 @@ type Fence = { line: number; column: number; value: string }
  * source is parsed as Markdown with GFM and front matter, as MDX for an `.mdx`
  * file.
  */
-const parsedFences = (text: string, mdx: boolean): Fence[] | undefined => {
+export const parsedFences = (
+  text: string,
+  mdx: boolean,
+): Fence[] | undefined => {
   try {
     const processor = unified()
       .use(remarkParse)
@@ -1208,12 +1221,15 @@ export function checkReferences(
     let visible = visibleSources.get(doc)
     if (visible === undefined) {
       const mdx = doc.source?.format === "mdx"
-      visible = withoutCode(
-        doc.source?.text ?? "",
-        tableParser,
-        mdx,
-        !mdx && library.options.host !== "eleventy",
-      )
+      const indented = !mdx && library.options.host !== "eleventy"
+      const text = doc.source?.text ?? ""
+      const read = `${tableParser}:${mdx}:${indented}`
+      const kept = VISIBLE.get(doc)
+      visible =
+        kept?.text === text && kept.read === read
+          ? kept.visible
+          : withoutCode(text, tableParser, mdx, indented)
+      VISIBLE.set(doc, { text, read, visible })
       visibleSources.set(doc, visible)
     }
     return visible

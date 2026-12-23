@@ -28,9 +28,11 @@ import {
 } from "./watch.js"
 import {
   checkReferences,
+  parsedFences,
   type CheckOptions,
   type ReferenceIssue,
 } from "./check.js"
+import { failurePlaces } from "./failures.js"
 import {
   readSources,
   hasSourceChecks,
@@ -167,6 +169,15 @@ const positionOf = (text: string, offset: number): Position => {
   return { line, character: offset - (before.lastIndexOf("\n") + 1) }
 }
 
+/** A file through its real path, as a root may be spelled another way. */
+const realFile = (file: string): string => {
+  try {
+    return fs.realpathSync(file)
+  } catch {
+    return path.resolve(file)
+  }
+}
+
 /** The compiler a configuration without one collects with. */
 const STANDALONE_COMPILER = "cudoc-markdown-v1"
 
@@ -258,13 +269,49 @@ export function serveLanguageServer(
     if (!uri.startsWith("file:")) return false
     const file = fileURLToPath(uri)
     if (written.some((owns) => owns(file))) return false
-    return !file
+    // Read from the configuration's folder down, so a checkout under a dot
+    // folder of its own is read. Collection reads no dot entry either, and a
+    // development server writes its build, `.next` or `.astro`, all the time.
+    return !path
+      .relative(process.cwd(), file)
       .split(path.sep)
-      .some((segment) => segment === ".git" || segment === "node_modules")
+      .some(
+        (segment) =>
+          segment === "node_modules" ||
+          (segment.startsWith(".") && segment !== ".."),
+      )
+  }
+  /** Whether the last pass collected and checked, so its texts are current. */
+  let settled = false
+  /** What was saved or changed since the last pass started; `undefined` asks for one whatever it holds. */
+  let changed: Set<string> | undefined = new Set()
+  /**
+   * Whether the changes still say something the last pass did not read. An
+   * editor reports one save twice, as saved and as changed on disk, and the
+   * second report often arrives while the pass of the first runs.
+   */
+  const unread = () => {
+    if (!changed || !settled) return true
+    const texts = new Map<string, string | undefined>()
+    for (const doc of state.library?.documents ?? []) {
+      const file =
+        state.library!.roots &&
+        sourceFileOf(state.library!.roots, doc.sourcePath)
+      if (file) texts.set(realFile(file), doc.source?.text)
+    }
+    return [...changed].some((uri) => {
+      const file = realFile(fileURLToPath(uri))
+      const text = texts.get(file)
+      if (text === undefined) return true
+      try {
+        return fs.readFileSync(file, "utf8") !== text
+      } catch {
+        return true
+      }
+    })
   }
   let watchFiles = false
   let running: Promise<void> | undefined
-  let again = false
   let shutdown = false
   let resolve!: (code: number) => void
   const done = new Promise<number>((settle) => (resolve = settle))
@@ -326,8 +373,13 @@ export function serveLanguageServer(
       /** The text the check read of each document, which a fix edits. */
       texts: ReadonlyMap<string, string | undefined>
     }[],
+    failed: { file: string; diagnostic: Diagnostic }[] = [],
   ) => {
     const byFile = new Map<string, Diagnostic[]>()
+    for (const { file, diagnostic } of failed) {
+      const uri = pathToFileURL(file).href
+      byFile.set(uri, [...(byFile.get(uri) ?? []), diagnostic])
+    }
     for (const { issues, roots, texts } of groups)
       for (const issue of issues) {
         const file = fileOf(issue, roots)
@@ -366,9 +418,75 @@ export function serveLanguageServer(
     published = new Set(byFile.keys())
   }
 
+  /**
+   * What stopped a collection, on the line it is on, so the editor shows it
+   * where the author is: a document its compiler refuses, or an embed block
+   * whose source is gone.
+   */
+  const failureDiagnostics = (error: unknown) =>
+    failurePlaces(error).flatMap((place) => {
+      const roots = resolveRoots(collectConfig)
+      const file = sourceFileOf(roots, place.sourcePath)
+      if (!file) return []
+      let start = { line: place.line ?? 1, column: place.column ?? 1 }
+      let end = {
+        line: place.endLine ?? start.line,
+        column: place.endColumn ?? start.column,
+      }
+      if (place.embed !== undefined)
+        try {
+          const text = fs.readFileSync(file, "utf8")
+          const fence = parsedFences(text, /\.mdx$/i.test(file))?.[
+            place.embed - 1
+          ]
+          if (fence) {
+            const line = text.split(/\r?\n/)[fence.line - 1] ?? ""
+            start = { line: fence.line, column: fence.column }
+            end = { line: fence.line, column: line.trimEnd().length + 1 }
+          }
+        } catch {
+          // The file is gone too; the diagnostic stands at its start.
+        }
+      const diagnostic: Diagnostic = {
+        range: rangeOf({
+          position: { start, end } as ReferenceIssue["position"],
+        }),
+        severity: 1,
+        code: "collection-failed",
+        source: "cudoc",
+        message: `${place.message} (collection stopped here, so the other documents show the last check)`,
+        data: { reference: "", suggestions: [] },
+      }
+      return [{ file, diagnostic }]
+    })
+
+  /** The pass, shown in the editor's own progress where it can show one. */
+  let progress = false
+  let progressId = 0
   const pass = async () => {
+    const token = `cudoc/pass-${++progressId}`
+    if (progress) {
+      send({
+        id: token,
+        method: "window/workDoneProgress/create",
+        params: { token },
+      })
+      notify("$/progress", {
+        token,
+        value: { kind: "begin", title: "cudoc: checking documents" },
+      })
+    }
+    try {
+      await check()
+    } finally {
+      if (progress) notify("$/progress", { token, value: { kind: "end" } })
+    }
+  }
+
+  const check = async () => {
     try {
       refuseOtherCompiler(collectConfig)
+      settled = false
       const result = await collectDocuments(collectConfig, state)
       state = { library: result.library, prepared: result.prepared }
       const checked = checkReferences(
@@ -385,6 +503,7 @@ export function serveLanguageServer(
         3,
         `cudoc: checked ${result.documentCount} documents (${result.compiled.length} compiled), ${checked.issues.length} issues`,
       )
+      settled = true
     } catch (error) {
       // The last library stays on disk, so the diagnostics that describe it
       // stay too; the rules that read source text run over the files as
@@ -392,10 +511,15 @@ export function serveLanguageServer(
       // where they are wanted.
       const message = error instanceof Error ? error.message : String(error)
       log(1, message.startsWith("cudoc") ? message : `cudoc: ${message}`)
+      const failed = failureDiagnostics(error)
+      const last = { issues: lastIssues, texts: lastTexts }
       try {
         // Without anything that reads source text the last diagnostics
         // stay as they were and the files are not read again.
-        if (!hasSourceChecks(checkOptions)) return
+        if (!hasSourceChecks(checkOptions)) {
+          publish([last], failed)
+          return
+        }
         const { result: source, texts } = readSources(
           collectConfig,
           checkOptions,
@@ -405,26 +529,30 @@ export function serveLanguageServer(
           checkOptions.sourceRoot !== undefined
             ? resolveRoots(checkOptions)
             : resolveRoots(collectConfig)
-        publish([
-          {
-            issues: lastIssues.filter(
-              (issue) => !isSourceStageIssue(issue, checkOptions),
-            ),
-            texts: lastTexts,
-          },
-          {
-            issues: source.issues,
-            roots,
-            texts: new Map(
-              [...texts].map(([id, { text }]) => [id, text] as const),
-            ),
-          },
-        ])
+        publish(
+          [
+            {
+              issues: lastIssues.filter(
+                (issue) => !isSourceStageIssue(issue, checkOptions),
+              ),
+              texts: lastTexts,
+            },
+            {
+              issues: source.issues,
+              roots,
+              texts: new Map(
+                [...texts].map(([id, { text }]) => [id, text] as const),
+              ),
+            },
+          ],
+          failed,
+        )
         log(
           3,
           `cudoc: collection failed; ${source.issues.length} source-rule issues in ${source.documentCount} documents`,
         )
       } catch (sourceError) {
+        publish([last], failed)
         log(
           1,
           `cudoc: ${sourceError instanceof Error ? sourceError.message : String(sourceError)}`,
@@ -432,17 +560,22 @@ export function serveLanguageServer(
       }
     }
   }
-  /** One pass at a time; saves during a pass ask for one more after it. */
-  const schedule = () => {
-    if (running) {
-      again = true
-      return running
-    }
-    running = (async () => {
-      do {
-        again = false
+  /**
+   * One pass at a time. The files given are what changed, and a change
+   * during a pass asks for one more after it; without them a pass runs
+   * whatever the files hold.
+   */
+  const schedule = (uris?: string[]) => {
+    if (!uris) changed = undefined
+    else for (const uri of uris) changed?.add(uri)
+    running ??= (async () => {
+      // The reports of one save arrive together; they are one change.
+      await new Promise((settle) => setTimeout(settle, 50))
+      while ((!changed || changed.size) && unread()) {
+        changed = new Set()
         await pass()
-      } while (again)
+      }
+      changed = new Set()
       running = undefined
     })()
     return running
@@ -591,6 +724,12 @@ export function serveLanguageServer(
               }
             }
           )?.workspace?.didChangeWatchedFiles?.dynamicRegistration === true
+        progress =
+          (
+            params.capabilities as {
+              window?: { workDoneProgress?: boolean }
+            }
+          )?.window?.workDoneProgress === true
         return reply({
           capabilities: {
             textDocumentSync: {
@@ -623,7 +762,8 @@ export function serveLanguageServer(
         return
       case "workspace/didChangeWatchedFiles": {
         const changes = (params.changes as { uri: string }[] | undefined) ?? []
-        if (changes.some((change) => readable(change.uri))) void schedule()
+        const uris = changes.map(({ uri }) => uri).filter(readable)
+        if (uris.length) void schedule(uris)
         return
       }
       case "textDocument/didOpen": {
@@ -641,9 +781,11 @@ export function serveLanguageServer(
       case "textDocument/didClose":
         open.delete((params.textDocument as { uri: string }).uri)
         return
-      case "textDocument/didSave":
-        void schedule()
+      case "textDocument/didSave": {
+        const { uri } = params.textDocument as { uri: string }
+        void schedule(uri.startsWith("file:") ? [uri] : undefined)
         return
+      }
       case "textDocument/codeAction":
         return reply(quickFixes(params))
       case "cudoc/counterpart":

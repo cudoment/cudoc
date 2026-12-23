@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.10.1
+
+- **Open Translation** is in the editor's context menu, and goes to the editor that already shows the translation instead of opening another.
+- With `@cudoment/cudoc` 1.10.1 in the project, a save is checked once instead of twice and each check is faster, a document that does not compile or an embed whose source is gone is an error on its line, and the status bar shows a check in progress.
+
 ## 1.10.0
 
 The extension is unchanged; its version follows `@cudoment/cudoc` 1.10.0.

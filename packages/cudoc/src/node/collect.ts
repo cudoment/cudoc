@@ -10,6 +10,7 @@
  */
 
 import fs from "node:fs"
+import { compileFailure } from "./failures.js"
 import { createRequire } from "node:module"
 import path from "node:path"
 import type { Heading, Root } from "mdast"
@@ -505,9 +506,15 @@ export function collectLibrary(
     }
     incremental?.compiled.push(id)
     const config: DocumentOptions = { ...options, format }
-    const compiled = compiler
-      ? compiler(text, { id, filePath, options: config })
-      : compileDocument(text, config)
+    let compiled: CompiledDocument
+    try {
+      compiled = compiler
+        ? compiler(text, { id, filePath, options: config })
+        : compileDocument(text, config)
+    } catch (error) {
+      if (error instanceof SourceChanged) throw error
+      throw compileFailure(error, sourcePath)
+    }
     for (const diagnostic of compiled.diagnostics)
       if (onDiagnostic) onDiagnostic({ ...diagnostic, sourcePath })
       else
@@ -667,6 +674,9 @@ export function imageSizesOf(
   return sizes
 }
 
+/** A document was saved while its collection ran, which no compiler failed on. */
+class SourceChanged extends Error {}
+
 /** Compiles with an asynchronous host compiler, then collects as `collectLibrary` does. */
 export async function collectLibraryAsync(
   options: Omit<BuildDocumentsOptions, "compiler"> & {
@@ -705,21 +715,24 @@ export async function collectLibraryAsync(
     // The synchronous builder will take this document from `previous`, so
     // its compiler is never asked for it.
     if (storedDocument(reusable, entry, source)) continue
-    compiled.set(entry.id, {
-      source,
-      result: await compiler(source, {
+    let result: CompiledDocument
+    try {
+      result = await compiler(source, {
         id: entry.id,
         filePath: entry.file,
         options: { ...documentOptions, format: entry.format },
-      }),
-    })
+      })
+    } catch (error) {
+      throw compileFailure(error, entry.sourcePath)
+    }
+    compiled.set(entry.id, { source, result })
   }
   const collection = collectLibrary({
     ...rest,
     compiler(source, context) {
       const cached = compiled.get(context.id)
       if (!cached || cached.source !== source)
-        throw new Error(
+        throw new SourceChanged(
           `cudoc: source changed during collection: ${context.id}`,
         )
       return cached.result

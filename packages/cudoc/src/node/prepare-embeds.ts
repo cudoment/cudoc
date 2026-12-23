@@ -1,3 +1,4 @@
+import { withPlaces } from "./failures.js"
 import fs from "node:fs"
 import path from "node:path"
 import type { Root } from "mdast"
@@ -99,7 +100,12 @@ export async function prepareEmbeds(
   )
   const unchanged = (id: string) =>
     previous !== undefined && previous.sourceHashes[id] === hashes.get(id)
-  const failures: { block: string; error: unknown }[] = []
+  const failures: {
+    block: string
+    sourcePath: string
+    embed: number
+    error: unknown
+  }[] = []
   for (const document of library.documents) {
     prepared.sourceHashes[document.id] = document.source.hash
     let index = 0
@@ -141,6 +147,8 @@ export async function prepareEmbeds(
         } catch (error) {
           failures.push({
             block: `${document.sourcePath}, embed ${number}`,
+            sourcePath: document.sourcePath,
+            embed: number,
             error,
           })
           return
@@ -164,16 +172,27 @@ export async function prepareEmbeds(
       /^cudoc: /,
       "",
     )
+  const failed = failures.map(({ sourcePath, embed, error }) => ({
+    sourcePath,
+    embed,
+    message: reason(error),
+  }))
   if (failures.length === 1) {
     const [{ block, error }] = failures as [(typeof failures)[number]]
-    throw new Error(`cudoc: ${block}: ${reason(error)}`, { cause: error })
+    throw withPlaces(
+      new Error(`cudoc: ${block}: ${reason(error)}`, { cause: error }),
+      failed,
+    )
   }
   if (failures.length > 1)
-    throw new AggregateError(
-      failures.map((failure) => failure.error),
-      `cudoc: ${failures.length} embeds could not be prepared:\n${failures
-        .map(({ block, error }) => `  ${block}: ${reason(error)}`)
-        .join("\n")}`,
+    throw withPlaces(
+      new AggregateError(
+        failures.map((failure) => failure.error),
+        `cudoc: ${failures.length} embeds could not be prepared:\n${failures
+          .map(({ block, error }) => `  ${block}: ${reason(error)}`)
+          .join("\n")}`,
+      ),
+      failed,
     )
   const temporary = path.join(outDir, `embeds.${process.pid}.tmp`)
   try {

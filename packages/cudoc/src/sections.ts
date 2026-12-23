@@ -1,6 +1,7 @@
 import type { Heading, Parent, Root } from "mdast"
 import { visit } from "unist-util-visit"
 import {
+  documentDefinitions,
   getHeadingAnchorId,
   sliceSectionAt,
 } from "./internal/core/query/sections.js"
@@ -33,6 +34,7 @@ export function collectSections(
         : [select.depth]
   if (depths?.some((d) => !Number.isInteger(d) || d < 1 || d > 6))
     throw new TypeError("cudoc: section depth must be 1-6")
+  let definitions: ReturnType<typeof documentDefinitions> | undefined
   visit(tree, "heading", (heading, index, parent) => {
     const anchorId = getHeadingAnchorId(heading)
     const title = getNodeText(
@@ -53,7 +55,12 @@ export function collectSections(
     // Sliced where the heading stands: a repeated id still yields this
     // heading's own section, not the first one carrying the id.
     const section = structuredClone(
-      sliceSectionAt(tree, { heading, index, parent: parent as Parent }),
+      sliceSectionAt(
+        tree,
+        { heading, index, parent: parent as Parent },
+        {},
+        (definitions ??= documentDefinitions(tree)),
+      ),
     )
     if (select.includeChildren === false) {
       const end = section.children.findIndex(

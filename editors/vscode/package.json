@@ -94,6 +94,13 @@
       }
     ],
     "menus": {
+      "editor/context": [
+        {
+          "command": "cudoc.openCounterpart",
+          "when": "resourceScheme == file && (editorLangId == markdown || editorLangId == mdx)",
+          "group": "navigation@100"
+        }
+      ],
       "commandPalette": [
         {
           "command": "cudoc.openCounterpart",

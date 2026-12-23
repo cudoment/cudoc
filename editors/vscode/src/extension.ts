@@ -205,8 +205,14 @@ async function openCounterpart(): Promise<void> {
           )
           .then((pick) => pick?.entry)
   if (!chosen) return
-  await vscode.window.showTextDocument(vscode.Uri.parse(chosen.uri), {
-    viewColumn: vscode.ViewColumn.Beside,
+  // An editor that already shows it takes the focus, so going back and forth
+  // between two languages keeps two editors rather than opening another.
+  const target = vscode.Uri.parse(chosen.uri)
+  const shown = vscode.window.visibleTextEditors.find(
+    ({ document }) => document.uri.toString() === target.toString(),
+  )
+  await vscode.window.showTextDocument(target, {
+    viewColumn: shown?.viewColumn ?? vscode.ViewColumn.Beside,
   })
 }
 

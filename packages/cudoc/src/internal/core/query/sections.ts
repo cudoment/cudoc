@@ -16,7 +16,7 @@ import type {
   RootContent,
 } from "mdast"
 import type { Node, Parent } from "unist"
-import { visit } from "unist-util-visit"
+import { EXIT, visit } from "unist-util-visit"
 import {
   extractAnchorId,
   findAnchorNode,
@@ -102,12 +102,13 @@ export const findHeadingByAnchorId = (
   let found: HeadingLocation | undefined
 
   visit(tree, "heading", (node, index, parent) => {
-    if (found || typeof index !== "number" || !parent) return
+    if (typeof index !== "number" || !parent) return
     const heading = node as Heading
     if (normalizeAnchorId(getHeadingAnchorId(heading, options)) !== target) {
       return
     }
     found = { heading, index, parent: parent as Parent }
+    return EXIT
   })
 
   return found
@@ -185,6 +186,8 @@ export const sliceSectionAt = (
   tree: Root,
   location: HeadingLocation,
   options: SliceSectionOptions = {},
+  /** The tree's definitions, when a caller slicing many sections has them. */
+  definitions?: DocumentDefinitions,
 ): Root => {
   const { heading, index, parent } = location
   const { contextHeadingFromDepth } = options
@@ -202,7 +205,10 @@ export const sliceSectionAt = (
   const children = contextHeading ? [contextHeading, ...section] : section
 
   if (options.includeDefinitions !== false) {
-    appendReferencedDefinitions(tree, children)
+    appendReferencedDefinitions(
+      children,
+      definitions ?? documentDefinitions(tree),
+    )
   }
 
   return {
@@ -211,21 +217,36 @@ export const sliceSectionAt = (
   }
 }
 
+/** A document's link, image and footnote definitions, the first of each label. */
+export type DocumentDefinitions = ReadonlyMap<
+  string,
+  Definition | FootnoteDefinition
+>
+
+const definitionKey = (type: string, identifier: string) =>
+  `${type}:${identifier.toUpperCase()}`
+
+/** Reads the whole tree, so a caller slicing many sections reads it once. */
+export const documentDefinitions = (tree: Root): DocumentDefinitions => {
+  const definitions = new Map<string, Definition | FootnoteDefinition>()
+  visit(tree, (node) => {
+    if (node.type !== "definition" && node.type !== "footnoteDefinition") return
+    const id = definitionKey(node.type, node.identifier)
+    if (!definitions.has(id)) definitions.set(id, node)
+  })
+  return definitions
+}
+
 // Definitions are document-scoped. A reference inside the slice may be
 // resolved by a definition after the next heading, including a footnote that
 // itself refers to a link or another footnote. Keep only those dependencies.
 const appendReferencedDefinitions = (
-  tree: Root,
   children: RootContent[],
+  definitions: DocumentDefinitions,
 ): void => {
-  const definitions = new Map<string, Definition | FootnoteDefinition>()
-  const key = (type: string, identifier: string) =>
-    `${type}:${identifier.toUpperCase()}`
-  visit(tree, (node) => {
-    if (node.type !== "definition" && node.type !== "footnoteDefinition") return
-    const id = key(node.type, node.identifier)
-    if (!definitions.has(id)) definitions.set(id, node)
-  })
+  // Nothing to keep, and nothing the slice could hold twice.
+  if (!definitions.size) return
+  const key = definitionKey
 
   // Markdown resolves duplicate definitions to the first one in the full
   // document. Remove later duplicates from the slice so they cannot take over
