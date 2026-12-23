@@ -4,7 +4,7 @@
 
 An embed reuses a collected document or section in another page. This page covers collection, selection, summary tables, trees, replacement and refresh.
 
-Authors write a `cudoc-embed` code block, and the host integration inserts the result. cudoc resolves the block into real document nodes at build time rather than leaving a reference, which is what separates an embed from an imported partial. → [Why not a shared component?](../README.md#cant-i-just-import-a-shared-component)
+Authors write a `cudoc-embed` code block, and the host integration inserts the result. cudoc resolves the block into real document nodes at build time rather than leaving a reference, which is what separates an embed from an imported partial. → [Embed or shared component](#embed-or-shared-component)
 
 ## Set up collection
 
@@ -483,6 +483,45 @@ A rule that finds nothing fails nothing: the embed renders the source's own word
 ```
 
 It reports a rule only when it matches none of the selected sections, so the per-section case above stays quiet.
+
+## Embed or shared component
+
+A shared component removes the copies too, but an import and an embed produce different things. Every MDX host lets you write a partial and import it, and the markdown-it hosts have include directives that do the same.
+
+An import is a **reference that stays a reference**: the page holds a component node, and the text appears only once the host renders it with that component registered.
+
+```mdx
+import Limits from "./_limits.mdx"
+
+<Limits />
+```
+
+An embed is **resolved before anything renders**: at build time cudoc replaces the block with the real headings, paragraphs and tables from the source document, as ordinary document nodes.
+
+````md
+```cudoc-embed
+sources: [reference.md#limits]
+```
+````
+
+That single difference decides the rest:
+
+|                               | Shared component                                                                                       | `cudoc-embed`                                                              |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| Unit of reuse                 | a whole file; VitePress can also include lines or a region marked in the file                          | any section of a real page, by anchor, title or depth, with nothing marked |
+| Where the fact lives          | a partial with no URL, no anchor, no place in the nav; a VitePress region is marked inside a page      | a published document readers can link to                                   |
+| Authoring                     | `.mdx`, plus an import line on every page that uses it                                                 | plain `.md`, nothing to import or register                                 |
+| Across hosts                  | each host spells it differently                                                                        | the same block on all seven                                                |
+| Adapting a copy               | add props, or fork the partial                                                                         | `replace` rewords this copy; the source is untouched                       |
+| Derived views                 | include only                                                                                           | `render: { type: table }` builds a summary of headings                     |
+| Checking                      | a missing import fails the build, one at a time; a missing VitePress include or region passes silently | `cudoc check` reports every broken source and anchor in one pass           |
+| What a non-host consumer gets | a component name it cannot render                                                                      | the text                                                                   |
+
+### Reuse should not force you to fragment your documents
+
+cudoc leaves the document whole: `reference.md` stays a page with a URL, `#limits` stays an anchor someone can link to, and the reuse is written where it happens. You do not predict the reuse boundary before you need it, and you do not restructure anything when it changes.
+
+A partial makes the unit of reuse equal to the unit of file. To share one section, you cut it out into `_limits.mdx` and import it back into the page it came from; after a few rounds the canonical text lives in fragments no reader opens, and the real pages become assembly manifests.
 
 ## Why a code block, not a component
 
