@@ -170,6 +170,9 @@ type RunFormat = {
   bold?: boolean
   italics?: boolean
   strike?: boolean
+  subScript?: boolean
+  superScript?: boolean
+  underline?: Record<string, never>
   style?: string
 }
 
@@ -425,7 +428,16 @@ function inline(node: DocumentNode, context: Context): ParagraphChild[] {
     case "code":
     case "kbd":
       return nested({ style: "CudocCode" })
+    case "sub":
+      return nested({ subScript: true })
+    case "sup":
+      return nested({ superScript: true })
+    case "u":
+      return nested({ underline: {} })
   }
+  // Any other inline element is stored as a `strong` with its own name.
+  if (node.type === "strong" && node.data?.cudoc?.kind === "element")
+    return inlineChildren(node, context)
 
   switch (node.type) {
     case "text":
@@ -849,7 +861,7 @@ function cellBlocks(
 ): (Paragraph | Table)[] {
   const inner: Context = { ...context, inCell: true, run: {} }
   const style = header ? "CudocTableHeader" : "CudocTableCell"
-  const blocks = blocksOf(cell.children ?? [], inner, style)
+  const blocks = blocksOf(cell.children ?? [], inner, style, true)
   return blocks.length
     ? blocks
     : [emit(inner, { style, ...EAST_ASIAN_PARAGRAPH }, [])]
@@ -1180,6 +1192,8 @@ function blocksOf(
   children: DocumentNode[],
   context: Context,
   style: string,
+  /** Raw HTML stands in a line of text here, as it does in a table cell. */
+  inlineHtml = false,
 ): (Paragraph | Table)[] {
   const out: (Paragraph | Table)[] = []
   let phrasing: DocumentNode[] = []
@@ -1191,7 +1205,7 @@ function blocksOf(
     phrasing = []
   }
   for (const child of children) {
-    if (isPhrasing(child)) {
+    if (isPhrasing(child) || (inlineHtml && child.type === "html")) {
       phrasing.push(child)
       continue
     }
