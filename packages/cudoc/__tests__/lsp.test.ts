@@ -653,6 +653,30 @@ describe("what a change report names", () => {
     },
   )
 
+  it("names a file by the innermost folder that holds it", async () => {
+    const space = workspace()
+    const inner = `${space.root}-docs`
+    roots.push(inner)
+    fs.symlinkSync(path.join(space.root, "docs"), inner)
+    const editor = client(space.config)
+    await editor.request("initialize", {
+      // One of them no address of a file, which the others are read past.
+      workspaceFolders: named(
+        "file:///tmp/a%2Fb",
+        "untitled:folder",
+        pathToFileURL(space.root).href,
+        pathToFileURL(inner).href,
+      ),
+    })
+    const published = editor.diagnostics(
+      pathToFileURL(path.join(inner, "en/guide.md")).href,
+    )
+    editor.notify("initialized")
+    expect((await published).params!.diagnostics).toHaveLength(2)
+    editor.notify("exit")
+    await editor.served
+  })
+
   it("keeps to its own folder when an editor opened it through a link too", async () => {
     const { editor } = await heard(
       (link, root) => ({

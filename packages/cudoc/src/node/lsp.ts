@@ -199,10 +199,15 @@ const OUTPUT_FOLDERS = new Set(["_site", "build", "dist", "out"])
  */
 const foldersOf = (params: Record<string, unknown>) => {
   const resolved = (uris: string[]) =>
-    uris
-      .filter((uri) => uri.startsWith("file:"))
-      .map((uri) => path.resolve(fileURLToPath(uri)))
-      .map((spelled) => ({ spelled, real: realPath(spelled) }))
+    uris.flatMap((uri) => {
+      try {
+        const spelled = path.resolve(fileURLToPath(uri))
+        return [{ spelled, real: realPath(spelled) }]
+      } catch {
+        // A folder that is no file here holds none of this site's.
+        return []
+      }
+    })
   const given =
     (params.workspaceFolders as { uri: string }[] | null | undefined) ?? []
   return [
