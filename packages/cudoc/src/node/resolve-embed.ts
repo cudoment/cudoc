@@ -1406,6 +1406,16 @@ const sectionTables = (
   )
 }
 
+/** A paragraph as plain text: raw HTML draws nothing here but its `<br>`. */
+const summaryText = (node: DocumentNode): string => {
+  if (node.type === "break") return " "
+  if (node.type === "html")
+    return /^<br\s*\/?>$/i.test(node.value ?? "") ? " " : ""
+  return node.children
+    ? node.children.map(summaryText).join("")
+    : nodeText(node)
+}
+
 /**
  * The text and link one column shows for one row, and why it is empty when it
  * is. The resolver renders the cell either way; the checker reports the
@@ -1455,7 +1465,7 @@ export function extractCell(
       row.section.tree.children as unknown as DocumentNode[]
     ).find((n) => n.type === "paragraph")
     return paragraph
-      ? finish(nodeText(paragraph).trim())
+      ? finish(summaryText(paragraph).trim())
       : finish(undefined, `expected a paragraph in ${where}, found none`)
   }
   if (value === "parent")

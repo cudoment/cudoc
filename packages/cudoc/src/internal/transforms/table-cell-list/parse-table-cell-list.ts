@@ -247,13 +247,29 @@ const createListFallbackChildren = (
 }
 
 /** Reads raw table-cell source into text and list-item intermediate parts. */
+/**
+ * A table cell writes a pipe as `\|` in a code span too, and GFM takes that
+ * backslash off as it reads the cell. A piece of a cell parsed on its own is
+ * no table to the parser, so it is taken off here.
+ */
+const unescapeCodePipes = <T extends { type: string }>(nodes: T[]): T[] => {
+  for (const node of nodes as (T & { value?: string; children?: T[] })[]) {
+    if (node.type === "inlineCode" && node.value !== undefined)
+      node.value = node.value.replace(/\\([\\|])/g, (pair, character) =>
+        character === "|" ? "|" : pair,
+      )
+    if (node.children) unescapeCodePipes(node.children)
+  }
+  return nodes
+}
+
 export const parseTableCellList = (
   fullText: string,
   format: "md" | "mdx" = "mdx",
   inlineParser?: (source: string) => PhrasingContent[],
 ): ParsedTableCellPart[] => {
-  const parseInlineContent =
-    inlineParser ?? ((text: string) => parseInline(text, format))
+  const parse = inlineParser ?? ((text: string) => parseInline(text, format))
+  const parseInlineContent = (text: string) => unescapeCodePipes(parse(text))
   const parts: ParsedTableCellPart[] = []
   const segments = splitAuthoredCellSegments(fullText)
   let pendingBreakCount = 0

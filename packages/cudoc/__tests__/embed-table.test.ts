@@ -504,6 +504,26 @@ describe("column definitions", () => {
     expect(links("list.md")).toEqual([["/b", "/b"]])
   })
 
+  it("writes a summary as plain text, without the paragraph's raw HTML", () => {
+    const library = build(undefined, {
+      "api.md":
+        "# A\n\n## One\n\nA <b>bold **claim**</b><br>and `<i>`\\\nmore.<!-- note -->\n",
+      "index.md": "# Index\n",
+    })
+    const [, row] = rowsOf(
+      resolveEmbed(
+        library,
+        parseEmbedSpec(
+          "sources: [api.md]\nselect: { depth: 2 }\nrender:\n  type: table\n  columns: [summary]\n",
+        ),
+        { documentId: "index" },
+      ),
+    )
+    expect(row!.map((cell) => cell.text)).toEqual([
+      "A bold claim and <i> more.",
+    ])
+  })
+
   it("refuses an extractor the collection did not register", () => {
     const library = build()
     expect(() =>

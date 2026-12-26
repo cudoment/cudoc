@@ -1919,6 +1919,8 @@ function applyCellSpans(
   const rows = (table.children ?? []).filter((row) => row.type === "tableRow")
   const owners = new Map<string, SpanOwner>()
   const covered = new Set<DocumentNode>()
+  /** `>>` cells beside a cell that came down from the row above. */
+  const stray = new Map<DocumentNode, SpanOwner>()
   rows.forEach((row, r) =>
     (row.children ?? []).forEach((cell, c) => {
       const mark = spanMark(cell, source)
@@ -1929,6 +1931,7 @@ function applyCellSpans(
             ? owners.get(`${r - 1},${c}`)
             : undefined
       if (!into || (mark === "left" && into.row !== r)) {
+        if (into) stray.set(cell, into)
         owners.set(`${r},${c}`, {
           cell,
           row: r,
@@ -1946,12 +1949,14 @@ function applyCellSpans(
   )
   if (!covered.size) return
   const align = (table.align ?? []) as (string | null)[]
+  const uneven = new Set<SpanOwner>()
   for (const owner of new Set(owners.values())) {
     // A merged block is a rectangle: every place in it marked into the owner.
     let whole = true
     for (let r = owner.row; r <= owner.lastRow; r++)
       for (let c = owner.column; c <= owner.lastColumn; c++)
         if (owners.get(`${r},${c}`) !== owner) whole = false
+    if (!whole) uneven.add(owner)
     if (!whole)
       warn(
         owner.cell,
@@ -1965,6 +1970,13 @@ function applyCellSpans(
     if (align[owner.column]) properties.align = align[owner.column]
     owner.cell.data = { ...owner.cell.data, hProperties: properties }
   }
+  // Said once for each block: a block already reported is the reason here.
+  for (const [cell, owner] of stray)
+    if (!uneven.has(owner))
+      warn(
+        cell,
+        "this >> stands beside a cell merged from the row above, so it stays text: to widen that cell, write >> in its first row and ^^ here",
+      )
   for (const cell of covered) cell.data = { ...cell.data, cudocCovered: true }
 }
 
