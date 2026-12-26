@@ -29,6 +29,7 @@
     selector: 300,
     date: 40
   };
+  var fitQuote = (quote) => quote.length > LIMITS.exact ? quote.slice(0, LIMITS.exact).replace(/[\uD800-\uDBFF]$/, "") : quote;
   var AnnotationFormatError = class extends Error {
     constructor() {
       super(...arguments);
@@ -76,7 +77,9 @@
       case "TextQuoteSelector": {
         const selector = {
           type: "TextQuoteSelector",
-          exact: text(record.exact, LIMITS.exact, "selector.exact")
+          // Cut rather than refused: 1.10.0 and earlier wrote quotes of any
+          // length, and one of them would refuse every note beside it.
+          exact: fitQuote(text(record.exact, Infinity, "selector.exact"))
         };
         const prefix = optionalText(
           record.prefix,
@@ -518,8 +521,9 @@
     return id;
   }
   function describeSpan(index, start2, end, block, withContext = true) {
-    const exact = index.text.slice(start2, end);
+    const exact = fitQuote(index.text.slice(start2, end));
     if (!exact.trim()) return void 0;
+    end = start2 + exact.length;
     const quote = { type: "TextQuoteSelector", exact };
     if (withContext) {
       quote.prefix = index.text.slice(Math.max(0, start2 - CONTEXT_LENGTH), start2);
@@ -692,12 +696,28 @@
     }
   }
   var storageKey = (site, documentId) => `cudoc-annotations:${site}:${documentId}`;
-  function readLocal(key) {
+  var unreadKey = (key) => `${key}:unread`;
+  function readLocal(key, onError = () => {
+  }) {
+    let text2 = null;
     try {
-      const text2 = localStorage.getItem(key);
+      text2 = localStorage.getItem(key);
       return text2 ? parseText(text2).items : [];
-    } catch {
+    } catch (error) {
+      if (text2 === null) return [];
+      try {
+        localStorage.setItem(unreadKey(key), text2);
+      } catch {
+      }
+      onError(error);
       return [];
+    }
+  }
+  function clearLocal(key) {
+    try {
+      localStorage.removeItem(key);
+      localStorage.removeItem(unreadKey(key));
+    } catch {
     }
   }
   function writeLocal(key, items, generator) {
@@ -1679,6 +1699,9 @@ ${root.outerHTML}`;
         author,
         active
       });
+    };
+    const changed = () => {
+      refresh();
       persist();
     };
     const now = () => (/* @__PURE__ */ new Date()).toISOString();
@@ -1714,7 +1737,7 @@ ${root.outerHTML}`;
       if (author) note.creator = { type: "Person", name: author };
       items = mergeAnnotations(items, [note]);
       active = note.id;
-      refresh();
+      changed();
       return note;
     };
     const find = (id) => items.find((a) => a.id === id);
@@ -1780,7 +1803,7 @@ ${root.outerHTML}`;
         try {
           const loaded = await readNotesFile(file);
           items = mergeAnnotations(items, loaded.items);
-          refresh();
+          changed();
           ui.notify(t.imported(loaded.items.length));
         } catch (error) {
           ui.notify(
@@ -1791,10 +1814,7 @@ ${root.outerHTML}`;
         }
       },
       onClearStorage: () => {
-        try {
-          localStorage.removeItem(key);
-        } catch {
-        }
+        clearLocal(key);
         ui.notify(t.cleared);
       },
       onSelect: (id) => {
@@ -1820,19 +1840,19 @@ ${root.outerHTML}`;
         ];
         if (note.motivation === "highlighting") note.motivation = "commenting";
         note.modified = now();
-        refresh();
+        changed();
       },
       onDelete: (id) => {
         items = items.filter((a) => a.id !== id && a.cudoc.parent !== id);
         if (active === id) active = void 0;
-        refresh();
+        changed();
       },
       onToggleState: (id) => {
         const note = find(id);
         if (!note) return;
         note.cudoc.state = note.cudoc.state === "resolved" ? "open" : "resolved";
         note.modified = now();
-        refresh();
+        changed();
       },
       onReply: (id, body) => {
         reply(id, body);
@@ -1882,7 +1902,7 @@ ${root.outerHTML}`;
       };
       if (author) note.creator = { type: "Person", name: author };
       items = mergeAnnotations(items, [note]);
-      refresh();
+      changed();
       return note;
     };
     document.body.append(ui.root);
@@ -2049,16 +2069,13 @@ ${root.outerHTML}`;
       if (highlightsSupported) CSS.highlights.clear();
     });
     window.addEventListener("afterprint", paint);
-    items = mergeAnnotations(
-      readEmbedded(
-        document,
-        (error) => ui.notify(
-          t.importFailed(error instanceof Error ? error.message : String(error))
-        )
-      ),
-      readLocal(key)
+    const unread = (error) => ui.notify(
+      t.importFailed(error instanceof Error ? error.message : String(error))
     );
-    refresh();
+    const embedded = readEmbedded(document, unread);
+    items = mergeAnnotations(embedded, readLocal(key, unread));
+    if (embedded.length) changed();
+    else refresh();
     const offerToken = () => {
       const token = tokenFromLocation();
       if (!token) return;
@@ -2067,7 +2084,7 @@ ${root.outerHTML}`;
           loaded.items.length,
           () => {
             items = mergeAnnotations(items, loaded.items);
-            refresh();
+            changed();
             ui.setOpen(true);
             clearTokenFromLocation();
           },
@@ -2114,7 +2131,7 @@ ${root.outerHTML}`;
       load: (text2) => {
         const loaded = text2.trimStart().startsWith("<") ? readAnnotatedHtml(text2) : parseText(text2);
         items = mergeAnnotations(items, loaded.items);
-        refresh();
+        changed();
         return loaded.items.length;
       },
       collection: () => collection(items, generator),
