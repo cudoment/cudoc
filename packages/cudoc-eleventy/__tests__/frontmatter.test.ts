@@ -1,3 +1,4 @@
+import { parse as parseYaml } from "yaml"
 import { describe, it, expect } from "vitest"
 import { splitFrontmatter } from "../src/frontmatter.js"
 
@@ -80,6 +81,16 @@ const CASES: [string, string, string, Record<string, unknown>][] = [
   ["an empty JavaScript block", "---js\n---\nBody\n", "Body\n", {}],
 ]
 
+/** The line the YAML parser names for text that starts on its first line. */
+const parseYamlLine = (text: string): number | undefined => {
+  try {
+    parseYaml(text)
+  } catch (error) {
+    return (error as { linePos?: { line: number }[] }).linePos?.[0]?.line
+  }
+  return undefined
+}
+
 describe("front matter split the way Eleventy splits it", () => {
   for (const [name, source, body, data] of CASES)
     it(`leaves the body Eleventy renders: ${name}`, () => {
@@ -112,6 +123,22 @@ describe("front matter split the way Eleventy splits it", () => {
     ).toThrow(
       "cudoc-eleventy: docs/guide.md has js front matter; collection reads YAML and JSON front matter, and does not run code",
     )
+  })
+
+  it("names the line of a YAML error as the block below --- counts it", () => {
+    for (const eol of ["\n", "\r\n"]) {
+      let thrown: { linePos?: { line: number }[] } | undefined
+      try {
+        splitFrontmatter(
+          ["---", "title: A", "tags: [x", "---", "Body", ""].join(eol),
+          "docs/guide.md",
+        )
+      } catch (error) {
+        thrown = error as typeof thrown
+      }
+      const wrong = parseYamlLine("title: A\ntags: [x")
+      expect(thrown?.linePos?.[0]?.line).toBe(wrong)
+    }
   })
 
   it("refuses front matter that is not a mapping, naming the file", () => {

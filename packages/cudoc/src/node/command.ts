@@ -35,6 +35,19 @@ import readline from "node:readline/promises"
 export const USAGE =
   "Usage: cudoc <collect|check|dataset|lsp> --config config.mjs [--watch] [--format text|json|github] [--strict] [--only <glob>] [--source] [--fix] | cudoc dev --config config.mjs [--check] [--restart] -- <command> | cudoc init [--host <host>] [--agents [file]] [--dry-run] [--yes]"
 
+/** Every option of the commands but `init`, which reads its own. */
+const KNOWN_FLAGS = new Set([
+  "--config",
+  "--watch",
+  "--format",
+  "--strict",
+  "--only",
+  "--source",
+  "--fix",
+  "--check",
+  "--restart",
+])
+
 /** Where the command writes: standard output and standard error. */
 export type CommandOutput = {
   out(text: string): void
@@ -63,7 +76,16 @@ export const describeError = (value: unknown): unknown => {
     cause !== undefined;
     cause = cause instanceof Error ? cause.cause : undefined
   ) {
-    const reason = cause instanceof Error ? cause.message : String(cause)
+    // YAML counts from inside the front matter, so its own coordinate would
+    // stand beside the file's line the message already names.
+    const reason = (
+      cause instanceof Error ? cause.message : String(cause)
+    ).replace(
+      cause instanceof Error && "linePos" in cause
+        ? /\s*at line \d+, column \d+(?=:)/
+        : /(?!)/,
+      "",
+    )
     // A plugin that breaks inside a compiler is a fault as well, and only its
     // stack says which one it was.
     if (
@@ -140,10 +162,19 @@ export async function runCommand(
       (command === "dev") !== rest.length > 0
     )
       throw new Error(USAGE)
+    // A mistyped `--strict` would otherwise pass in silence what it was to
+    // stop. It stays a warning, since an unread argument never failed a run.
+    for (const flag of flags)
+      if (!KNOWN_FLAGS.has(flag))
+        io.error(`cudoc: unknown option ${flag} is ignored`)
     const configPath = own[configIndex + 1]!
     const loaded = configPath.endsWith(".json")
       ? JSON.parse(fs.readFileSync(configPath, "utf8"))
       : (await import(pathToFileURL(path.resolve(configPath)).href)).default
+    if (typeof loaded !== "object" || loaded === null || Array.isArray(loaded))
+      throw new Error(
+        `cudoc: ${configPath} ${configPath.endsWith(".json") ? "holds no configuration object" : "has no default export object"}`,
+      )
     // A rule may close over a constant of the file, which the rule's own
     // text does not show, so the content rules' cache keys its findings by
     // the file's text too.

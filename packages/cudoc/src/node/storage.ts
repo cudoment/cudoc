@@ -98,10 +98,19 @@ const holderOf = (lock: string): number => {
   }
 }
 
-const busy = (output: string, holder: number) =>
-  new Error(
+const heldByAnother = new WeakSet<Error>()
+
+const busy = (output: string, holder: number) => {
+  const error = new Error(
     `cudoc: ${output} is being written by process ${holder}; wait for it to finish`,
   )
+  if (holder !== process.pid) heldByAnother.add(error)
+  return error
+}
+
+/** Whether a publication failed only because another process was writing. */
+export const isHeldByAnother = (error: unknown): boolean =>
+  error instanceof Error && heldByAnother.has(error)
 
 /**
  * Takes the lock beside an output directory, holding this process's id, and

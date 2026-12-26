@@ -537,11 +537,15 @@ const writtenAnchors = (
   mode: string,
   host: string | undefined,
 ): HeadingMarker[] => {
+  const native =
+    host === "nextra"
+      ? ["\\[#([^\\[\\]\\s]+)\\]"]
+      : ["docusaurus", "vitepress", "eleventy"].includes(host ?? "")
+        ? ["\\{#([^{}\\s]+)\\}"]
+        : []
   const forms = [
     ...(mode === "cudoc" || mode === "both" ? ["\\(#([^()\\s]+)\\)"] : []),
-    ...(mode === "host" || mode === "both"
-      ? [host === "nextra" ? "\\[#([^\\[\\]\\s]+)\\]" : "\\{#([^{}\\s]+)\\}"]
-      : []),
+    ...(mode === "host" || mode === "both" ? native : []),
   ]
   return forms.length ? headingMarkers(visible, forms) : []
 }

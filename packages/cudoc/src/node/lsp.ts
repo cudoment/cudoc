@@ -40,6 +40,7 @@ import {
   withCommandCache,
 } from "./source-rules.js"
 import { resolveRoots, sourceFileOf, type ResolvedRoot } from "./roots.js"
+import { contained, realPath } from "./storage.js"
 import {
   resolveTranslationGroups,
   translationId,
@@ -184,6 +185,12 @@ const BUILD_FOLDERS = new Set([
   ".turbo",
 ])
 
+/**
+ * Folders a host builds into, beside the configuration. A site may keep its
+ * documents or images in one, so the name alone does not decide.
+ */
+const OUTPUT_FOLDERS = new Set(["_site", "build", "dist", "out"])
+
 /** A file through its real path, as a root may be spelled another way. */
 const realFile = (file: string): string => {
   try {
@@ -279,15 +286,42 @@ export function serveLanguageServer(
         )
     return tests
   })()
+  /**
+   * Whether a pass reads this file of an output folder: the folder holds a
+   * root or an asset directory, or the file is a document of a root around it.
+   */
+  const readsInto = (folder: string, file: string) => {
+    const output = realPath(folder)
+    const read = [
+      ...resolveRoots(collectConfig).map((root) => root.dir),
+      ...(checkOptions.assetDirs ?? []),
+    ]
+    return read
+      .map(realPath)
+      .some(
+        (root) =>
+          contained(output, root) ||
+          (/\.mdx?$/i.test(file) && contained(root, file)),
+      )
+  }
   /** Whether a change on disk is one a pass should read. */
   const readable = (uri: string) => {
     if (!uri.startsWith("file:")) return false
-    const file = fileURLToPath(uri)
-    if (written.some((owns) => owns(file))) return false
+    // A folder the editor opened through a link is reported as spelled there,
+    // while this process knows its real path, so both are compared.
+    const spelled = fileURLToPath(uri)
+    const real = realPath(spelled)
+    if (written.some((owns) => owns(spelled) || owns(real))) return false
+    const working = realPath(process.cwd())
+    const file = contained(working, real) ? real : spelled
     // Read from the configuration's folder down, so a checkout under a
     // folder of one of these names is read. Other dot folders are too: a
     // root may be one, and a page may show an image in one.
-    const relative = path.relative(process.cwd(), file).split(path.sep)
+    const relative = path
+      .relative(file === real ? working : process.cwd(), file)
+      .split(path.sep)
+    if (OUTPUT_FOLDERS.has(relative[0]!) && !readsInto(relative[0]!, real))
+      return false
     return !relative.some(
       (segment, index) =>
         BUILD_FOLDERS.has(segment) ||
@@ -544,6 +578,9 @@ export function serveLanguageServer(
       const message = error instanceof Error ? error.message : String(error)
       log(1, message.startsWith("cudoc") ? message : `cudoc: ${message}`)
       const failed = failureDiagnostics(error)
+      // A failure no document caused may pass by itself, so the next report
+      // of the same text asks for another pass.
+      if (!failurePlaces(error).length) begun = new Map()
       const last = { issues: lastIssues, texts: lastTexts }
       try {
         // Without anything that reads source text the last diagnostics

@@ -529,6 +529,8 @@ describe("what starts a pass", () => {
         changes: [
           { uri: uriOf(".next/server/app.js"), type: 2 },
           { uri: uriOf("node_modules/a/index.js"), type: 2 },
+          { uri: uriOf("_site/index.html"), type: 2 },
+          { uri: uriOf("dist/index.html"), type: 2 },
           // The folder a pass writes its library in, changed by the pass.
           { uri: uriOf("docs"), type: 2 },
         ],
@@ -551,6 +553,63 @@ describe("what starts a pass", () => {
     }
     editor.notify("exit")
     await editor.served
+  })
+})
+
+describe("what a change report names", () => {
+  const passes = async (config: object, cwd: string, uris: string[]) => {
+    const editor = client(config as never)
+    await editor.request("initialize", {})
+    editor.notify("initialized")
+    const checked = () =>
+      editor.wait((m) =>
+        String((m.params as { message?: string })?.message).startsWith(
+          "cudoc: checked",
+        ),
+      )
+    await checked()
+    const spy = vi.spyOn(process, "cwd").mockReturnValue(cwd)
+    try {
+      editor.notify("workspace/didChangeWatchedFiles", {
+        changes: uris.map((uri) => ({ uri, type: 2 })),
+      })
+      return await Promise.race([
+        checked().then(() => true),
+        new Promise<boolean>((done) => setTimeout(() => done(false), 800)),
+      ])
+    } finally {
+      spy.mockRestore()
+      editor.notify("exit")
+      await editor.served
+    }
+  }
+
+  it("knows its own library through a linked folder", async () => {
+    const space = workspace()
+    const link = `${space.root}-link`
+    roots.push(link)
+    fs.symlinkSync(space.root, link)
+    const through = (file: string) => pathToFileURL(path.join(link, file)).href
+    expect(
+      await passes(space.config, space.root, [through(".cudoc/manifest.json")]),
+    ).toBe(false)
+    space.write("docs/a.png", "")
+    expect(
+      await passes(space.config, space.root, [through("docs/a.png")]),
+    ).toBe(true)
+  })
+
+  it("reads an output folder that holds documents or assets", async () => {
+    const space = workspace()
+    space.write("build/docs/a.md", "# A\n")
+    space.write("out/x.png", "")
+    const config = {
+      ...space.config,
+      sourceRoot: path.join(space.root, "build/docs"),
+      check: { assetDirs: [path.join(space.root, "out")] },
+    }
+    for (const file of ["build/docs/new.png", "out/x.png"])
+      expect(await passes(config, space.root, [space.uri(file)])).toBe(true)
   })
 })
 

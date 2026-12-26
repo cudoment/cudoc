@@ -30,7 +30,7 @@ import {
   prepareEmbeds,
   type PreparedEmbeds,
 } from "./prepare-embeds.js"
-import { publishDirectory } from "./storage.js"
+import { isHeldByAnother, publishDirectory } from "./storage.js"
 
 /**
  * A collection configuration as a config file exports it: the build options,
@@ -92,6 +92,9 @@ export function previousCollection(
   return state
 }
 
+/** How long a pass waits for another process writing the same library, in ms. */
+const BUSY_WAIT = 30_000
+
 /**
  * One pass: collect, then prepare, then publish both at once. With
  * `previous`, an unchanged document is not compiled and an unaffected block
@@ -115,12 +118,23 @@ export async function collectDocuments(
   const { library, outDir } = collection
   // Assigned by the publication below, which throws if preparation fails.
   let prepared!: PreparedEmbeds
-  await publishDirectory(collection.inputs, outDir, async (staging) => {
-    collection.write(staging)
-    prepared = await prepareEmbeds(library, staging, {
-      previous: previous.prepared,
-    })
-  })
+  // The editor's language server and `cudoc dev` collect into one directory
+  // after the same save. The later one waits for the other's publication:
+  // failing would leave its reader with the text before the save.
+  for (const deadline = Date.now() + BUSY_WAIT; ;) {
+    try {
+      await publishDirectory(collection.inputs, outDir, async (staging) => {
+        collection.write(staging)
+        prepared = await prepareEmbeds(library, staging, {
+          previous: previous.prepared,
+        })
+      })
+      break
+    } catch (error) {
+      if (!isHeldByAnother(error) || Date.now() >= deadline) throw error
+      await new Promise((settle) => setTimeout(settle, 100))
+    }
+  }
   const keys = Object.keys(prepared.blocks)
   return {
     library,

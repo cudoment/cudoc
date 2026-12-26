@@ -10,6 +10,7 @@ import os from "node:os"
 import path from "node:path"
 import { describeError, runCommand, USAGE } from "../src/node/command.js"
 import { readPreparedEmbeds } from "../src/node/prepare-embeds.js"
+import { compileFailure } from "../src/node/failures.js"
 import { runDev, taskkillTree } from "../src/node/dev.js"
 import { EventEmitter } from "node:events"
 import { execFileSync, spawnSync } from "node:child_process"
@@ -65,6 +66,17 @@ describe("cudoc collect", () => {
         fs.readFileSync(path.join(docs, "b.md"), "utf8"),
       ),
     ).not.toThrow()
+  })
+
+  it("waits for another process that is writing the library", async () => {
+    const { configFile, outDir } = project(SOURCES)
+    fs.writeFileSync(`${outDir}.lock`, String(process.ppid))
+    const collected = run(["collect", "--config", configFile])
+    await new Promise((resolve) => setTimeout(resolve, 250))
+    expect(fs.existsSync(outDir)).toBe(false)
+    fs.rmSync(`${outDir}.lock`)
+    expect((await collected).code).toBe(0)
+    expect(fs.existsSync(path.join(outDir, "manifest.json"))).toBe(true)
   })
 
   it("keeps the previous output when an embed cannot resolve", async () => {
@@ -515,11 +527,48 @@ describe("printed failures", () => {
       ),
     ).toBe(`cudoc: a.md: x is not a function\n  caused by: ${fault.stack}`)
     expect(describeError(fault)).toBe(fault)
+    // YAML's line counts from inside the front matter; only the file's shows.
+    const yaml = Object.assign(
+      new Error("Flow sequence is open at line 2, column 9:\n\ntags: [x\n"),
+      { linePos: [{ line: 2, col: 9 }] },
+    )
+    expect(
+      describeError(
+        compileFailure(yaml, "a.md", "---\ntitle: A\ntags: [x\n---\n"),
+      ),
+    ).toBe(
+      "cudoc: a.md:3:9: Flow sequence is open\n  caused by: Flow sequence is open:\n\ntags: [x\n",
+    )
     expect(describeError("text")).toBe("text")
   })
 })
 
 describe("usage", () => {
+  it("says that it ignores an option no command has", async () => {
+    const { configFile } = project(SOURCES)
+    await run(["collect", "--config", configFile])
+    const result = await run(["check", "--config", configFile, "--strcit"])
+    expect(result.code).toBe(0)
+    expect(result.errors).toBe("cudoc: unknown option --strcit is ignored")
+    // One another command has is known, and stays unread in silence.
+    expect(
+      (await run(["collect", "--config", configFile, "--strict"])).errors,
+    ).toBe("")
+  })
+
+  it("says what is wrong with a configuration that exports nothing", async () => {
+    const { root } = project(SOURCES)
+    const file = path.join(root, "named.config.mjs")
+    fs.writeFileSync(file, "export const config = {}\n")
+    for (const command of ["collect", "check", "dataset"]) {
+      const result = await run([command, "--config", file])
+      expect(result.code).toBe(1)
+      expect(result.errors).toBe(
+        `Error: cudoc: ${file} has no default export object`,
+      )
+    }
+  })
+
   it.each([
     [[]],
     [["publish", "--config", "x.json"]],

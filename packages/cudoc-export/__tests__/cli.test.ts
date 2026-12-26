@@ -77,6 +77,25 @@ suite("cudoc-export build", () => {
     expect(strict.stderr).toMatch(/strict: the pages need what is outside them/)
   }, 60_000)
 
+  it("prints its own errors as they read, without a stack", () => {
+    const p = project()
+    fs.writeFileSync(path.join(p.root, "empty.yml"), "")
+    fs.writeFileSync(
+      path.join(p.root, "docs/b.md"),
+      "# B\n\n```cudoc-embed\nsources: [gone.md]\n```\n",
+    )
+    for (const [args, message] of [
+      [["--config", "empty.yml"], /empty\.yml holds no configuration object/],
+      [["docs", "--nope"], /^Unknown argument: --nope/],
+      [["docs", "--out-dir", "out"], /gone/],
+    ] as const) {
+      const result = p.run(...args)
+      expect(result.status).toBe(1)
+      expect(result.stderr).toMatch(message)
+      expect(result.stderr).not.toMatch(/^\s+at /m)
+    }
+  }, 60_000)
+
   it("reads a YAML configuration, and names the replacement of the retired flag", () => {
     const p = project()
     fs.writeFileSync(
