@@ -96,6 +96,22 @@ suite("cudoc-export build", () => {
     }
   }, 60_000)
 
+  it("says why, when only the cause of an error does", () => {
+    const p = project()
+    fs.writeFileSync(
+      path.join(p.root, "docs/b.mdx"),
+      "# C\n\n```cudoc-embed\nsources: [d.mdx]\nreplace:\n  - { find: Text, replace: '<b>' }\n```\n",
+    )
+    fs.rmSync(path.join(p.root, "docs/b.md"))
+    fs.writeFileSync(path.join(p.root, "docs/a.md"), "# A\n")
+    fs.writeFileSync(path.join(p.root, "docs/d.mdx"), "# D\n\nText.\n")
+    const result = p.run("docs", "--out-dir", "out")
+    expect(result.status).toBe(1)
+    expect(result.stderr).toMatch(/could not compile/)
+    expect(result.stderr).toMatch(/caused by: .*closing tag/)
+    expect(result.stderr).not.toMatch(/^\s+at /m)
+  }, 60_000)
+
   it("reads a YAML configuration, and names the replacement of the retired flag", () => {
     const p = project()
     fs.writeFileSync(

@@ -78,9 +78,8 @@ export const describeError = (value: unknown): unknown => {
   ) {
     // YAML counts from inside the front matter, so its own coordinate would
     // stand beside the file's line the message already names.
-    const reason = (
-      cause instanceof Error ? cause.message : String(cause)
-    ).replace(
+    const written = cause instanceof Error ? cause.message : String(cause)
+    const reason = written.replace(
       cause instanceof Error && "linePos" in cause
         ? /\s*at line \d+, column \d+(?=:)/
         : /(?!)/,
@@ -95,7 +94,11 @@ export const describeError = (value: unknown): unknown => {
       !/^cudoc[\w-]*: /.test(reason)
     )
       text += `\n  caused by: ${cause.stack ?? reason}`
-    else if (!text.includes(reason.replace(/^cudoc[\w-]*: /, "")))
+    else if (
+      ![reason, written].some((said) =>
+        text.includes(said.replace(/^cudoc[\w-]*: /, "")),
+      )
+    )
       text += `\n  caused by: ${reason}`
   }
   return text

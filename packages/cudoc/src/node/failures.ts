@@ -57,7 +57,11 @@ export function compileFailure(
       end?: { line: number; column: number }
     }
   } | null
-  const yaml = /^---[ \t]*\r?\n/.test(source) ? given?.linePos?.[0] : undefined
+  // Eleventy also reads a byte order mark before the block and a language
+  // after its dashes.
+  const yaml = /^\uFEFF?---[ \t]*\w*[ \t]*\r?\n/.test(source)
+    ? given?.linePos?.[0]
+    : undefined
   let message = (
     error instanceof Error ? error.message : String(error)
   ).replace(/^cudoc: /, "")

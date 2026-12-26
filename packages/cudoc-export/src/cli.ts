@@ -34,6 +34,18 @@ cudoc-export install-browser`
 /** A command line that cannot be read, as opposed to a build that failed. */
 class UsageError extends Error {}
 
+/** An error's message, and that of each cause it does not repeat already. */
+const withCauses = (error: Error): string => {
+  let text = error.message
+  for (let cause = error.cause; cause !== undefined;) {
+    const reason = cause instanceof Error ? cause.message : String(cause)
+    if (!text.includes(reason.replace(/^cudoc[\w-]*: /, "")))
+      text += `\n  caused by: ${reason}`
+    cause = cause instanceof Error ? cause.cause : undefined
+  }
+  return text
+}
+
 const VALUE_FLAGS = [
   "--out-dir",
   "--config",
@@ -170,6 +182,6 @@ try {
   const own =
     error instanceof Error &&
     (/^cudoc[\w-]*: /.test(error.message) || error instanceof UsageError)
-  console.error(own ? error.message : error)
+  console.error(own ? withCauses(error) : error)
   process.exitCode = 1
 }

@@ -65,7 +65,7 @@ beforeAll(() => {
   )
   fs.writeFileSync(
     path.join(sourceRoot, "lead.md"),
-    "A line above every heading.\n\n# Lead\n\nA line above every heading.\n",
+    "---\ndescription: A line above every heading.\n---\n\nA line above every heading.\n\n# Lead\n\nA line above every heading.\n",
   )
   libraryDir = path.join(root, ".cudoc", "documents")
   buildDocuments({ sourceRoot, outDir: libraryDir, host: "html" })
@@ -181,8 +181,8 @@ describe("locateAnnotations", () => {
         library,
         meta(),
       ).documents[0]!.notes[0]
-    expect(at("")).toMatchObject({ match: "exact", startLine: 1 })
-    expect(at("lead")).toMatchObject({ match: "exact", startLine: 5 })
+    expect(at("")).toMatchObject({ match: "exact", startLine: 5 })
+    expect(at("lead")).toMatchObject({ match: "exact", startLine: 9 })
   })
 
   it("matches loosely across Markdown markup, and elsewhere when the section is wrong", () => {

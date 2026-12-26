@@ -196,9 +196,13 @@ function locateNote(
   const sections = doc.source.sections
   const section = note.cudoc.heading
     ? sections[note.cudoc.heading]
-    : // A note above the first heading names none.
+    : // A note above the first heading names none. The front matter, which
+      // may repeat the first paragraph as its description, is not the page.
       {
-        start: 0,
+        start:
+          /^\uFEFF?---[^\n]*\n(?:[^\n]*\n)*?---[ \t]*(?:\r?\n|$)/.exec(
+            text,
+          )?.[0].length ?? 0,
         ownEnd: Object.values(sections).reduce(
           (first, { start }) => Math.min(first, start),
           text.length,

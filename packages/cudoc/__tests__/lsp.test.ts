@@ -610,6 +610,17 @@ describe("what a change report names", () => {
     }
     for (const file of ["build/docs/new.png", "out/x.png"])
       expect(await passes(config, space.root, [space.uri(file)])).toBe(true)
+    // A document of a root around the folder is one too; a page built there
+    // is not.
+    const around = {
+      ...space.config,
+      sourceRoot: path.join(space.root, "docs"),
+    }
+    const inside = (file: string) =>
+      passes(around, path.join(space.root, "docs"), [space.uri(file)])
+    space.write("docs/dist/new.html", "")
+    expect(await inside("docs/dist/new.html")).toBe(false)
+    expect(await inside("docs/dist/removed.md")).toBe(true)
   })
 })
 
@@ -684,6 +695,40 @@ describe("a pass that fails", () => {
       changes: [{ uri, type: 2 }],
     })
     expect(await errors()).toBe("none")
+    editor.notify("exit")
+    await editor.served
+  })
+
+  it("runs again for the same text once a failure no document caused is over", async () => {
+    const { space, editor, uri } = await opened({
+      capabilities: {
+        workspace: { didChangeWatchedFiles: { dynamicRegistration: true } },
+      },
+    })
+    const logged = (type: number) =>
+      editor.wait(
+        (m) => m.method === "window/logMessage" && m.params?.type === type,
+      )
+    const manifest = path.join(space.root, ".cudoc/manifest.json")
+    const kept = fs.readFileSync(manifest, "utf8")
+    fs.writeFileSync(
+      manifest,
+      JSON.stringify({ ...JSON.parse(kept), compilerId: "another" }),
+    )
+    space.write("docs/en/install.md", "# Install\n\nRun it again.\n")
+    const failed = logged(1)
+    editor.notify("textDocument/didSave", { textDocument: { uri } })
+    expect(((await failed).params as { message: string }).message).toContain(
+      "another",
+    )
+    fs.writeFileSync(manifest, kept)
+    const checked = logged(3)
+    editor.notify("workspace/didChangeWatchedFiles", {
+      changes: [{ uri, type: 2 }],
+    })
+    expect(((await checked).params as { message: string }).message).toContain(
+      "checked",
+    )
     editor.notify("exit")
     await editor.served
   })

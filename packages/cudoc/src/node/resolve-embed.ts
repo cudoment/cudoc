@@ -10,6 +10,7 @@ import {
   type SectionSelection,
 } from "../sections.js"
 import {
+  referencedCharacter,
   componentUrlAttributes,
   idToken,
   nodeText,
@@ -1409,7 +1410,9 @@ const sectionTables = (
 /** A paragraph as plain text: raw HTML draws nothing here but its `<br>`. */
 const summaryText = (node: DocumentNode): string => {
   if (node.type === "break") return " "
-  if (node.type === "html")
+  // A brace a VitePress library keeps as its reference stays one, or Vue
+  // would read what it opens.
+  if (node.type === "html" && referencedCharacter(node) === undefined)
     return /^<br\s*\/?>$/i.test(node.value ?? "") ? " " : ""
   return node.children
     ? node.children.map(summaryText).join("")

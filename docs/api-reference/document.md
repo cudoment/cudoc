@@ -155,7 +155,7 @@ On a markdown-it host normalization resolves nothing, because the host resolved 
 
 With `tableCellSpan` taking cudoc syntax, a GFM `table` whose cells hold only `^^` or `>>` is merged before the table rules. A `>>` cell is merged into the cell on its left in the same row, and a `^^` cell into the one above from the second body row on, following merges already made. The marks are read from the source when the cell has offsets, so an escaped `\^\^` is text. A mark with nothing to join, in the header row or the first body row for `^^` and the first column for `>>`, stays text.
 
-The owning cell gets numeric `colSpan` and `rowSpan` in `data.hProperties`, and each covered cell is marked `data.cudocCovered` and stays, so a layout rule finds its column by the grid as written. A merged block whose rectangle is not covered completely is reported as `UNEVEN_CELL_SPAN`.
+The owning cell gets numeric `colSpan` and `rowSpan` in `data.hProperties`, and each covered cell is marked `data.cudocCovered` and stays, so a layout rule finds its column by the grid as written. A merged block whose rectangle is not covered completely is reported as `UNEVEN_CELL_SPAN`, and so is a `>>` beside a cell merged from above, unless its block is reported already.
 
 A table a layout rule rebuilds leaves the covered cells out, header cells included, and gives the owning cell `rowSpan` and the rule's `spanAttribute` for its columns, a split column counted as wide as it is laid out. An owning cell that is itself split gives each piece the rows and its last piece the columns merged into it from the right.
 

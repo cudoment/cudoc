@@ -527,6 +527,15 @@ describe("printed failures", () => {
       ),
     ).toBe(`cudoc: a.md: x is not a function\n  caused by: ${fault.stack}`)
     expect(describeError(fault)).toBe(fault)
+    // One whose own coordinate the message repeats adds nothing either.
+    const repeated = Object.assign(new Error("bad map at line 1, column 2:"), {
+      linePos: [{ line: 1, col: 2 }],
+    })
+    expect(
+      describeError(
+        new Error(`cudoc: rule r: ${repeated.message}`, { cause: repeated }),
+      ),
+    ).toBe("cudoc: rule r: bad map at line 1, column 2:")
     // YAML's line counts from inside the front matter; only the file's shows.
     const yaml = Object.assign(
       new Error("Flow sequence is open at line 2, column 9:\n\ntags: [x\n"),

@@ -1,4 +1,5 @@
 import { parse as parseYaml } from "yaml"
+import { compileFailure } from "../../cudoc/src/node/failures.js"
 import { describe, it, expect } from "vitest"
 import { splitFrontmatter } from "../src/frontmatter.js"
 
@@ -125,20 +126,28 @@ describe("front matter split the way Eleventy splits it", () => {
     )
   })
 
-  it("names the line of a YAML error as the block below --- counts it", () => {
-    for (const eol of ["\n", "\r\n"]) {
-      let thrown: { linePos?: { line: number }[] } | undefined
-      try {
-        splitFrontmatter(
-          ["---", "title: A", "tags: [x", "---", "Body", ""].join(eol),
-          "docs/guide.md",
-        )
-      } catch (error) {
-        thrown = error as typeof thrown
-      }
-      const wrong = parseYamlLine("title: A\ntags: [x")
-      expect(thrown?.linePos?.[0]?.line).toBe(wrong)
+  it.each([
+    ["---", "\n"],
+    ["---", "\r\n"],
+    ["---  ", "\n"],
+    ["---yaml", "\n"],
+    ["\uFEFF---", "\n"],
+  ])("names the file's line for a YAML error below %j", (opening, eol) => {
+    const source = [opening, "title: A", "tags: [x", "---", "Body", ""].join(
+      eol,
+    )
+    let thrown: unknown
+    try {
+      splitFrontmatter(source, "docs/guide.md")
+    } catch (error) {
+      thrown = error
     }
+    // The parser names the line after the one the sequence opens on.
+    const line = Number(/at line (\d+)/.exec((thrown as Error).message)?.[1])
+    expect(line).toBe(parseYamlLine("title: A\ntags: [x"))
+    expect(compileFailure(thrown, "docs/guide.md", source).message).toMatch(
+      new RegExp(`^cudoc: docs/guide\\.md:${line + 1}:`),
+    )
   })
 
   it("refuses front matter that is not a mapping, naming the file", () => {

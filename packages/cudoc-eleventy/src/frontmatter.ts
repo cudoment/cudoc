@@ -70,6 +70,6 @@ export function splitFrontmatter(
   // The block stops at the `\n` of a `\r\n`, and the YAML parser would read
   // the `\r` left behind as part of the last value. It starts with the break
   // that ends the opening line, which would move every line YAML names by one.
-  const yaml = block.replace(/^\r?\n/, "").replace(/\r$/, "")
+  const yaml = block.replace(/^[ \t]*\r?\n/, "").replace(/\r$/, "")
   return { body, data: readData(language, yaml, filePath) }
 }

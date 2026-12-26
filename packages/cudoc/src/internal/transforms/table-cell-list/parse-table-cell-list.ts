@@ -246,7 +246,6 @@ const createListFallbackChildren = (
     : [...children]
 }
 
-/** Reads raw table-cell source into text and list-item intermediate parts. */
 /**
  * A table cell writes a pipe as `\|` in a code span too, and GFM takes that
  * backslash off as it reads the cell. A piece of a cell parsed on its own is
@@ -263,6 +262,7 @@ const unescapeCodePipes = <T extends { type: string }>(nodes: T[]): T[] => {
   return nodes
 }
 
+/** Reads raw table-cell source into text and list-item intermediate parts. */
 export const parseTableCellList = (
   fullText: string,
   format: "md" | "mdx" = "mdx",
