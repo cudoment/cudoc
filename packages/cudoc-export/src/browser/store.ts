@@ -210,13 +210,41 @@ export function clearTokenFromLocation(): void {
 export const storageKey = (site: string, documentId: string): string =>
   `cudoc-annotations:${site}:${documentId}`
 
-/** Browser storage is a convenience: absent, refused or full, the page goes on. */
-export function readLocal(key: string): Annotation[] {
+/** Where stored notes that could not be read are kept, for `clearLocal`. */
+const unreadKey = (key: string) => `${key}:unread`
+
+/**
+ * Browser storage is a convenience: absent, refused or full, the page goes
+ * on. Notes it holds but cannot read are set aside and reported, since the
+ * next save writes over their place.
+ */
+export function readLocal(
+  key: string,
+  onError: (error: unknown) => void = () => {},
+): Annotation[] {
+  let text: string | null = null
   try {
-    const text = localStorage.getItem(key)
+    text = localStorage.getItem(key)
     return text ? parseText(text).items : []
-  } catch {
+  } catch (error) {
+    if (text === null) return []
+    try {
+      localStorage.setItem(unreadKey(key), text)
+    } catch {
+      // No room for a copy; the notes stay until the next save.
+    }
+    onError(error)
     return []
+  }
+}
+
+/** Removes a document's stored notes, the ones set aside included. */
+export function clearLocal(key: string): void {
+  try {
+    localStorage.removeItem(key)
+    localStorage.removeItem(unreadKey(key))
+  } catch {
+    // Nothing stored, nothing to clear.
   }
 }
 

@@ -63,6 +63,10 @@ beforeAll(() => {
     path.join(sourceRoot, "guide/setup.md"),
     "# Setup\n\n## Install (#install)\n\nInstall with npm.\n",
   )
+  fs.writeFileSync(
+    path.join(sourceRoot, "lead.md"),
+    "A line above every heading.\n\n# Lead\n\nA line above every heading.\n",
+  )
   libraryDir = path.join(root, ".cudoc", "documents")
   buildDocuments({ sourceRoot, outDir: libraryDir, host: "html" })
   library = loadLibrary(libraryDir)
@@ -159,6 +163,28 @@ describe("locateAnnotations", () => {
     })
   })
 
+  it("finds a quote above the first heading where it was made", () => {
+    const at = (heading: string) =>
+      locateAnnotations(
+        [
+          collection(
+            [
+              note({
+                document: "lead",
+                heading,
+                exact: "A line above every heading.",
+              }),
+            ],
+            "t",
+          ),
+        ],
+        library,
+        meta(),
+      ).documents[0]!.notes[0]
+    expect(at("")).toMatchObject({ match: "exact", startLine: 1 })
+    expect(at("lead")).toMatchObject({ match: "exact", startLine: 5 })
+  })
+
   it("matches loosely across Markdown markup, and elsewhere when the section is wrong", () => {
     const report = locateAnnotations(
       [
@@ -203,7 +229,9 @@ describe("locateAnnotations", () => {
       meta(),
     )
     expect(report.documents.map((d) => [d.id, d.known])).toEqual([
-      ...library.documents.map((d) => [d.id, true]),
+      ...library.documents
+        .filter((d) => d.id !== "lead")
+        .map((d) => [d.id, true]),
       ["../../etc/passwd", false],
     ])
     expect(report.documents[2]!.notes[0]!.match).toBe("not-found")

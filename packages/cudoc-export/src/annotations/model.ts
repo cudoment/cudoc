@@ -105,6 +105,15 @@ export const LIMITS = {
   date: 40,
 } as const
 
+/**
+ * A quote no longer than a notes file may hold, cut between characters. A
+ * block or a selection can be of any length; its start finds it again.
+ */
+export const fitQuote = (quote: string): string =>
+  quote.length > LIMITS.exact
+    ? quote.slice(0, LIMITS.exact).replace(/[\uD800-\uDBFF]$/, "")
+    : quote
+
 export class AnnotationFormatError extends Error {
   override name = "AnnotationFormatError"
 }
@@ -188,7 +197,9 @@ function parseSelector(input: unknown): AnnotationSelector | undefined {
     case "TextQuoteSelector": {
       const selector: TextQuoteSelector = {
         type: "TextQuoteSelector",
-        exact: text(record.exact, LIMITS.exact, "selector.exact"),
+        // Cut rather than refused: 1.10.0 and earlier wrote quotes of any
+        // length, and one of them would refuse every note beside it.
+        exact: fitQuote(text(record.exact, Infinity, "selector.exact")),
       }
       const prefix = optionalText(
         record.prefix,

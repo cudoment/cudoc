@@ -38,6 +38,7 @@ import {
   parseText,
   readAnnotatedHtml,
   readEmbedded,
+  clearLocal,
   readLocal,
   readNotesFile,
   storageAvailable,
@@ -241,6 +242,14 @@ function start(): void {
       author,
       active,
     })
+  }
+
+  /**
+   * Draws and stores notes that changed. Drawing alone stores nothing, or
+   * choosing a note would bring back the notes the reader just cleared.
+   */
+  const changed = () => {
+    refresh()
     persist()
   }
 
@@ -285,7 +294,7 @@ function start(): void {
     if (author) note.creator = { type: "Person", name: author }
     items = mergeAnnotations(items, [note])
     active = note.id
-    refresh()
+    changed()
     return note
   }
 
@@ -370,7 +379,7 @@ function start(): void {
       try {
         const loaded = await readNotesFile(file)
         items = mergeAnnotations(items, loaded.items)
-        refresh()
+        changed()
         ui.notify(t.imported(loaded.items.length))
       } catch (error) {
         ui.notify(
@@ -381,11 +390,7 @@ function start(): void {
       }
     },
     onClearStorage: () => {
-      try {
-        localStorage.removeItem(key)
-      } catch {
-        // Nothing stored, nothing to clear.
-      }
+      clearLocal(key)
       ui.notify(t.cleared)
     },
     onSelect: (id) => {
@@ -411,19 +416,19 @@ function start(): void {
       ]
       if (note.motivation === "highlighting") note.motivation = "commenting"
       note.modified = now()
-      refresh()
+      changed()
     },
     onDelete: (id) => {
       items = items.filter((a) => a.id !== id && a.cudoc.parent !== id)
       if (active === id) active = undefined
-      refresh()
+      changed()
     },
     onToggleState: (id) => {
       const note = find(id)
       if (!note) return
       note.cudoc.state = note.cudoc.state === "resolved" ? "open" : "resolved"
       note.modified = now()
-      refresh()
+      changed()
     },
     onReply: (id, body) => {
       reply(id, body)
@@ -477,7 +482,7 @@ function start(): void {
     }
     if (author) note.creator = { type: "Person", name: author }
     items = mergeAnnotations(items, [note])
-    refresh()
+    changed()
     return note
   }
 
@@ -701,15 +706,14 @@ function start(): void {
   window.addEventListener("afterprint", paint)
 
   // Notes travel in: the embedded block first, then this browser's copy.
-  items = mergeAnnotations(
-    readEmbedded(document, (error) =>
-      ui.notify(
-        t.importFailed(error instanceof Error ? error.message : String(error)),
-      ),
-    ),
-    readLocal(key),
-  )
-  refresh()
+  const unread = (error: unknown) =>
+    ui.notify(
+      t.importFailed(error instanceof Error ? error.message : String(error)),
+    )
+  const embedded = readEmbedded(document, unread)
+  items = mergeAnnotations(embedded, readLocal(key, unread))
+  if (embedded.length) changed()
+  else refresh()
 
   // A token in the address is offered, never applied on its own. A token
   // pasted into the address of an open page arrives as a hash change.
@@ -722,7 +726,7 @@ function start(): void {
           loaded.items.length,
           () => {
             items = mergeAnnotations(items, loaded.items)
-            refresh()
+            changed()
             ui.setOpen(true)
             clearTokenFromLocation()
           },
@@ -779,7 +783,7 @@ function start(): void {
         ? readAnnotatedHtml(text)
         : parseText(text)
       items = mergeAnnotations(items, loaded.items)
-      refresh()
+      changed()
       return loaded.items.length
     },
     collection: () => collection(items, generator),

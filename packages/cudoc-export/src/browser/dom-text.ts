@@ -13,6 +13,7 @@ import {
   findQuote,
   normalizeText,
 } from "../annotations/core.js"
+import { fitQuote } from "../annotations/model.js"
 import type {
   Annotation,
   AnnotationSelector,
@@ -313,8 +314,9 @@ export function describeSpan(
   block: Element | null,
   withContext = true,
 ): Described | undefined {
-  const exact = index.text.slice(start, end)
+  const exact = fitQuote(index.text.slice(start, end))
   if (!exact.trim()) return undefined
+  end = start + exact.length
   const quote: TextQuoteSelector = { type: "TextQuoteSelector", exact }
   if (withContext) {
     quote.prefix = index.text.slice(Math.max(0, start - CONTEXT_LENGTH), start)
