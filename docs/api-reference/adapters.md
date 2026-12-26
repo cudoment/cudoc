@@ -1016,7 +1016,9 @@ A match inside the block is `exact`; anywhere else `moved`, shown as position un
 
 Documents are looked up by id in the library `loadLibrary` returns, never by joining a string from the file onto a path.
 
-Each note's quote is searched in its heading's own section of the source (the library's `sections` offsets), first as rendered text. A second pass sets Markdown markup aside (`*`, `_`, `` ` ``, `~`, `\`, brackets, link destinations, and line-leading `>`, `#`, `|` and list markers). The same two passes then run over the whole document. The result is `exact`, `loose`, `moved` or `not-found`, with 1-based line numbers. Text that `cudoc-embed` pulled in is not in the embedding document's Markdown, so a note on it is `not-found`.
+Each note's quote is searched in its heading's own section of the source (the library's `sections` offsets), first as rendered text. A second pass sets Markdown markup aside (`*`, `_`, `` ` ``, `~`, `\`, brackets, link destinations, and line-leading `>`, `#`, `|` and list markers). The same two passes then run over the whole document. The result is `exact`, `loose`, `moved` or `not-found`, with 1-based line numbers.
+
+A note above the first heading is searched from the end of the front matter to that heading. Text that `cudoc-embed` pulled in is not in the embedding document's Markdown, so a note on it is `not-found`.
 
 The Markdown report states facts only and gives no instructions, because it is meant to sit under the author's own prompt. Its header gives the files, the library and counts. The library is a path relative to the working directory when it lies inside it, so a pasted report does not carry the author's home path, and absolute otherwise.
 

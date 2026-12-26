@@ -678,6 +678,25 @@ describe("what a change report names", () => {
     }
   })
 
+  it("keeps the path through a root linked inside a linked folder", async () => {
+    const space = workspace()
+    const elsewhere = `${space.root}-elsewhere`
+    const link = `${space.root}-link`
+    roots.push(elsewhere, link)
+    fs.renameSync(path.join(space.root, "docs"), elsewhere)
+    fs.symlinkSync(elsewhere, path.join(space.root, "docs"))
+    fs.symlinkSync(space.root, link)
+    const editor = client(space.config)
+    await editor.request("initialize", { rootUri: pathToFileURL(link).href })
+    const published = editor.diagnostics(
+      pathToFileURL(path.join(link, "docs/en/guide.md")).href,
+    )
+    editor.notify("initialized")
+    expect((await published).params!.diagnostics).toHaveLength(2)
+    editor.notify("exit")
+    await editor.served
+  })
+
   it("names a file by the innermost folder that holds it", async () => {
     const space = workspace()
     const inner = `${space.root}-docs`
