@@ -1091,4 +1091,4 @@ cudoc-export install-browser
 
 CLI 기본값은 `docs`, `site`입니다. ESM 설정은 객체를 기본 export하며 JSON과 YAML(`.json`, `.yml`, `.yaml`)도 지원하되, 함수 콜백은 ESM 또는 코드 API가 필요합니다. 명시적인 소스, `--out-dir`, `--library`, `--links`, `--host-url`, `--site-url`, `--granularity`는 설정보다 우선합니다. 설정에 `roots`가 있으면 그대로 쓰되, 명령줄에 소스 루트를 주면 그것이 `roots`를 대체합니다. 상대 경로는 실행 디렉터리 기준입니다.
 
-성공하면 빌드 결과 JSON을 표준 출력에 출력하고, 표준 오류에는 진단마다 `cudoc-export: <document>: <message>`를, 단일 페이지의 의존 항목마다 `cudoc-export: <document>: needs a page beside it: <url>`(또는 `a file beside it`, `a remote resource`)을 출력합니다. 모르는 플래그나 값이 없는 값 플래그를 포함해 오류가 나면 종료 코드는 1입니다. cudoc의 오류는 메시지와, 메시지에 없는 원인마다 `caused by:` 줄을 출력하고, 그 밖의 오류는 스택과 함께 출력합니다.
+성공하면 빌드 결과 JSON을 표준 출력에 출력하고, 표준 오류에는 진단마다 `cudoc-export: <document>: <message>`를, 단일 페이지의 의존 항목마다 `cudoc-export: <document>: needs a page beside it: <url>`(또는 `a file beside it`, `a remote resource`)을 출력합니다. 모르는 플래그나 값이 없는 값 플래그를 포함해 오류가 나면 종료 코드는 1입니다. cudoc의 오류는 [`cudoc` 명령](./node.ko.md#cli)과 같이 메시지와 원인의 `caused by:` 줄을 출력하고, 그 밖의 오류는 스택과 함께 출력합니다.

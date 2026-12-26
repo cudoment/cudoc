@@ -4,6 +4,7 @@ import path from "node:path"
 import { spawnSync } from "node:child_process"
 import { pathToFileURL } from "node:url"
 import { parse as parseYaml } from "yaml"
+import { describeError } from "@cudoment/cudoc/node/report"
 import {
   buildExport,
   type ExportFormat,
@@ -33,30 +34,6 @@ cudoc-export install-browser`
 
 /** A command line that cannot be read, as opposed to a build that failed. */
 class UsageError extends Error {}
-
-/**
- * An error's message, and that of each cause it does not repeat already. A
- * YAML cause counts its lines from inside the front matter, so its own place
- * is left out beside the file's, which the message names.
- */
-const withCauses = (error: Error): string => {
-  let text = error.message
-  for (let cause = error.cause; cause !== undefined;) {
-    const written = cause instanceof Error ? cause.message : String(cause)
-    const reason =
-      cause instanceof Error && "linePos" in cause
-        ? written.replace(/\s*at line \d+, column \d+(?=:)/, "")
-        : written
-    if (
-      ![reason, written].some((said) =>
-        text.includes(said.replace(/^cudoc[\w-]*: /, "")),
-      )
-    )
-      text += `\n  caused by: ${reason}`
-    cause = cause instanceof Error ? cause.cause : undefined
-  }
-  return text
-}
 
 const VALUE_FLAGS = [
   "--out-dir",
@@ -189,11 +166,10 @@ try {
     console.log(JSON.stringify(result))
   } else throw new UsageError(USAGE)
 } catch (error) {
-  // cudoc's own errors describe the documents or the configuration, and are
-  // printed as they read; anything else is a fault and keeps its stack.
-  const own =
-    error instanceof Error &&
-    (/^cudoc[\w-]*: /.test(error.message) || error instanceof UsageError)
-  console.error(own ? withCauses(error) : error)
+  // Printed as the `cudoc` command prints one: cudoc's own errors as they
+  // read, anything else with its stack.
+  console.error(
+    error instanceof UsageError ? error.message : describeError(error),
+  )
   process.exitCode = 1
 }

@@ -415,12 +415,16 @@ export function serveLanguageServer(
    * with the document it shows.
    */
   const addressOf = (file: string) => {
-    const folder = folders.find(({ real }) => contained(real, file))
-    return pathToFileURL(
-      folder
-        ? path.join(folder.spelled, path.relative(folder.real, file))
-        : file,
-    ).href
+    // As the roots spell it first: a root may itself be a link inside the
+    // folder. Its target is looked for when that is what the editor opened.
+    for (const target of [file, realPath(file)]) {
+      const folder = folders.find(({ real }) => contained(real, target))
+      if (folder)
+        return pathToFileURL(
+          path.join(folder.spelled, path.relative(folder.real, target)),
+        ).href
+    }
+    return pathToFileURL(file).href
   }
   let watchFiles = false
   let running: Promise<void> | undefined

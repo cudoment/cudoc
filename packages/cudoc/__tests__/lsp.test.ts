@@ -653,6 +653,31 @@ describe("what a change report names", () => {
     },
   )
 
+  it("finds a root that is a link by the folder it leads to", async () => {
+    const space = workspace()
+    const link = `${space.root}-root`
+    roots.push(link)
+    fs.symlinkSync(path.join(space.root, "docs"), link)
+    const config = { ...space.config, sourceRoot: link }
+    for (const [opened, file] of [
+      // The editor opened what the root leads to, and then the root itself.
+      [path.join(space.root, "docs"), path.join(space.root, "docs")],
+      [link, link],
+    ] as const) {
+      const editor = client(config)
+      await editor.request("initialize", {
+        rootUri: pathToFileURL(opened).href,
+      })
+      const published = editor.diagnostics(
+        pathToFileURL(path.join(file, "en/guide.md")).href,
+      )
+      editor.notify("initialized")
+      expect((await published).params!.diagnostics).toHaveLength(2)
+      editor.notify("exit")
+      await editor.served
+    }
+  })
+
   it("names a file by the innermost folder that holds it", async () => {
     const space = workspace()
     const inner = `${space.root}-docs`

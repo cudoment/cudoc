@@ -239,3 +239,48 @@ export function formatGithubAnnotations(
   lines.push(text[text.length - 1]!)
   return lines.join("\n")
 }
+
+/**
+ * What a command prints for a failure. cudoc's own errors describe the
+ * document and are printed as they read; anything else keeps its stack, since
+ * it is a fault rather than a finding.
+ */
+export const describeError = (value: unknown): unknown => {
+  if (!(value instanceof Error) || !/^cudoc[\w-]*: /.test(value.message))
+    return value
+  // A finding may wrap what caused it, a parser's message for instance. A
+  // cause the message already repeats, as a block's names its resolver's,
+  // adds nothing.
+  let text = value.message
+  for (
+    let cause: unknown = value.cause;
+    cause !== undefined;
+    cause = cause instanceof Error ? cause.cause : undefined
+  ) {
+    // YAML counts from inside the front matter, so its own coordinate would
+    // stand beside the file's line the message already names.
+    const written = cause instanceof Error ? cause.message : String(cause)
+    const reason = written.replace(
+      cause instanceof Error && "linePos" in cause
+        ? /\s*at line \d+, column \d+(?=:)/
+        : /(?!)/,
+      "",
+    )
+    // A plugin that breaks inside a compiler is a fault as well, and only its
+    // stack says which one it was.
+    if (
+      (cause instanceof TypeError ||
+        cause instanceof ReferenceError ||
+        cause instanceof RangeError) &&
+      !/^cudoc[\w-]*: /.test(reason)
+    )
+      text += `\n  caused by: ${cause.stack ?? reason}`
+    else if (
+      ![reason, written].some((said) =>
+        text.includes(said.replace(/^cudoc[\w-]*: /, "")),
+      )
+    )
+      text += `\n  caused by: ${reason}`
+  }
+  return text
+}
