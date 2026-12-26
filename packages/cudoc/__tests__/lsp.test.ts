@@ -599,6 +599,30 @@ describe("what a change report names", () => {
     ).toBe(true)
   })
 
+  it("speaks of a linked folder's files as the editor spells them", async () => {
+    const space = workspace()
+    const link = `${space.root}-link`
+    roots.push(link)
+    fs.symlinkSync(space.root, link)
+    const through = (file: string) => pathToFileURL(path.join(link, file)).href
+    const editor = client(space.config)
+    await editor.request("initialize", {
+      workspaceFolders: [{ uri: pathToFileURL(link).href, name: "link" }],
+    })
+    const published = editor.diagnostics(through("docs/en/guide.md"))
+    editor.notify("initialized")
+    expect((await published).params!.diagnostics).toHaveLength(2)
+    expect(
+      (
+        await editor.request("cudoc/counterpart", {
+          textDocument: { uri: through("docs/en/guide.md") },
+        })
+      ).result,
+    ).toEqual([{ language: "ko", uri: through("docs/ko/guide.md") }])
+    editor.notify("exit")
+    await editor.served
+  })
+
   it("reads an output folder that holds documents or assets", async () => {
     const space = workspace()
     space.write("build/docs/a.md", "# A\n")

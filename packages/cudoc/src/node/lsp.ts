@@ -191,6 +191,18 @@ const BUILD_FOLDERS = new Set([
  */
 const OUTPUT_FOLDERS = new Set(["_site", "build", "dist", "out"])
 
+/** The folders an editor opened whose path runs through a link. */
+const foldersOf = (params: Record<string, unknown>) => {
+  const given =
+    (params.workspaceFolders as { uri: string }[] | null | undefined) ??
+    (typeof params.rootUri === "string" ? [{ uri: params.rootUri }] : [])
+  return given
+    .filter(({ uri }) => uri.startsWith("file:"))
+    .map(({ uri }) => path.resolve(fileURLToPath(uri)))
+    .map((spelled) => ({ spelled, real: realPath(spelled) }))
+    .filter(({ spelled, real }) => spelled !== real)
+}
+
 /** A file through its real path, as a root may be spelled another way. */
 const realFile = (file: string): string => {
   try {
@@ -381,6 +393,21 @@ export function serveLanguageServer(
       return text === undefined || read.get(file) !== text
     })
   }
+  /** The editor's folders opened through a link, as spelled and as they are. */
+  let linkedFolders: { spelled: string; real: string }[] = []
+  /**
+   * A file's address as the editor spells it. This process runs in the real
+   * folder, and an editor that opened a link to it matches no other spelling
+   * with the document it shows.
+   */
+  const addressOf = (file: string) => {
+    const folder = linkedFolders.find(({ real }) => contained(real, file))
+    return pathToFileURL(
+      folder
+        ? path.join(folder.spelled, path.relative(folder.real, file))
+        : file,
+    ).href
+  }
   let watchFiles = false
   let running: Promise<void> | undefined
   let shutdown = false
@@ -448,7 +475,7 @@ export function serveLanguageServer(
   ) => {
     const byFile = new Map<string, Diagnostic[]>()
     for (const { file, diagnostic } of failed) {
-      const uri = pathToFileURL(file).href
+      const uri = addressOf(file)
       byFile.set(uri, [...(byFile.get(uri) ?? []), diagnostic])
     }
     for (const { issues, roots, texts } of groups)
@@ -456,7 +483,7 @@ export function serveLanguageServer(
         const file = fileOf(issue, roots)
         if (!file) continue
         const checked = issue.fix ? texts.get(issue.documentId) : undefined
-        const uri = pathToFileURL(file).href
+        const uri = addressOf(file)
         const list = byFile.get(uri) ?? []
         list.push({
           range: rangeOf(issue),
@@ -749,11 +776,10 @@ export function serveLanguageServer(
     const uri = (params.textDocument as { uri: string }).uri
     const library = state.library
     if (!translationSets.length || !library?.roots) return []
-    const file = fileURLToPath(uri)
+    const file = realPath(fileURLToPath(uri))
     const document = library.documents.find(
       (doc) =>
-        path.resolve(sourceFileOf(library.roots!, doc.sourcePath) ?? "") ===
-        path.resolve(file),
+        realPath(sourceFileOf(library.roots!, doc.sourcePath) ?? "") === file,
     )
     if (!document) return []
     const languages = translationSets.find((set) =>
@@ -767,9 +793,7 @@ export function serveLanguageServer(
       const id = translationId(found.key, language.code, languages)
       const other = library.documents.find((doc) => doc.id === id)
       const target = other && sourceFileOf(library.roots!, other.sourcePath)
-      return target
-        ? [{ language: language.code, uri: pathToFileURL(target).href }]
-        : []
+      return target ? [{ language: language.code, uri: addressOf(target) }] : []
     })
   }
 
@@ -796,6 +820,7 @@ export function serveLanguageServer(
     const reply = (result: unknown) => send({ id, result })
     switch (method) {
       case "initialize":
+        linkedFolders = foldersOf(params)
         watchFiles =
           (
             params.capabilities as {

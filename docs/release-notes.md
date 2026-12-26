@@ -18,6 +18,7 @@ This version fixes defects, and adds no option or syntax.
 - Fixed: in Word, `<br>` and other raw HTML in a cell of a `.md` table no longer split its text into paragraphs, and `<sub>`, `<sup>` and `<u>` in MDX are no longer bold.
 - Fixed: a `>>` cell beside a `^^` cell is reported as `UNEVEN_CELL_SPAN`. → [Merged table cells](./syntax.md#merged-table-cells)
 - Fixed: the language server no longer starts one check after another without end, and checks once for each save. A check of a large site takes less time.
+- Fixed: a folder opened through a symbolic link shows its issues and opens its translations in the editor.
 - Fixed: a document that does not compile, or an embed whose source is gone, is an error on its line in the editor, and the command names the file and the line. On Eleventy a front matter error names the right line.
 - Fixed: `cudoc dev` and the language server wait for each other instead of failing when both collect after one save.
 - Fixed: `empty-anchor` points at each empty marker and passes over `(#)` in a link's text, `duplicate-anchor` reads `{#id}` only on a host that does, and a suggestion for a link keeps the way the author wrote its path.
