@@ -112,6 +112,19 @@ suite("cudoc-export build", () => {
     expect(result.stderr).not.toMatch(/^\s+at /m)
   }, 60_000)
 
+  it("names one line for a front matter error, the file's", () => {
+    const p = project()
+    fs.writeFileSync(
+      path.join(p.root, "docs/a.md"),
+      "---\ntitle: A\ntags: [x\n---\n\n# A\n",
+    )
+    const result = p.run("docs", "--out-dir", "out")
+    expect(result.status).toBe(1)
+    expect(result.stderr).toMatch(/^cudoc: a\.md:\d+:\d+: /)
+    expect(result.stderr).toContain("tags: [x")
+    expect(result.stderr).not.toMatch(/at line \d/)
+  }, 60_000)
+
   it("reads a YAML configuration, and names the replacement of the retired flag", () => {
     const p = project()
     fs.writeFileSync(

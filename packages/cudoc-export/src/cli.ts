@@ -34,12 +34,24 @@ cudoc-export install-browser`
 /** A command line that cannot be read, as opposed to a build that failed. */
 class UsageError extends Error {}
 
-/** An error's message, and that of each cause it does not repeat already. */
+/**
+ * An error's message, and that of each cause it does not repeat already. A
+ * YAML cause counts its lines from inside the front matter, so its own place
+ * is left out beside the file's, which the message names.
+ */
 const withCauses = (error: Error): string => {
   let text = error.message
   for (let cause = error.cause; cause !== undefined;) {
-    const reason = cause instanceof Error ? cause.message : String(cause)
-    if (!text.includes(reason.replace(/^cudoc[\w-]*: /, "")))
+    const written = cause instanceof Error ? cause.message : String(cause)
+    const reason =
+      cause instanceof Error && "linePos" in cause
+        ? written.replace(/\s*at line \d+, column \d+(?=:)/, "")
+        : written
+    if (
+      ![reason, written].some((said) =>
+        text.includes(said.replace(/^cudoc[\w-]*: /, "")),
+      )
+    )
       text += `\n  caused by: ${reason}`
     cause = cause instanceof Error ? cause.cause : undefined
   }

@@ -191,16 +191,26 @@ const BUILD_FOLDERS = new Set([
  */
 const OUTPUT_FOLDERS = new Set(["_site", "build", "dist", "out"])
 
-/** The folders an editor opened whose path runs through a link. */
+/**
+ * The folders an editor opened, as spelled and as they are, in the order a
+ * file is looked for in them. An editor with several folders names them all
+ * to each folder's server and gives that server's own as `rootUri`, so it
+ * comes first, and then the innermost.
+ */
 const foldersOf = (params: Record<string, unknown>) => {
+  const resolved = (uris: string[]) =>
+    uris
+      .filter((uri) => uri.startsWith("file:"))
+      .map((uri) => path.resolve(fileURLToPath(uri)))
+      .map((spelled) => ({ spelled, real: realPath(spelled) }))
   const given =
-    (params.workspaceFolders as { uri: string }[] | null | undefined) ??
-    (typeof params.rootUri === "string" ? [{ uri: params.rootUri }] : [])
-  return given
-    .filter(({ uri }) => uri.startsWith("file:"))
-    .map(({ uri }) => path.resolve(fileURLToPath(uri)))
-    .map((spelled) => ({ spelled, real: realPath(spelled) }))
-    .filter(({ spelled, real }) => spelled !== real)
+    (params.workspaceFolders as { uri: string }[] | null | undefined) ?? []
+  return [
+    ...resolved(typeof params.rootUri === "string" ? [params.rootUri] : []),
+    ...resolved(given.map(({ uri }) => uri)).sort(
+      (a, b) => b.real.length - a.real.length,
+    ),
+  ]
 }
 
 /** A file through its real path, as a root may be spelled another way. */
@@ -393,15 +403,14 @@ export function serveLanguageServer(
       return text === undefined || read.get(file) !== text
     })
   }
-  /** The editor's folders opened through a link, as spelled and as they are. */
-  let linkedFolders: { spelled: string; real: string }[] = []
+  let folders: { spelled: string; real: string }[] = []
   /**
    * A file's address as the editor spells it. This process runs in the real
    * folder, and an editor that opened a link to it matches no other spelling
    * with the document it shows.
    */
   const addressOf = (file: string) => {
-    const folder = linkedFolders.find(({ real }) => contained(real, file))
+    const folder = folders.find(({ real }) => contained(real, file))
     return pathToFileURL(
       folder
         ? path.join(folder.spelled, path.relative(folder.real, file))
@@ -820,7 +829,7 @@ export function serveLanguageServer(
     const reply = (result: unknown) => send({ id, result })
     switch (method) {
       case "initialize":
-        linkedFolders = foldersOf(params)
+        folders = foldersOf(params)
         watchFiles =
           (
             params.capabilities as {

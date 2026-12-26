@@ -67,6 +67,10 @@ beforeAll(() => {
     path.join(sourceRoot, "lead.md"),
     "---\ndescription: A line above every heading.\n---\n\nA line above every heading.\n\n# Lead\n\nA line above every heading.\n",
   )
+  fs.writeFileSync(
+    path.join(sourceRoot, "ruled.md"),
+    "----\n\nA line above every heading.\n\n# One\n\nBody.\n\n---\n\nTail.\n",
+  )
   libraryDir = path.join(root, ".cudoc", "documents")
   buildDocuments({ sourceRoot, outDir: libraryDir, host: "html" })
   library = loadLibrary(libraryDir)
@@ -164,13 +168,13 @@ describe("locateAnnotations", () => {
   })
 
   it("finds a quote above the first heading where it was made", () => {
-    const at = (heading: string) =>
+    const at = (heading: string, document = "lead") =>
       locateAnnotations(
         [
           collection(
             [
               note({
-                document: "lead",
+                document,
                 heading,
                 exact: "A line above every heading.",
               }),
@@ -182,6 +186,8 @@ describe("locateAnnotations", () => {
         meta(),
       ).documents[0]!.notes[0]
     expect(at("")).toMatchObject({ match: "exact", startLine: 5 })
+    // A rule of four dashes opens no front matter.
+    expect(at("", "ruled")).toMatchObject({ match: "exact", startLine: 3 })
     expect(at("lead")).toMatchObject({ match: "exact", startLine: 9 })
   })
 
@@ -230,7 +236,7 @@ describe("locateAnnotations", () => {
     )
     expect(report.documents.map((d) => [d.id, d.known])).toEqual([
       ...library.documents
-        .filter((d) => d.id !== "lead")
+        .filter((d) => d.id !== "lead" && d.id !== "ruled")
         .map((d) => [d.id, true]),
       ["../../etc/passwd", false],
     ])

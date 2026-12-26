@@ -599,26 +599,68 @@ describe("what a change report names", () => {
     ).toBe(true)
   })
 
-  it("speaks of a linked folder's files as the editor spells them", async () => {
+  /** A workspace, a link to it, and what an editor hears about its guide. */
+  const heard = async (
+    params: (link: string, root: string) => Record<string, unknown>,
+    speaks: "link" | "root",
+  ) => {
     const space = workspace()
     const link = `${space.root}-link`
     roots.push(link)
     fs.symlinkSync(space.root, link)
-    const through = (file: string) => pathToFileURL(path.join(link, file)).href
+    const href = (dir: string, file = "") =>
+      pathToFileURL(path.join(dir, file)).href
+    const own = speaks === "link" ? link : space.root
     const editor = client(space.config)
-    await editor.request("initialize", {
-      workspaceFolders: [{ uri: pathToFileURL(link).href, name: "link" }],
-    })
-    const published = editor.diagnostics(through("docs/en/guide.md"))
+    await editor.request("initialize", params(href(link), href(space.root)))
+    const published = editor.diagnostics(href(own, "docs/en/guide.md"))
     editor.notify("initialized")
     expect((await published).params!.diagnostics).toHaveLength(2)
-    expect(
-      (
-        await editor.request("cudoc/counterpart", {
-          textDocument: { uri: through("docs/en/guide.md") },
+    const { result } = await editor.request("cudoc/counterpart", {
+      textDocument: { uri: href(own, "docs/en/guide.md") },
+    })
+    expect(result).toEqual([
+      { language: "ko", uri: href(own, "docs/ko/guide.md") },
+    ])
+    return { space, editor, uri: (file: string) => href(own, file) }
+  }
+  const named = (...uris: string[]) =>
+    uris.map((uri, index) => ({ uri, name: String(index) }))
+
+  it.each([
+    ["its folders", (link: string) => ({ workspaceFolders: named(link) })],
+    ["a root alone", (link: string) => ({ rootUri: link })],
+  ])(
+    "speaks of a linked folder's files as an editor that names %s does",
+    async (_, params) => {
+      const { space, editor, uri } = await heard(params, "link")
+      // A failure is shown at the same address, and cleared there.
+      const broken = "docs/en/install.md"
+      const says = async (text: string) => {
+        space.write(broken, text)
+        const next = editor.diagnostics(uri(broken))
+        editor.notify("textDocument/didSave", {
+          textDocument: { uri: uri(broken) },
         })
-      ).result,
-    ).toEqual([{ language: "ko", uri: through("docs/ko/guide.md") }])
+        return (await next).params!.diagnostics
+      }
+      expect(
+        await says("# Install\n\n```cudoc-embed\nsources: [gone.md]\n```\n"),
+      ).toMatchObject([{ code: "collection-failed" }])
+      expect(await says("# Install\n")).toEqual([])
+      editor.notify("exit")
+      await editor.served
+    },
+  )
+
+  it("keeps to its own folder when an editor opened it through a link too", async () => {
+    const { editor } = await heard(
+      (link, root) => ({
+        rootUri: root,
+        workspaceFolders: named(link, root),
+      }),
+      "root",
+    )
     editor.notify("exit")
     await editor.served
   })

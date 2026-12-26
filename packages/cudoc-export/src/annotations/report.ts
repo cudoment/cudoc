@@ -200,7 +200,7 @@ function locateNote(
       // may repeat the first paragraph as its description, is not the page.
       {
         start:
-          /^\uFEFF?---[^\n]*\n(?:[^\n]*\n)*?---[ \t]*(?:\r?\n|$)/.exec(
+          /^\uFEFF?---[ \t]*\w*[ \t]*\r?\n(?:[^\n]*\n)*?---[ \t]*(?:\r?\n|$)/.exec(
             text,
           )?.[0].length ?? 0,
         ownEnd: Object.values(sections).reduce(
