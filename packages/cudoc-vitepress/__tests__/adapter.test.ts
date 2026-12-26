@@ -19,6 +19,27 @@ const asMarkdownIt = (md: MarkdownRenderer) => md as unknown as MarkdownIt
 
 afterEach(() => disposeMdItInstance())
 describe("actual VitePress Markdown compiler", () => {
+  it("keeps the paragraphs of a loose list, and none in a tight one", async () => {
+    const source =
+      "- one\n\n  more\n\n- two\n\ntext\n\n- tight\n- list\n\n1. step\n\n   > quote\n2. next\n"
+    const lists = async (config: (md: MarkdownRenderer) => void) => {
+      const md = await createMarkdownRenderer(process.cwd(), { config })
+      const html = md.render(source, {
+        relativePath: "guide.md",
+        path: "guide.md",
+      })
+      disposeMdItInstance()
+      return html.replace(/\s*\n\s*/g, "").match(/<(ul|ol)>.*?<\/\1>/g)
+    }
+    const native = await lists(() => {})
+    expect(native?.[0]).toBe(
+      "<ul><li><p>one</p><p>more</p></li><li><p>two</p></li></ul>",
+    )
+    expect(
+      await lists((md) => asMarkdownIt(md).use(cudocVitePress, {})),
+    ).toEqual(native)
+  })
+
   it("normalizes both native and cudoc anchors and callouts from native tokens", async () => {
     const md = await createMarkdownRenderer(process.cwd(), {
       headers: true,
