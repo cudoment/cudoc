@@ -411,6 +411,54 @@ suite("review notes in the browser", () => {
       })
       await expect.poll(() => bodies(page)).toEqual(["Two."])
     }, 60_000)
+
+    const removeNote = (tab: Page, body: string) =>
+      tab.evaluate((body) => {
+        const item = Array.from(
+          document.querySelectorAll(".cudoc-ann-item"),
+        ).find((el) => el.textContent!.includes(body))!
+        item.querySelector<HTMLElement>('[aria-label="Delete"]')!.click()
+      }, body)
+
+    it("follows deletions again after one that came first", async () => {
+      await start()
+      await add(page, "installer before anything", "One.")
+      await add(page, "First paragraph", "Two.")
+      await add(page, "Second item", "Three.")
+      await expect.poll(() => bodies(second)).toHaveLength(3)
+      await page.evaluate(() =>
+        document.querySelector<HTMLElement>(".cudoc-ann-clear")!.click(),
+      )
+      // The first write after a cleared storage could come from a tab that
+      // never saw these notes, so nothing is taken away for it.
+      await removeNote(second, "One.")
+      await removeNote(second, "Two.")
+      await expect.poll(() => bodies(page)).toEqual(["One.", "Three."])
+    }, 60_000)
+
+    it("keeps an edit the storage refused while the other tab writes", async () => {
+      await start()
+      await add(page, "installer before anything", "One.")
+      await add(page, "First paragraph", "Two.")
+      await expect.poll(() => bodies(second)).toEqual(["One.", "Two."])
+      await page.evaluate(() => {
+        const write = Storage.prototype.setItem
+        Storage.prototype.setItem = () => {
+          throw new DOMException("full", "QuotaExceededError")
+        }
+        document
+          .querySelector<HTMLElement>('.cudoc-ann-item [aria-label="Edit"]')!
+          .click()
+        const editor = document.querySelector(".cudoc-ann-inline")!
+        editor.querySelector("textarea")!.value = "One, edited."
+        editor.querySelector<HTMLElement>(".cudoc-ann-primary")!.click()
+        Storage.prototype.setItem = write
+      })
+      await add(second, "Second item", "Three.")
+      await expect.poll(() => bodies(page)).toHaveLength(3)
+      await removeNote(second, "Two.")
+      await expect.poll(() => bodies(page)).toEqual(["One, edited.", "Three."])
+    }, 60_000)
   })
 
   it("keeps a half-written text when another editor is given up", async () => {
@@ -463,6 +511,28 @@ suite("review notes in the browser", () => {
     expect(
       await page.evaluate(() => window.cudocAnnotations.list().length),
     ).toBe(111)
+  }, 60_000)
+
+  it("says a file was not stored rather than that it was added", async () => {
+    await openFresh()
+    const message = await page.evaluate(async () => {
+      const notes = window.cudocAnnotations
+      notes.create("installer before anything", "One.")
+      const file = new File([JSON.stringify(notes.collection())], "notes.json")
+      Storage.prototype.setItem = () => {
+        throw new DOMException("full", "QuotaExceededError")
+      }
+      const input = document.querySelector<HTMLInputElement>(
+        '.cudoc-ann-root input[type="file"], input.cudoc-ann-file',
+      )!
+      const data = new DataTransfer()
+      data.items.add(file)
+      input.files = data.files
+      input.dispatchEvent(new Event("change", { bubbles: true }))
+      await new Promise((resolve) => setTimeout(resolve, 500))
+      return document.querySelector(".cudoc-ann-message")?.textContent
+    })
+    expect(message).toMatch(/did not store the notes/)
   }, 60_000)
 
   it("refuses a note past the limit it could read back", async () => {

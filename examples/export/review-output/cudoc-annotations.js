@@ -1772,11 +1772,14 @@ ${root.outerHTML}`;
           anchor.element.classList.add("cudoc-ann-marked");
       }
     };
-    let stored = true;
+    let known = /* @__PURE__ */ new Map();
+    const knowAs = (list) => {
+      known = new Map(list.map((note) => [note.id, note.modified]));
+    };
     const persist = () => {
       if (!storage) return;
-      stored = writeLocal(key, items, generator);
-      if (!stored) ui.notify(t.notStored(LIMITS.items));
+      if (writeLocal(key, items, generator)) knowAs(items);
+      else ui.notify(t.notStored(LIMITS.items));
     };
     const take = (incoming) => {
       const merged = mergeAnnotations(items, incoming);
@@ -1916,8 +1919,8 @@ ${root.outerHTML}`;
         try {
           const loaded = await readNotesFile(file);
           if (!take(loaded.items)) return;
-          changed();
           ui.notify(t.imported(loaded.items.length));
+          changed();
         } catch (error) {
           ui.notify(
             t.importFailed(
@@ -1928,7 +1931,7 @@ ${root.outerHTML}`;
       },
       onClearStorage: () => {
         clearLocal(key);
-        stored = false;
+        knowAs([]);
         ui.notify(t.cleared);
       },
       onSelect: (id) => {
@@ -2194,24 +2197,31 @@ ${root.outerHTML}`;
       t.importFailed(error instanceof Error ? error.message : String(error))
     );
     const embedded = readEmbedded(document, unread);
-    items = mergeAnnotations(embedded, readLocal(key, unread));
+    const local = readLocal(key, unread);
+    knowAs(local);
+    items = mergeAnnotations(embedded, local);
     if (embedded.length) changed();
     else refresh();
     window.addEventListener("storage", (event) => {
       if (event.key !== key && event.key !== null) return;
       if (!event.newValue) {
-        stored = false;
+        knowAs([]);
         return;
       }
       let theirs;
       try {
         theirs = parseText(event.newValue).items;
       } catch {
-        stored = false;
         return;
       }
-      items = stored ? theirs : mergeAnnotations(items, theirs);
-      stored = items.length === theirs.length;
+      const written = new Set(theirs.map((note) => note.id));
+      items = mergeAnnotations(
+        items.filter(
+          (note) => written.has(note.id) || known.get(note.id) !== note.modified
+        ),
+        theirs
+      );
+      knowAs(theirs);
       if (!ui.writing) refresh();
     });
     const offerToken = () => {

@@ -212,13 +212,16 @@ function start(): void {
     }
   }
 
-  // Whether the browser holds what the page shows; a refused write leaves
-  // notes only this page has.
-  let stored = true
+  // The notes the storage last held as this page knows it, by when each was
+  // modified. A note on screen that differs from it exists only here.
+  let known = new Map<string, string>()
+  const knowAs = (list: readonly Annotation[]) => {
+    known = new Map(list.map((note) => [note.id, note.modified]))
+  }
   const persist = () => {
     if (!storage) return
-    stored = writeLocal(key, items, generator)
-    if (!stored) ui.notify(t.notStored(LIMITS.items))
+    if (writeLocal(key, items, generator)) knowAs(items)
+    else ui.notify(t.notStored(LIMITS.items))
   }
 
   /**
@@ -398,8 +401,9 @@ function start(): void {
       try {
         const loaded = await readNotesFile(file)
         if (!take(loaded.items)) return
-        changed()
+        // Before the change, which says so when the notes were not stored.
         ui.notify(t.imported(loaded.items.length))
+        changed()
       } catch (error) {
         ui.notify(
           t.importFailed(
@@ -410,7 +414,7 @@ function start(): void {
     },
     onClearStorage: () => {
       clearLocal(key)
-      stored = false
+      knowAs([])
       ui.notify(t.cleared)
     },
     onSelect: (id) => {
@@ -738,31 +742,37 @@ function start(): void {
       t.importFailed(error instanceof Error ? error.message : String(error)),
     )
   const embedded = readEmbedded(document, unread)
-  items = mergeAnnotations(embedded, readLocal(key, unread))
+  const local = readLocal(key, unread)
+  knowAs(local)
+  items = mergeAnnotations(embedded, local)
   if (embedded.length) changed()
   else refresh()
 
-  // The same document open in another tab writes the same key. What it wrote
-  // is the list this page saved with that tab's change made, so it is taken
-  // whole, deletions included. A cleared storage leaves the notes on screen,
-  // which only this page then has, so what is written next is merged in.
+  // The same document open in another tab writes the same key. A note that
+  // was stored and is missing from what it wrote was deleted there; one that
+  // only this page has stays. After a cleared storage that is all of them,
+  // since a tab opened since then has never seen these notes.
   window.addEventListener("storage", (event) => {
     // A null key is every key, as `localStorage.clear()` removes them.
     if (event.key !== key && event.key !== null) return
     if (!event.newValue) {
-      stored = false
+      knowAs([])
       return
     }
     let theirs: Annotation[]
     try {
       theirs = parseText(event.newValue).items
     } catch {
-      stored = false
       return
     }
-    items = stored ? theirs : mergeAnnotations(items, theirs)
-    // Nothing is left that only this page has, so the next list is whole.
-    stored = items.length === theirs.length
+    const written = new Set(theirs.map((note) => note.id))
+    items = mergeAnnotations(
+      items.filter(
+        (note) => written.has(note.id) || known.get(note.id) !== note.modified,
+      ),
+      theirs,
+    )
+    knowAs(theirs)
     // Drawing the list again would take a half-written edit with it; the
     // notes are in place for the next change either way.
     if (!ui.writing) refresh()

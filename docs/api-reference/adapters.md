@@ -982,7 +982,7 @@ Below them the panel lists this document's notes as cards: state and position pi
 
 Notes travel in from the embedded block, then from this browser's storage (`localStorage` under `cudoc-annotations:<site>:<document>`, best effort: Firefox refuses it over `file://`), merged by id with the later `modified` winning. An embedded block that does not read, in a copy edited by hand or cut short, is reported in the panel's message line (_Could not load:_ and the reason) and counts as no notes, so the stored notes still load. Stored notes that do not read are reported the same way and kept under the same key with `:unread` after it, until the reader clears the stored notes.
 
-What another tab of the same document stores is taken over through the `storage` event, deletions included. Clearing the storage in either tab leaves the notes on a page that shows them, and what is stored next is merged with them. A note deleted there while it is edited here is not saved again, and its text stays in the editor.
+What another tab of the same document stores is taken over through the `storage` event, deletions included. Clearing the storage in either tab leaves the notes on a page that shows them, and what is stored next is merged with them, so a deletion that comes first is not followed. A note deleted there while it is edited here is not saved again, and its text stays in the editor.
 
 A `#cudoc-notes=<token>` fragment is decoded but only offered in a bar as unverified until the reader accepts it; accepted or not, the fragment is removed from the address. A token that does not decode, a malformed `%` escape included, is reported in the panel instead of offered. The token is `z.` plus base64url of deflate-raw JSON (`j.` plus plain base64url where compression is unavailable), at most 64 KiB, decoding to at most 1 MiB. On a `file://` page the bare `#cudoc-notes=…` is offered rather than the full address, which would carry a local path.
 
@@ -1020,7 +1020,7 @@ A match inside the block is `exact`; anywhere else `moved`, shown as position un
 
 Documents are looked up by id in the library `loadLibrary` returns, never by joining a string from the file onto a path.
 
-Each note's quote is searched in its heading's own section of the source (the library's `sections` offsets), first as rendered text. A second pass sets Markdown markup aside (`*`, `_`, `` ` ``, `~`, `\`, brackets, link destinations and labels, line-leading `>`, `#` and list markers, and a table row's `|` and `<br>`) and drops the same inline characters from the quote, which the source must then hold around the same words. The same two passes then run over the whole document. The result is `exact`, `loose`, `moved` or `not-found`, with 1-based line numbers.
+Each note's quote is searched in its heading's own section of the source (the library's `sections` offsets), first as rendered text. A second pass sets Markdown markup aside (`*`, `_`, `` ` ``, `~`, `\`, brackets, link destinations and labels, line-leading `>`, `#` and list markers, and a table row's `|` and `<br>`). It drops the same inline characters from the quote, and the source must then hold them around the same words. The same two passes then run over the whole document. The result is `exact`, `loose`, `moved` or `not-found`, with 1-based line numbers.
 
 A note above the first heading is searched from the end of the front matter to that heading. Text that `cudoc-embed` pulled in is not in the embedding document's Markdown, so a note on it is `not-found`.
 
