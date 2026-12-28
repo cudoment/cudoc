@@ -1583,12 +1583,20 @@ function collectDefinitions(tree: Root) {
   const definitions = new Map<string, { url: string; title?: string }>()
   const footnoteDefinitions = new Map<string, DocumentNode>()
   const visit = (node: DocumentNode) => {
-    if (node.type === "definition" && typeof node.url === "string")
+    // The first definition of a label is the one Markdown uses.
+    if (
+      node.type === "definition" &&
+      typeof node.url === "string" &&
+      !definitions.has(String(node.identifier))
+    )
       definitions.set(String(node.identifier), {
         url: node.url,
         ...(typeof node.title === "string" ? { title: node.title } : {}),
       })
-    if (node.type === "footnoteDefinition")
+    if (
+      node.type === "footnoteDefinition" &&
+      !footnoteDefinitions.has(String(node.identifier))
+    )
       footnoteDefinitions.set(String(node.identifier), node)
     node.children?.forEach(visit)
   }

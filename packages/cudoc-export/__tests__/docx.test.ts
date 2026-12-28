@@ -476,6 +476,22 @@ describe("node mapping", () => {
     expect(runs(xml)).toContain("defined link")
   })
 
+  it("takes the first of two definitions, as HTML does", async () => {
+    const { zip, footnotes } = await archive([
+      document({
+        tree: compile(
+          "[API][api] and a note[^n].\n\n[api]: https://first.example/\n[api]: https://second.example/\n\n[^n]: First note.\n\n[^n]: Second note.\n",
+        ),
+      }),
+    ])
+    const relationships =
+      (await zip.file("word/_rels/document.xml.rels")?.async("string")) ?? ""
+    expect(relationships).toContain("https://first.example/")
+    expect(relationships).not.toContain("https://second.example/")
+    expect(runs(footnotes).join(" ")).toContain("First note.")
+    expect(runs(footnotes).join(" ")).not.toContain("Second note.")
+  })
+
   it("writes a footnote into the footnotes part", async () => {
     const { document: body, footnotes } = await archive([document()])
     expect(body).toContain("<w:footnoteReference")

@@ -328,7 +328,7 @@ isRowExtractor(extractor: TableExtractor | undefined): boolean
 | `order`          | 비어 있지 않은 문자열의 목록. NFC 기준으로 같은 이름을 두 번 쓸 수 없고 `...`는 한 번만 |
 | `separator`      | 비어 있지 않은 문자열                                                                   |
 
-표 출력은 선택된 절마다 `buildEmbedRow`로 `EmbedRow` 하나를 만들며, id를 재기준화하기 전에 읽으므로 셀의 링크가 복사본이 아닌 원본 문서를 가리킵니다. `section.title`은 사본의 최상위 첫 제목(깊이와 무관)의 보이는 글자이며, 제목이 없으면 front matter `title`, 그다음 문서 id입니다. `parent`는 원본 트리에서 그 절 위에 있는 가장 가까운 더 얕은 제목이고, `url`은 문서 경로에 앵커를 붙인 값입니다.
+표 출력은 선택된 절마다 `buildEmbedRow`로 `EmbedRow` 하나를 만들며, id를 재기준화하기 전에 읽으므로 셀의 링크가 복사본이 아닌 원본 문서를 가리킵니다. `section.title`은 사본의 최상위 첫 제목(깊이와 무관하며 최상위 `header` 요소 안의 제목 포함)의 보이는 글자이며, 제목이 없으면 front matter `title`, 그다음 문서 id입니다. `parent`는 원본 트리에서 그 절 위에 있는 가장 가까운 더 얕은 제목이고, `url`은 문서 경로에 앵커를 붙인 값입니다.
 
 `extractCell`은 열 하나를 글자와 선택적 링크로 바꿉니다. 글자는 열의 `value`에 따라 정해집니다.
 
@@ -409,7 +409,8 @@ JSX 요소의 문자열 속성도 `@cudoment/cudoc/document`의 `componentUrlAtt
 
 - 조각 링크는 복사본에 바꾼 이름으로 그 id가 있거나 복사본의 컴포넌트가 자기 `id`로 그대로 가지면 복사본 안을 계속 가리킵니다. 그 밖에는 원본 문서 경로에 조각을 붙인 주소가 됩니다.
 - 경로가 없는 링크(`?tab=2`, 빈 `href`)는 원본 문서의 디렉터리가 아니라 복사해 온 원본 문서 자체를 가리킵니다.
-- 상대 경로는 원본 문서의 라이브러리 경로를 기준으로 해석합니다. 문서의 파일 경로나 id, index 문서의 디렉터리를 가리키면 그 문서의 경로를 쓰고 나머지는 루트 기준으로 정규화합니다. `embedLinks: "relative"`이면 상대 문서 링크를 최종 페이지 기준으로 씁니다.
+- 상대 경로는 원본 문서의 라이브러리 경로를 기준으로 해석합니다. 문서의 파일 경로나 id, index 문서의 디렉터리를 가리키면 그 문서의 경로를 쓰고(쓴 그대로 찾은 뒤 퍼센트 디코딩해 다시 찾음) 나머지는 루트 기준으로 정규화합니다. `embedLinks: "relative"`이면 상대 문서 링크를 최종 페이지 기준으로 씁니다.
+- 원시 HTML에서는 `for`, `headers`, id를 담는 ARIA 속성, 모든 속성의 `url(#id)`가 바뀐 id를 따릅니다.
 - 끝에 슬래시를 붙여 쓴 디렉터리는 같은 이름의 문서가 옆에 있어도 index 문서를 가리키며, 슬래시 없이 쓰면 같은 이름의 문서를 가리킵니다. `.`와 `..` 경로도 같은 방식으로 디렉터리를 가리킵니다.
 
 `internal/notes.md`의 `../../outside.png`처럼 라이브러리 루트 밖으로 올라가는 상대 경로는 라이브러리 경로가 없고, 루트에서 잘라 내면 다른 파일을 가리키게 됩니다. 그래서 임베드하는 문서 기준으로 다시 적습니다(`guide.md`에서는 `../outside.png`). 라이브러리에 루트가 있으면 두 파일의 실제 디렉터리를 기준으로 삼아 같은 파일에 닿고, 없으면 작업 디렉터리와 상관없이 라이브러리 경로만으로 계산합니다. 디렉터리는 index를 가리키는 끝의 슬래시를 유지합니다. 임베드하는 문서를 알 수 없으면 쓴 그대로 둡니다.
@@ -488,7 +489,7 @@ type PreparedTarget = { outDir: string; documentId: string; source: string }
 
 `prepareEmbeds`는 전체 수집 문서의 코드 블록 임베드를 비동기로 처리하고 `embeds.json`을 원자적으로 교체합니다. 무엇이든 쓰기 전에 모든 블록을 해석하며, 실패한 블록이 있으면 아무것도 쓰지 않습니다. 기본 `outDir`는 `.cudoc/documents`이며 **라이브러리에서 추론하지 않습니다**. 사용자 수집 경로는 명시적으로 전달합니다.
 
-실패한 블록이 하나면 해석기의 오류를 `cause`로 감싼 `cudoc: <sourcePath>, embed <number>: <message>` 오류를 던지고, 여럿이면 `AggregateError` 하나로 던집니다. 이 오류의 `errors`는 개별 실패이고, 메시지는 `cudoc: <n> embeds could not be prepared:` 뒤에 블록마다 한 줄(`<sourcePath>, embed <number>: <message>`)이 이어집니다.
+실패한 블록이 하나면 해석기의 오류를 `cause`로 감싼 `cudoc: <sourcePath>, embed <number>: <message>` 오류를 던지고, 여럿이면 `AggregateError` 하나로 던집니다. 이 오류의 `errors`는 개별 실패이고, 메시지는 `cudoc: <n> embeds could not be prepared:` 뒤에 블록마다 한 줄(`<sourcePath>, embed <number>: <message>`)이 이어집니다. 줄 끝에는 메시지에 없는 가장 안쪽 원인의 첫 줄을 붙이며, 편집기 진단도 같습니다.
 
 `PreparedEmbeds`는 `schemaVersion: 3`, `configuration`, `sourceHashes: Record<string,string>`, `blocks: Record<string,Root>`, 같은 키 아래에 각 블록의 `cudocDependencies`를 담은 `dependencies: Record<string,string[]>`, 그리고 `provenance: Record<string,EmbedProvenance>`를 가집니다. 키는 `documentId:index:sha256(fenceValue)`이며 블록 번호는 1부터입니다.
 

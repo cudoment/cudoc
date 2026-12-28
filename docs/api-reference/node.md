@@ -328,7 +328,7 @@ A tree's columns are validated as a table's, and its other keys as follows:
 | `order`          | A list of non-empty strings naming nothing twice in NFC and holding `...` at most once |
 | `separator`      | A non-empty string                                                                     |
 
-A table render produces one `EmbedRow` per selected section through `buildEmbedRow`, read before ids are rebased so a cell's link points into the source document. The row's `section.title` is the visible text of the copy's first top-level heading, whatever its depth, or without one the front matter `title`, then the document id. `parent` is the nearest shallower heading above the section in the source tree, and `url` is the document route plus the anchor.
+A table render produces one `EmbedRow` per selected section through `buildEmbedRow`, read before ids are rebased so a cell's link points into the source document. The row's `section.title` is the visible text of the copy's first top-level heading, whatever its depth or inside a top-level `header` element, or without one the front matter `title`, then the document id. `parent` is the nearest shallower heading above the section in the source tree, and `url` is the document route plus the anchor.
 
 `extractCell` turns one column into text and an optional link. The text comes from the column's `value`:
 
@@ -409,7 +409,8 @@ An address is rebased by what it spells:
 
 - A fragment link keeps pointing into the copy when the copy carries that id, renamed, or a component in it carries it as its own `id`, kept. Otherwise it names the source document's route with the fragment.
 - A link with no path, `?tab=2` or an empty `href`, names the source document it was copied from, not that document's directory.
-- Relative paths resolve from the source library path. A file path, id or index directory takes its document route, and other paths normalize from the root. With `embedLinks: "relative"`, relative document links use the final page as their base.
+- Relative paths resolve from the source library path. A file path, id or index directory takes its document route, looked up as written and then percent-decoded, and other paths normalize from the root. With `embedLinks: "relative"`, relative document links use the final page as their base.
+- Raw HTML follows a renamed id in `for`, `headers`, the ARIA attributes that hold ids, and `url(#id)` in any attribute.
 - A directory spelled with its trailing slash names its index document even beside a document of the directory's own name, which the spelling without one names. A `.` or `..` path names a directory the same way.
 
 A relative path that climbs out of the library root, `../../outside.png` from `internal/notes.md`, names no library path and would name another file clamped at the root. So it is spelled from the embedding document instead (`../outside.png` in `guide.md`): from the two files' own directories when the library has its roots, which reaches the same file, and from the library paths otherwise. That last case is worked out on the paths alone rather than against the working directory. A directory keeps its trailing slash, which names its index. It is left as written when the embedding document is not known.
@@ -488,7 +489,7 @@ type PreparedTarget = { outDir: string; documentId: string; source: string }
 
 `prepareEmbeds` visits fenced embeds in all collected documents, resolves them asynchronously and atomically replaces `embeds.json`. Every block is resolved before anything is written, and nothing is written when any block fails. Its default `outDir` is `.cudoc/documents`, **not inferred from the library**; pass your custom collection path explicitly.
 
-A single block that fails is thrown as `cudoc: <sourcePath>, embed <number>: <message>` with the resolver's error as its `cause`, and several as one `AggregateError` whose `errors` are the individual failures and whose message is `cudoc: <n> embeds could not be prepared:` followed by a line per block (`<sourcePath>, embed <number>: <message>`).
+A single block that fails is thrown as `cudoc: <sourcePath>, embed <number>: <message>` with the resolver's error as its `cause`, and several as one `AggregateError` whose `errors` are the individual failures and whose message is `cudoc: <n> embeds could not be prepared:` followed by a line per block (`<sourcePath>, embed <number>: <message>`). Each line ends with the first line of the innermost cause its message does not already hold, as an editor diagnostic does.
 
 `PreparedEmbeds` contains `schemaVersion: 3`, `configuration`, `sourceHashes: Record<string,string>`, `blocks: Record<string,Root>`, `dependencies: Record<string,string[]>`, the `cudocDependencies` of each block under the same key, and `provenance: Record<string,EmbedProvenance>`. Keys are `documentId:index:sha256(fenceValue)`, with block numbering starting at 1.
 

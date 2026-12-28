@@ -5,14 +5,15 @@
  * and the CLI runs them over a document's Markdown source, so they know
  * nothing about the DOM or the file system. Text is compared after
  * whitespace is collapsed, because HTML rendering and Markdown wrapping both
- * move line breaks around; the `markdown` mode also drops the inline markup
- * that a quote taken from rendered text cannot contain.
+ * move line breaks around; the `markdown` mode also sets the source's markup
+ * aside, and the `quote` mode drops the same characters from a quote, whose
+ * code may hold them as text.
  */
 
 /** Characters of context kept on each side of a quote. */
 export const CONTEXT_LENGTH = 32
 
-export type NormalizeMode = "plain" | "markdown"
+export type NormalizeMode = "plain" | "markdown" | "quote"
 
 /**
  * A normalized text and, for every character of it, the index of the raw
@@ -22,11 +23,17 @@ export type NormalizedText = { text: string; offsets: number[] }
 
 const MARKDOWN_INLINE = new Set(["*", "_", "`", "~", "\\", "[", "]"])
 
+/** A table's delimiter row, which renders nothing. */
+const DELIMITER_ROW =
+  /^\|?[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*(?=\r?\n|$)/
+
 /**
  * Collapses whitespace runs to one space and trims. In `markdown` mode it
- * also drops emphasis, code and link brackets, a link's `(url)`, and the
- * `>`, `#`, `|` and list markers that open a line, so that the rendered
- * words of a paragraph line up with its source.
+ * also drops emphasis, code and link brackets, a link's `(url)` or `[label]`,
+ * the `>`, `#` and list markers that open a line, and in a table row the
+ * pipes and `<br>` between its words, so that the rendered words of a
+ * paragraph or a row line up with its source. `quote` mode drops the inline
+ * characters alone.
  */
 export function normalizeText(
   raw: string,
@@ -36,7 +43,12 @@ export function normalizeText(
   const offsets: number[] = []
   let pendingSpace = -1
   let lineStart = true
+  // Inside a table row, whose pipes stand between cells.
+  let row = false
   let index = 0
+  const space = () => {
+    if (pendingSpace < 0) pendingSpace = index
+  }
   const push = (char: string, at: number) => {
     if (pendingSpace >= 0 && text.length) {
       text.push(" ")
@@ -49,26 +61,62 @@ export function normalizeText(
   while (index < raw.length) {
     const char = raw[index]!
     if (/\s/.test(char)) {
-      if (pendingSpace < 0) pendingSpace = index
-      if (char === "\n") lineStart = true
+      space()
+      if (char === "\n") {
+        lineStart = true
+        row = false
+      }
       index += 1
       continue
     }
-    if (mode === "markdown") {
-      if (lineStart) {
-        // Block markers: quote, heading, table cell and list bullets, and
-        // ordered-list numbers, each followed by a space or another marker.
-        const rest = raw.slice(index, index + 12)
-        const marker = /^(?:[>#|]+|[-+*]|\d{1,9}\.)(?=\s|$)/.exec(rest)
-        if (marker) {
-          index += marker[0].length
+    if (mode !== "plain") {
+      if (mode === "markdown") {
+        if (lineStart && char === "|") {
+          const line = raw.slice(
+            index,
+            raw.indexOf("\n", index) + 1 || undefined,
+          )
+          const delimiter = DELIMITER_ROW.exec(line)
+          space()
+          row = true
+          index += delimiter ? delimiter[0].length : 1
           continue
+        }
+        if (row) {
+          if (char === "\\" && raw[index + 1] === "|") {
+            push("|", index + 1)
+            index += 2
+            lineStart = false
+            continue
+          }
+          const gap =
+            char === "|"
+              ? char
+              : /^<br\s*\/?>/i.exec(raw.slice(index, index + 8))?.[0]
+          if (gap) {
+            space()
+            index += gap.length
+            continue
+          }
+        }
+        if (lineStart) {
+          // Block markers: quote, heading and list bullets, and ordered-list
+          // numbers, each followed by a space or another marker. A dash alone
+          // in a cell is its text.
+          const rest = raw.slice(index, index + 12)
+          const marker = /^(?:[>#]+|[-+*]|\d{1,9}\.)(?=\s|$)/.exec(rest)
+          if (marker && !(row && /^\S+[ \t]*\|/.test(rest))) {
+            index += marker[0].length
+            continue
+          }
         }
       }
       if (MARKDOWN_INLINE.has(char)) {
-        // A link's destination follows its label: `](url)` and `](url "t")`.
-        if (char === "]" && raw[index + 1] === "(") {
-          const close = raw.indexOf(")", index + 2)
+        // A link's destination follows its label: `](url)`, `](url "t")` and
+        // the reference `][label]`.
+        const opening = char === "]" ? raw[index + 1] : undefined
+        if (opening === "(" || opening === "[") {
+          const close = raw.indexOf(opening === "(" ? ")" : "]", index + 2)
           index = close < 0 ? raw.length : close + 1
           lineStart = false
           continue
@@ -116,11 +164,14 @@ export function findQuote(
   window: readonly [number, number] = [0, raw.length],
   mode: NormalizeMode = "plain",
 ): QuoteMatch | undefined {
-  const needle = normalizeText(quote.exact).text
+  // Markup set aside in the source is set aside in the quote too: `max_size`
+  // in a code span is text the quote kept.
+  const quoted = mode === "markdown" ? "quote" : "plain"
+  const needle = normalizeText(quote.exact, quoted).text
   if (!needle) return undefined
   const haystack = normalizeText(raw, mode)
-  const prefix = normalizeText(quote.prefix ?? "").text
-  const suffix = normalizeText(quote.suffix ?? "").text
+  const prefix = normalizeText(quote.prefix ?? "", quoted).text
+  const suffix = normalizeText(quote.suffix ?? "", quoted).text
   const [from, to] = window
   let lo = 0
   while (lo < haystack.text.length && haystack.offsets[lo]! < from) lo += 1

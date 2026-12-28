@@ -283,6 +283,38 @@ describe("the navigation", () => {
     )
   })
 
+  it("leaves out an index a folder excludes, unless page names it", () => {
+    const files = {
+      "docs/index.md": doc("Home"),
+      "docs/guides/index.md": doc("Guides"),
+      "docs/guides/a.md": doc("A"),
+    }
+    const p = project(files)
+    const result = p.build({
+      navigation: ["index.md", { folder: "guides", exclude: ["index.md"] }],
+    })
+    expect(p.exists("guides/index.html")).toBe(false)
+    expect(p.exists("guides/a.html")).toBe(true)
+    expect(result.omitted).toEqual([
+      { document: "guides/index", reason: "not-in-navigation" },
+    ])
+    expect(result.diagnostics).toEqual([])
+
+    const root = project(files)
+    root.build({ navigation: [{ folder: ".", exclude: ["index.md"] }] })
+    expect(root.exists("guides/a.html")).toBe(true)
+    expect(root.exists("guides/index.html")).toBe(false)
+
+    const named = project(files)
+    named.build({
+      navigation: [
+        "index.md",
+        { folder: "guides", page: "index.md", exclude: ["index.md"] },
+      ],
+    })
+    expect(named.exists("guides/index.html")).toBe(true)
+  })
+
   it("reports order and exclude entries that match nothing", () => {
     const p = project({ "docs/f/a.md": doc("A") })
     const result = p.build({

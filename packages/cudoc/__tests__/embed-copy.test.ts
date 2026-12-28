@@ -1,0 +1,231 @@
+/**
+ * What a copy keeps working: the links it brought along, the ids its markup
+ * names, the title of the document it came from, and the reason when it
+ * cannot be made.
+ */
+
+import { describe, it, expect, afterEach } from "vitest"
+import fs from "node:fs"
+import os from "node:os"
+import path from "node:path"
+import type { Root } from "mdast"
+import type { DocumentNode } from "../src/document.js"
+import { compileDocument } from "../src/markdown.js"
+import { runCommand } from "../src/node/command.js"
+import {
+  buildDocuments,
+  buildDocumentsAsync,
+  loadLibrary,
+  type Library,
+  type StoredDocument,
+} from "../src/node/library.js"
+import {
+  buildEmbedRow,
+  parseEmbedSpec,
+  resolveEmbed,
+} from "../src/node/resolve-embed.js"
+
+const temporary: string[] = []
+afterEach(() => {
+  for (const dir of temporary.splice(0))
+    fs.rmSync(dir, { recursive: true, force: true })
+})
+
+const project = (files: Record<string, string>) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cudoc-copy-"))
+  temporary.push(root)
+  const sourceRoot = path.join(root, "docs")
+  for (const [name, text] of Object.entries(files)) {
+    const file = path.join(sourceRoot, name)
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    fs.writeFileSync(file, text)
+  }
+  return { root, sourceRoot, outDir: path.join(root, "library") }
+}
+
+const collected = (files: Record<string, string>): Library => {
+  const { sourceRoot, outDir } = project(files)
+  buildDocuments({ sourceRoot, outDir })
+  return loadLibrary(outDir)
+}
+
+const nodesOf = (tree: Root) => {
+  const nodes: DocumentNode[] = []
+  const walk = (node: DocumentNode) => {
+    nodes.push(node)
+    node.children?.forEach(walk)
+  }
+  walk(tree as unknown as DocumentNode)
+  return nodes
+}
+
+const copy = (library: Library, source: string) =>
+  nodesOf(
+    resolveEmbed(library, parseEmbedSpec(`sources: [${source}]\n`), {
+      documentId: "page",
+      prefix: "copy",
+    }),
+  )
+
+describe("a link in a copy", () => {
+  const files = (written: string) => ({
+    "page.md": "# Page\n",
+    "guide/a.md": `# A\n\n## S (#s)\n\n[Setup](${written})\n`,
+    "guide/my doc.md": "# Mine\n",
+    "guide/설치.md": "# 설치\n",
+    "guide/50% off.md": "# Off\n",
+  })
+  const link = (written: string) =>
+    copy(collected(files(written)), "guide/a.md#s").find(
+      (node) => node.type === "link",
+    )!.url
+
+  it("reaches a document whose name the address encodes", () => {
+    expect(link("./my%20doc.md")).toBe("/guide/my doc")
+    expect(link("/guide/my%20doc.md#top")).toBe("/guide/my doc#top")
+    // markdown-it stores a Korean name encoded; remark keeps it as written.
+    expect(link("./%EC%84%A4%EC%B9%98.md")).toBe("/guide/설치")
+    expect(link("./설치.md")).toBe("/guide/설치")
+    expect(link("./50%25%20off.md")).toBe("/guide/50% off")
+  })
+
+  it("keeps an encoded path that names no document as written", () => {
+    expect(link("./my%20file.pdf")).toBe("/guide/my%20file.pdf")
+    expect(link("./100%.pdf")).toBe("/guide/100%.pdf")
+  })
+})
+
+describe("ids a copy's raw HTML names", () => {
+  it("follow their new names in every attribute that holds one", () => {
+    const html = copy(
+      collected({
+        "page.md": "# Page\n",
+        "a.md": [
+          "# A",
+          "",
+          "## S (#s)",
+          "",
+          '<svg aria-labelledby="t other"><title id="t">T</title><marker id="arrow"></marker><path fill="url(#none)" marker-end="url(#arrow)" style="mask: url(\'#arrow\')"/><use href="#arrow"/></svg>',
+          "",
+          '<label for="field">F</label><input id="field">',
+          "",
+        ].join("\n"),
+      }),
+      "a.md#s",
+    )
+      .filter((node) => node.type === "html")
+      .map((node) => node.value)
+      .join("\n")
+    expect(html).toContain('aria-labelledby="copy-1-t other"')
+    expect(html).toContain('marker-end="url(#copy-1-arrow)"')
+    expect(html).toContain("mask: url('#copy-1-arrow')")
+    expect(html).toContain('href="#copy-1-arrow"')
+    expect(html).toContain('for="copy-1-field"')
+    // An id the copy does not have is not its own to rename.
+    expect(html).toContain('fill="url(#none)"')
+  })
+})
+
+describe("the title of a whole document in a summary table", () => {
+  const heading = (depth: number, value: string) => ({
+    type: "heading",
+    depth,
+    children: [{ type: "text", value }],
+  })
+  const row = (children: object[]) => {
+    const tree = { type: "root", children } as unknown as Root
+    return buildEmbedRow(
+      { id: "billing", route: "/billing", frontmatter: {}, tree } as never,
+      undefined,
+      tree,
+    ).section.title
+  }
+
+  it("is the page's own heading, wrapped in a header or not", () => {
+    const below = heading(2, "Prerequisites")
+    expect(row([heading(1, "Billing"), below])).toBe("Billing")
+    expect(
+      row([
+        {
+          type: "header",
+          data: { hName: "header" },
+          children: [heading(1, "Billing")],
+        },
+        below,
+      ]),
+    ).toBe("Billing")
+    expect(row([])).toBe("billing")
+  })
+})
+
+describe("an embed whose replacement does not compile", () => {
+  const embed = (find: string, replace: string, regex = false) =>
+    `\`\`\`cudoc-embed\nsources: [a.mdx#s]\nreplace:\n  - find: ${JSON.stringify(find)}\n    replace: ${JSON.stringify(replace)}\n${regex ? "    regex: true\n" : ""}\`\`\`\n`
+  const files = {
+    "a.mdx": "# A\n\n## S (#s)\n\nhello world\n",
+    "b.mdx": `# B\n\n${embed("hello", "{ 1 +")}\n${embed("(", "x", true)}`,
+  }
+
+  it("says why for each of several", async () => {
+    const { root, sourceRoot, outDir } = project(files)
+    const config = path.join(root, "config.json")
+    fs.writeFileSync(config, JSON.stringify({ sourceRoot, outDir }))
+    const errors: string[] = []
+    const code = await runCommand(["collect", "--config", config], {
+      out: () => {},
+      error: (value) => errors.push(String(value)),
+    })
+    expect(code).toBe(1)
+    expect(errors.join("\n")).toMatch(
+      /b\.mdx, embed 1: replaced Markdown could not compile in a at source offset \d+: .*closing brace/,
+    )
+    expect(errors.join("\n")).toMatch(
+      /b\.mdx, embed 2: .*invalid replacement 1 in a: Invalid regular expression/,
+    )
+  })
+
+  it("names the document and the replacement under an asynchronous compiler", async () => {
+    const { sourceRoot, outDir } = project({
+      ...files,
+      "b.mdx": `# B\n\n${embed("hello", "{ 1 +")}`,
+    })
+    const { resolveEmbedAsync } = await import("../src/node/resolve-embed.js")
+    const compiler = async (source: string, { options }: { options: object }) =>
+      compileDocument(source, options)
+    await buildDocumentsAsync({
+      sourceRoot,
+      outDir,
+      compiler,
+      compilerId: "test",
+    })
+    const library = { ...loadLibrary(outDir), asyncCompiler: compiler }
+    const failed = await resolveEmbedAsync(
+      library as Library,
+      parseEmbedSpec(
+        'sources: [a.mdx#s]\nreplace: [{ find: hello, replace: "{ 1 +" }]\n',
+      ),
+      { documentId: "b", prefix: "copy" },
+    ).then(
+      () => undefined,
+      (error: Error) => error,
+    )
+    expect(failed?.message).toMatch(
+      /replaced Markdown could not compile in a at source offset/,
+    )
+    expect((failed?.cause as Error).message).toMatch(/closing brace/)
+  })
+})
+
+describe("a document named like a member of every object", () => {
+  it("is collected under its own route", () => {
+    const library = collected({
+      "constructor.md": "# C\n",
+      "toString.md": "# T\n",
+    })
+    expect(
+      library.documents
+        .map((document: StoredDocument) => document.route)
+        .sort(),
+    ).toEqual(["/constructor", "/toString"])
+  })
+})

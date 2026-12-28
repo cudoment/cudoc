@@ -253,6 +253,8 @@ export function writeLocal(
   items: readonly Annotation[],
   generator: string,
 ): boolean {
+  // `readLocal` would refuse the list, and the next save would write over it.
+  if (items.length > LIMITS.items) return false
   try {
     if (items.length)
       localStorage.setItem(key, JSON.stringify(collection(items, generator)))

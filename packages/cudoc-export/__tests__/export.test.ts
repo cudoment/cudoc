@@ -566,6 +566,17 @@ describe("the bound volume", () => {
     expect(html).toContain('href="#p-limits"')
     expect(html).toContain('href="https://x/#y"')
   })
+
+  it("keeps an inline SVG painting with its own definitions", () => {
+    const html = namespaceDocument(
+      '<svg><marker id="arrow"></marker><path marker-end="url(#arrow)" fill="url(#none)" style="mask:url(#arrow)"></path><use href="#arrow"></use></svg>',
+      "p-",
+    )
+    expect(html).toContain('marker-end="url(#p-arrow)"')
+    expect(html).toContain("mask:url(#p-arrow)")
+    expect(html).toContain('<use href="#p-arrow">')
+    expect(html).toContain('fill="url(#none)"')
+  })
 })
 
 describe("a link to a private document", () => {

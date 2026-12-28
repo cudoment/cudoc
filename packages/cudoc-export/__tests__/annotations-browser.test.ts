@@ -254,7 +254,7 @@ suite("review notes in the browser", () => {
     expect(await stored()).toBe(1)
     await page.evaluate(() => {
       document.querySelector<HTMLElement>(".cudoc-ann-clear")!.click()
-      document.querySelector<HTMLElement>(".cudoc-ann-card")?.click()
+      document.querySelector<HTMLElement>(".cudoc-ann-item")!.click()
     })
     expect(await stored()).toBe(0)
     await page.evaluate(() =>
@@ -283,6 +283,89 @@ suite("review notes in the browser", () => {
       [key!]: "{broken",
       [`${key}:unread`]: "{broken",
     })
+  }, 60_000)
+
+  it("keeps the notes two tabs of one document make", async () => {
+    await page.context().close()
+    const context = await browser.newContext()
+    page = await context.newPage()
+    await open()
+    const second = await context.newPage()
+    await second.goto(url)
+    await second.waitForFunction(
+      () => typeof window.cudocAnnotations === "object",
+    )
+    const bodies = (tab: Page) =>
+      tab.evaluate(() =>
+        window.cudocAnnotations
+          .list()
+          .map((note) => note.body[0]?.value)
+          .sort(),
+      )
+    const add = (tab: Page, quote: string, body: string) =>
+      tab.evaluate(
+        ([quote, body]) => void window.cudocAnnotations.create(quote!, body!),
+        [quote, body],
+      )
+    await add(page, "installer before anything", "One.")
+    await expect.poll(() => bodies(second)).toEqual(["One."])
+    // A reply being written survives a note arriving from the other tab.
+    await second.evaluate(() => {
+      document.querySelector<HTMLElement>(".cudoc-ann-toggle")!.click()
+      document
+        .querySelector<HTMLElement>('.cudoc-ann-item [aria-label="Reply"]')!
+        .click()
+      document.querySelector<HTMLTextAreaElement>(
+        ".cudoc-ann-inline textarea",
+      )!.value = "half written"
+    })
+    await add(page, "First paragraph", "Two.")
+    await expect.poll(() => bodies(second)).toEqual(["One.", "Two."])
+    expect(
+      await second.evaluate(
+        () =>
+          document.querySelector<HTMLTextAreaElement>(
+            ".cudoc-ann-inline textarea",
+          )?.value,
+      ),
+    ).toBe("half written")
+    await add(second, "Second item", "Three.")
+    await expect.poll(() => bodies(page)).toEqual(["One.", "Three.", "Two."])
+    await open()
+    expect(await bodies(page)).toEqual(["One.", "Three.", "Two."])
+    await second.close()
+  }, 60_000)
+
+  it("refuses a note past the limit it could read back", async () => {
+    await openFresh()
+    const counts = await page.evaluate(() => {
+      const notes = window.cudocAnnotations
+      const first = notes.create("installer before anything", "0")!
+      const full = notes.collection()
+      full.items = Array.from({ length: 500 }, (_, index) => ({
+        ...structuredClone(first),
+        id: index ? `urn:uuid:many-${index}` : first.id,
+      }))
+      notes.load(JSON.stringify(full))
+      const added = notes.create("First paragraph", "One too many.")
+      let refused = ""
+      try {
+        full.items = [{ ...structuredClone(first), id: "urn:uuid:other" }]
+        notes.load(JSON.stringify(full))
+      } catch (error) {
+        refused = String(error)
+      }
+      return { held: notes.list().length, added: added !== undefined, refused }
+    })
+    expect(counts).toEqual({
+      held: 500,
+      added: false,
+      refused: expect.stringContaining("at most 500 notes"),
+    })
+    await open()
+    expect(
+      await page.evaluate(() => window.cudocAnnotations.list().length),
+    ).toBe(500)
   }, 60_000)
 
   it("hands the notes over as a file and as a copy of the page", async () => {

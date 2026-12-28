@@ -60,6 +60,8 @@ export const STRINGS = {
     importFile: "메모 불러오기 (.json, .html)",
     imported: (n: number) => `메모 ${n}개를 불러왔습니다.`,
     importFailed: (why: string) => `불러오지 못했습니다: ${why}`,
+    tooMany: (limit: number) =>
+      `한 문서에 메모를 ${limit}개까지 둘 수 있어 더하지 않았습니다.`,
     storageOff:
       "이 브라우저는 로컬 파일의 저장을 허용하지 않습니다. 떠나기 전에 메모를 내려받으세요.",
     empty: "아직 메모가 없습니다. 글자를 선택하거나 블록 왼쪽의 + 를 누르세요.",
@@ -131,6 +133,8 @@ export const STRINGS = {
     importFile: "Load notes (.json, .html)",
     imported: (n: number) => `Loaded ${n} notes.`,
     importFailed: (why: string) => `Could not load: ${why}`,
+    tooMany: (limit: number) =>
+      `A document holds at most ${limit} notes, so nothing was added.`,
     storageOff:
       "This browser does not let a local file store anything. Download your notes before leaving.",
     empty: "No notes yet. Select text, or press + beside a block.",
@@ -810,6 +814,11 @@ export class Ui {
       h("div", { className: "cudoc-ann-row" }, [accept, reject]),
     )
     this.tokenBar.hidden = false
+  }
+
+  /** Whether an edit or a reply is open in the list. */
+  get writing(): boolean {
+    return this.list.querySelector("textarea") !== null
   }
 
   render(view: View): void {

@@ -4,6 +4,24 @@
 
 This page lists each version's changes, newest first. All nine packages share one version; [Supported versions](./README.md#supported-versions) says what each kind of release may change.
 
+## 1.10.2
+
+This version fixes defects, and adds no option or syntax.
+
+- Fixed: a link in an embedded section reaches a document whose file name the address percent-encodes, one with a space, or on Eleventy one in Korean. It pointed at the file. → [Document embedding](./embedding.md)
+- Fixed: `exclude: [index.md]` on a `navigation` folder leaves that page out. It was published as the folder's page. → [Export](./export.md)
+- Fixed: on Docusaurus, a table row for a whole document takes the page's title, not its first section's.
+- Fixed: in Word, the first of two definitions with one label is used, as in HTML.
+- Fixed: the review report finds a quote with `_`, `[` or another markup character in code, and a table row with several cells. → [Annotations](./api-reference/adapters.md#annotations)
+- Fixed: when several embeds fail, each says why, in the command and in the editor, for a replacement that does not compile, a regular expression or an extractor's source.
+- Fixed: under an asynchronous compiler, a replacement that does not compile names its document.
+- Fixed: `constructor.md` and other names every JavaScript object has are collected.
+- Fixed: two tabs of one review page keep each other's notes, and a page refuses a note past the 500 it can read back.
+- Fixed: the review report puts a document or heading name that is not an id in a fence.
+- Fixed: an inline SVG keeps its arrowheads and gradients in an embedded copy, a bound volume and its PDF.
+
+A site whose `navigation` already excludes an `index.md` stops publishing that page. Set the folder's `page` to it to keep it.
+
 ## 1.10.1
 
 This version fixes defects, and adds no option or syntax.

@@ -41,7 +41,7 @@ describe("normalizeText", () => {
     const source =
       '> Run **the** [installer](https://example.com/x "t") `now`, see [docs][ref].\n\n## Title (#id)\n\n- item one\n1. item two'
     expect(normalizeText(source, "markdown").text).toBe(
-      "Run the installer now, see docsref. Title (#id) item one item two",
+      "Run the installer now, see docs. Title (#id) item one item two",
     )
     // Plain mode leaves the source alone apart from whitespace.
     expect(normalizeText(source).text).toContain("**the**")
@@ -87,6 +87,43 @@ describe("findQuote", () => {
     expect(source.slice(match.start, match.end)).toBe(
       "read the** [guide](./guide.md) first",
     )
+  })
+
+  const loosely = (source: string, exact: string) => {
+    const match = findQuote(source, { exact }, undefined, "markdown")
+    return match && source.slice(match.start, match.end)
+  }
+
+  it("finds a quote that holds markup characters as text", () => {
+    expect(loosely("Set `max_size` to 10.", "Set max_size to 10.")).toBe(
+      "Set `max_size` to 10.",
+    )
+    expect(loosely("Use `arr[0]` in `~/.config`.", "Use arr[0] in")).toBe(
+      "Use `arr[0]` in",
+    )
+    expect(loosely("Read [the docs][ref] first.", "the docs first")).toBe(
+      "the docs][ref] first",
+    )
+    expect(loosely("Set `max_size` to 10.", "Set min_size to 10.")).toBe(
+      undefined,
+    )
+    expect(loosely("Plain words.", "***")).toBe(undefined)
+  })
+
+  it("finds a table row, whose cells the rendered text puts on lines", () => {
+    const table =
+      "| Name | Value |\n| :--- | ---: |\n| `a_b` | - |\n|c|x \\| y|\n| d | one<br>two |\n\nAfter | it."
+    expect(loosely(table, "Name\nValue")).toBe("Name | Value")
+    expect(loosely(table, "a_b\n-")).toBe("a_b` | -")
+    expect(loosely(table, "c\nx | y")).toBe("c|x \\| y")
+    expect(loosely(table, "d\none\ntwo")).toBe("d | one<br>two")
+    // A selection over the head and the first row passes the delimiter row.
+    expect(loosely(table, "Value\na_b")).toBe(
+      "Value |\n| :--- | ---: |\n| `a_b",
+    )
+    // A pipe outside a table is text.
+    expect(loosely(table, "After | it.")).toBe("After | it.")
+    expect(loosely(table, "After it.")).toBe(undefined)
   })
 
   it("returns nothing for an empty or absent quote", () => {

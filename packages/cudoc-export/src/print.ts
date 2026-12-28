@@ -420,9 +420,34 @@ export const localizeAssets = (
  * than they look: `resolveEmbed` namespaces them per embed occurrence, not per
  * document, so two documents embedding the same section produce identical ids.
  */
-export const namespaceIds = (tree: HastRoot, prefix: string): void =>
+export const namespaceIds = (tree: HastRoot, prefix: string): void => {
+  const ids = new Set<string>()
+  visit(tree, ({ properties }) => {
+    if (typeof properties.id === "string") ids.add(properties.id)
+  })
+  // An SVG paints with `url(#id)`, in `fill`, `marker-end` or an inline style.
+  const painted = (value: string) =>
+    value.replace(
+      /(url\(\s*(["']?)#)([^"')\s]+)(?=\2\s*\))/gi,
+      (whole, open: string, _quote: string, id: string) =>
+        ids.has(id) ? `${open}${prefix}${id}` : whole,
+    )
   visit(tree, (element) => {
     const properties = element.properties as Record<string, unknown>
+    for (const [key, value] of Object.entries(properties))
+      if (typeof value === "string" && /url\(/i.test(value))
+        properties[key] = painted(value)
+    // `<use href="#id">` and a gradient's `href` name an element, not a page.
+    if (element.tagName !== "a" && element.tagName !== "area")
+      for (const key of ["href", "xLinkHref"]) {
+        const value = properties[key]
+        if (
+          typeof value === "string" &&
+          value.startsWith("#") &&
+          ids.has(value.slice(1))
+        )
+          properties[key] = `#${prefix}${value.slice(1)}`
+      }
     if (typeof properties.id === "string")
       properties.id = `${prefix}${properties.id}`
     // Each document's radio tabs keep a group of their own in one file.
@@ -437,6 +462,7 @@ export const namespaceIds = (tree: HastRoot, prefix: string): void =>
         )
     }
   })
+}
 
 /** `namespaceIds` and the matching fragment rewrite on an HTML string. */
 export const namespaceDocument = (html: string, prefix: string): string => {

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.10.2
+
+The extension is unchanged. With `@cudoment/cudoc` 1.10.2 in the project, an embed that cannot be prepared says why on its line.
+
 ## 1.10.1
 
 - **Open Translation** is in the editor's context menu, and goes to the editor that already shows the translation instead of opening another.

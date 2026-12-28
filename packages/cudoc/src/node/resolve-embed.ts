@@ -1050,6 +1050,17 @@ const moveRequiredModules = (
   }
 }
 
+/** Raw HTML attributes that hold ids, one or several. */
+const ID_LISTS = new Set([
+  "for",
+  "headers",
+  "aria-labelledby",
+  "aria-describedby",
+  "aria-controls",
+  "aria-owns",
+  "aria-details",
+])
+
 /** The raw HTML attributes that name a path: a link and every resource. */
 const REBASED_ATTRIBUTES = new Set([
   "href",
@@ -1228,7 +1239,11 @@ function rebase(
     // `.` and `..` name a directory, as a browser reads them.
     if (/(?:^|\/)\.\.?$/.test(match[1]) && !absolute.endsWith("/"))
       absolute += "/"
-    const target = documentIndex(library).byPath.get(absolute)
+    // A path is looked up as written, then decoded: a file whose name has a
+    // space is linked as `my%20doc.md`, and markdown-it stores every address
+    // encoded.
+    const { byPath } = documentIndex(library)
+    const target = byPath.get(absolute) ?? byPath.get(decodeComponent(absolute))
     if (page && target && !match[1].startsWith("/"))
       return pageLink(library, page, target.route) + match[2]
     return `${target?.route ?? absolute}${match[2]}`
@@ -1242,6 +1257,21 @@ function rebase(
     const id = decodeComponent(url.slice(1))
     return ids.has(id) ? `#${prefix}${id}` : url
   }
+  const renamed = (id: string) => (ids.has(id) ? `${prefix}${id}` : id)
+  // Raw HTML names an id outside a link too: a label's `for`, a list of ids
+  // in `aria-labelledby`, and `url(#id)` in an SVG's attributes.
+  const reference = (name: string, value: string): string | undefined =>
+    ID_LISTS.has(name)
+      ? value.replace(/\S+/g, renamed)
+      : /url\(/i.test(value)
+        ? value.replace(
+            /(url\(\s*(["']?)#)([^"')\s]+)(?=\2\s*\))/gi,
+            (whole, open: string, _quote: string, id: string) =>
+              ids.has(decodeComponent(id))
+                ? `${open}${prefix}${decodeComponent(id)}`
+                : whole,
+          )
+        : undefined
   visitNodes(tree as unknown as DocumentNode, (node) => {
     const url = isPlaced(placed, node) ? pageUrl : sourceUrl
     // Every candidate of a responsive image is a path of its own; the width
@@ -1314,7 +1344,7 @@ function rebase(
                     ? srcSet(value)
                     : REBASED_ATTRIBUTES.has(name)
                       ? url(value)
-                      : undefined,
+                      : reference(name, value),
               ),
       )
     // A component's own addresses written as strings, such as
@@ -1354,6 +1384,17 @@ const columnSpec = (
 }
 
 /**
+ * The heading a top-level node is or, in the `<header>` element Docusaurus
+ * wraps the page's `#` heading in, holds.
+ */
+const headingIn = (node: DocumentNode): DocumentNode | undefined =>
+  node.type === "heading"
+    ? node
+    : node.data?.hName === "header"
+      ? node.children?.find((child) => child.type === "heading")
+      : undefined
+
+/**
  * One row for a selected section: what it is called, where it lives and which
  * heading introduces the part of the document it sits in.
  */
@@ -1362,9 +1403,9 @@ export function buildEmbedRow(
   anchorId: string | undefined,
   tree: Root,
 ): EmbedRow {
-  const heading = (tree.children as unknown as DocumentNode[]).find(
-    (n) => n.type === "heading",
-  )
+  const heading = (tree.children as unknown as DocumentNode[])
+    .map(headingIn)
+    .find((n) => n !== undefined)
   const title = heading
     ? visibleHeadingText(heading)
     : String(document.frontmatter.title ?? document.id)
@@ -1662,13 +1703,7 @@ const titleHeading = (
   from = 0,
 ): { heading: CollectedSection["heading"]; index: number } | undefined => {
   for (let index = from; index < tree.children.length; index++) {
-    const node = tree.children[index] as unknown as DocumentNode
-    const heading =
-      node.type === "heading"
-        ? node
-        : node.data?.hName === "header"
-          ? node.children?.find((child) => child.type === "heading")
-          : undefined
+    const heading = headingIn(tree.children[index] as unknown as DocumentNode)
     if (heading?.depth === 1)
       return {
         heading: heading as unknown as CollectedSection["heading"],
@@ -2448,10 +2483,11 @@ async function withAsyncCompiler(
       super("compile requested")
     }
   }
-  const cache = new Map<
-    string,
-    Awaited<ReturnType<NonNullable<Library["asyncCompiler"]>>>
-  >()
+  type Compiled = Awaited<ReturnType<NonNullable<Library["asyncCompiler"]>>>
+  // A failure is kept like a result and thrown where the resolver asked, so
+  // it is reported as a compiler that answers at once is: naming the
+  // document and the replacement.
+  const cache = new Map<string, { result: Compiled } | { error: unknown }>()
   const key = (
     source: string,
     context: Parameters<NonNullable<Library["compiler"]>>[1],
@@ -2459,8 +2495,9 @@ async function withAsyncCompiler(
   const prepared: Library = {
     ...library,
     compiler(source, context) {
-      const result = cache.get(key(source, context))
-      if (result) return structuredClone(result)
+      const answer = cache.get(key(source, context))
+      if (answer && "error" in answer) throw answer.error
+      if (answer) return structuredClone(answer.result)
       throw new CompileRequest(source, context)
     },
   }
@@ -2476,10 +2513,14 @@ async function withAsyncCompiler(
       )
         cause = cause.cause
       if (!(cause instanceof CompileRequest)) throw error
-      cache.set(
-        key(cause.source, cause.context),
-        await library.asyncCompiler(cause.source, cause.context),
-      )
+      const { source, context } = cause
+      let answer: { result: Compiled } | { error: unknown }
+      try {
+        answer = { result: await library.asyncCompiler(source, context) }
+      } catch (error) {
+        answer = { error }
+      }
+      cache.set(key(source, context), answer)
     }
   }
 }

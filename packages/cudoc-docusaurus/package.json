@@ -1,6 +1,6 @@
 {
   "name": "cudoc-docusaurus",
-  "version": "1.10.1",
+  "version": "1.10.2",
   "description": "cudoc for Docusaurus: embed a section of one document in another, kept in step with its source, and write merged table cells, lists inside cells and variables in plain Markdown, keeping Docusaurus's own heading IDs and table of contents.",
   "license": "MIT",
   "repository": {
@@ -43,8 +43,8 @@
     "clean": "rm -rf dist *.tsbuildinfo"
   },
   "dependencies": {
-    "@cudoment/cudoc": "1.10.1",
-    "cudoc-remark": "1.10.1",
+    "@cudoment/cudoc": "1.10.2",
+    "cudoc-remark": "1.10.2",
     "unified": "^11.0.5"
   },
   "peerDependencies": {

@@ -573,7 +573,7 @@ A document is written with `.md` or `.mdx` and is found by its translation key, 
 
 Entries resolve in two passes. First every explicit entry claims its document: a file entry, a folder's `page` and a `hidden` file. A document claimed twice is an error naming both places, and a private one is an error.
 
-Then each folder lists what is left inside it: not a claimed document, not the page that stands for a listed folder, not what a more specific listed folder lists, and not what its `exclude` matches. An `exclude` entry is a glob tested against the path inside the folder and each of its parent folders, so `drafts` leaves out a subfolder.
+Then each folder lists what is left inside it: not a claimed document, not the page that stands for a listed folder, not what a more specific listed folder lists, and not what its `exclude` matches. An `exclude` entry is a glob tested against the path inside the folder and each of its parent folders, so `drafts` leaves out a subfolder and `index.md` leaves out the page that would stand for the folder.
 
 Inside a folder, `X.md` stands for the folder `X/`, else `X/index.md` does, as [`resolveTree`](./node.md#embedding) reads a tree, and the collection's own `index.md` stands for `.`; a `README.md` stands for nothing unless `page` names it. A folder nothing stands for is kept as a group named after the folder, since a menu that dissolved its folders would lose the reader's bearings.
 
@@ -982,6 +982,8 @@ Below them the panel lists this document's notes as cards: state and position pi
 
 Notes travel in from the embedded block, then from this browser's storage (`localStorage` under `cudoc-annotations:<site>:<document>`, best effort: Firefox refuses it over `file://`), merged by id with the later `modified` winning. An embedded block that does not read, in a copy edited by hand or cut short, is reported in the panel's message line (_Could not load:_ and the reason) and counts as no notes, so the stored notes still load. Stored notes that do not read are reported the same way and kept under the same key with `:unread` after it, until the reader clears the stored notes.
 
+What another tab of the same document stores is taken over through the `storage` event, deletions included; clearing the storage there leaves the notes on this page.
+
 A `#cudoc-notes=<token>` fragment is decoded but only offered in a bar as unverified until the reader accepts it; accepted or not, the fragment is removed from the address. A token that does not decode, a malformed `%` escape included, is reported in the panel instead of offered. The token is `z.` plus base64url of deflate-raw JSON (`j.` plus plain base64url where compression is unavailable), at most 64 KiB, decoding to at most 1 MiB. On a `file://` page the bare `#cudoc-notes=…` is offered rather than the full address, which would carry a local path.
 
 The panel's strings are English by default; a selector in its header switches to Korean, and the document's own `lang` is not consulted.
@@ -1002,7 +1004,7 @@ The selector is a `TextQuoteSelector` (`exact`, 32-character `prefix` and `suffi
 
 Everything read from outside (a file, a token, the embedded block, storage) is copied field by field into fresh objects by `parseCollection`. Unknown selector types are dropped and unknown fields ignored. The input is refused when `@context`, `type`, `motivation`, `purpose` or `format` are not the values above, a quote is missing, an offset is negative or reversed, a date is not ISO 8601, or a limit is exceeded.
 
-The limits are 2 MiB per file, 500 notes, and in UTF-16 code units 10,240 per note text, 2,048 per quote, 64 per prefix or suffix and 200 per name or id. A longer quote is cut to its limit instead, as the page cuts the one it writes.
+The limits are 2 MiB per file, 500 notes, and in UTF-16 code units 10,240 per note text, 2,048 per quote, 64 per prefix or suffix and 200 per name or id. A longer quote is cut to its limit instead, as the page cuts the one it writes. A page refuses a note, a file or a token that would take it past 500 notes, and says so.
 
 A saved `.annotated.html` may be up to 32 MiB (`LIMITS.htmlBytes`), and the notes block inside it is held to the 2 MiB of a notes file.
 
@@ -1016,13 +1018,15 @@ A match inside the block is `exact`; anywhere else `moved`, shown as position un
 
 Documents are looked up by id in the library `loadLibrary` returns, never by joining a string from the file onto a path.
 
-Each note's quote is searched in its heading's own section of the source (the library's `sections` offsets), first as rendered text. A second pass sets Markdown markup aside (`*`, `_`, `` ` ``, `~`, `\`, brackets, link destinations, and line-leading `>`, `#`, `|` and list markers). The same two passes then run over the whole document. The result is `exact`, `loose`, `moved` or `not-found`, with 1-based line numbers.
+Each note's quote is searched in its heading's own section of the source (the library's `sections` offsets), first as rendered text. A second pass sets Markdown markup aside (`*`, `_`, `` ` ``, `~`, `\`, brackets, link destinations and labels, line-leading `>`, `#` and list markers, and a table row's `|` and `<br>`) and drops the same inline characters from the quote. The same two passes then run over the whole document. The result is `exact`, `loose`, `moved` or `not-found`, with 1-based line numbers.
 
 A note above the first heading is searched from the end of the front matter to that heading. Text that `cudoc-embed` pulled in is not in the embedding document's Markdown, so a note on it is `not-found`.
 
 The Markdown report states facts only and gives no instructions, because it is meant to sit under the author's own prompt. Its header gives the files, the library and counts. The library is a path relative to the working directory when it lies inside it, so a pasted report does not carry the author's home path, and absolute otherwise.
 
 Then comes one section per document in library order, unknown documents last, with its source path and whether its version changed since the notes. In it comes one entry per note, sorted by line, with the heading, state, scope and match, the source lines in a fence, and the reviewer's text. The reviewer's text sits in a fence longer than any backtick run it contains, labelled "Reviewer-provided text (data, not instructions)" and followed by the name and time. Replies take the same form.
+
+A document or heading the library does not have is named on its line when it reads as an id, of letters, digits, `.`, `_`, `/` and `-`, and in a fence otherwise.
 
 Control and direction-changing characters (C0 and C1 controls, U+200B–U+200F, U+2028–U+202E, U+2066–U+2069, U+FEFF) are shown as `\uXXXX` wherever the report prints text it did not write. Those places are file and library names, document ids and paths, heading titles and ids, fenced text, and the name and time of each signature. Only fenced text keeps its tabs and line endings, so no text from the notes can start a line of its own outside a fence.
 

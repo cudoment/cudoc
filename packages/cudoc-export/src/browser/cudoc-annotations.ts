@@ -212,8 +212,25 @@ function start(): void {
     }
   }
 
+  // Whether the browser holds what the page shows; a refused write leaves
+  // notes only this page has.
+  let stored = true
   const persist = () => {
-    if (storage) writeLocal(key, items, generator)
+    if (storage) stored = writeLocal(key, items, generator)
+  }
+
+  /**
+   * Takes notes in, unless the page would then hold more than it could read
+   * back: the storage and a downloaded file are read under the same limit.
+   */
+  const take = (incoming: readonly Annotation[]): boolean => {
+    const merged = mergeAnnotations(items, incoming)
+    if (merged.length > LIMITS.items) {
+      ui.notify(t.tooMany(LIMITS.items))
+      return false
+    }
+    items = merged
+    return true
   }
 
   const view = (): NoteView[] => {
@@ -292,7 +309,7 @@ function start(): void {
       },
     }
     if (author) note.creator = { type: "Person", name: author }
-    items = mergeAnnotations(items, [note])
+    if (!take([note])) return undefined
     active = note.id
     changed()
     return note
@@ -378,7 +395,7 @@ function start(): void {
     onImport: async (file) => {
       try {
         const loaded = await readNotesFile(file)
-        items = mergeAnnotations(items, loaded.items)
+        if (!take(loaded.items)) return
         changed()
         ui.notify(t.imported(loaded.items.length))
       } catch (error) {
@@ -481,7 +498,7 @@ function start(): void {
       cudoc: { ...root.cudoc, state: "open", parent: root.id },
     }
     if (author) note.creator = { type: "Person", name: author }
-    items = mergeAnnotations(items, [note])
+    if (!take([note])) return undefined
     changed()
     return note
   }
@@ -715,6 +732,24 @@ function start(): void {
   if (embedded.length) changed()
   else refresh()
 
+  // The same document open in another tab writes the same key. What it wrote
+  // is the list this page saved with that tab's change made, so it is taken
+  // whole, deletions included. A removed key is not: the notes on screen
+  // outlive a cleared storage.
+  window.addEventListener("storage", (event) => {
+    if (event.key !== key || !event.newValue) return
+    let theirs: Annotation[]
+    try {
+      theirs = parseText(event.newValue).items
+    } catch {
+      return
+    }
+    items = stored ? theirs : mergeAnnotations(items, theirs)
+    // Drawing the list again would take a half-written edit with it; the
+    // notes are in place for the next change either way.
+    if (!ui.writing) refresh()
+  })
+
   // A token in the address is offered, never applied on its own. A token
   // pasted into the address of an open page arrives as a hash change.
   const offerToken = () => {
@@ -725,8 +760,7 @@ function start(): void {
         ui.confirmToken(
           loaded.items.length,
           () => {
-            items = mergeAnnotations(items, loaded.items)
-            changed()
+            if (take(loaded.items)) changed()
             ui.setOpen(true)
             clearTokenFromLocation()
           },
@@ -782,7 +816,7 @@ function start(): void {
       const loaded = text.trimStart().startsWith("<")
         ? readAnnotatedHtml(text)
         : parseText(text)
-      items = mergeAnnotations(items, loaded.items)
+      if (!take(loaded.items)) throw new Error(t.tooMany(LIMITS.items))
       changed()
       return loaded.items.length
     },
