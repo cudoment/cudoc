@@ -4,7 +4,7 @@
 
 Eleventy 사이트에 cudoc을 설정합니다. Markdown 문법 확장을 먼저 설정하고 문서 임베드를 추가합니다. HTML 내보내기도 선택해 설정할 수 있습니다.
 
-**먼저 보기:** [Eleventy 데모](https://cudoment.github.io/cudoc/demos/eleventy/)는 `eleventy-base-blog` 스타터에 이 가이드의 설정을 더해 Eleventy 3.1.7로 빌드한 사이트입니다. [소스](../demos/eleventy/eleventy.config.js)도 확인할 수 있습니다. → [호스트별 데모](./README.ko.md#호스트별-데모)
+**먼저 보기:** [Eleventy 데모](https://cudoment.github.io/cudoc/demos/eleventy/)는 `eleventy-base-blog` 스타터에 이 가이드의 설정을 더해 Eleventy 3.2.0로 빌드한 사이트입니다. [소스](../demos/eleventy/eleventy.config.js)도 확인할 수 있습니다. → [호스트별 데모](./README.ko.md#호스트별-데모)
 
 단계를 차례대로 따라 합니다. 1단계부터 4단계는 Markdown 문법 확장을 켜고, 5단계부터 7단계는 다른 문서의 내용을 가져오는 문서 임베드를 추가합니다. 8단계는 선택 사항입니다.
 

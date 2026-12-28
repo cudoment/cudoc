@@ -18,7 +18,7 @@ npm run build    # sync, collect, check, then _site/
 
 ## Where it comes from
 
-The starter is [`11ty/eleventy-base-blog`](https://github.com/11ty/eleventy-base-blog) at commit `abe400c749ac50bb9cb982e9eaa8bf1bd660934d` of `main` (2026-12-01), with Eleventy pinned at 3.1.7. The starter is MIT licensed, © 2017–2024 Zach Leatherman, and its `LICENSE` stays here.
+The starter is [`11ty/eleventy-base-blog`](https://github.com/11ty/eleventy-base-blog) at commit `abe400c749ac50bb9cb982e9eaa8bf1bd660934d` of `main` (2026-12-01), with Eleventy pinned at 3.2.0. The starter is MIT licensed, © 2017–2024 Zach Leatherman, and its `LICENSE` stays here.
 
 The Prism plugin does not mark the lines a code fence's `{…}` names, so the tour's highlighted line shows no mark here; the tour says so in its last section. The starter follows the system's light or dark setting, with no control of its own, and its menu stays in the header at every width.
 

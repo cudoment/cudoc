@@ -4,7 +4,7 @@
 
 Set up cudoc in an Eleventy site: the Markdown extensions first, then document embedding, and an optional HTML export at the end.
 
-**See it first:** the [Eleventy demo](https://cudoment.github.io/cudoc/demos/eleventy/) is the `eleventy-base-blog` starter with this guide's setup, built by Eleventy 3.1.7, with [its source](../demos/eleventy/eleventy.config.js) beside it. → [Host demos](./README.md#host-demos)
+**See it first:** the [Eleventy demo](https://cudoment.github.io/cudoc/demos/eleventy/) is the `eleventy-base-blog` starter with this guide's setup, built by Eleventy 3.2.0, with [its source](../demos/eleventy/eleventy.config.js) beside it. → [Host demos](./README.md#host-demos)
 
 Follow the steps in order. Steps 1–4 enable the Markdown extensions; steps 5–7 add document embedding, which lets one document reuse another; step 8 is optional.
 

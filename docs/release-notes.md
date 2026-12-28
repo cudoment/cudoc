@@ -49,6 +49,7 @@ This version fixes defects, and adds no option or syntax.
 - Fixed: on Eleventy, a document with its folder's name, `api/api.md`, has the route `/api/`, where Eleventy serves it.
 - Fixed: a collection stopped in a container no longer blocks the next one when both have the same process id.
 - Fixed: a JSON configuration may start with a byte order mark, and a missing configuration file is named without a stack. `cudoc-export build --help` prints the usage.
+- The Eleventy example and demo are tested on Eleventy 3.2.0, which clears the published advisories in its dependencies. Eleventy 3.1 stays supported.
 - Changed: the packages no longer carry source maps, which pointed at files they do not include.
 - Fixed: the review report puts a document or heading name that is not an id in a fence.
 - Fixed: an inline SVG keeps its arrowheads and gradients in an embedded copy, a bound volume and its PDF.

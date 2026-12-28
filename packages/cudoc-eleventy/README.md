@@ -38,9 +38,9 @@ This adapter shares `cudoc-markdown-it` with `cudoc-vitepress` and does not use 
 
 Each of `headingAnchor`, `badge`, `tableCellList`, `tableCellSpan`, `tableNote`, `callout`, `link`, `codeMeta` and `tabs` takes `host`, `cudoc`, `both` or `off` independently. The representative callout is `> [!NOTE] Title`. Authors do not register any cudoc components in the recommended setup. Syntax-only rendering needs no stored JSON; cross-document embedding requires document collection.
 
-Tested with Eleventy 3.1.7 and markdown-it 14; markdown-it 15 is not supported yet. → [Supported versions](https://github.com/cudoment/cudoc/tree/main/docs/README.md#supported-versions)
+Tested with Eleventy 3.2.0 and markdown-it 14; markdown-it 15 is not supported yet. → [Supported versions](https://github.com/cudoment/cudoc/tree/main/docs/README.md#supported-versions)
 
-- [Demo](https://cudoment.github.io/cudoc/demos/eleventy/): the `eleventy-base-blog` starter with a Markdown handbook and a feature tour, as Eleventy 3.1.7 renders them
+- [Demo](https://cudoment.github.io/cudoc/demos/eleventy/): the `eleventy-base-blog` starter with a Markdown handbook and a feature tour, as Eleventy 3.2.0 renders them
 - [Usage guide](https://github.com/cudoment/cudoc/tree/main/docs/eleventy.md) | [한국어 가이드](https://github.com/cudoment/cudoc/tree/main/docs/eleventy.ko.md)
 - [Markdown syntax](https://github.com/cudoment/cudoc/tree/main/docs/syntax.md)
 - [Embedding](https://github.com/cudoment/cudoc/tree/main/docs/embedding.md)
