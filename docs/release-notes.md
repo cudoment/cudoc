@@ -39,20 +39,20 @@ This version fixes defects, and adds no option or syntax.
 - Fixed: under an asynchronous compiler, a replacement that does not compile names its document.
 - Fixed: `constructor.md` and other names every JavaScript object has are collected.
 - Fixed: two tabs of one review page keep each other's notes and follow a deletion, and a page refuses a note past the 500 it can read back.
+- Fixed: the review report puts a document or heading name that is not an id in a fence.
+- Fixed: an inline SVG keeps its arrowheads and gradients in an embedded copy, a bound volume and its PDF.
 - Fixed: on VitePress, a copy and an export of a section with a `<<<` snippet import hold the file's code. The block was empty. → [VitePress specifics](./vitepress.md#vitepress-specifics)
 - Fixed: in VS Code, two cudoc sites in one workspace no longer start each other's checks without end.
 - Fixed: `cudoc check` with a configuration that sets only `outDir` checks the library. It failed asking for `sourceRoot`.
 - Fixed: `routes`, the `documents` and `scopes` of a dataset, and the editor's diagnostics and Open Translation find a document whose Korean or accented file name macOS keeps decomposed.
 - Fixed: a file that starts with a byte order mark has its callouts checked, and its findings on the right line.
-- Fixed: a copy of a section in MDX keeps `aria-labelledby`, `headers` and the like pointing inside the copy.
+- Fixed: in a copy of a section in MDX, an HTML element keeps `aria-labelledby`, `htmlFor` and the like pointing inside the copy.
 - Fixed: text such as `<draft>` in a PDF `header` or `footer` is printed. It vanished, though Word showed it.
 - Fixed: on Eleventy, a document with its folder's name, `api/api.md`, has the route `/api/`, where Eleventy serves it.
 - Fixed: a collection stopped in a container no longer blocks the next one when both have the same process id.
 - Fixed: a JSON configuration may start with a byte order mark, and a missing configuration file is named without a stack. `cudoc-export build --help` prints the usage.
 - The Eleventy example and demo are tested on Eleventy 3.2.0, which clears the published advisories in its dependencies. Eleventy 3.1 stays supported.
 - Changed: the packages no longer carry source maps, which pointed at files they do not include.
-- Fixed: the review report puts a document or heading name that is not an id in a fence.
-- Fixed: an inline SVG keeps its arrowheads and gradients in an embedded copy, a bound volume and its PDF.
 - Changed: the Homepage link of each package on npm opens the documentation site, at the host's guide for a host package.
 
 A `navigation` folder with an `exclude` that matches its `index.md`, `*.md` and `*` included, stops publishing that page, and the build fails when no document is left. Set the folder's `page` to `index.md` to keep it.

@@ -193,13 +193,13 @@ const BUILD_FOLDERS = new Set([
 const OUTPUT_FOLDERS = new Set(["_site", "build", "dist", "out"])
 
 /**
- * What a publication writes outside this site: a library is JSON files in a
- * directory, with its marker, and the lock and the staging, backup and
- * committed directories are named after it. A dot folder, `.cudoc` by
+ * What a pass of another site writes: a library is JSON files in a
+ * directory, with its marker, and the lock, the staging, backup and
+ * committed directories and the check's cache are named after it. A dot folder, `.cudoc` by
  * default, holds nothing another site shows either.
  */
 const LIBRARY_WRITES =
-  /^\.(?!\.?$)|\.json$|\.lock(?:\.|$)|\.(?:cudoc-staging|previous|committed)-/
+  /^\.(?!\.?$)|\.json$|\.lock(?:\.|$)|\.(?:cudoc-staging|previous|committed)-|\.[0-9a-f]{16}\.tmp$/
 
 /** The path in a file's address, or `undefined` when it names none. */
 const pathOf = (uri: string): string | undefined => {
@@ -384,6 +384,12 @@ export function serveLanguageServer(
       ![working, here].some((dir) => contained(dir, file)) &&
       !inputs().some((dir) => contained(dir, real)) &&
       relative.some((segment) => LIBRARY_WRITES.test(segment))
+    )
+      return false
+    // A site inside this one keeps its library below its own folder.
+    if (
+      relative.lastIndexOf(".cudoc") > 0 &&
+      !inputs().some((dir) => dir.includes(`${path.sep}.cudoc`))
     )
       return false
     if (OUTPUT_FOLDERS.has(relative[0]!) && !readsInto(relative[0]!, real))

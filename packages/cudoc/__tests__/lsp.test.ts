@@ -930,8 +930,18 @@ describe("another folder of the workspace", () => {
           "library.cudoc-staging-a1b2c3/manifest.json",
           "library.previous-12ab/embeds.json",
           "library/documents/a.json",
+          "library.check-cache.json.0123456789abcdef.tmp",
         ),
       ).toBe(0)
+      // Nor does a site inside this one, whose library is below its folder.
+      editor.notify("workspace/didChangeWatchedFiles", {
+        changes: [
+          { uri: space.uri("sites/b/.cudoc/documents.lock"), type: 3 },
+          { uri: space.uri("sites/b/.cudoc/documents/a.json"), type: 1 },
+        ],
+      })
+      await settle()
+      expect(passes).toBe(0)
       // A page may show an image from beside the site.
       expect(await report("assets/logo.png")).toBe(1)
     } finally {

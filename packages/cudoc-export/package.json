@@ -48,7 +48,6 @@
   },
   "files": [
     "dist",
-    "!dist/**/*.map",
     "README.md",
     "LICENSE",
     "install-browser.mjs"

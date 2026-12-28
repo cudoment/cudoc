@@ -339,13 +339,16 @@ it("follows ids a native MDX element names in an attribute", () => {
       collected({
         "page.md": "# Page\n",
         "a.mdx":
-          '# A\n\n## S (#s)\n\n<section aria-labelledby="plan other">\n\n<p id="plan">Plan</p>\n\n</section>\n\n<a href="#plan" aria-describedby="plan">P</a>\n',
+          '# A\n\n## S (#s)\n\n<section aria-labelledby="plan other">\n\n<p id="plan">Plan</p>\n\n</section>\n\n<label htmlFor="plan">P</label>\n\n<button aria-controls="plan">B</button>\n\n<Panel aria-controls="plan" />\n',
       }),
       "a.mdx#s",
     ),
   )
   expect(html).toContain('"aria-labelledby":"copy-1-plan other"')
-  expect(html).toContain('"aria-describedby":"copy-1-plan"')
+  expect(html).toContain('"name":"htmlFor","value":"copy-1-plan"')
+  expect(html).toContain('"name":"aria-controls","value":"copy-1-plan"')
+  // What a component does with a name is its own.
+  expect(html).toContain('"name":"aria-controls","value":"plan"')
 })
 
 it("gives a decomposed file name the route its composed name sets", () => {

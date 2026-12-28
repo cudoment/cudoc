@@ -1066,9 +1066,11 @@ const ID_LISTS = new Set([
 
 /** The name HTML gives a property, for the attributes `ID_LISTS` holds. */
 const attributeName = (property: string): string =>
-  property.replace(/^aria([A-Z]\w*)$/, (_, rest: string) =>
-    `aria-${rest}`.toLowerCase(),
-  )
+  property === "htmlFor"
+    ? "for"
+    : property.replace(/^aria([A-Z]\w*)$/, (_, rest: string) =>
+        `aria-${rest}`.toLowerCase(),
+      )
 
 /** The raw HTML attributes that name a path: a link and every resource. */
 const REBASED_ATTRIBUTES = new Set([
@@ -1381,6 +1383,18 @@ function rebase(
     for (const [key, value] of Object.entries(attrs ?? {}))
       if (key !== "id" && typeof value === "string")
         attrs![key] = reference(attributeName(key), value) ?? value
+    // One MDX keeps as an element, such as `<label>`, does too. What a
+    // component takes is its own.
+    if (/^[a-z]/.test(node.name ?? "") && Array.isArray(node.attributes))
+      for (const attribute of node.attributes as {
+        type: string
+        name?: string
+        value?: unknown
+      }[])
+        if (attribute.name && typeof attribute.value === "string")
+          attribute.value =
+            reference(attributeName(attribute.name), attribute.value) ??
+            attribute.value
     for (const key of ["href", "src", "poster", "data", "xLinkHref"])
       if (typeof attrs?.[key] === "string") attrs[key] = url(attrs[key])
     for (const key of ["srcSet", "srcset"])

@@ -73,21 +73,64 @@ describe("actual VitePress Markdown compiler", () => {
       lang: "ts",
       meta: ":line-numbers {2}",
     })
-    const labels = JSON.stringify(
-      compile("::: code-group\n\n<<< @/a.js\n\n<<< @/a.js [Mine]\n\n:::\n", {
-        id: "a",
-        filePath: path.join(dir, "a.md"),
-        options: { syntax: { tabs: "both" } },
-      }).tree,
+    fs.writeFileSync(path.join(dir, "[id].vue"), "<a />\n")
+    expect(code("<<< @/[id].vue\n")).toMatchObject({ lang: "vue" })
+    disposeMdItInstance()
+  })
+
+  it("leaves a page with snippet imports as VitePress draws it", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cudoc-snippet-"))
+    onTestFinished(() => fs.rmSync(dir, { recursive: true, force: true }))
+    fs.writeFileSync(path.join(dir, "a.js"), "const a = '(=name) (=none)'\n")
+    const source =
+      "<<< @/a.js{1}\n\n::: code-group\n\n<<< @/a.js\n\n<<< @/a.js [Mine]\n\n:::\n"
+    const page = async (config: (md: MarkdownRenderer) => void) => {
+      const md = await createMarkdownRenderer(dir, { config })
+      const env = { relativePath: "a.md", path: "a.md", includes: [] }
+      const html = md.render(source, env)
+      disposeMdItInstance()
+      // VitePress names each group at random, and cudoc ends each block's
+      // line.
+      return {
+        html: html
+          .replace(/(name|id|for)="[\w-]+"/g, "$1")
+          .replace(/\s*\n\s*/g, ""),
+        includes: env.includes,
+      }
+    }
+    const native = await page(() => {})
+    expect(native.html).toContain("(=name)")
+    expect(native.includes).toHaveLength(3)
+    const variables = { name: "X" }
+    expect(
+      await page((md) => asMarkdownIt(md).use(cudocVitePress, { variables })),
+    ).toEqual(native)
+  })
+
+  it("labels a tab group's imported files, their code as it is", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cudoc-snippet-"))
+    onTestFinished(() => fs.rmSync(dir, { recursive: true, force: true }))
+    fs.writeFileSync(path.join(dir, "a.js"), "const a = '(=name) (=none)'\n")
+    const md = await createMarkdownRenderer(dir, {
+      config(md) {
+        asMarkdownIt(md).use(cudocVitePress, {
+          syntax: { tabs: "both" },
+          variables: { name: "X" },
+        })
+      },
+    })
+    const { tree, diagnostics } = createDocumentCompiler(asMarkdownIt(md))(
+      "::: code-group\n\n<<< @/a.js\n\n<<< @/a.js [Mine]\n\n:::\n",
+      { id: "a", filePath: path.join(dir, "a.md"), options: {} },
     )
-    expect(labels).toContain("a.js")
-    expect(labels).toContain("Mine")
-    expect(labels).not.toContain("js[")
-    // The page itself is drawn as VitePress draws it.
-    const page = () =>
-      md.render("<<< @/a.js#one\n", { relativePath: "a.md", path: "a.md" })
-    const own = page()
-    expect(own).toContain("one")
+    const stored = JSON.stringify(tree)
+    expect(stored.match(/"title":"[^"]*"/g)).toEqual([
+      '"title":"a.js"',
+      '"title":"Mine"',
+    ])
+    expect(stored).toContain("const a = '(=name) (=none)'")
+    expect(stored).not.toContain("cudocImported")
+    expect(diagnostics).toEqual([])
     disposeMdItInstance()
   })
 

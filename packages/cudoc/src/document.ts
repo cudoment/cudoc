@@ -3237,8 +3237,12 @@ function normalizeContent(
         }
     }
     // Set by the markdown-it conversion for the reading above only.
-    if (node.type === "code" && node.data?.cudocCodeGroup) {
-      const { cudocCodeGroup: _member, ...data } = node.data
+    if (
+      node.type === "code" &&
+      (node.data?.cudocCodeGroup || node.data?.cudocImported)
+    ) {
+      const { cudocCodeGroup: _member, cudocImported, ...data } = node.data
+      if (cudocImported) settle(settled, node, "value")
       node.data = Object.keys(data).length ? data : undefined
     }
     if (

@@ -46,7 +46,7 @@
 - 수정: `outDir`만 적은 설정으로도 `cudoc check`가 라이브러리를 검사합니다. `sourceRoot`를 요구하며 실패했습니다.
 - 수정: `routes`, 데이터셋의 `documents`와 `scopes`, 편집기의 진단과 번역 열기가 macOS에서 자모가 풀려 저장된 한글이나 악센트 파일 이름의 문서를 찾습니다.
 - 수정: 바이트 순서 표식으로 시작하는 파일도 콜아웃을 검사하고, 찾은 문제를 맞는 줄에 표시합니다.
-- 수정: MDX 절의 사본에서 `aria-labelledby`, `headers` 같은 속성이 사본 안의 요소를 가리킵니다.
+- 수정: MDX 절의 사본에서 HTML 요소의 `aria-labelledby`, `htmlFor` 같은 속성이 사본 안의 요소를 가리킵니다.
 - 수정: PDF `header`와 `footer`의 `<초안>` 같은 글자가 인쇄됩니다. Word에는 나오지만 PDF에서는 사라졌습니다.
 - 수정: Eleventy에서 폴더와 이름이 같은 문서 `api/api.md`의 경로가 Eleventy가 제공하는 `/api/`입니다.
 - 수정: 컨테이너에서 중단된 수집이, 프로세스 id가 같은 다음 수집을 막지 않습니다.

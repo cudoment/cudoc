@@ -102,6 +102,8 @@ const holderOf = (lock: string): number => {
  * Whether the process a lock names still holds it. This process's own id in
  * a lock older than the process is another's: a container hands out the same
  * ids at every start, and one stopped during a build leaves its lock behind.
+ * A file system may cut a file's time to two seconds, so one that close to
+ * the start is taken as this process's own.
  */
 const holds = (lock: string, holder: number): boolean => {
   if (!Number.isInteger(holder) || holder <= 0 || !processAlive(holder))
@@ -109,7 +111,7 @@ const holds = (lock: string, holder: number): boolean => {
   if (holder !== process.pid) return true
   try {
     const started = Date.now() - process.uptime() * 1000
-    return fs.statSync(lock).mtimeMs >= started
+    return fs.statSync(lock).mtimeMs >= started - 2000
   } catch {
     // Gone since it was read, so the next attempt settles it.
     return false

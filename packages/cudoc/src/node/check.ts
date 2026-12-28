@@ -2513,7 +2513,9 @@ export function checkReferences(
             if (
               Object.hasOwn(variables, name!) ||
               reported.has(marker) ||
-              escapedOnly(marker)
+              escapedOnly(marker) ||
+              // The code of a file the document imports is not its own text.
+              (node.type === "code" && !written.includes(marker))
             )
               continue
             reported.add(marker)

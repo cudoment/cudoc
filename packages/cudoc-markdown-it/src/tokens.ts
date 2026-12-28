@@ -58,7 +58,7 @@ const fenceInfo = (token: Token, inGroup: boolean) => {
   let info = typeof written === "string" ? written : token.info
   if ("src" in token)
     info = info.replace(
-      /^([^\s[]*)(\[.*?\])/,
+      /^([^\s[]*)(\[.*\])(?=\s|$)/,
       (_, language: string, name: string) =>
         inGroup ? `${language || "txt"} ${name}` : language,
     )
@@ -381,12 +381,18 @@ export function tokensToAst(
       node = {
         type: "code",
         value: token.content.replace(/\n$/, ""),
-        ...fenceInfo(token, inGroup),
+        ...fenceInfo(
+          token,
+          inGroup || stack.at(-1)?.data?.cudoc?.kind === "codeGroup",
+        ),
         ...common,
       }
       // VitePress's code group labels each fence's tab with its `[name]`,
       // which is then no code title; normalization reads the mark and drops it.
       if (inGroup) node.data = { ...node.data, cudocCodeGroup: true }
+      // The page shows an imported file as it is, so no variable in it is
+      // replaced here either.
+      if ("src" in token) node.data = { ...node.data, cudocImported: true }
       conversion.origins?.set(node, token)
     } else if (token.type === "image") {
       node = {

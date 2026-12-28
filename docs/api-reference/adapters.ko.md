@@ -299,6 +299,8 @@ VitePress의 `code-group`, `raw`나 사이트가 등록한 컨테이너처럼 �
 
 코드 블록의 언어와 메타는 작성한 그대로의 펜스 info에서 읽습니다. `block` 바로 뒤의 core 규칙이 다른 플러그인이 info를 고치기 전에 그 값을 토큰의 `meta`에 보관합니다. VitePress가 켜는 markdown-it-attrs는 `{2,4-5}`를 속성으로 보고 info에서 떼어 내며, `id`만 허용하는 사이트에서는 아예 버리기 때문입니다. VitePress의 `js{4}`처럼 언어에 붙여 쓴 줄 범위는 메타가 됩니다.
 
+VitePress의 `<<<` import는 호스트가 렌더링할 때까지 내용이 비어 있으므로, core 규칙이 토큰의 사본을 강조 없이 렌더링해 코드를 가져옵니다. VitePress가 언어에 붙이는 이름 `js[a.js]`는 코드 그룹 안에서만 탭 레이블이 될 메타로 남기고 그 밖에서는 뺍니다. 코드 안의 변수 표시는 페이지와 같이 그대로 둡니다. 파일이 없으면 컴파일이 실패합니다.
+
 호스트 방식으로 열고 닫는 컨테이너를 제외하고 여기서 매핑하지 않는 토큰은, 블록을 여는 토큰이면 짝이 되는 닫는 토큰까지 묶어 `conversion.render(tokens, start, end, inline)`의 결과를 담은 `html` 노드로 유지합니다. `start`와 `end`는 `tokens` 안의 인덱스이고, `inline`은 그 토큰들이 인라인 토큰의 자식인지를 나타냅니다. `render`가 없으면 그런 토큰은 누락하지 않고 `conversion.adapter`를 포함한 오류를 발생시킵니다. `origins`를 전달하면 각 `code`, `html` 노드가 만들어진 블록 토큰을 채워 넣습니다.
 
 `textReferences`가 있으면 `text` 토큰과 컨테이너, 콜아웃의 제목에 문자 참조가 쓴 그대로 들어 있다고 보고 [`decodeCharacterReferences`](./document.ko.md#컴포넌트와-렌더링)로 풉니다. 다만 `{`나 `}`를 뜻하는 참조(`&#123;`, `&#x7B;`, `&lbrace;` 등)는 인라인 `html` 노드 `&#123;`, `&#125;`로 참조 그대로 남깁니다.
