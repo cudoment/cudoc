@@ -67,6 +67,44 @@ const copy = (library: Library, source: string) =>
     }),
   )
 
+it("finds a document whose file name the disk keeps decomposed", () => {
+  const library = collected({
+    "page.md": "# Page\n",
+    [`${"가이드".normalize("NFD")}.md`]: "# 가이드\n\n## S (#s)\n\nBody\n",
+    "guide/a.md": "# A\n\n## S (#s)\n\n[g](../가이드.md)\n",
+  })
+  expect(
+    copy(library, "가이드.md#s").some((node) => node.value === "Body"),
+  ).toBe(true)
+  const link = copy(library, "guide/a.md#s").find(({ type }) => type === "link")
+  expect(link!.url).toBe(`/${"가이드".normalize("NFD")}`)
+})
+
+it("replaces text over several lines in a file with Windows line endings", () => {
+  const { sourceRoot, outDir } = project({
+    "page.md": "# Page\n",
+    "guide.md": "# G\r\n\r\n## S (#s)\r\n\r\nfirst line\r\nsecond line\r\n",
+    "mark.md": "\uFEFF# M\n\n## S (#s)\n\nold\n\n## T\n\nx\n",
+  })
+  buildDocuments({ sourceRoot, outDir })
+  const library = loadLibrary(outDir)
+  const text = (source: string, find: string) =>
+    nodesOf(
+      resolveEmbed(
+        library,
+        parseEmbedSpec(
+          `sources: [${source}]\nreplace:\n  - find: ${JSON.stringify(find)}\n    replace: new\n`,
+        ),
+        { documentId: "page", prefix: "copy" },
+      ),
+    )
+      .filter((node) => node.type === "text")
+      .map((node) => node.value)
+  expect(text("guide.md#s", "first line\nsecond line")).toEqual(["S", "new"])
+  // A byte order mark moves no section's range.
+  expect(text("mark.md#s", "old")).toEqual(["S", "new"])
+})
+
 describe("a link in a copy", () => {
   const files = (written: string) => ({
     "page.md": "# Page\n",

@@ -456,6 +456,17 @@ describe("the home page", () => {
       expect(() => p.build({ home })).toThrow(
         /Index\.md would be written to Index\.html/,
       )
+    const portuguese = project({
+      "docs/README.md": doc("Home"),
+      "docs/README.pt-BR.md": doc("Casa"),
+      "docs/index.pt-BR.md": doc("Outra"),
+    })
+    expect(() =>
+      portuguese.build({
+        home: "README.md",
+        locales: { en: "English", "pt-BR": "Português" },
+      }),
+    ).toThrow(/index\.pt-BR\.md would be written to index\.pt-BR\.html/)
     const volume = project({ "docs/Volume.md": doc("Volume") })
     expect(() => volume.build()).toThrow(/volume is also a document id/)
   })

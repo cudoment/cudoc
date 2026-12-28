@@ -965,7 +965,7 @@ MDX 요소의 `forbidden-component`는 원시 HTML 태그처럼 `<`와 요소 �
 | `requireVersion`      | 기본 true                                                                                                                                      |
 | `embeds`              | `"keep"`(기본값) 또는 `"expand"`. `cudoc-embed` 펜스를 수집한 그대로 둘지, 준비된 블록으로 바꿀지 정함                                         |
 
-`inputDir` 맨 위의 `manifest.json`, `meta.json`은 건너뛰며, 하위 디렉터리에 있는 같은 이름의 문서는 다른 문서와 똑같이 다룹니다. 문서 ID는 확장자 없는 정확한 상대 경로입니다. 명시한 ID가 없으면 오류입니다.
+`inputDir` 맨 위의 `manifest.json`, `meta.json`은 건너뛰되 `inputDir`이 라이브러리의 `documents`이면 그 이름의 문서로 다루며, 하위 디렉터리에 있는 같은 이름의 문서는 다른 문서와 똑같이 다룹니다. 문서 ID는 확장자 없는 정확한 상대 경로입니다. 명시한 ID가 없으면 오류입니다.
 
 `library`를 주면 그 manifest의 루트 기준 경로가 문서의 scope 조각이 어디서 시작하는지를 정합니다. ID에 접두어로 맞는 가장 긴 기준 경로 다음의 첫 조각이 scope이므로 기준 경로가 `docs`, `terms`일 때 `docs/ko/guide`와 `terms/ko/token`은 모두 scope `ko`에 속합니다. 그 라이브러리의 비공개 문서는 제외되며 `documents`로 비공개 문서를 요청하면 오류입니다. `scopeOf(id, bases)`를 export합니다.
 

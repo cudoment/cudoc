@@ -965,7 +965,7 @@ Each finding produces a `custom-rule` issue. Text and GitHub reports show the ru
 | `requireVersion`      | Default true                                                                                                                                                             |
 | `embeds`              | `"keep"` (default) or `"expand"`: whether a `cudoc-embed` fence stays as collected or is replaced by its prepared block                                                  |
 
-A `manifest.json` or `meta.json` at the top of `inputDir` is skipped; a document with either name in a subdirectory is a document like any other. Document IDs are exact extensionless relative paths. Explicitly requested missing IDs throw.
+A `manifest.json` or `meta.json` at the top of `inputDir` is skipped, unless `inputDir` is a library's own `documents`, where it is the document of that name; a document with either name in a subdirectory is a document like any other. Document IDs are exact extensionless relative paths. Explicitly requested missing IDs throw.
 
 With `library`, its manifest's root bases decide where a document's scope segment starts: the first segment after the longest base prefixing the ID, so `docs/ko/guide` and `terms/ko/token` both belong to scope `ko` under bases `docs` and `terms`. Its private documents are left out, so requesting one in `documents` is an error. `scopeOf(id, bases)` is exported.
 

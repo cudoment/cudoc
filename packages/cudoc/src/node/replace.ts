@@ -213,6 +213,13 @@ export function unreplaceableSection(
   return `${document.id}#${anchor} starts inside ${container}, and ${reason}, so a replace rule cannot rewrite it; move the heading out of ${container.replace(/^an? /, "the ")}, or embed the section without replace`
 }
 
+/**
+ * A literal rule's text as the source spells it: YAML writes a line ending as
+ * `\n`, and a Windows file has `\r\n` there.
+ */
+const literal = (source: string, find: string): string =>
+  source.includes("\r\n") ? find.replace(/\r?\n/g, "\r\n") : find
+
 export function replaceSource(
   source: string,
   rules: Replacement[],
@@ -222,7 +229,7 @@ export function replaceSource(
     try {
       return rule.regex
         ? value.replace(new RegExp(rule.find, rule.flags ?? "g"), rule.replace)
-        : value.split(rule.find).join(rule.replace)
+        : value.split(literal(value, rule.find)).join(rule.replace)
     } catch (cause) {
       throw new Error(
         `cudoc: invalid replacement ${index + 1} in ${documentId}`,
@@ -381,8 +388,9 @@ export const matchedRules = (
           rule.replace,
         )
       } else {
-        matched[index] = value.includes(rule.find)
-        value = value.split(rule.find).join(rule.replace)
+        const find = literal(value, rule.find)
+        matched[index] = value.includes(find)
+        value = value.split(find).join(rule.replace)
       }
     } catch {
       // An unusable pattern is the resolver's error to raise, not a miss.

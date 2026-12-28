@@ -22,6 +22,9 @@ This version fixes defects, and adds no option or syntax.
 - Fixed: in MDX, a table cell whose list a `<br />` inside an element divides is left as written instead of stopping the build.
 - Fixed: one note longer than 10,240 characters, or on a block with a very long id, no longer makes every stored note of a review page unreadable.
 - Fixed: a PDF or a print page made from a Docusaurus library shows the page title, which Docusaurus wraps in a `<header>`. An authored `<header>` was hidden the same way, and stuck to the top of the site page.
+- Fixed: an embed or a link finds a document whose Korean or accented file name macOS keeps decomposed.
+- Fixed: a file that starts with a byte order mark reads `\(=name)` and `replace` as any other, and `find` over several lines works in a file with Windows line endings.
+- Fixed: `cudoc check` no longer takes a link to `Dockerfile` for `dockerfile.md` in other letter case.
 - Fixed: `cudoc dataset` includes the documents `meta.md` and `manifest.md`.
 - Fixed: an exported VitePress block such as `ts:line-numbers` keeps its colours.
 - Fixed: in the bound volume, a link to `guide-advanced.md` no longer lands on the heading "Advanced" of `guide.md`.

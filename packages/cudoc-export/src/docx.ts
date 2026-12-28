@@ -244,6 +244,8 @@ type Context = {
   wide: Set<Table>
   /** The paragraphs that hold nothing but an authored page break. */
   breaks: Set<Paragraph>
+  /** The captions written above a table, which stay with it. */
+  captions: Set<Paragraph>
   calloutTypes: string[]
   /** Start numbers of ordered lists that do not start at 1, across the file. */
   listStarts: Set<number>
@@ -889,11 +891,8 @@ function tableBlock(
     .map((child) =>
       paragraph(child, context, "CudocCaption", { keepNext: true }),
     )
-  return [
-    ...lead,
-    ...captions,
-    tableOf(grid(node, context), context, first && !captions.length),
-  ]
+  captions.forEach((caption) => context.captions.add(caption))
+  return [...lead, ...captions, tableOf(grid(node, context), context, first)]
 }
 
 /**
@@ -1450,6 +1449,7 @@ const BLOCK_NODES = new Set([
   "code",
   "heading",
   "list",
+  "mdxJsxFlowElement",
   "paragraph",
   "table",
   "thematicBreak",
@@ -1530,6 +1530,8 @@ function block(
   // and it is lowered onto a `blockquote`, which is not what was written.
   if (tag && node.data?.cudoc?.kind === "element") {
     const children = node.children ?? []
+    // `<a id="top"></a>` marks a place and draws nothing.
+    if (!children.length) return []
     return children.some((child) => BLOCK_NODES.has(child.type))
       ? blocksOf(children, context, style)
       : [
@@ -1912,6 +1914,7 @@ function documentSections(
     rhythm: wordRhythm(options.tokens),
     wide: new Set(),
     breaks: new Set(),
+    captions: new Set(),
     calloutTypes,
     listStarts,
     warn: (code, message) =>
@@ -1955,22 +1958,36 @@ function documentSections(
   })
   const sections: ISectionOptions[] = []
   let current: (Paragraph | Table)[] = []
-  const isWide = (child?: Paragraph | Table) =>
-    child instanceof Table && context.wide.has(child)
-  for (const [index, child] of children.entries()) {
+  // A table goes with its caption, as the print HTML turns both.
+  const units: (Paragraph | Table)[][] = []
+  let captions: Paragraph[] = []
+  for (const child of children)
+    if (child instanceof Paragraph && context.captions.has(child))
+      captions.push(child)
+    else {
+      units.push([...captions, child])
+      captions = []
+    }
+  if (captions.length) units.push(captions)
+  const isWide = (unit?: (Paragraph | Table)[]) => {
+    const table = unit?.at(-1)
+    return table instanceof Table && context.wide.has(table)
+  }
+  for (const [index, unit] of units.entries()) {
+    const child = unit[0]!
     // A section break already starts a page, so a break beside a landscape
     // section would leave a blank one, as the print HTML avoids too.
     if (
       child instanceof Paragraph &&
       context.breaks.has(child) &&
-      (isWide(children[index - 1]) || isWide(children[index + 1]))
+      (isWide(units[index - 1]) || isWide(units[index + 1]))
     )
       continue
-    if (isWide(child)) {
+    if (isWide(unit)) {
       if (current.length) sections.push(section(current, false))
-      sections.push(section([child], true))
+      sections.push(section(unit, true))
       current = []
-    } else current.push(child)
+    } else current.push(...unit)
   }
   if (current.length || sections.length === 0)
     sections.push(section(current, false))

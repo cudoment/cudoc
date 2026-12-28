@@ -37,7 +37,7 @@ import {
  * How a tree names and sorts documents, for a consumer that lists documents
  * the way a tree embed does, such as an export's navigation.
  */
-export { compareNames, documentName, nfc } from "./tree.js"
+export { compareNames, documentName, NameMap, nfc } from "./tree.js"
 import { parseSrcSet } from "./local-target.js"
 import { matchedRules, sectionText, transformedSection } from "./replace.js"
 import { embedSections } from "./embed-sections.js"

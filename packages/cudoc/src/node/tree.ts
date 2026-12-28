@@ -19,6 +19,22 @@ import type { Library, StoredDocument } from "./library.js"
 /** A name or path in the form every comparison here uses. */
 export const nfc = (value: string): string => value.normalize("NFC")
 
+/**
+ * A map by a document's name or path. macOS may keep a Korean or accented
+ * file name decomposed while an author types it composed; both find it.
+ */
+export class NameMap<Value> extends Map<string, Value> {
+  override get(name: string): Value | undefined {
+    return super.get(nfc(name))
+  }
+  override has(name: string): boolean {
+    return super.has(nfc(name))
+  }
+  override set(name: string, value: Value): this {
+    return super.set(nfc(name), value)
+  }
+}
+
 const folderOf = (key: string): string => {
   const at = key.lastIndexOf("/")
   return at < 0 ? "" : key.slice(0, at)

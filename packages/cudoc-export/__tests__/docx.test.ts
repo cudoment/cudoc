@@ -1367,6 +1367,52 @@ describe("what the HTML shows that Word keeps too", () => {
       ).toContain('<w:pStyle w:val="CudocBody"/>')
   })
 
+  it("draws nothing for an anchor alone on its line, and keeps a caption with a wide table", async () => {
+    const anchor = await archive(
+      [
+        document({
+          tree: compile('<a id="top"></a>\n\n# Title\n\nText.\n', "mdx"),
+        }),
+      ],
+      { page: resolvePageOptions({ breakBefore: 1 }) },
+    )
+    expect(paragraphs(anchor.document)).toHaveLength(2)
+    expect(anchor.document).not.toContain("w:pageBreakBefore")
+
+    const table =
+      "<table>\n<caption>Wide one</caption>\n<tr><td>A</td><td>B</td><td>C</td></tr>\n</table>\n"
+    const page = resolvePageOptions({ wideTables: { minColumns: 3 } })
+    const wide = await archive(
+      [document({ tree: compile(`# T\n\nBefore.\n\n${table}`, "mdx") })],
+      { page },
+    )
+    const [before, turned] = wide.document.split("<w:sectPr")
+    expect(before).toContain("Before.")
+    expect(before).not.toContain("Wide one")
+    expect(turned).toContain("Wide one")
+    expect(turned).toContain("<w:tbl>")
+    // The document's first block stays upright, with its caption or not.
+    const first = await archive([document({ tree: compile(table, "mdx") })], {
+      page,
+    })
+    expect(first.document).not.toContain('w:orient="landscape"')
+  })
+
+  it("asks a component inside an inline element for blocks", async () => {
+    const { document: xml } = await archive(
+      [
+        document({
+          tree: compile(
+            '# T\n\n<span>\n  <Custom kind="x" />\n</span>\n',
+            "mdx",
+          ),
+        }),
+      ],
+      { components: { Custom: () => [new Paragraph("drawn")] } },
+    )
+    expect(xml).toContain("drawn")
+  })
+
   it("pads a short row beside a cell spanning into it without adding a column", async () => {
     // `C` covers the third column of the row below, which HTML leaves out;
     // padding that row to the table's width must fill only the gap at `B`.

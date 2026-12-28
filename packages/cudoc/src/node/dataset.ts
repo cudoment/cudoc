@@ -130,10 +130,11 @@ export function generateDataset({
   // A `manifest.json` or `meta.json` at the top of a directory of trees is
   // about them; deeper down, and in a library's own documents, it is the
   // document of that name.
+  const ownDocuments = enclosingLibrary(inputDir) !== undefined
   const found = sourceFiles(inputDir, [".json"])
     .filter(
       (file) =>
-        !!source ||
+        ownDocuments ||
         !["manifest.json", "meta.json"].includes(
           posix(path.relative(inputDir, file)),
         ),

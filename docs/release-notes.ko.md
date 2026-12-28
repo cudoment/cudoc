@@ -22,6 +22,9 @@
 - 수정: MDX에서 요소 안의 `<br />`가 목록을 나누는 표 셀은 빌드를 멈추지 않고 쓴 그대로 둡니다.
 - 수정: 10,240자를 넘는 메모나 id가 매우 긴 블록의 메모 하나가 리뷰 페이지에 저장된 메모 전체를 읽지 못하게 하지 않습니다.
 - 수정: Docusaurus 라이브러리로 만든 PDF와 인쇄 페이지에 문서 제목이 나옵니다. Docusaurus가 제목을 `<header>`로 감싸 숨겨졌습니다. 직접 쓴 `<header>`도 같은 이유로 숨겨졌고 사이트 페이지에서는 위쪽에 고정됐습니다.
+- 수정: macOS가 자모를 풀어 저장한 한글이나 악센트 파일 이름의 문서를 임베드와 링크가 찾습니다.
+- 수정: 바이트 순서 표식으로 시작하는 파일에서도 `\(=name)`과 `replace`가 동작하고, 줄바꿈이 Windows 방식인 파일에서 여러 줄 `find`가 일치합니다.
+- 수정: `cudoc check`가 `Dockerfile` 링크를 대소문자만 다른 `dockerfile.md`로 보지 않습니다.
 - 수정: `cudoc dataset`이 `meta.md`와 `manifest.md` 문서도 담습니다.
 - 수정: `ts:line-numbers` 같은 VitePress 코드 블록을 내보내도 색이 남습니다.
 - 수정: 묶음 문서에서 `guide-advanced.md`로 가는 링크가 `guide.md`의 "Advanced" 제목으로 가지 않습니다.

@@ -164,7 +164,9 @@ export function planOutput(options: PlanOptions): OutputPlan {
     // home, would be overwritten by it.
     // The names are compared without case, as collection compares ids: on a
     // disk that ignores it, `Index.html` is the generated `index.html`.
-    const reserved = new Map(codes.map((code) => [homeFile(code), code]))
+    const reserved = new Map(
+      codes.map((code) => [homeFile(code).toLowerCase(), code]),
+    )
     for (const doc of exported) {
       const code = reserved.get(`${doc.id}.html`.toLowerCase())
       if (code !== undefined && homes.get(code) !== doc)

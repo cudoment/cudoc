@@ -2374,19 +2374,29 @@ const LITERAL_TAGS = ["a", "code", "kbd", "pre", "samp"]
 const keepsMarkers = (node: DocumentNode): boolean =>
   ["link", "linkReference", "code", "inlineCode"].includes(node.type) ||
   LITERAL_TAGS.includes(node.name ?? "")
-/** The nodes between a raw HTML tag of those and its end, siblings in Markdown. */
-const insideCodeTags = (nodes: DocumentNode[]): Set<DocumentNode> => {
-  const inside = new Set<DocumentNode>()
-  let depth = 0
-  for (const node of nodes) {
-    const tag =
-      node.type === "html"
-        ? /^<(\/?)(?:a|code|kbd|pre|samp)(?=[\s>])/i.exec(node.value ?? "")
-        : null
-    if (tag) depth = Math.max(0, depth + (tag[1] ? -1 : 1))
-    else if (depth) inside.add(node)
+/** What stands between a raw HTML tag of those and its end, at any depth. */
+const literalNodes = new WeakSet<DocumentNode>()
+/** Notes it among siblings, which the two tags and the text are in Markdown. */
+const markCodeTags = (nodes: DocumentNode[]): void => {
+  const add = (node: DocumentNode) => {
+    literalNodes.add(node)
+    node.children?.forEach(add)
   }
-  return inside
+  const tagOf = (node: DocumentNode) =>
+    node.type === "html"
+      ? /^<(\/?)(a|code|kbd|pre|samp)(?=[\s>])/i.exec(node.value ?? "")
+      : null
+  nodes.forEach((node, index) => {
+    const open = tagOf(node)
+    if (!open || open[1]) return
+    // One left open, as `<a id="x"/>` is meant to be empty, holds nothing.
+    const close = nodes.findIndex((other, at) => {
+      const tag = at > index ? tagOf(other) : null
+      return tag?.[1] && tag[2]!.toLowerCase() === open[2]!.toLowerCase()
+    })
+    if (/\/>$/.test(node.value!) || close < 0) return
+    nodes.slice(index + 1, close).forEach(add)
+  })
 }
 
 /** Split a paragraph at its first physical line break without flattening emphasis. */
@@ -2526,6 +2536,24 @@ function lowerNative(tree: Root, keepAnchors: boolean): void {
   ) as Root["children"]
 }
 
+/**
+ * micromark reads a file without its byte order mark and counts from after
+ * it, while the source kept beside the tree has the mark. markdown-it's
+ * places are found in the source itself.
+ */
+function countByteOrderMark(tree: Root): void {
+  const seen = new Set<object>()
+  const visit = (node: DocumentNode) => {
+    for (const point of [node.position?.start, node.position?.end])
+      if (point && typeof point.offset === "number" && !seen.has(point)) {
+        seen.add(point)
+        point.offset += 1
+      }
+    node.children?.forEach(visit)
+  }
+  visit(tree as unknown as DocumentNode)
+}
+
 /** Front matter nodes, which normalization leaves as written. */
 const FRONTMATTER_TYPES = new Set(["yaml", "toml"])
 
@@ -2543,6 +2571,7 @@ export function normalizeDocument(
   inlineParser?: (source: string) => PhrasingContent[],
   target: "mdast" | "mdx" = "mdast",
 ): DocumentDiagnostic[] {
+  if (!inlineParser && source.startsWith("\uFEFF")) countByteOrderMark(tree)
   const kept = tree.children.flatMap((node, index) =>
     FRONTMATTER_TYPES.has(node.type) ? [{ node, index }] : [],
   )
@@ -2865,10 +2894,10 @@ function normalizeContent(
 
   /** Nodes with the text outside links and code split at its badges. */
   const badgesIn = (nodes: DocumentNode[], written: string): DocumentNode[] => {
-    const literal = insideCodeTags(nodes)
+    markCodeTags(nodes)
     return nodes.flatMap((child) => {
       const split =
-        child.type === "text" && !literal.has(child)
+        child.type === "text" && !literalNodes.has(child)
           ? badgeSplit(child, written)
           : undefined
       if (split) return split
@@ -3342,12 +3371,12 @@ function normalizeContent(
       }
     }
     if (node.children) {
-      const literal = insideCodeTags(node.children)
+      markCodeTags(node.children)
       node.children = node.children.flatMap((child) => {
         if (
           child.type === "text" &&
           isCudoc(syntax.badge) &&
-          !literal.has(child) &&
+          !literalNodes.has(child) &&
           ![...ancestors, node].some(keepsMarkers)
         ) {
           const split = badgeSplit(child, source)

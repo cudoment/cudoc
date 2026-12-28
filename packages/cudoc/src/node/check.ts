@@ -21,6 +21,7 @@ import remarkFrontmatter from "remark-frontmatter"
 import remarkMdx from "remark-mdx"
 import { visit } from "unist-util-visit"
 import { isScalar, parseDocument } from "yaml"
+import { NameMap } from "./tree.js"
 import { TABLE_NOTE_MARKER, VARIABLE_MARKER } from "../internal/markers.js"
 import {
   capturedImage,
@@ -1510,8 +1511,8 @@ export function checkReferences(
       sectionIds(anchorsById.get(doc.id)!, doc.tree),
     ]),
   )
-  const byId = new Map(library.documents.map((doc) => [doc.id, doc]))
-  const byFoldedId = new Map(
+  const byId = new NameMap(library.documents.map((doc) => [doc.id, doc]))
+  const byFoldedId = new NameMap(
     library.documents.map((doc) => [doc.id.toLowerCase(), doc]),
   )
 
@@ -1603,6 +1604,18 @@ export function checkReferences(
         // server answers 404. Either way the library has it in other case.
         const folded = resolveDocument(doc, pathname, true)
         if (!folded) return false // not a document link; the asset pass handles it
+        // `Dockerfile` beside `dockerfile.md` is the file it spells.
+        if (roots) {
+          const file = resolveLocalTarget(url, doc.sourcePath, {
+            ...targetRoots,
+            roots,
+          })
+          if (
+            file.kind === "resolved" &&
+            !caseCorrected(file.source, namedSegments(address).length, listings)
+          )
+            return false
+        }
         report(doc, {
           code: "path-case-mismatch",
           severity: "error",

@@ -104,5 +104,34 @@ describe.each(["md", "mdx"] as const)("a badge (%s)", (format) => {
     expect(page("<code>npm i (@scope/pkg)</code> (@New)\n", format)).toContain(
       '<code>npm i (@scope/pkg)</code> <span class="cudoc-badge">New</span>',
     )
+    expect(page("<code>**(@a/b)**</code>\n", format)).toContain(
+      "<strong>(@a/b)</strong>",
+    )
   })
+  it("is read after an anchor its author left empty", () => {
+    expect(page('<a id="x"/>Install (@New)\n', format)).toContain(
+      '<span class="cudoc-badge">New</span>',
+    )
+  })
+})
+
+it("reads a file with a byte order mark as one without", () => {
+  const source =
+    "# A\n\nWrite \\(=v) as text.\n\n|h|\n|-|\n|- x<br>- yz|\n\n> [!TIP] T\n> b\n"
+  for (const format of ["md", "mdx"] as const) {
+    const text = format === "mdx" ? source.replace("<br>", "<br/>") : source
+    const html = (value: string) =>
+      toHtml(
+        toHast(
+          compileDocument(value, {
+            host: "markdown",
+            syntax: {},
+            variables: { v: "9" },
+            format,
+          }).tree,
+        ),
+      )
+    expect(html(`\uFEFF${text}`)).toBe(html(text))
+    expect(html(text)).toContain("Write (=v) as text.")
+  }
 })

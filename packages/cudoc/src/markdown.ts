@@ -99,7 +99,8 @@ export function compileDocument(
     if (directiveHost(options.host)) processor.use(remarkDirective)
     tree = processor.runSync(processor.parse(source)) as Root
   }
-  if (directiveHost(options.host)) restoreDirectives(tree, source)
+  if (directiveHost(options.host))
+    restoreDirectives(tree, source.replace(/^\uFEFF/, ""))
   const frontmatter = frontmatterOf(tree)
   const imports = importedNames(tree)
   tree.children = tree.children.filter(
