@@ -8,7 +8,7 @@
     "url": "git+https://github.com/cudoment/cudoc.git",
     "directory": "packages/cudoc-docusaurus"
   },
-  "homepage": "https://github.com/cudoment/cudoc#readme",
+  "homepage": "https://cudoment.github.io/cudoc/docs/docusaurus.html",
   "bugs": {
     "url": "https://github.com/cudoment/cudoc/issues"
   },

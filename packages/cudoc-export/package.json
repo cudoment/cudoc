@@ -8,7 +8,7 @@
     "url": "git+https://github.com/cudoment/cudoc.git",
     "directory": "packages/cudoc-export"
   },
-  "homepage": "https://github.com/cudoment/cudoc#readme",
+  "homepage": "https://cudoment.github.io/cudoc/docs/export.html",
   "bugs": {
     "url": "https://github.com/cudoment/cudoc/issues"
   },

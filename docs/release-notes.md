@@ -41,6 +41,7 @@ This version fixes defects, and adds no option or syntax.
 - Fixed: two tabs of one review page keep each other's notes and follow a deletion, and a page refuses a note past the 500 it can read back.
 - Fixed: the review report puts a document or heading name that is not an id in a fence.
 - Fixed: an inline SVG keeps its arrowheads and gradients in an embedded copy, a bound volume and its PDF.
+- Changed: the Homepage link of each package on npm opens the documentation site, at the host's guide for a host package.
 
 A `navigation` folder with an `exclude` that matches its `index.md`, `*.md` and `*` included, stops publishing that page, and the build fails when no document is left. Set the folder's `page` to `index.md` to keep it.
 

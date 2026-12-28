@@ -95,6 +95,33 @@ describe("the documentation site", () => {
     expect(links).toBeGreaterThan(1000)
   })
 
+  it("has the page each package names as its homepage on npm", () => {
+    const site = "https://cudoment.github.io/cudoc/"
+    const homepages: Record<string, string> = Object.fromEntries(
+      fs
+        .readdirSync(path.join(ROOT, "packages"))
+        .map((name) => path.join(ROOT, "packages", name, "package.json"))
+        .filter((file) => fs.existsSync(file))
+        .map((file) => JSON.parse(fs.readFileSync(file, "utf8")))
+        .map(({ name, homepage }) => [name, homepage ?? ""]),
+    )
+    for (const [name, homepage] of Object.entries(homepages)) {
+      expect(homepage.startsWith(site), `${name}: ${homepage}`).toBe(true)
+      expect(pages(), name).toContain(
+        homepage.slice(site.length) || "index.html",
+      )
+    }
+    // A host's package opens that host's guide.
+    for (const host of [
+      "docusaurus",
+      "nextra",
+      "vitepress",
+      "eleventy",
+      "starlight",
+    ])
+      expect(homepages[`cudoc-${host}`]).toBe(`${site}docs/${host}.html`)
+  })
+
   it("opens a source file on GitHub at the commit, and only files that exist", () => {
     const prefix = "https://github.com/cudoment/cudoc/blob/"
     const source = new Set<string>()

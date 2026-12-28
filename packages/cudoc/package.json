@@ -22,7 +22,7 @@
     "eleventy",
     "starlight"
   ],
-  "homepage": "https://github.com/cudoment/cudoc#readme",
+  "homepage": "https://cudoment.github.io/cudoc/",
   "bugs": {
     "url": "https://github.com/cudoment/cudoc/issues"
   },
