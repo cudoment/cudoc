@@ -763,14 +763,19 @@ function start(): void {
     try {
       theirs = parseText(event.newValue).items
     } catch {
+      // A tab opened now starts empty, as after a cleared storage.
+      knowAs([])
       return
     }
-    const written = new Set(theirs.map((note) => note.id))
+    // Only what was changed here since is weighed against theirs; the clock
+    // of another reviewer may run ahead, so theirs is not held to a time. A
+    // note known and not on screen was deleted here, by a write refused.
+    const here = new Set(items.map((note) => note.id))
     items = mergeAnnotations(
-      items.filter(
-        (note) => written.has(note.id) || known.get(note.id) !== note.modified,
+      items.filter((note) => known.get(note.id) !== note.modified),
+      theirs.filter(
+        (note) => here.has(note.id) || known.get(note.id) !== note.modified,
       ),
-      theirs,
     )
     knowAs(theirs)
     // Drawing the list again would take a half-written edit with it; the

@@ -14,6 +14,13 @@ This version fixes defects, and adds no option or syntax.
 - Fixed: in Word, the first of two definitions with one label is used, as in HTML.
 - Fixed: the review report finds a quote with `_`, `[` or another markup character in code, and a table row with several cells. → [Annotations](./api-reference/adapters.md#annotations)
 - Fixed: when several embeds fail, each says why, in the command and in the editor, for a replacement that does not compile, a regular expression or an extractor's source.
+- Fixed: in a list inside a table cell, an item keeps what it opens with. `- > 100MB` lost its sign, and `- 2024. ` before code stopped the build. → [Lists inside table cells](./syntax.md#lists-inside-table-cells)
+- Fixed: a footnote and a reference link work in a list inside a table cell. They stayed as written, and the footnote was lost.
+- Fixed: in the bound volume, a link to `guide-advanced.md` no longer lands on the heading "Advanced" of `guide.md`.
+- Fixed: Word writes the caption of a table written as HTML in MDX, and an element alone on its line as text, not as a quote.
+- Fixed: a page with an embed whose last code block is not closed no longer shows cudoc's own marker on Next.js.
+- Fixed: a link to a document with `%` in its name is escaped.
+- Fixed: a table header such as `constructor` takes no width from `tableColumnWidths`.
 - Fixed: under an asynchronous compiler, a replacement that does not compile names its document.
 - Fixed: `constructor.md` and other names every JavaScript object has are collected.
 - Fixed: two tabs of one review page keep each other's notes and follow a deletion, and a page refuses a note past the 500 it can read back.
@@ -21,6 +28,8 @@ This version fixes defects, and adds no option or syntax.
 - Fixed: an inline SVG keeps its arrowheads and gradients in an embedded copy, a bound volume and its PDF.
 
 A `navigation` folder with an `exclude` that matches its `index.md`, `*.md` and `*` included, stops publishing that page, and the build fails when no document is left. Set the folder's `page` to `index.md` to keep it.
+
+`Index.md` and `Volume.md` are refused, as `volume.md` is, since a disk that ignores case writes a generated file over them. Rename the document, or for the volume set `volume.fileName`.
 
 ## 1.10.1
 

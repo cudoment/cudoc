@@ -789,7 +789,7 @@ A `postinstall` installs that shell and never fails an install. It is skipped wh
 
 **The bound volume** is the default language's documents in navigation order, then its `hidden` documents, with the ones `volume.order` names moved to the front in that order (each must be a member, named once, by id or source path). Each document sits in its own `<article class="cudoc-doc" id="cudoc-<token>">` and in its own Word section, preceded by a cover section and a contents section unless `volume` turns either off.
 
-The token is `idToken(id)` from `@cudoment/cudoc/document`: the document id with every character other than an ASCII letter, a digit or `-` written as `_<hex code point>_`, so `guide/개요` becomes `guide_2f__ac1c__c694_`.
+The token is `idToken(id)` from `@cudoment/cudoc/document`: the document id with every character other than an ASCII letter, a digit or `-` written as `_<hex code point>_`, so `guide/개요` becomes `guide_2f__ac1c__c694_`. The volume writes `-` that way too, as `_2d_`, so `guide-advanced` is not the heading `advanced` of `guide`.
 
 Every id inside a document is prefixed with `cudoc-<token>-` and keeps its own spelling after it. A link into another document is spelled as that prefixed fragment, its anchor percent-decoded, so two documents cannot collide and every cross-document link resolves inside the file.
 

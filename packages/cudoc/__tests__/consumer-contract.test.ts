@@ -65,6 +65,12 @@ describe("table column widths", () => {
       "min-width: 120px",
       "min-width: 20rem",
     ])
+    // A header named like a member of every object matches no rule.
+    const member = compileDocument("| constructor |\n| - |\n| a |\n", {
+      format: "md",
+      tableColumnWidths: [{ widths: { Description: "20rem" } }],
+    })
+    expect(renderDocument(member.tree)).toContain("<th>constructor</th>")
     // The second table is outside the depth-5 section, so only the global
     // rule reaches it.
     expect(styles(tables[1]!)).toEqual([undefined, "min-width: 20rem"])

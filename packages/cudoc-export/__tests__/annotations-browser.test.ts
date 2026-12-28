@@ -459,6 +459,67 @@ suite("review notes in the browser", () => {
       await removeNote(second, "Two.")
       await expect.poll(() => bodies(page)).toEqual(["One, edited.", "Three."])
     }, 60_000)
+
+    it("takes an edit of a note dated after this clock", async () => {
+      await start()
+      await add(page, "installer before anything", "One.")
+      await page.evaluate(() => {
+        const notes = window.cudocAnnotations
+        const many = notes.collection()
+        many.items[0]!.modified = "2999-01-01T00:00:00.000Z"
+        notes.load(JSON.stringify(many))
+      })
+      await expect
+        .poll(() =>
+          second.evaluate(() => window.cudocAnnotations.list()[0]?.modified),
+        )
+        .toMatch(/^2999/)
+      await press(page, "Edit")
+      await page.evaluate(() => {
+        const editor = document.querySelector(".cudoc-ann-inline")!
+        editor.querySelector("textarea")!.value = "Edited."
+        editor.querySelector<HTMLElement>(".cudoc-ann-primary")!.click()
+      })
+      await expect.poll(() => bodies(second)).toEqual(["Edited."])
+      await add(second, "First paragraph", "Two.")
+      await expect.poll(() => bodies(page)).toEqual(["Edited.", "Two."])
+    }, 60_000)
+
+    it("keeps its notes when the stored ones cannot be read", async () => {
+      await start()
+      await add(page, "installer before anything", "One.")
+      await expect.poll(() => bodies(second)).toEqual(["One."])
+      await second.evaluate(() => {
+        const key = Object.keys(localStorage).find((name) =>
+          localStorage.getItem(name)!.includes("One."),
+        )!
+        localStorage.setItem(key, "{broken")
+      })
+      await second.close()
+      second = await openSecond()
+      expect(await bodies(second)).toEqual([])
+      await add(second, "Second item", "Two.")
+      await expect.poll(() => bodies(page)).toEqual(["One.", "Two."])
+    }, 60_000)
+
+    it("keeps a deletion the storage refused", async () => {
+      await start()
+      await add(page, "installer before anything", "One.")
+      await add(page, "First paragraph", "Two.")
+      await expect.poll(() => bodies(second)).toEqual(["One.", "Two."])
+      await page.evaluate(() => {
+        const write = Storage.prototype.setItem
+        Storage.prototype.setItem = () => {
+          throw new DOMException("full", "QuotaExceededError")
+        }
+        document
+          .querySelector<HTMLElement>('.cudoc-ann-item [aria-label="Delete"]')!
+          .click()
+        Storage.prototype.setItem = write
+      })
+      await add(second, "Second item", "Three.")
+      await expect.poll(() => bodies(page)).toEqual(["Three.", "Two."])
+    }, 60_000)
   })
 
   it("keeps a half-written text when another editor is given up", async () => {

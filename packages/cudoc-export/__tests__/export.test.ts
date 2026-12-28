@@ -523,6 +523,27 @@ describe("the bound volume", () => {
     ).toThrow(/PNG, JPEG, GIF or BMP/)
   })
 
+  it("tells a document's own name from another's with a heading after it", () => {
+    const { sourceRoot, outDir, libraryDir } = workspace({
+      "one.md": "# One\n\n## Two\n\n[there](one-two.md)\n",
+      "one-two.md": "# One two\n",
+    })
+    buildSite({ sourceRoot, outDir, libraryDir })
+    const volume = parse(read(outDir, VOLUME_FILE))
+    const ids = volume.querySelectorAll("[id]").map((node) => node.id)
+    expect(new Set(ids).size).toBe(ids.length)
+    const target = volume
+      .querySelectorAll("article a")
+      .find((link) => link.text === "there")!
+      .getAttribute("href")!
+      .slice(1)
+    const reached = volume
+      .querySelectorAll("[id]")
+      .find((n) => n.id === target)!
+    expect(reached.tagName).toBe("ARTICLE")
+    expect(reached.querySelector("h1")!.text).toBe("One two")
+  })
+
   it("refuses a volume name that a document already owns", () => {
     const { sourceRoot, outDir, libraryDir } = workspace()
     expect(() =>

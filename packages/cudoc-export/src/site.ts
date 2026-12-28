@@ -811,7 +811,7 @@ export function stageSite(
     cover = { source, name: `cudoc-cover.${size.type}` }
     volume.cover = { image: source }
   }
-  if (ids.includes(volume.fileName))
+  if (ids.some((id) => id.toLowerCase() === volume.fileName.toLowerCase()))
     throw new Error(
       `cudoc-export: volume.fileName ${volume.fileName} is also a document id`,
     )
@@ -1057,7 +1057,7 @@ export function stageSite(
           case "document":
             return (
               target.hosted ??
-              `${fromPage(doc, outputPath(target.id))}${target.suffix}`
+              `${urlPath(fromPage(doc, outputPath(target.id)))}${target.suffix}`
             )
           case "local":
             return (
@@ -1103,7 +1103,9 @@ export function stageSite(
             // A private target always has `hosted`: under the other
             // policies a link to one fails before it gets here.
             if (!bound)
-              return target.hosted ?? fromId(doc.id, `${target.id}.pdf`)
+              return (
+                target.hosted ?? urlPath(fromId(doc.id, `${target.id}.pdf`))
+              )
             // A published document the volume does not bind, a translation
             // or a home the navigation leaves out, has its own PDF only when
             // the run writes documents; its site page is always written.

@@ -1345,6 +1345,28 @@ describe("what the HTML shows that Word keeps too", () => {
     ])
   })
 
+  it("writes a table's caption above it and an element alone on its line as text", async () => {
+    const { document: xml } = await archive([
+      document({
+        tree: compile(
+          "# T\n\n<table>\n<caption>Table 1. *Limits*</caption>\n<tr><td>A</td></tr>\n</table>\n\n<kbd>Ctrl</kbd>\n\n<small>Fine</small>\n\n<u>\n\nPara\n\n</u>\n",
+          "mdx",
+        ),
+      }),
+    ])
+    expect(xml.indexOf("Table 1. ")).toBeGreaterThan(0)
+    expect(xml.indexOf("Table 1. ")).toBeLessThan(xml.indexOf("<w:tbl>"))
+    expect(xml).toMatch(/<w:pStyle w:val="CudocCaption"\/><w:keepNext\/>/)
+    expect(xml).not.toContain("CudocQuote")
+    expect(xml).toMatch(/<w:rStyle w:val="CudocCode"\/>.{0,80}Ctrl/)
+    for (const text of ["Fine", "Para"])
+      expect(
+        [...xml.matchAll(/<w:p>.*?<\/w:p>/g)].find(([p]) =>
+          p.includes(text),
+        )![0],
+      ).toContain('<w:pStyle w:val="CudocBody"/>')
+  })
+
   it("pads a short row beside a cell spanning into it without adding a column", async () => {
     // `C` covers the third column of the row below, which HTML leaves out;
     // padding that row to the table's width must fill only the gap at `B`.

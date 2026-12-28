@@ -447,6 +447,31 @@ describe("the home page", () => {
     )
   })
 
+  it("refuses a name a disk that ignores case takes for a file it writes", () => {
+    const p = project({
+      "docs/Index.md": doc("Index"),
+      "docs/guide.md": doc("Guide"),
+    })
+    for (const home of ["guide.md", undefined])
+      expect(() => p.build({ home })).toThrow(
+        /Index\.md would be written to Index\.html/,
+      )
+    const volume = project({ "docs/Volume.md": doc("Volume") })
+    expect(() => volume.build()).toThrow(/volume is also a document id/)
+  })
+
+  it("escapes a document's name in every link to its page", () => {
+    const p = project({
+      "docs/index.md": doc("Home", "[a](50%25def.md) [b](a%20b.md#b)"),
+      "docs/50%def.md": doc("A"),
+      "docs/a b.md": doc("B"),
+    })
+    p.build()
+    expect(p.read("index.html")).toContain('href="50%25def.html"')
+    expect(p.read("index.html")).toContain('href="a%20b.html#b"')
+    expect(p.read("index.html")).not.toContain('href="50%def')
+  })
+
   it("gives each language's landing page a menu of the other languages' homes", () => {
     const p = project({ "docs/a.md": doc("A"), "docs/a.ko.md": doc("가") })
     p.build({ locales: { en: "English", ko: "한국어" } })

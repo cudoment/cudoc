@@ -883,7 +883,17 @@ function tableBlock(
   // the flag is cleared here so that no cell paragraph takes the spacing.
   const lead = section.follows && !context.inCell ? [spacer(context)] : []
   section.follows = undefined
-  return [...lead, tableOf(grid(node, context), context, first)]
+  // Written above the table, where a browser draws it, and kept with it.
+  const captions = (node.children ?? [])
+    .filter((child) => hName(child) === "caption")
+    .map((child) =>
+      paragraph(child, context, "CudocCaption", { keepNext: true }),
+    )
+  return [
+    ...lead,
+    ...captions,
+    tableOf(grid(node, context), context, first && !captions.length),
+  ]
 }
 
 /**
@@ -1434,6 +1444,17 @@ function headingBlock(node: DocumentNode, context: Context): Paragraph {
   )
 }
 
+/** Nodes that are blocks of their own inside an element. */
+const BLOCK_NODES = new Set([
+  "blockquote",
+  "code",
+  "heading",
+  "list",
+  "paragraph",
+  "table",
+  "thematicBreak",
+])
+
 const TRANSPARENT = [
   "div",
   "section",
@@ -1505,6 +1526,20 @@ function block(
     return listBlocks({ ...node, ordered: tag === "ol" }, context, style)
   if (tag === "p") return [paragraph(node, context, style)]
   if (tag === "pre") return codeParagraphs(node, context)
+  // MDX reads an element alone on its line, `<kbd>Ctrl</kbd>`, as a block,
+  // and it is lowered onto a `blockquote`, which is not what was written.
+  if (tag && node.data?.cudoc?.kind === "element") {
+    const children = node.children ?? []
+    return children.some((child) => BLOCK_NODES.has(child.type))
+      ? blocksOf(children, context, style)
+      : [
+          paragraph(
+            { type: "paragraph", children: [{ ...node, type: "strong" }] },
+            context,
+            style,
+          ),
+        ]
+  }
 
   switch (node.type) {
     case "heading":

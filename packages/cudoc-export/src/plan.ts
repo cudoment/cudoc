@@ -162,10 +162,12 @@ export function planOutput(options: PlanOptions): OutputPlan {
   if (writesHomes) {
     // A document whose own file would be a home page's name, and is not that
     // home, would be overwritten by it.
+    // The names are compared without case, as collection compares ids: on a
+    // disk that ignores it, `Index.html` is the generated `index.html`.
     const reserved = new Map(codes.map((code) => [homeFile(code), code]))
     for (const doc of exported) {
-      const code = reserved.get(`${doc.id}.html`)
-      if (code !== undefined && homes.get(code) !== doc && homes.get(code))
+      const code = reserved.get(`${doc.id}.html`.toLowerCase())
+      if (code !== undefined && homes.get(code) !== doc)
         throw new Error(
           `cudoc-export: ${doc.sourcePath} would be written to ${doc.id}.html, which is the ${code || "site"} home's file; rename it or make it the home`,
         )

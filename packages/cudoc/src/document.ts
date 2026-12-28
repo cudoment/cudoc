@@ -2608,9 +2608,8 @@ function normalizeContent(
       ? shared
       : undefined
   /**
-   * The shared references a cell's list resolves: a piece of it is parsed
-   * without the document's definitions, which a shared label never
-   * overrides, so a label the document defines is left out.
+   * The shared references a cell's list resolves. A shared label never
+   * overrides the document's own, so one the document defines is left out.
    */
   const cellReferences = references?.size
     ? (() => {
@@ -2642,14 +2641,15 @@ function normalizeContent(
     definitionLines ??= (() => {
       const lines: { label: string; line: string }[] = []
       const visit = (node: DocumentNode) => {
-        if (node.type === "definition") {
+        if (node.type === "definition" || node.type === "footnoteDefinition") {
           const { label, identifier } = node as {
             label?: string
             identifier?: string
           }
+          const note = node.type === "footnoteDefinition" ? "^" : ""
           lines.push({
-            label: normalizeLabel(identifier ?? label ?? ""),
-            line: `[${identifier ?? label}]: #`,
+            label: note + normalizeLabel(identifier ?? label ?? ""),
+            line: `[${note}${identifier ?? label}]: #`,
           })
         }
         node.children?.forEach(visit)
@@ -2668,14 +2668,13 @@ function normalizeContent(
    * made, which it keeps as `alt` alone. The description is found by
    * pairing its brackets in the source, past escapes and code spans, and
    * parsed again, between two `¡`, punctuation as the brackets around it
-   * are, with its later lines indented so they go on the paragraph, and,
-   * `withDefinitions`, with the document's definitions it may name after
-   * it, so code, links and references to those stay as the parser made
+   * are, with its later lines indented so they go on the paragraph, and
+   * with the document's definitions it may name after it, so code, links and references to those stay as the parser made
    * them. Only when that reads as the parser read it, the same alt, are its
    * shared references resolved and the alt read from the result; an image
    * whose text holds a link then keeps a link around it from forming.
    */
-  const imageReader = (withDefinitions: boolean) => {
+  const imageReader = () => {
     const known = new Map<string, { alt: string; holdsLink: boolean } | null>()
     /** How many image texts the one being read stands in. */
     let depth = 0
@@ -2721,7 +2720,7 @@ function normalizeContent(
       const text = `¡${description.replace(
         /\r\n|\r|\n/g,
         "$&    ",
-      )}¡\n\n${withDefinitions ? definitions(description) : ""}`
+      )}¡\n\n${definitions(description)}`
       let children: DocumentNode[] | undefined
       try {
         children = parseParagraph(text, options.format ?? "md") as
@@ -2758,9 +2757,7 @@ function normalizeContent(
     }
     return readImage
   }
-  const readImage = imageReader(true)
-  /** A cell piece's images, parsed without the document's definitions as the piece is. */
-  const readCellImage = imageReader(false)
+  const readImage = imageReader()
   /**
    * A title's text with its shared references resolved, for a tab's label
    * or the title a callout records, which are fixed before the document's
@@ -3249,7 +3246,13 @@ function normalizeContent(
       if (hasTableCellListPattern(raw) && raw.trim() !== "-") {
         const format = options.format ?? "md"
         const parse =
-          inlineParser ?? ((text: string) => parseInlineContent(text, format))
+          inlineParser ??
+          ((text: string) =>
+            parseInlineContent(
+              text,
+              format,
+              text.includes("[") ? definitions(text) : "",
+            ))
         // Each piece of the list is parsed from its own text, so the places
         // it records are in that text: it is read there as the document's
         // own text is read, its badges split, the brackets it escapes
@@ -3277,7 +3280,7 @@ function normalizeContent(
                       piece as unknown as Root,
                       cellReferences!,
                       text,
-                      readCellImage,
+                      readImage,
                     )
                     return piece.children as unknown as PhrasingContent[]
                   }

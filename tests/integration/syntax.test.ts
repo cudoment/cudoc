@@ -308,6 +308,32 @@ for (const host of HOST_CASES) {
       }
     })
 
+    it("keeps the words and references of an item in a cell's list", async () => {
+      const compile = await host.compiler!()
+      const br = host.format === "mdx" ? "<br/>" : "<br>"
+      const { tree } = await compile(
+        `# T\n\n| h |\n| - |\n| - > 5 \`ms\`${br}- 2024. \`a\`${br}- # of \`b\` |\n| - a[^n]${br}- [b][r] |\n\n[^n]: The note.\n\n[r]: https://example.com/\n`,
+        {
+          id: "cells",
+          filePath: "cells.md",
+          options: { ...OPTIONS, format: "md" },
+        },
+      )
+      const cells = walk(tree as unknown as DocumentNode).filter(
+        (node) => node.type === "tableCell",
+      )
+      expect(
+        walk(cells[1]!)
+          .filter((node) => node.type === "listItem")
+          .map(nodeText),
+      ).toEqual(["> 5 ms", "2024. a", "# of b"])
+      const html = renderDocument(tree)
+      expect(html).toMatch(/<a href="https:\/\/example\.com\/"[^>]*>b<\/a>/)
+      // Every host but those whose Markdown has no footnotes.
+      if (/footnote/.test(html)) expect(html).toContain("The note.")
+      else expect(["vitepress", "eleventy"]).toContain(host.name)
+    })
+
     it("merges the cells a table marks with ^^ and >>", () => {
       const section = collectSections(tree, { anchors: ["merged-cells"] })[0]!
       const table = walk(section.tree as unknown as DocumentNode).find(

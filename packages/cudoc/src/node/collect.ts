@@ -377,7 +377,8 @@ function snapshotSource(
   tree: Root,
   format: "md" | "mdx",
 ): SourceSnapshot {
-  const sections: SourceSnapshot["sections"] = {}
+  // Without a prototype, so a heading `__proto__` keeps its range too.
+  const sections: SourceSnapshot["sections"] = Object.create(null)
   visit(tree, "heading", (node, index, parent) => {
     const heading = node as Heading
     const anchorId = getHeadingAnchorId(heading)

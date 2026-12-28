@@ -142,7 +142,8 @@ export function resolveVolumeOptions(
     throw new Error(
       `cudoc-export: volume.fileName must be a plain file name, got ${JSON.stringify(fileName)}`,
     )
-  if (documentIds.includes(fileName))
+  // On a disk that ignores case, `Volume` is the same file.
+  if (documentIds.some((id) => id.toLowerCase() === fileName.toLowerCase()))
     throw new Error(
       `cudoc-export: volume.fileName ${fileName} is also a document id`,
     )
@@ -205,9 +206,12 @@ export function resolveVolumeOptions(
 /**
  * The id a document's article carries in the volume, and the prefix every id
  * inside it takes. One encoding for both, so a link built from one always
- * matches an element named by the other.
+ * matches an element named by the other. A hyphen of the document's own is
+ * encoded too: the first one left ends the document, and `guide-advanced` is
+ * not the heading `advanced` of `guide`.
  */
-export const volumeId = (id: string) => `cudoc-${idToken(id)}`
+export const volumeId = (id: string) =>
+  `cudoc-${idToken(id).replace(/-/g, "_2d_")}`
 export const volumePrefix = (id: string) => `${volumeId(id)}-`
 
 const clone = <T>(value: T): T => structuredClone(value)

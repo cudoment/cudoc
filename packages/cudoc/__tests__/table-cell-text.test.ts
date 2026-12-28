@@ -1,0 +1,71 @@
+import { describe, expect, it } from "vitest"
+import { toHtml } from "hast-util-to-html"
+import { toHast } from "mdast-util-to-hast"
+import { compileDocument } from "../src/markdown.js"
+
+const page = (source: string, format: "md" | "mdx") =>
+  toHtml(
+    toHast(
+      compileDocument(source, { host: "markdown", syntax: {}, format }).tree,
+      {
+        allowDangerousHtml: true,
+      },
+    ),
+    { allowDangerousHtml: true },
+  )
+/** What the one cell of a table draws. */
+const cell = (text: string, format: "md" | "mdx" = "md", after = "") =>
+  page(`| h |\n| - |\n| ${text} |\n\n${after}`, format)
+    .match(/<td>([\s\S]*?)<\/td>/)![1]!
+    .replace(/\n/g, "")
+
+describe.each(["md", "mdx"] as const)(
+  "a list in a table cell (%s)",
+  (format) => {
+    const br = format === "md" ? "<br>" : "<br/>"
+
+    it.each([
+      ["- > 100MB", "<ul><li>> 100MB</li></ul>"],
+      ["- > 5 `ms`", "<ul><li>> 5 <code>ms</code></li></ul>"],
+      ["- # of `users`", "<ul><li># of <code>users</code></li></ul>"],
+      ["- + `a`", "<ul><li>+ <code>a</code></li></ul>"],
+      ["- 2024. `a`", "<ul><li>2024. <code>a</code></li></ul>"],
+      ["- - `a`", "<ul><li>- <code>a</code></li></ul>"],
+      ["- [a]: `b`", "<ul><li>[a]: <code>b</code></li></ul>"],
+      ["- [^a]: `b`", "<ul><li>[^a]: <code>b</code></li></ul>"],
+      ["- import `a`", "<ul><li>import <code>a</code></li></ul>"],
+    ])("keeps what opens an item as its text: %s", (text, html) => {
+      expect(cell(text, format)).toBe(html)
+    })
+
+    it("keeps what opens a line beside a list as its text", () => {
+      expect(cell(`> 5${br}- a`, format)).toBe("> 5<br><ul><li>a</li></ul>")
+      expect(cell(`- a${br}# b \`c\`${br}- d`, format)).toBe(
+        "<ul><li>a</li></ul># b <code>c</code><br><ul><li>d</li></ul>",
+      )
+    })
+
+    it("keeps an element alone in an item", () => {
+      expect(cell("- <b>x</b>", format)).toBe("<ul><li><b>x</b></li></ul>")
+      expect(cell("- <div>`x`</div>", format)).toBe(
+        "<ul><li><div><code>x</code></div></li></ul>",
+      )
+    })
+
+    it("makes footnotes and references of the page's own definitions", () => {
+      const definitions = "[^note]: The note.\n\n[r]: https://e.com\n"
+      const html = cell(
+        `- a[^note]${br}- [b][r] [r] [none]`,
+        format,
+        definitions,
+      )
+      expect(html).toContain('<li>a<sup><a href="#user-content-fn-note"')
+      expect(html).toContain(
+        '<li><a href="https://e.com">b</a> <a href="https://e.com">r</a> [none]</li>',
+      )
+      expect(
+        page(`| h |\n| - |\n| - a[^note] |\n\n${definitions}`, format),
+      ).toContain("The note.")
+    })
+  },
+)

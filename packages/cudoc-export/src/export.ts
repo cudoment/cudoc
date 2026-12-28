@@ -114,7 +114,9 @@ const docxLink =
               `${urlPath(context.pagePath(target.id))}${target.suffix}`,
           }
         return {
-          href: target.hosted ?? context.assetLink(`${target.id}.docx`, doc),
+          href:
+            target.hosted ??
+            urlPath(context.assetLink(`${target.id}.docx`, doc)),
         }
       case "local":
         if (target.hosted) return { href: target.hosted }
