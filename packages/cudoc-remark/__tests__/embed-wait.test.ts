@@ -75,7 +75,9 @@ it("codes the missing, stale and block-missing errors", async () => {
     "CUDOC_EMBEDS_MISSING",
   )
   await publish()
-  // The page as compiled is not the page that was prepared.
+  // The page as compiled is not the page that was prepared, and neither is
+  // its file: one the host alone changed is still the collected page.
+  fs.writeFileSync(path.join(docs, "guide.md"), `${PAGE}\nEdited.\n`)
   expect(await codeOf(compile({}, `${PAGE}\nEdited.\n`))).toBe(
     "CUDOC_EMBED_STALE",
   )

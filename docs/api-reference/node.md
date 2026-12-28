@@ -78,7 +78,7 @@ Library paths are the coordinate system for everything that names documents: lin
 
 `sourceFileOf` maps a library path back to a file, trying roots with the longest matching base first and preferring one that exists. A file another root owns is not a match, so under a nested root with a base of its own the outer root's spelling of the file names nothing. A file a root reaches through a symbolic link of its own, under a dot directory for instance, stays that root's. Extension and case collisions across all roots are errors naming both files.
 
-Default URLs are `routeBase + id + routeSuffix` with the joining slash normalized, so bases become URL prefixes. When `routeSuffix` is `""` or `"/"`, an index document takes its directory's URL instead, as the hosts serve it: `index` under `routeBase: "/docs"` is `/docs/` and `guide/index` is `/docs/guide/`.
+Default URLs are `routeBase + id + routeSuffix` with the joining slash normalized, so bases become URL prefixes. When `routeSuffix` is `""` or `"/"`, an index document takes its directory's URL instead, as the hosts serve it: `index` under `routeBase: "/docs"` is `/docs/` and `guide/index` is `/docs/guide/`. With `host: "starlight"` each part of the id is slugged as Astro serves it, so `FAQ` is `/faq/`.
 
 With `embedLinks: "relative"`, cudoc writes relative links to collected documents and generated column links from the final page route. Fragments outside the copy and query-only links also point back to the source this way. The option leaves root-relative addresses and explicit extractor URLs alone. A missing page or a route outside the site root keeps the target route. Collection rejects other modes and records the option in `Library` and the configuration hash.
 

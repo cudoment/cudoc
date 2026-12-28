@@ -345,7 +345,11 @@ for (const host of HOST_CASES)
           .filter((url) => !url.startsWith("#"))
           // Routes differ in their base and suffix from host to host.
           .map((url) => url.replace(/^\.?\//, "").replace(/\.html$/, ""))
-        expect(urls).toEqual(["names/my page", "names/설치"])
+        // Astro serves a slug of the name.
+        expect(urls).toEqual([
+          host.name === "starlight" ? "names/my-page" : "names/my page",
+          "names/설치",
+        ])
       })
 
       it("leaves the source document untouched", async () => {

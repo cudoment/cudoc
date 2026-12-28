@@ -22,6 +22,10 @@ This version fixes defects, and adds no option or syntax.
 - Fixed: in MDX, a table cell whose list a `<br />` inside an element divides is left as written instead of stopping the build.
 - Fixed: one note longer than 10,240 characters, or on a block with a very long id, no longer makes every stored note of a review page unreadable.
 - Fixed: a PDF or a print page made from a Docusaurus library shows the page title, which Docusaurus wraps in a `<header>`. An authored `<header>` was hidden the same way, and stuck to the top of the site page.
+- Fixed: `private` and `exclude` match a folder whose Korean or accented name macOS keeps decomposed. The documents in it were collected as public.
+- Fixed: on Docusaurus, a page that has an embed and a `{#id}` heading, a `:::note Title` or a byte order mark builds. It failed as stale.
+- Fixed: on Starlight, links and embeds name the address Astro serves, `/faq/` for `FAQ.md` and `/v12/` for `v1.2/`, and a heading such as `Styling :hover` keeps its id `styling-hover`.
+- Fixed: on Eleventy, a page whose file name starts with a date, `2026-12-01-release.md`, shows its embeds.
 - Fixed: an embed or a link finds a document whose Korean or accented file name macOS keeps decomposed.
 - Fixed: a file that starts with a byte order mark reads `\(=name)` and `replace` as any other, and `find` over several lines works in a file with Windows line endings.
 - Fixed: `cudoc check` no longer takes a link to `Dockerfile` for `dockerfile.md` in other letter case.

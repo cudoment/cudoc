@@ -214,11 +214,16 @@ export function unreplaceableSection(
 }
 
 /**
- * A literal rule's text as the source spells it: YAML writes a line ending as
- * `\n`, and a Windows file has `\r\n` there.
+ * Where a literal rule's text stands. YAML writes a line ending as `\n`, and
+ * a Windows file has `\r\n` there, a rule before this one either.
  */
-const literal = (source: string, find: string): string =>
-  source.includes("\r\n") ? find.replace(/\r?\n/g, "\r\n") : find
+const literal = (find: string): RegExp =>
+  new RegExp(
+    find
+      .split(/\r?\n/)
+      .map((line) => line.replace(/[\\^$.*+?()[\]{}|/-]/g, "\\$&"))
+      .join("\\r?\\n"),
+  )
 
 export function replaceSource(
   source: string,
@@ -229,7 +234,7 @@ export function replaceSource(
     try {
       return rule.regex
         ? value.replace(new RegExp(rule.find, rule.flags ?? "g"), rule.replace)
-        : value.split(literal(value, rule.find)).join(rule.replace)
+        : value.split(literal(rule.find)).join(rule.replace)
     } catch (cause) {
       throw new Error(
         `cudoc: invalid replacement ${index + 1} in ${documentId}`,
@@ -388,8 +393,8 @@ export const matchedRules = (
           rule.replace,
         )
       } else {
-        const find = literal(value, rule.find)
-        matched[index] = value.includes(find)
+        const find = literal(rule.find)
+        matched[index] = find.test(value)
         value = value.split(find).join(rule.replace)
       }
     } catch {

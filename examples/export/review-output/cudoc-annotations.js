@@ -24,7 +24,8 @@
     exact: 2048,
     context: 64,
     name: 200,
-    id: 200,
+    /** A document's id is its path, which nested folders make long. */
+    id: 1024,
     hash: 128,
     selector: 300,
     date: 40
@@ -102,6 +103,8 @@
         return { type: "TextPositionSelector", start: start2, end };
       }
       case "CssSelector":
+        if (typeof record.value === "string" && record.value.length > LIMITS.selector)
+          return void 0;
         return {
           type: "CssSelector",
           value: text(record.value, LIMITS.selector, "selector.value")
@@ -118,7 +121,9 @@
       fail("body.format must be text/plain");
     return {
       type: "TextualBody",
-      value: text(record.value, LIMITS.body, "body.value"),
+      // A page writes no longer than `LIMITS.body` since 1.10.2. A longer one,
+      // which the file's own size bounds, would refuse every note beside it.
+      value: text(record.value, LIMITS.fileBytes, "body.value"),
       format: "text/plain",
       purpose: oneOf(
         record.purpose ?? "commenting",
@@ -131,12 +136,13 @@
     if (!isRecord(input)) fail("cudoc must be an object");
     const record = input;
     const document2 = text(record.document ?? source, LIMITS.id, "cudoc.document");
+    const name = (value, field) => typeof value === "string" && value.length > LIMITS.selector ? "" : text(value ?? "", LIMITS.selector, field);
     const extension = {
       document: document2,
       astHash: text(record.astHash ?? "", LIMITS.hash, "cudoc.astHash"),
       sourceHash: text(record.sourceHash ?? "", LIMITS.hash, "cudoc.sourceHash"),
-      block: text(record.block ?? "", LIMITS.selector, "cudoc.block"),
-      heading: text(record.heading ?? "", LIMITS.selector, "cudoc.heading"),
+      block: name(record.block, "cudoc.block"),
+      heading: name(record.heading, "cudoc.heading"),
       scope: oneOf(record.scope ?? "text", ["text", "block"], "cudoc.scope"),
       state: oneOf(record.state ?? "open", ["open", "resolved"], "cudoc.state")
     };
@@ -621,15 +627,14 @@
       quote,
       { type: "TextPositionSelector", start: start2, end }
     ];
-    if (blockId)
-      selectors.push({
-        type: "CssSelector",
-        value: `[data-cudoc-block="${blockId}"]`
-      });
+    const readable = (name) => name.length <= LIMITS.selector ? name : "";
+    const css = `[data-cudoc-block="${blockId}"]`;
+    if (blockId && css.length <= LIMITS.selector)
+      selectors.push({ type: "CssSelector", value: css });
     return {
       selectors,
-      block: blockId,
-      heading: headingBefore(index, start2),
+      block: readable(blockId),
+      heading: readable(headingBefore(index, start2)),
       start: start2,
       end
     };
@@ -895,6 +900,7 @@ ${root.outerHTML}`;
       importFailed: (why) => `\uBD88\uB7EC\uC624\uC9C0 \uBABB\uD588\uC2B5\uB2C8\uB2E4: ${why}`,
       tooMany: (limit) => `\uD55C \uBB38\uC11C\uC5D0 \uBA54\uBAA8\uB97C ${limit}\uAC1C\uAE4C\uC9C0 \uB458 \uC218 \uC788\uC5B4 \uB354\uD558\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4.`,
       notStored: (limit) => `\uC774 \uBE0C\uB77C\uC6B0\uC800\uC5D0 \uBA54\uBAA8\uB97C \uC800\uC7A5\uD558\uC9C0 \uBABB\uD588\uC2B5\uB2C8\uB2E4. \uBA54\uBAA8\uAC00 ${limit}\uAC1C\uB97C \uB118\uAC70\uB098 \uAE00\uC774 \uB108\uBB34 \uB9CE\uC73C\uBA74 \uC77C\uBD80\uB97C \uC9C0\uC6B0\uACE0, \uC544\uB2C8\uBA74 \uBA54\uBAA8\uB97C \uB0B4\uB824\uBC1B\uC73C\uC138\uC694.`,
+      tooLong: (limit) => `\uBA54\uBAA8\uB294 ${limit.toLocaleString("ko")}\uC790\uAE4C\uC9C0 \uC4F8 \uC218 \uC788\uC5B4 \uC800\uC7A5\uD558\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4.`,
       gone: "\uB2E4\uB978 \uD0ED\uC5D0\uC11C \uC9C0\uC6B4 \uBA54\uBAA8\uB77C \uC800\uC7A5\uD558\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4.",
       storageOff: "\uC774 \uBE0C\uB77C\uC6B0\uC800\uB294 \uB85C\uCEEC \uD30C\uC77C\uC758 \uC800\uC7A5\uC744 \uD5C8\uC6A9\uD558\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4. \uB5A0\uB098\uAE30 \uC804\uC5D0 \uBA54\uBAA8\uB97C \uB0B4\uB824\uBC1B\uC73C\uC138\uC694.",
       empty: "\uC544\uC9C1 \uBA54\uBAA8\uAC00 \uC5C6\uC2B5\uB2C8\uB2E4. \uAE00\uC790\uB97C \uC120\uD0DD\uD558\uAC70\uB098 \uBE14\uB85D \uC67C\uCABD\uC758 + \uB97C \uB204\uB974\uC138\uC694.",
@@ -958,6 +964,7 @@ ${root.outerHTML}`;
       importFailed: (why) => `Could not load: ${why}`,
       tooMany: (limit) => `A document holds at most ${limit} notes, so nothing was added.`,
       notStored: (limit) => `This browser did not store the notes. Delete some if there are more than ${limit} or their text is very long; otherwise download them.`,
+      tooLong: (limit) => `A note holds at most ${limit.toLocaleString("en")} characters, so it was not saved.`,
       gone: "This note was deleted in another tab, so nothing was saved.",
       storageOff: "This browser does not let a local file store anything. Download your notes before leaving.",
       empty: "No notes yet. Select text, or press + beside a block.",
@@ -1822,7 +1829,13 @@ ${root.outerHTML}`;
     };
     const now = () => (/* @__PURE__ */ new Date()).toISOString();
     const newId = () => `urn:uuid:${typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now().toString(16)}-${Math.random().toString(16).slice(2)}`}`;
+    const fits = (body) => {
+      if (body.length <= LIMITS.body) return true;
+      ui.notify(t.tooLong(LIMITS.body));
+      return false;
+    };
     const add = (described, body, scope) => {
+      if (!fits(body)) return void 0;
       const created = now();
       const note = {
         "@context": ANNOTATION_CONTEXT,
@@ -1947,7 +1960,7 @@ ${root.outerHTML}`;
       onEdit: (id, body) => {
         const note = find(id);
         if (!note) ui.notify(t.gone);
-        if (!note || !body) return false;
+        if (!note || !body || !fits(body)) return false;
         note.body = [
           {
             type: "TextualBody",
@@ -2004,7 +2017,7 @@ ${root.outerHTML}`;
     };
     const reply = (id, body) => {
       const root = find(id);
-      if (!root || !body) return void 0;
+      if (!root || !body || !fits(body)) return void 0;
       const created = now();
       const note = {
         "@context": ANNOTATION_CONTEXT,
@@ -2212,14 +2225,15 @@ ${root.outerHTML}`;
       try {
         theirs = parseText(event.newValue).items;
       } catch {
+        knowAs([]);
         return;
       }
-      const written = new Set(theirs.map((note) => note.id));
+      const here = new Set(items.map((note) => note.id));
       items = mergeAnnotations(
-        items.filter(
-          (note) => written.has(note.id) || known.get(note.id) !== note.modified
-        ),
-        theirs
+        items.filter((note) => known.get(note.id) !== note.modified),
+        theirs.filter(
+          (note) => here.has(note.id) || known.get(note.id) !== note.modified
+        )
       );
       knowAs(theirs);
       if (!ui.writing) refresh();

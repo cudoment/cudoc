@@ -346,7 +346,7 @@ Docusaurus 기본값 `format: "mdx"`를 그대로 쓰는 사이트는 `.md`도 M
 
 **테마 플러그인 불필요.** 이 구성에는 cudoc 테마 플러그인도, 컴포넌트 등록도 필요 없습니다. 작성자는 Markdown만 씁니다.
 
-**커스텀 슬러그.** 문서 id와 URL이 다르면 수집기에 `routes`를 넘기고, 컴파일에 영향을 주는 설정을 바꾸면 `compilerId`를 올립니다.
+**커스텀 슬러그.** 문서 id와 URL이 다르면 수집기에 `routes`를 넘기고, 컴파일에 영향을 주는 설정을 바꾸면 `compilerId`를 올립니다. Docusaurus의 기본 동작으로 달라지는 파일 이름은 셋입니다. `01-intro.md`는 `/docs/intro`로, `api/README.md`와 `api/api.md`는 `/docs/api/`로 제공됩니다. `routes`를 주지 않으면 임베드한 사본의 링크가 사이트에 없는 주소를 가리키고, 빌드가 깨진 링크로 알립니다.
 
 ## 다음으로
 

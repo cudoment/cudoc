@@ -9,6 +9,7 @@
  * calls; it is not a package entry point.
  */
 
+import { slug } from "github-slugger"
 import fs from "node:fs"
 import { compileFailure } from "./failures.js"
 import { createRequire } from "node:module"
@@ -183,7 +184,14 @@ export function defaultRoute(
   id: string,
   routeBase: string,
   routeSuffix: string,
+  host?: string,
 ): string {
+  // Astro's content loader slugs each part of the path: `FAQ.md` is `/faq/`.
+  if (host === "starlight")
+    id = id
+      .split("/")
+      .map((part) => slug(part))
+      .join("/")
   const base = routeBase.replace(/\/$/, "")
   const directory =
     routeSuffix === "" || routeSuffix === "/"
@@ -533,7 +541,7 @@ export function collectLibrary(
       // An own entry: `constructor.md` would find the object's own members.
       route:
         (Object.hasOwn(routes, id) ? routes[id] : undefined) ??
-        defaultRoute(id, routeBase, routeSuffix),
+        defaultRoute(id, routeBase, routeSuffix, options.host),
       tree,
       source,
       frontmatter: compiled.frontmatter,

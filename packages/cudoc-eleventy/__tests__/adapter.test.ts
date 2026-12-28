@@ -314,6 +314,41 @@ describe("pages written with \\r\\n line endings", () => {
     }
   })
 
+  it("knows a page by its file where Eleventy takes the date off the name", () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "cudoc-eleventy-"))
+    const docs = path.join(root, "docs")
+    fs.mkdirSync(path.join(docs, "blog"), { recursive: true })
+    const text =
+      "# News\n\n```cudoc-embed\nsources: [../reference.md#limits]\n```\n"
+    fs.writeFileSync(
+      path.join(docs, "reference.md"),
+      "# Reference\n\n## Limits (#limits)\n\nSixty.\n",
+    )
+    fs.writeFileSync(path.join(docs, "blog/2026-12-01-news.md"), text)
+    try {
+      const library = buildDocuments({
+        sourceRoot: docs,
+        outDir: path.join(root, "library"),
+        host: "eleventy",
+        compiler: createDocumentCompiler(
+          createMarkdownRenderer({ syntax: {} }, native),
+        ),
+        compilerId: "eleventy-test",
+      })
+      const md = createMarkdownRenderer({ syntax: {}, library }, native)
+      expect(
+        md.render(text, {
+          page: {
+            inputPath: "./docs/blog/2026-12-01-news.md",
+            filePathStem: "/blog/news",
+          },
+        }),
+      ).toContain("Sixty.")
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true })
+    }
+  })
+
   it("accepts a page saved with a byte order mark before its front matter", () => {
     // gray-matter takes the mark off with the front matter, so neither the
     // body nor `rawInput` has it, while the collected file does.

@@ -346,7 +346,7 @@ A site that keeps Docusaurus's default `format: "mdx"` compiles `.md` as MDX too
 
 **No theme plugin.** This setup needs no cudoc theme plugin and no component registration. Authors write Markdown.
 
-**Custom slugs.** Supply `routes` to the collector when your document IDs and URLs differ, and bump `compilerId` when you change settings that affect compilation.
+**Custom slugs.** Supply `routes` to the collector when your document IDs and URLs differ, and bump `compilerId` when you change settings that affect compilation. Three file names differ by Docusaurus's own defaults: `01-intro.md` is served at `/docs/intro`, and `api/README.md` and `api/api.md` at `/docs/api/`. Without their `routes`, a link in an embedded copy names an address the site does not have, and the build reports it as broken.
 
 ## Next
 

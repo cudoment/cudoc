@@ -1,3 +1,5 @@
+import { nfc } from "./tree.js"
+
 /**
  * The small glob dialect collection options use to name files.
  *
@@ -25,7 +27,7 @@ const segment = (value: string) =>
 export function globToRegExp(pattern: string): RegExp {
   if (typeof pattern !== "string" || !pattern.trim())
     throw new Error("cudoc: a glob pattern must be a non-empty string")
-  const slashed = pattern.replace(/\\/g, "/")
+  const slashed = nfc(pattern).replace(/\\/g, "/")
   // `./index.md` names the file at the top, not every `index.md`.
   const anchored = /^\.?\//.test(slashed)
   const segments = slashed
@@ -67,6 +69,10 @@ export function globMatcher(
       `cudoc: ${option} must be an array of non-empty glob patterns`,
     )
   const expressions = patterns.map(globToRegExp)
-  return (libraryPath) =>
-    expressions.some((expression) => expression.test(libraryPath))
+  // macOS may keep a Korean or accented name decomposed, and a pattern typed
+  // composed has to match it: `private` would leave the document public.
+  return (libraryPath) => {
+    const name = nfc(libraryPath)
+    return expressions.some((expression) => expression.test(name))
+  }
 }

@@ -296,8 +296,26 @@ describe("parseCollection", () => {
       /at most/,
     )
     const long = minimal()
-    long.items[0].body[0].value = "x".repeat(LIMITS.body + 1)
+    long.items[0].id = "x".repeat(LIMITS.id + 1)
     expect(() => parseCollection(long)).toThrow(/longer than/)
+    // 1.10.1 stored a text and a block's name of any length; refusing one
+    // would refuse every note beside it.
+    const older = minimal()
+    older.items[0].body[0].value = "x".repeat(LIMITS.body + 1)
+    older.items[0].target.selector.push({
+      type: "CssSelector",
+      value: "x".repeat(LIMITS.selector + 1),
+    })
+    older.items[0].cudoc = {
+      ...older.items[0].cudoc,
+      block: "x".repeat(LIMITS.selector + 1),
+    }
+    const [read] = parseCollection(older).items
+    expect(read!.body[0]!.value).toHaveLength(LIMITS.body + 1)
+    expect(read!.cudoc.block).toBe("")
+    expect(read!.target.selector.map(({ type }) => type)).not.toContain(
+      "CssSelector",
+    )
     const negative = minimal()
     negative.items[0].target.selector.push({
       type: "TextPositionSelector",

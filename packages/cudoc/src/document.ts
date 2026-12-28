@@ -3575,10 +3575,22 @@ function normalizeContent(
       ids.add(id)
     }
   }
+  // `:hover` is a directive until the host writes back the ones nothing
+  // handles, and its words are in the heading then.
+  const written = (node: DocumentNode): string => {
+    const [from, to] = [node.position?.start.offset, node.position?.end.offset]
+    if (
+      node.type === "textDirective" &&
+      !node.data?.hName &&
+      typeof from === "number"
+    )
+      return source.slice(from, to)
+    return node.value ?? node.children?.map(written).join("") ?? ""
+  }
   if (options.headingIds !== "host")
     for (const node of headings)
       if (!node.data?.hProperties?.id) {
-        const title = visibleHeadingText(node)
+        const title = visibleHeadingText(node, written)
         let id = slugger.slug(title)
         while (ids.has(id)) id = slugger.slug(title)
         ids.add(id)

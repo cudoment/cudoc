@@ -130,3 +130,16 @@ it("reads a file with a byte order mark as one without", () => {
     expect(html(text)).toContain("Write (=v) as text.")
   }
 })
+
+it("gives a heading with an unused directive the id its words make", () => {
+  const { tree } = compileDocument("## Styling :hover\n\n## Styling :focus\n", {
+    host: "starlight",
+  })
+  expect(
+    tree.children.map(
+      (node) =>
+        (node.data as { hProperties?: { id?: string } } | undefined)
+          ?.hProperties?.id,
+    ),
+  ).toEqual(["styling-hover", "styling-focus"])
+})

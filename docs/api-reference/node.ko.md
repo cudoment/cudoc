@@ -78,7 +78,7 @@ globMatcher(patterns: readonly string[] | undefined, option: string): (libraryPa
 
 `sourceFileOf`는 라이브러리 경로를 파일로 되돌리며, 기준 경로가 가장 길게 맞는 루트부터 시도하고 실제로 존재하는 파일을 우선합니다. 다른 루트가 가진 파일은 일치로 보지 않으므로, 기준 경로가 따로 있는 중첩 루트의 파일을 바깥 루트 기준으로 쓴 경로는 아무 파일도 가리키지 않습니다. 반면 루트가 자기 안의 심볼릭 링크로 닿는 파일은, 예를 들어 점으로 시작하는 디렉터리 아래의 파일이라도 그 루트의 파일로 남습니다. 루트 전체에 걸친 확장자, 대소문자 충돌은 두 파일을 함께 알리는 오류입니다.
 
-기본 URL은 연결 `/`를 맞춘 `routeBase + id + routeSuffix`이므로 기준 경로가 URL 접두어가 됩니다. 다만 `routeSuffix`가 `""`나 `"/"`이면 index 문서는 호스트가 서비스하는 대로 자기 디렉터리의 URL을 받습니다. `routeBase: "/docs"`에서 `index`는 `/docs/`, `guide/index`는 `/docs/guide/`입니다.
+기본 URL은 연결 `/`를 맞춘 `routeBase + id + routeSuffix`이므로 기준 경로가 URL 접두어가 됩니다. 다만 `routeSuffix`가 `""`나 `"/"`이면 index 문서는 호스트가 서비스하는 대로 자기 디렉터리의 URL을 받습니다. `routeBase: "/docs"`에서 `index`는 `/docs/`, `guide/index`는 `/docs/guide/`입니다. `host: "starlight"`이면 id의 각 부분을 Astro가 제공하는 슬러그로 바꾸므로 `FAQ`는 `/faq/`입니다.
 
 `embedLinks: "relative"`는 수집한 문서로 가는 상대 링크와 열의 자동 링크를 최종 페이지 경로 기준으로 씁니다. 복사한 범위 밖을 가리키는 조각과 쿼리만 있는 링크도 원본 문서로 연결합니다. 루트 기준 주소와 추출기가 직접 지정한 `url`에는 이 옵션을 적용하지 않습니다. 페이지가 없거나 두 경로 중 하나라도 사이트 루트 기준이 아니면 대상 경로를 그대로 씁니다. `Library`와 설정 해시에 이 옵션을 기록하며 잘못된 값은 수집 오류입니다.
 

@@ -12,6 +12,7 @@ import type { Root } from "mdast"
 import type { DocumentNode } from "../src/document.js"
 import { compileDocument } from "../src/markdown.js"
 import { runCommand } from "../src/node/command.js"
+import { replaceSource } from "../src/node/replace.js"
 import {
   buildDocuments,
   buildDocumentsAsync,
@@ -80,6 +81,51 @@ it("finds a document whose file name the disk keeps decomposed", () => {
   expect(link!.url).toBe(`/${"가이드".normalize("NFD")}`)
 })
 
+it("keeps a folder private and out whose name the disk keeps decomposed", () => {
+  const folder = "내부".normalize("NFD")
+  const { sourceRoot, outDir } = project({
+    "page.md": "# Page\n",
+    [`${folder}/a.md`]: "# A\n",
+    [`${folder}/draft/b.md`]: "# B\n",
+  })
+  buildDocuments({
+    sourceRoot,
+    outDir,
+    private: ["내부/**"],
+    exclude: ["내부/draft"],
+  })
+  expect(
+    loadLibrary(outDir).documents.map(({ id, private: hidden }) => [
+      id.normalize("NFC"),
+      hidden === true,
+    ]),
+  ).toEqual([
+    ["page", false],
+    ["내부/a", true],
+  ])
+})
+
+it("serves a document where Astro does on Starlight", () => {
+  const { sourceRoot, outDir } = project({
+    "index.md": "# Home\n",
+    "FAQ.md": "# F\n",
+    "v1.2/notes.md": "# N\n",
+  })
+  buildDocuments({
+    sourceRoot,
+    outDir,
+    host: "starlight",
+    routeSuffix: "/",
+    compiler: (text) => compileDocument(text, { host: "starlight" }),
+    compilerId: "test",
+  })
+  expect(
+    loadLibrary(outDir)
+      .documents.map(({ route }) => route)
+      .sort(),
+  ).toEqual(["/", "/faq/", "/v12/notes/"])
+})
+
 it("replaces text over several lines in a file with Windows line endings", () => {
   const { sourceRoot, outDir } = project({
     "page.md": "# Page\n",
@@ -101,6 +147,17 @@ it("replaces text over several lines in a file with Windows line endings", () =>
       .filter((node) => node.type === "text")
       .map((node) => node.value)
   expect(text("guide.md#s", "first line\nsecond line")).toEqual(["S", "new"])
+  // A later rule finds what an earlier one wrote, in either line ending.
+  expect(
+    replaceSource(
+      "OLD\r\nrest\r\n",
+      [
+        { find: "OLD", replace: "one\ntwo $&" },
+        { find: "one\ntwo $&", replace: "done" },
+      ],
+      "guide",
+    ),
+  ).toBe("done\r\nrest\r\n")
   // A byte order mark moves no section's range.
   expect(text("mark.md#s", "old")).toEqual(["S", "new"])
 })
