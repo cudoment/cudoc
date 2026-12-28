@@ -410,7 +410,7 @@ An address is rebased by what it spells:
 - A fragment link keeps pointing into the copy when the copy carries that id, renamed, or a component in it carries it as its own `id`, kept. Otherwise it names the source document's route with the fragment.
 - A link with no path, `?tab=2` or an empty `href`, names the source document it was copied from, not that document's directory.
 - Relative paths resolve from the source library path. A file path, id or index directory takes its document route, looked up as written and then percent-decoded, and other paths normalize from the root. With `embedLinks: "relative"`, relative document links use the final page as their base.
-- Raw HTML follows a renamed id in `for`, `headers`, the ARIA attributes that hold ids, and `url(#id)` in any attribute.
+- Raw HTML follows a renamed id in `for`, `headers`, the ARIA attributes that hold ids, and `url(#id)` in any attribute or in a `<style>` element.
 - A directory spelled with its trailing slash names its index document even beside a document of the directory's own name, which the spelling without one names. A `.` or `..` path names a directory the same way.
 
 A relative path that climbs out of the library root, `../../outside.png` from `internal/notes.md`, names no library path and would name another file clamped at the root. So it is spelled from the embedding document instead (`../outside.png` in `guide.md`): from the two files' own directories when the library has its roots, which reaches the same file, and from the library paths otherwise. That last case is worked out on the paths alone rather than against the working directory. A directory keeps its trailing slash, which names its index. It is left as written when the embedding document is not known.

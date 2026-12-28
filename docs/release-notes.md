@@ -16,11 +16,11 @@ This version fixes defects, and adds no option or syntax.
 - Fixed: when several embeds fail, each says why, in the command and in the editor, for a replacement that does not compile, a regular expression or an extractor's source.
 - Fixed: under an asynchronous compiler, a replacement that does not compile names its document.
 - Fixed: `constructor.md` and other names every JavaScript object has are collected.
-- Fixed: two tabs of one review page keep each other's notes, and a page refuses a note past the 500 it can read back.
+- Fixed: two tabs of one review page keep each other's notes and follow a deletion, and a page refuses a note past the 500 it can read back.
 - Fixed: the review report puts a document or heading name that is not an id in a fence.
 - Fixed: an inline SVG keeps its arrowheads and gradients in an embedded copy, a bound volume and its PDF.
 
-A site whose `navigation` already excludes an `index.md` stops publishing that page. Set the folder's `page` to it to keep it.
+A `navigation` folder with an `exclude` that matches its `index.md`, `*.md` and `*` included, stops publishing that page, and the build fails when no document is left. Set the folder's `page` to `index.md` to keep it.
 
 ## 1.10.1
 

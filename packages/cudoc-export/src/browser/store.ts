@@ -256,9 +256,9 @@ export function writeLocal(
   // `readLocal` would refuse the list, and the next save would write over it.
   if (items.length > LIMITS.items) return false
   try {
-    if (items.length)
-      localStorage.setItem(key, JSON.stringify(collection(items, generator)))
-    else localStorage.removeItem(key)
+    // An empty list is written too: another tab tells the last note's
+    // deletion from a cleared storage by it.
+    localStorage.setItem(key, JSON.stringify(collection(items, generator)))
     return true
   } catch {
     return false

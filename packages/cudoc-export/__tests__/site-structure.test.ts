@@ -302,6 +302,10 @@ describe("the navigation", () => {
 
     const root = project(files)
     root.build({ navigation: [{ folder: ".", exclude: ["index.md"] }] })
+    // The site still opens with it; the menu no longer lists it.
+    expect(
+      root.sidebar("guides/a.html").filter((line) => /^Home\b/.test(line)),
+    ).toEqual([])
     expect(root.exists("guides/a.html")).toBe(true)
     expect(root.exists("guides/index.html")).toBe(false)
 

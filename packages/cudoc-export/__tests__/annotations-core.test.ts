@@ -108,6 +108,14 @@ describe("findQuote", () => {
       undefined,
     )
     expect(loosely("Plain words.", "***")).toBe(undefined)
+    // The characters set aside must stand in the source, or a short quote
+    // would be found inside another word.
+    expect(loosely("The width is 10.", "_id")).toBe(undefined)
+    expect(loosely("They contain a table.", "a[i]")).toBe(undefined)
+    expect(loosely("The width of `_id` is 10.", "_id")).toBe("id")
+    expect(loosely("Call `rows[0][1]` once.", "rows[0][1] once")).toBe(
+      "rows[0][1]` once",
+    )
   })
 
   it("finds a table row, whose cells the rendered text puts on lines", () => {
@@ -121,7 +129,22 @@ describe("findQuote", () => {
     expect(loosely(table, "Value\na_b")).toBe(
       "Value |\n| :--- | ---: |\n| `a_b",
     )
+    // A marker that would open a line is text in a cell, a long column's too.
+    const cells =
+      "| # of users | **10** |\n| --- | --- |\n| 1. Install | npm i |\n| -                 | none |\n| > 5 | x |"
+    expect(loosely(cells, "# of users\n10")).toBe("# of users | **10")
+    expect(loosely(cells, "1. Install\nnpm i")).toBe("1. Install | npm i")
+    expect(loosely(cells, "-\nnone")).toBe("-                 | none")
+    expect(loosely(cells, "> 5\nx")).toBe("> 5 | x")
+    // A table without outer pipes, and one in a block quote.
+    expect(loosely("a | b\n--- | ---\n**1** | 2", "1\n2")).toBe("1** | 2")
+    expect(loosely("> | a | b |\n> | - | - |\n> | **1** | 2 |", "1\n2")).toBe(
+      "1** | 2",
+    )
     // A pipe outside a table is text.
+    expect(loosely("|x| is **absolute**.", "|x| is absolute.")).toBe(
+      "|x| is **absolute**.",
+    )
     expect(loosely(table, "After | it.")).toBe("After | it.")
     expect(loosely(table, "After it.")).toBe(undefined)
   })

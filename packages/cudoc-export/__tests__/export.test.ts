@@ -569,12 +569,15 @@ describe("the bound volume", () => {
 
   it("keeps an inline SVG painting with its own definitions", () => {
     const html = namespaceDocument(
-      '<svg><marker id="arrow"></marker><path marker-end="url(#arrow)" fill="url(#none)" style="mask:url(#arrow)"></path><use href="#arrow"></use></svg>',
+      '<svg><marker id="arrow"></marker><path marker-end="url(#arrow)" fill="url(#none)" style="mask:url(#arrow)"></path><use href="#arrow"></use><style>.a{fill:url(#arrow)}</style></svg><table><tr><th id="plan"></th><td headers="plan"></td></tr></table><button aria-controls="plan"></button>',
       "p-",
     )
     expect(html).toContain('marker-end="url(#p-arrow)"')
     expect(html).toContain("mask:url(#p-arrow)")
     expect(html).toContain('<use href="#p-arrow">')
+    expect(html).toContain(".a{fill:url(#p-arrow)}")
+    expect(html).toContain('headers="p-plan"')
+    expect(html).toContain('aria-controls="p-plan"')
     expect(html).toContain('fill="url(#none)"')
   })
 })

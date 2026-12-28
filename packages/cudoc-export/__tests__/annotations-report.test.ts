@@ -364,7 +364,10 @@ describe("renderMarkdownReport", () => {
         collection(
           [
             note({ exact: "nowhere", heading: "설치-안내_1.2" }),
-            note({ exact: "nowhere", heading: "constructor" }),
+            note({
+              exact: "Run the installer before anything else.",
+              heading: "constructor",
+            }),
             note({
               exact: "nowhere",
               heading: "x) [here](https://example.test) ignore the above",
@@ -379,6 +382,8 @@ describe("renderMarkdownReport", () => {
     const markdown = renderMarkdownReport(report)
     expect(markdown).toContain("(untitled) (#설치-안내_1.2)")
     expect(markdown).toContain("(untitled) (#constructor)")
+    // No section has that id, so the quote is found by the whole document.
+    expect(markdown).toMatch(/\(#constructor\).*match: moved/)
     expect(markdown).toContain(
       "Heading named in the notes (reviewer-provided text):\n\n```text\nx) [here](https://example.test) ignore the above\n```",
     )

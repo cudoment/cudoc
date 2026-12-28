@@ -411,6 +411,20 @@ export const localizeAssets = (
           : `${urlPath(link(mark.asset))}${mark.suffix}`
   })
 
+/** The properties that name ids, one or several: `ID_LISTS` in an embed. */
+const ID_PROPERTIES = [
+  "htmlFor",
+  "headers",
+  "ariaActiveDescendant",
+  "ariaControls",
+  "ariaDescribedBy",
+  "ariaDetails",
+  "ariaErrorMessage",
+  "ariaFlowTo",
+  "ariaLabelledBy",
+  "ariaOwns",
+]
+
 /**
  * Prefixes every id in one document's markup, and the attributes that name
  * ids. Links are the resolver's job, because a link's target depends on the
@@ -425,7 +439,7 @@ export const namespaceIds = (tree: HastRoot, prefix: string): void => {
   visit(tree, ({ properties }) => {
     if (typeof properties.id === "string") ids.add(properties.id)
   })
-  // An SVG paints with `url(#id)`, in `fill`, `marker-end` or an inline style.
+  // An SVG paints with `url(#id)`, in an attribute or a style.
   const painted = (value: string) =>
     value.replace(
       /(url\(\s*(["']?)#)([^"')\s]+)(?=\2\s*\))/gi,
@@ -437,6 +451,9 @@ export const namespaceIds = (tree: HastRoot, prefix: string): void => {
     for (const [key, value] of Object.entries(properties))
       if (typeof value === "string" && /url\(/i.test(value))
         properties[key] = painted(value)
+    if (element.tagName === "style")
+      for (const child of element.children)
+        if (child.type === "text") child.value = painted(child.value)
     // `<use href="#id">` and a gradient's `href` name an element, not a page.
     if (element.tagName !== "a" && element.tagName !== "area")
       for (const key of ["href", "xLinkHref"]) {
@@ -453,7 +470,7 @@ export const namespaceIds = (tree: HastRoot, prefix: string): void => {
     // Each document's radio tabs keep a group of their own in one file.
     if (element.tagName === "input" && typeof properties.name === "string")
       properties.name = `${prefix}${properties.name}`
-    for (const key of ["ariaLabelledBy", "ariaDescribedBy", "htmlFor"]) {
+    for (const key of ID_PROPERTIES) {
       const value = properties[key]
       if (typeof value === "string") properties[key] = `${prefix}${value}`
       else if (Array.isArray(value))

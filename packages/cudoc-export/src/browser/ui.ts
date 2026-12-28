@@ -62,6 +62,9 @@ export const STRINGS = {
     importFailed: (why: string) => `불러오지 못했습니다: ${why}`,
     tooMany: (limit: number) =>
       `한 문서에 메모를 ${limit}개까지 둘 수 있어 더하지 않았습니다.`,
+    overLimit: (limit: number) =>
+      `메모가 ${limit}개를 넘어 이 브라우저에 저장되지 않습니다. 필요 없는 메모를 지워 주세요.`,
+    gone: "다른 탭에서 지운 메모라 저장하지 않았습니다.",
     storageOff:
       "이 브라우저는 로컬 파일의 저장을 허용하지 않습니다. 떠나기 전에 메모를 내려받으세요.",
     empty: "아직 메모가 없습니다. 글자를 선택하거나 블록 왼쪽의 + 를 누르세요.",
@@ -135,6 +138,9 @@ export const STRINGS = {
     importFailed: (why: string) => `Could not load: ${why}`,
     tooMany: (limit: number) =>
       `A document holds at most ${limit} notes, so nothing was added.`,
+    overLimit: (limit: number) =>
+      `There are more than ${limit} notes, so this browser does not store them. Delete the ones you do not need.`,
+    gone: "This note was deleted in another tab, so nothing was saved.",
     storageOff:
       "This browser does not let a local file store anything. Download your notes before leaving.",
     empty: "No notes yet. Select text, or press + beside a block.",
@@ -274,10 +280,13 @@ export type Handlers = {
   onImport: (file: File) => void
   onClearStorage: () => void
   onSelect: (id: string) => void
-  onEdit: (id: string, body: string) => void
+  /** False when nothing was saved, and the text stays in its editor. */
+  onEdit: (id: string, body: string) => boolean
   onDelete: (id: string) => void
   onToggleState: (id: string) => void
-  onReply: (id: string, body: string) => void
+  onReply: (id: string, body: string) => boolean
+  /** An edit or a reply was given up; the list may be behind the notes. */
+  onEditorClosed: () => void
   onLanguage: (lang: Lang) => void
   onLayout: (layout: Layout) => void
 }
@@ -286,7 +295,7 @@ export type Composer = {
   open: (
     rect: DOMRect,
     initial: string,
-    onSave: (body: string) => void,
+    onSave: (body: string) => boolean,
     label?: string,
   ) => void
   close: () => void
@@ -313,7 +322,7 @@ export class Ui {
   private readonly composerText: HTMLTextAreaElement
   private readonly composerEyebrow: HTMLElement
   private readonly composerQuote: HTMLElement
-  private composerSave: ((body: string) => void) | undefined
+  private composerSave: ((body: string) => boolean) | undefined
   private messageTimer: number | undefined
   private opened = false
   private layout: Layout
@@ -746,9 +755,9 @@ export class Ui {
 
   private saveComposer(): void {
     const body = this.composerText.value.trim()
-    const save = this.composerSave
+    // The text stays in the box when the note was not taken.
+    if (this.composerSave?.(body) === false) return
     this.closeComposer()
-    if (save) save(body)
   }
 
   private closeComposer(): void {
@@ -953,7 +962,7 @@ export class Ui {
   private inlineEditor(
     item: HTMLElement,
     initial: string,
-    onSave: (body: string) => void,
+    onSave: (body: string) => boolean,
   ): void {
     item.querySelector(".cudoc-ann-inline")?.remove()
     const text = h("textarea", {
@@ -983,10 +992,14 @@ export class Ui {
     editor.addEventListener("click", (event) => event.stopPropagation())
     save.addEventListener("click", () => {
       const body = text.value.trim()
+      if (body && !onSave(body)) return
       editor.remove()
-      if (body) onSave(body)
+      if (!body) this.handlers.onEditorClosed()
     })
-    cancel.addEventListener("click", () => editor.remove())
+    cancel.addEventListener("click", () => {
+      editor.remove()
+      this.handlers.onEditorClosed()
+    })
     item.append(editor)
     text.focus()
   }

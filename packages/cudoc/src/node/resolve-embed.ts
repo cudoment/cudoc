@@ -1054,11 +1054,14 @@ const moveRequiredModules = (
 const ID_LISTS = new Set([
   "for",
   "headers",
-  "aria-labelledby",
-  "aria-describedby",
+  "aria-activedescendant",
   "aria-controls",
-  "aria-owns",
+  "aria-describedby",
   "aria-details",
+  "aria-errormessage",
+  "aria-flowto",
+  "aria-labelledby",
+  "aria-owns",
 ])
 
 /** The raw HTML attributes that name a path: a link and every resource. */
@@ -1259,18 +1262,20 @@ function rebase(
   }
   const renamed = (id: string) => (ids.has(id) ? `${prefix}${id}` : id)
   // Raw HTML names an id outside a link too: a label's `for`, a list of ids
-  // in `aria-labelledby`, and `url(#id)` in an SVG's attributes.
+  // in `aria-labelledby`, and `url(#id)` in an SVG's attributes and style.
+  const painted = (value: string): string =>
+    value.replace(
+      /(url\(\s*(["']?)#)([^"')\s]+)(?=\2\s*\))/gi,
+      (whole, open: string, _quote: string, id: string) =>
+        ids.has(decodeComponent(id))
+          ? `${open}${prefix}${decodeComponent(id)}`
+          : whole,
+    )
   const reference = (name: string, value: string): string | undefined =>
     ID_LISTS.has(name)
       ? value.replace(/\S+/g, renamed)
       : /url\(/i.test(value)
-        ? value.replace(
-            /(url\(\s*(["']?)#)([^"')\s]+)(?=\2\s*\))/gi,
-            (whole, open: string, _quote: string, id: string) =>
-              ids.has(decodeComponent(id))
-                ? `${open}${prefix}${decodeComponent(id)}`
-                : whole,
-          )
+        ? painted(value)
         : undefined
   visitNodes(tree as unknown as DocumentNode, (node) => {
     const url = isPlaced(placed, node) ? pageUrl : sourceUrl
@@ -1332,9 +1337,8 @@ function rebase(
     )
       node.identifier = `${prefix}${node.identifier}`
     if (node.type === "html" && node.value)
-      node.value = node.value.replace(
-        /<!--[\s\S]*?-->|<(?:[^"'<>]|"[^"]*"|'[^']*')*>/g,
-        (tag) =>
+      node.value = node.value
+        .replace(/<!--[\s\S]*?-->|<(?:[^"'<>]|"[^"]*"|'[^']*')*>/g, (tag) =>
           tag.startsWith("<!--")
             ? tag
             : rewriteAttributes(tag, (name, value) =>
@@ -1346,7 +1350,11 @@ function rebase(
                       ? url(value)
                       : reference(name, value),
               ),
-      )
+        )
+        .replace(
+          /(<style\b[^>]*>)([\s\S]*?)(?=<\/style)/gi,
+          (_, open: string, css: string) => `${open}${painted(css)}`,
+        )
     // A component's own addresses written as strings, such as
     // `<Button href="../guide/setup">`, move with the copy like a link.
     for (const { attribute, value } of componentUrlAttributes(

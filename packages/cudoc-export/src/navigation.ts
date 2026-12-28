@@ -687,7 +687,7 @@ export function resolveNavigation(
     const children = expand(folder, 1)
     if (!children.length && !own)
       throw new Error(
-        `cudoc-export: ${item.where}: the folder ${item.path} has no document left to list after exclude`,
+        `cudoc-export: ${item.where}: the folder ${item.path} has no document left to list after exclude; name its page with page if one should stay`,
       )
     if (folder === "")
       return {

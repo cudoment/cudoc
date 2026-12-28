@@ -217,6 +217,8 @@ function start(): void {
   let stored = true
   const persist = () => {
     if (storage) stored = writeLocal(key, items, generator)
+    // Reached only by a saved copy opened over other stored notes.
+    if (items.length > LIMITS.items) ui.notify(t.overLimit(LIMITS.items))
   }
 
   /**
@@ -408,6 +410,7 @@ function start(): void {
     },
     onClearStorage: () => {
       clearLocal(key)
+      stored = false
       ui.notify(t.cleared)
     },
     onSelect: (id) => {
@@ -422,7 +425,8 @@ function start(): void {
     },
     onEdit: (id, body) => {
       const note = find(id)
-      if (!note || !body) return
+      if (!note) ui.notify(t.gone)
+      if (!note || !body) return false
       note.body = [
         {
           type: "TextualBody",
@@ -434,6 +438,7 @@ function start(): void {
       if (note.motivation === "highlighting") note.motivation = "commenting"
       note.modified = now()
       changed()
+      return true
     },
     onDelete: (id) => {
       items = items.filter((a) => a.id !== id && a.cudoc.parent !== id)
@@ -448,8 +453,10 @@ function start(): void {
       changed()
     },
     onReply: (id, body) => {
-      reply(id, body)
+      if (!find(id)) ui.notify(t.gone)
+      return reply(id, body) !== undefined
     },
+    onEditorClosed: () => refresh(),
     onLanguage: (next) => {
       if (next === lang) return
       lang = next
@@ -531,7 +538,7 @@ function start(): void {
       ui.composer.open(
         rect,
         "",
-        (body) => add(target, body, "text"),
+        (body) => add(target, body, "text") !== undefined,
         target.selectors[0]?.type === "TextQuoteSelector"
           ? excerptOf(target)
           : undefined,
@@ -665,7 +672,7 @@ function start(): void {
       ui.composer.open(
         block.getBoundingClientRect(),
         "",
-        (body) => add(described, body, "block"),
+        (body) => add(described, body, "block") !== undefined,
         excerptOf(described),
       )
     })
@@ -734,10 +741,15 @@ function start(): void {
 
   // The same document open in another tab writes the same key. What it wrote
   // is the list this page saved with that tab's change made, so it is taken
-  // whole, deletions included. A removed key is not: the notes on screen
-  // outlive a cleared storage.
+  // whole, deletions included. A cleared storage leaves the notes on screen,
+  // which only this page then has, so what is written next is merged in.
   window.addEventListener("storage", (event) => {
-    if (event.key !== key || !event.newValue) return
+    // A null key is every key, as `localStorage.clear()` removes them.
+    if (event.key !== key && event.key !== null) return
+    if (!event.newValue) {
+      stored = false
+      return
+    }
     let theirs: Annotation[]
     try {
       theirs = parseText(event.newValue).items

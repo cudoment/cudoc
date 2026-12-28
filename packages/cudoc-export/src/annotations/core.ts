@@ -24,8 +24,33 @@ export type NormalizedText = { text: string; offsets: number[] }
 const MARKDOWN_INLINE = new Set(["*", "_", "`", "~", "\\", "[", "]"])
 
 /** A table's delimiter row, which renders nothing. */
-const DELIMITER_ROW =
-  /^\|?[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*(?=\r?\n|$)/
+const DELIMITER_ROW = /^\|?[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*\|?$/
+
+/**
+ * The lines of a source that belong to a table, by the offset they start at.
+ * A delimiter row under a line with a pipe makes one, and it lasts to the
+ * next blank line; a pipe anywhere else is text.
+ */
+function tableLines(raw: string): Map<number, "row" | "delimiter"> {
+  const kinds = new Map<number, "row" | "delimiter">()
+  if (!raw.includes("|")) return kinds
+  let at = 0
+  let above: { at: number; piped: boolean } | undefined
+  let inTable = false
+  for (const line of raw.split("\n")) {
+    const bare = line.replace(/^[ \t>]*/, "").trimEnd()
+    if (!bare) inTable = false
+    else if (inTable) kinds.set(at, "row")
+    else if (above?.piped && bare.includes("|") && DELIMITER_ROW.test(bare)) {
+      kinds.set(above.at, "row")
+      kinds.set(at, "delimiter")
+      inTable = true
+    }
+    above = { at, piped: bare.includes("|") }
+    at += line.length + 1
+  }
+  return kinds
+}
 
 /**
  * Collapses whitespace runs to one space and trims. In `markdown` mode it
@@ -43,8 +68,10 @@ export function normalizeText(
   const offsets: number[] = []
   let pendingSpace = -1
   let lineStart = true
-  // Inside a table row, whose pipes stand between cells.
+  const tables = mode === "markdown" ? tableLines(raw) : undefined
+  // Inside a table row, whose pipes stand between cells, and past its first.
   let row = false
+  let opened = false
   let index = 0
   const space = () => {
     if (pendingSpace < 0) pendingSpace = index
@@ -58,57 +85,55 @@ export function normalizeText(
     text.push(char)
     offsets.push(at)
   }
+  const beginLine = () => {
+    const kind = tables?.get(index)
+    lineStart = true
+    row = kind === "row"
+    opened = false
+    if (kind !== "delimiter") return
+    const end = raw.indexOf("\n", index)
+    index = end < 0 ? raw.length : end
+  }
+  beginLine()
   while (index < raw.length) {
     const char = raw[index]!
     if (/\s/.test(char)) {
       space()
-      if (char === "\n") {
-        lineStart = true
-        row = false
-      }
       index += 1
+      if (char === "\n") beginLine()
       continue
     }
     if (mode !== "plain") {
-      if (mode === "markdown") {
-        if (lineStart && char === "|") {
-          const line = raw.slice(
-            index,
-            raw.indexOf("\n", index) + 1 || undefined,
-          )
-          const delimiter = DELIMITER_ROW.exec(line)
-          space()
-          row = true
-          index += delimiter ? delimiter[0].length : 1
+      if (row) {
+        if (char === "\\" && raw[index + 1] === "|") {
+          push("|", index + 1)
+          index += 2
+          lineStart = false
           continue
         }
-        if (row) {
-          if (char === "\\" && raw[index + 1] === "|") {
-            push("|", index + 1)
-            index += 2
-            lineStart = false
-            continue
-          }
-          const gap =
-            char === "|"
-              ? char
-              : /^<br\s*\/?>/i.exec(raw.slice(index, index + 8))?.[0]
-          if (gap) {
-            space()
-            index += gap.length
-            continue
-          }
+        const gap =
+          char === "|"
+            ? char
+            : char === "<"
+              ? /^<br\s*\/?>/i.exec(raw.slice(index, index + 8))?.[0]
+              : // A table in a block quote; `>` in a cell is its text.
+                char === ">" && lineStart && !opened
+                ? char
+                : undefined
+        if (gap) {
+          space()
+          if (char === "|") opened = true
+          index += gap.length
+          continue
         }
-        if (lineStart) {
-          // Block markers: quote, heading and list bullets, and ordered-list
-          // numbers, each followed by a space or another marker. A dash alone
-          // in a cell is its text.
-          const rest = raw.slice(index, index + 12)
-          const marker = /^(?:[>#]+|[-+*]|\d{1,9}\.)(?=\s|$)/.exec(rest)
-          if (marker && !(row && /^\S+[ \t]*\|/.test(rest))) {
-            index += marker[0].length
-            continue
-          }
+      } else if (mode === "markdown" && lineStart) {
+        // Block markers: quote, heading and list bullets, and ordered-list
+        // numbers, each followed by a space or another marker.
+        const rest = raw.slice(index, index + 12)
+        const marker = /^(?:[>#|]+|[-+*]|\d{1,9}\.)(?=\s|$)/.exec(rest)
+        if (marker) {
+          index += marker[0].length
+          continue
         }
       }
       if (MARKDOWN_INLINE.has(char)) {
@@ -152,6 +177,26 @@ const commonSuffix = (a: string, b: string): number => {
   return n
 }
 
+/** The characters of a quote that `quote` mode set aside, in order. */
+const setAside = (raw: string, kept: NormalizedText): string => {
+  const pushed = new Set(kept.offsets)
+  let aside = ""
+  for (let at = 0; at < raw.length; at += 1)
+    if (!pushed.has(at) && !/\s/.test(raw[at]!)) aside += raw[at]
+  return aside
+}
+
+/** Whether a text has the given characters in the given order. */
+const holdsInOrder = (text: string, characters: string): boolean => {
+  let from = 0
+  for (const char of characters) {
+    const at = text.indexOf(char, from)
+    if (at < 0) return false
+    from = at + char.length
+  }
+  return true
+}
+
 /**
  * Finds `exact` in `raw` within `[from, to)` raw offsets, preferring the
  * occurrence whose surroundings agree most with `prefix` and `suffix`. The
@@ -167,8 +212,10 @@ export function findQuote(
   // Markup set aside in the source is set aside in the quote too: `max_size`
   // in a code span is text the quote kept.
   const quoted = mode === "markdown" ? "quote" : "plain"
-  const needle = normalizeText(quote.exact, quoted).text
+  const kept = normalizeText(quote.exact, quoted)
+  const needle = kept.text
   if (!needle) return undefined
+  const aside = mode === "markdown" ? setAside(quote.exact, kept) : ""
   const haystack = normalizeText(raw, mode)
   const prefix = normalizeText(quote.prefix ?? "", quoted).text
   const suffix = normalizeText(quote.suffix ?? "", quoted).text
@@ -185,7 +232,19 @@ export function findQuote(
     const score =
       commonSuffix(prefix, haystack.text.slice(0, at).trimEnd()) +
       commonPrefix(suffix, haystack.text.slice(at + needle.length).trimStart())
-    if (!best || score > best.score)
+    if (
+      (!best || score > best.score) &&
+      // What was set aside in the quote stands in the source around the same
+      // words. Without it `_id` would be found in "width".
+      (!aside ||
+        holdsInOrder(
+          raw.slice(
+            at ? haystack.offsets[at - 1]! + 1 : 0,
+            haystack.offsets[at + needle.length],
+          ),
+          aside,
+        ))
+    )
       best = {
         start: haystack.offsets[at]!,
         end: haystack.offsets[at + needle.length - 1]! + 1,

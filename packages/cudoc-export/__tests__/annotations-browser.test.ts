@@ -30,6 +30,7 @@ type Api = {
   load: (text: string) => number
   embeddedCopy: () => string
   token: () => Promise<string>
+  collection: () => { items: Annotation[] }
 }
 declare const window: Window & { cudocAnnotations: Api; violations: string[] }
 
@@ -285,16 +286,8 @@ suite("review notes in the browser", () => {
     })
   }, 60_000)
 
-  it("keeps the notes two tabs of one document make", async () => {
-    await page.context().close()
-    const context = await browser.newContext()
-    page = await context.newPage()
-    await open()
-    const second = await context.newPage()
-    await second.goto(url)
-    await second.waitForFunction(
-      () => typeof window.cudocAnnotations === "object",
-    )
+  describe("with the document open in two tabs", () => {
+    let second: Page
     const bodies = (tab: Page) =>
       tab.evaluate(() =>
         window.cudocAnnotations
@@ -307,34 +300,100 @@ suite("review notes in the browser", () => {
         ([quote, body]) => void window.cudocAnnotations.create(quote!, body!),
         [quote, body],
       )
-    await add(page, "installer before anything", "One.")
-    await expect.poll(() => bodies(second)).toEqual(["One."])
-    // A reply being written survives a note arriving from the other tab.
-    await second.evaluate(() => {
-      document.querySelector<HTMLElement>(".cudoc-ann-toggle")!.click()
-      document
-        .querySelector<HTMLElement>('.cudoc-ann-item [aria-label="Reply"]')!
-        .click()
-      document.querySelector<HTMLTextAreaElement>(
-        ".cudoc-ann-inline textarea",
-      )!.value = "half written"
-    })
-    await add(page, "First paragraph", "Two.")
-    await expect.poll(() => bodies(second)).toEqual(["One.", "Two."])
-    expect(
-      await second.evaluate(
-        () =>
+    const press = (tab: Page, label: string) =>
+      tab.evaluate(
+        (label) =>
+          document
+            .querySelector<HTMLElement>(
+              `.cudoc-ann-item [aria-label="${label}"]`,
+            )!
+            .click(),
+        label,
+      )
+    const openSecond = async () => {
+      const tab = await page.context().newPage()
+      await tab.goto(url)
+      await tab.waitForFunction(
+        () => typeof window.cudocAnnotations === "object",
+      )
+      return tab
+    }
+    const start = async () => {
+      await page.context().close()
+      page = await (await browser.newContext()).newPage()
+      await open()
+      second = await openSecond()
+    }
+
+    it("keeps the notes both make, and a reply being written", async () => {
+      await start()
+      await add(page, "installer before anything", "One.")
+      await expect.poll(() => bodies(second)).toEqual(["One."])
+      await press(second, "Reply")
+      await second.evaluate(() => {
+        document.querySelector<HTMLTextAreaElement>(
+          ".cudoc-ann-inline textarea",
+        )!.value = "half written"
+      })
+      await add(page, "First paragraph", "Two.")
+      await expect.poll(() => bodies(second)).toEqual(["One.", "Two."])
+      expect(
+        await second.evaluate(
+          () =>
+            document.querySelector<HTMLTextAreaElement>(
+              ".cudoc-ann-inline textarea",
+            )?.value,
+        ),
+      ).toBe("half written")
+      await add(second, "Second item", "Three.")
+      await expect.poll(() => bodies(page)).toEqual(["One.", "Three.", "Two."])
+      await open()
+      expect(await bodies(page)).toEqual(["One.", "Three.", "Two."])
+    }, 60_000)
+
+    it("follows a deletion, the last note's too", async () => {
+      await start()
+      await add(page, "installer before anything", "One.")
+      await expect.poll(() => bodies(second)).toEqual(["One."])
+      // An edit of a note the other tab deletes keeps its text and says so.
+      await press(page, "Edit")
+      await press(second, "Delete")
+      await expect.poll(() => bodies(page)).toEqual([])
+      const kept = await page.evaluate(() => {
+        const editor = document.querySelector(".cudoc-ann-inline")!
+        editor.querySelector("textarea")!.value = "My edit."
+        editor.querySelector<HTMLElement>(".cudoc-ann-primary")!.click()
+        return [
           document.querySelector<HTMLTextAreaElement>(
             ".cudoc-ann-inline textarea",
           )?.value,
-      ),
-    ).toBe("half written")
-    await add(second, "Second item", "Three.")
-    await expect.poll(() => bodies(page)).toEqual(["One.", "Three.", "Two."])
-    await open()
-    expect(await bodies(page)).toEqual(["One.", "Three.", "Two."])
-    await second.close()
-  }, 60_000)
+          document.querySelector(".cudoc-ann-message")?.textContent,
+        ]
+      })
+      expect(kept).toEqual([
+        "My edit.",
+        "This note was deleted in another tab, so nothing was saved.",
+      ])
+      await add(page, "First paragraph", "Two.")
+      await expect.poll(() => bodies(second)).toEqual(["Two."])
+    }, 60_000)
+
+    it("keeps the notes on a page after the storage is cleared", async () => {
+      for (const clearIn of ["first", "second"]) {
+        await start()
+        await add(page, "installer before anything", "One.")
+        await expect.poll(() => bodies(second)).toEqual(["One."])
+        await (clearIn === "first" ? page : second).evaluate(() =>
+          document.querySelector<HTMLElement>(".cudoc-ann-clear")!.click(),
+        )
+        await second.close()
+        second = await openSecond()
+        expect(await bodies(second)).toEqual([])
+        await add(second, "Second item", "Two.")
+        await expect.poll(() => bodies(page)).toEqual(["One.", "Two."])
+      }
+    }, 60_000)
+  })
 
   it("refuses a note past the limit it could read back", async () => {
     await openFresh()
