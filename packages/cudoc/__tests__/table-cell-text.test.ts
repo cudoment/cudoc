@@ -95,11 +95,6 @@ describe("a file with Windows line endings", () => {
 })
 
 describe.each(["md", "mdx"] as const)("a badge (%s)", (format) => {
-  it("needs a word", () => {
-    expect(page("Press (@) or (@ ).\n", format)).toBe(
-      "<p>Press (@) or (@ ).</p>",
-    )
-  })
   it("stays text in an element for code, a key or an address", () => {
     expect(page("<code>npm i (@scope/pkg)</code> (@New)\n", format)).toContain(
       '<code>npm i (@scope/pkg)</code> <span class="cudoc-badge">New</span>',

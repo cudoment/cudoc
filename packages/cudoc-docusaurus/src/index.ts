@@ -154,7 +154,7 @@ const metadataText = (
   const variables = resolveVariables(options.variables)
   const markers = [
     isCudoc(syntax.headingAnchor) ? /\(#[^\s)]+\)/g : undefined,
-    isCudoc(syntax.badge) ? /\(@[^)]*[^)\s][^)]*\)/g : undefined,
+    isCudoc(syntax.badge) ? /\(@[^)]*\)/g : undefined,
   ].filter((marker) => marker !== undefined)
   // cudoc reads markers in the heading's own text alone: inline code, a
   // link, a link reference, an autolink and raw HTML keep theirs, and their

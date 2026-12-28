@@ -2366,8 +2366,8 @@ export function makeCallout(
   }
 }
 
-/** `(@New)`: a badge has words, so `(@)` is what the author wrote. */
-const BADGE = /\(@([^)]*[^)\s][^)]*)\)/
+/** `(@New)`. One without words, `(@)`, is read too and draws an empty badge. */
+const BADGE = /\(@([^)]*)\)/
 
 /** The elements whose text is an address's or code, as a link's and a code span's is. */
 const LITERAL_TAGS = ["a", "code", "kbd", "pre", "samp"]

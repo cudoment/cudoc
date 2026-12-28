@@ -18,7 +18,7 @@ This version fixes defects, and adds no option or syntax.
 - Fixed: on VitePress and Eleventy, a table cell that escapes a pipe, such as `` - `a \| b` ``, makes its list. Everywhere, a list ending in `\|` keeps the pipe.
 - Fixed: a footnote and a reference link work in a list inside a table cell. They stayed as written, and the footnote was lost.
 - Fixed: a callout in a file with Windows line endings keeps its default title, such as NOTE, which was blank on every host but VitePress and Eleventy.
-- Fixed: `(@)` stays as written, and `(@scope/pkg)` in a `<code>`, `<kbd>` or `<a>` element is no longer a badge.
+- Fixed: `(@scope/pkg)` in a `<code>`, `<kbd>` or `<a>` element is no longer a badge.
 - Fixed: in MDX, a table cell whose list a `<br />` inside an element divides is left as written instead of stopping the build.
 - Fixed: one note longer than 10,240 characters, or on a block with a very long id, no longer makes every stored note of a review page unreadable.
 - Fixed: a PDF or a print page made from a Docusaurus library shows the page title, which Docusaurus wraps in a `<header>`. An authored `<header>` was hidden the same way, and stuck to the top of the site page.
@@ -41,6 +41,8 @@ This version fixes defects, and adds no option or syntax.
 A `navigation` folder with an `exclude` that matches its `index.md`, `*.md` and `*` included, stops publishing that page, and the build fails when no document is left. Set the folder's `page` to `index.md` to keep it.
 
 `Index.md` and `Volume.md` are refused, as `volume.md` is, since a disk that ignores case writes a generated file over them. Rename the document, or for the volume set `volume.fileName`.
+
+In a cell with a list, a `>`, `#` or number that opens a line now shows. Remove one that was hidden and not meant.
 
 ## 1.10.1
 
