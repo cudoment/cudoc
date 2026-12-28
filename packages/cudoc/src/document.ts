@@ -2366,6 +2366,29 @@ export function makeCallout(
   }
 }
 
+/** `(@New)`: a badge has words, so `(@)` is what the author wrote. */
+const BADGE = /\(@([^)]*[^)\s][^)]*)\)/
+
+/** The elements whose text is an address's or code, as a link's and a code span's is. */
+const LITERAL_TAGS = ["a", "code", "kbd", "pre", "samp"]
+const keepsMarkers = (node: DocumentNode): boolean =>
+  ["link", "linkReference", "code", "inlineCode"].includes(node.type) ||
+  LITERAL_TAGS.includes(node.name ?? "")
+/** The nodes between a raw HTML tag of those and its end, siblings in Markdown. */
+const insideCodeTags = (nodes: DocumentNode[]): Set<DocumentNode> => {
+  const inside = new Set<DocumentNode>()
+  let depth = 0
+  for (const node of nodes) {
+    const tag =
+      node.type === "html"
+        ? /^<(\/?)(?:a|code|kbd|pre|samp)(?=[\s>])/i.exec(node.value ?? "")
+        : null
+    if (tag) depth = Math.max(0, depth + (tag[1] ? -1 : 1))
+    else if (depth) inside.add(node)
+  }
+  return inside
+}
+
 /** Split a paragraph at its first physical line break without flattening emphasis. */
 function splitLine(
   nodes: DocumentNode[],
@@ -2374,12 +2397,15 @@ function splitLine(
   const before: DocumentNode[] = []
   for (let i = 0; i < nodes.length; i++) {
     const node = nodes[i]
-    const offset = node.type === "text" ? node.value!.indexOf("\n") : -1
+    // A Windows file keeps its `\r\n` in the text.
+    const ending = node.type === "text" ? /\r\n|\r|\n/.exec(node.value!) : null
+    const offset = ending?.index ?? -1
     if (offset >= 0 || node.type === "break") {
       if (offset > 0) before.push(sliceText(node, 0, offset, source))
+      const rest = offset + (ending?.[0].length ?? 0)
       const after =
-        offset >= 0 && node.value!.slice(offset + 1)
-          ? [sliceText(node, offset + 1, undefined, source)]
+        offset >= 0 && node.value!.slice(rest)
+          ? [sliceText(node, rest, undefined, source)]
           : []
       return [before, [...after, ...nodes.slice(i + 1)]]
     }
@@ -2805,7 +2831,7 @@ function normalizeContent(
     child: DocumentNode,
     written: string,
   ): DocumentNode[] | undefined => {
-    if (!/\(@[^)]*\)/.test(child.value!)) return undefined
+    if (!BADGE.test(child.value!)) return undefined
     const start = child.position?.start.offset
     const end = child.position?.end.offset
     const value =
@@ -2818,7 +2844,7 @@ function normalizeContent(
     })
     const split: DocumentNode[] = []
     let at = 0
-    for (const badge of value.matchAll(/\(@([^)]*)\)/g)) {
+    for (const badge of value.matchAll(new RegExp(BADGE, "g"))) {
       split.push(words(at, badge.index))
       // Its place too, so a label written across it is read as written.
       const place = sliceText(
@@ -2838,18 +2864,19 @@ function normalizeContent(
   }
 
   /** Nodes with the text outside links and code split at its badges. */
-  const badgesIn = (nodes: DocumentNode[], written: string): DocumentNode[] =>
-    nodes.flatMap((child) => {
+  const badgesIn = (nodes: DocumentNode[], written: string): DocumentNode[] => {
+    const literal = insideCodeTags(nodes)
+    return nodes.flatMap((child) => {
       const split =
-        child.type === "text" ? badgeSplit(child, written) : undefined
+        child.type === "text" && !literal.has(child)
+          ? badgeSplit(child, written)
+          : undefined
       if (split) return split
-      if (
-        child.children &&
-        !["link", "linkReference", "code", "inlineCode"].includes(child.type)
-      )
+      if (child.children && !keepsMarkers(child))
         child.children = badgesIn(child.children, written)
       return [child]
     })
+  }
 
   /** How many block quotes the source writes around a node's text. */
   const quotesAround = (node: DocumentNode, ancestors: DocumentNode[]) =>
@@ -3246,20 +3273,29 @@ function normalizeContent(
         .replace(/(?<!(?:^|[^\\])(?:\\\\)*\\)\s*\|\s*$/, "")
       if (hasTableCellListPattern(raw) && raw.trim() !== "-") {
         const format = options.format ?? "md"
+        let divided = false
         const parse =
           inlineParser ??
-          ((text: string) =>
-            parseInlineContent(
-              text,
-              format,
-              text.includes("[") ? definitions(text) : "",
-            ))
+          ((text: string) => {
+            try {
+              return parseInlineContent(
+                text,
+                format,
+                text.includes("[") ? definitions(text) : "",
+              )
+            } catch {
+              // In MDX an element or an expression that a `<br />` divides
+              // is whole in the cell and not in its pieces.
+              divided = true
+              return []
+            }
+          })
         // Each piece of the list is parsed from its own text, so the places
         // it records are in that text: it is read there as the document's
         // own text is read, its badges split, the brackets it escapes
         // marked and its shared references resolved, and the places are
         // dropped before anything reads them against the document's source.
-        node.children = withoutPositions(
+        const list = withoutPositions(
           buildTableCellChildren(
             parseTableCellList(
               raw,
@@ -3289,7 +3325,9 @@ function normalizeContent(
             ),
           ) as unknown as DocumentNode[],
         )
-        if (references?.size) resolvedCells.add(node)
+        // The cell stays as the compiler read it, its lines plain.
+        if (!divided) node.children = list
+        if (references?.size && !divided) resolvedCells.add(node)
         // Components the list was parsed into again, whose attributes the
         // pass before normalization never saw. The cell's own components
         // were read there, so a marker naming nothing is reported already,
@@ -3303,20 +3341,21 @@ function normalizeContent(
           )
       }
     }
-    if (node.children)
+    if (node.children) {
+      const literal = insideCodeTags(node.children)
       node.children = node.children.flatMap((child) => {
         if (
           child.type === "text" &&
           isCudoc(syntax.badge) &&
-          ![...ancestors, node].some((p) =>
-            ["link", "linkReference", "code", "inlineCode"].includes(p.type),
-          )
+          !literal.has(child) &&
+          ![...ancestors, node].some(keepsMarkers)
         ) {
           const split = badgeSplit(child, source)
           if (split) return split
         }
         return [normalize(child, [...ancestors, node])]
       })
+    }
     // A heading records the badge it shows, whichever way it was written.
     const shown =
       node.type === "heading"

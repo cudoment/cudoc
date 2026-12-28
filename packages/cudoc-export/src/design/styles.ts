@@ -101,7 +101,7 @@ main a:where(:not(nav a, .header-anchor)):hover {
 }
 
 /* ---------- shell ---------- */
-header {
+:where(body) > header {
   position: sticky;
   top: 0;
   z-index: 4;
@@ -115,16 +115,16 @@ header {
   font-weight: 650;
   letter-spacing: -0.015em;
 }
-header a {
+:where(body) > header a {
   color: inherit;
 }
-header a:hover {
+:where(body) > header a:hover {
   color: var(--accent);
   text-decoration: underline;
   text-decoration-thickness: 0.08em;
 }
-header > a,
-header > span {
+:where(body) > header > a,
+:where(body) > header > span {
   flex: none;
 }
 /*
@@ -885,7 +885,7 @@ footer {
   }
 }
 @media (max-width: 768px) {
-  header {
+  :where(body) > header {
     padding: 0 var(--space-4);
   }
   .layout {

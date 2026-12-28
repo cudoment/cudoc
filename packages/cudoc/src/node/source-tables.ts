@@ -795,7 +795,15 @@ export function withoutCode(
     } else if (!line.trim()) {
       flush()
       out.push(line + ending)
-    } else paragraph.push(line + ending)
+    } else {
+      // A heading, a list item and a row are blocks of their own: a stray
+      // backtick in one opens no code in the next.
+      const heading = /^[ \t>]*#{1,6}(?:[ \t]|$)/.test(line)
+      if (heading || /^[ \t>]*(?:[-*+][ \t]|\d{1,9}[.)][ \t]|\|)/.test(line))
+        flush()
+      paragraph.push(line + ending)
+      if (heading) flush()
+    }
   })
   flush()
   return out.join("")

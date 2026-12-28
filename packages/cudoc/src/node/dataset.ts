@@ -127,12 +127,13 @@ export function generateDataset({
   const facts = source
     ? readLibraryFacts(source)
     : { bases: [""], privateIds: new Set<string>() }
-  // A library's own `manifest.json`, or a `meta.json` beside the documents,
-  // sits at the top of the input; a document of that name deeper down is
-  // still a document.
-  const entries = sourceFiles(inputDir, [".json"])
+  // A `manifest.json` or `meta.json` at the top of a directory of trees is
+  // about them; deeper down, and in a library's own documents, it is the
+  // document of that name.
+  const found = sourceFiles(inputDir, [".json"])
     .filter(
       (file) =>
+        !!source ||
         !["manifest.json", "meta.json"].includes(
           posix(path.relative(inputDir, file)),
         ),
@@ -142,16 +143,18 @@ export function generateDataset({
       id: posix(path.relative(inputDir, file)).replace(/\.json$/, ""),
     }))
     .filter((entry) => !facts.privateIds.has(entry.id))
-    .filter(
-      (entry) =>
-        (!documents || documents.includes(entry.id)) &&
-        (!scopes || scopes.includes(scopeOf(entry.id, facts.bases))),
-    )
+  const entries = found.filter(
+    (entry) =>
+      (!documents || documents.includes(entry.id)) &&
+      (!scopes || scopes.includes(scopeOf(entry.id, facts.bases))),
+  )
   for (const id of documents ?? []) {
     if (facts.privateIds.has(id))
       throw new Error(`cudoc: dataset document is private: ${id}`)
-    if (!entries.some((e) => e.id === id))
+    if (!found.some((e) => e.id === id))
       throw new Error(`cudoc: dataset document missing: ${id}`)
+    if (!entries.some((e) => e.id === id))
+      throw new Error(`cudoc: dataset document is in none of scopes: ${id}`)
   }
   const inputs: { id: string; hash: string; outputHash: string }[] = []
   publishDirectory(inputDir, outDir, (staging) => {

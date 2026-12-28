@@ -17,6 +17,13 @@ This version fixes defects, and adds no option or syntax.
 - Fixed: in a list inside a table cell, an item keeps what it opens with. `- > 100MB` lost its sign, and `- 2024. ` before code stopped the build. → [Lists inside table cells](./syntax.md#lists-inside-table-cells)
 - Fixed: on VitePress and Eleventy, a table cell that escapes a pipe, such as `` - `a \| b` ``, makes its list. Everywhere, a list ending in `\|` keeps the pipe.
 - Fixed: a footnote and a reference link work in a list inside a table cell. They stayed as written, and the footnote was lost.
+- Fixed: a callout in a file with Windows line endings keeps its default title, such as NOTE, which was blank on every host but VitePress and Eleventy.
+- Fixed: `(@)` stays as written, and `(@scope/pkg)` in a `<code>`, `<kbd>` or `<a>` element is no longer a badge.
+- Fixed: in MDX, a table cell whose list a `<br />` inside an element divides is left as written instead of stopping the build.
+- Fixed: one note longer than 10,240 characters, or on a block with a very long id, no longer makes every stored note of a review page unreadable.
+- Fixed: a `<header>` in a document is not hidden in print or fixed to the top of the site.
+- Fixed: `cudoc dataset` includes the documents `meta.md` and `manifest.md`.
+- Fixed: an exported VitePress block such as `ts:line-numbers` keeps its colours.
 - Fixed: in the bound volume, a link to `guide-advanced.md` no longer lands on the heading "Advanced" of `guide.md`.
 - Fixed: Word writes the caption of a table written as HTML in MDX, and an element alone on its line as text, not as a quote.
 - Fixed: a page with an embed whose last code block is not closed no longer shows cudoc's own marker on Next.js.

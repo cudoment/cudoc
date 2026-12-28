@@ -99,7 +99,8 @@ export const LIMITS = {
   exact: 2048,
   context: 64,
   name: 200,
-  id: 200,
+  /** A document's id is its path, which nested folders make long. */
+  id: 1024,
   hash: 128,
   selector: 300,
   date: 40,

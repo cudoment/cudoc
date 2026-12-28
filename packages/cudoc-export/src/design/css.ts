@@ -244,7 +244,7 @@ body {
   color: var(--ink);
   font-size: ${tokens.print.baseSize};
 }
-header,
+:where(body) > header,
 .sidebar,
 .cudoc-nav-toggle:checked ~ .layout > .sidebar,
 .cudoc-nav-toggle,

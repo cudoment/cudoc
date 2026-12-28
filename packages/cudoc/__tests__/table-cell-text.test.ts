@@ -69,3 +69,40 @@ describe.each(["md", "mdx"] as const)(
     })
   },
 )
+
+it("leaves a cell as written where a break divides an element in MDX", () => {
+  expect(cell("- <span>one<br />two</span><br />- three", "mdx")).toBe(
+    "- <span>one<br>two</span><br>- three",
+  )
+})
+
+it("keeps an escaped pipe that ends a cell's list", () => {
+  expect(cell("- comma<br>- pipe \\|")).toBe(
+    "<ul><li>comma</li><li>pipe |</li></ul>",
+  )
+})
+
+describe("a file with Windows line endings", () => {
+  it("titles a callout as any other", () => {
+    const html = page(
+      "> [!NOTE]\r\n> Body\r\n\r\n> [!WARNING] Careful\r\n> More\r\n",
+      "md",
+    )
+    expect(html).toContain('<p class="cudoc-callout-title">NOTE</p>')
+    expect(html).toContain('<p class="cudoc-callout-title">Careful</p>')
+    expect(html).toContain("<p>Body</p>")
+  })
+})
+
+describe.each(["md", "mdx"] as const)("a badge (%s)", (format) => {
+  it("needs a word", () => {
+    expect(page("Press (@) or (@ ).\n", format)).toBe(
+      "<p>Press (@) or (@ ).</p>",
+    )
+  })
+  it("stays text in an element for code, a key or an address", () => {
+    expect(page("<code>npm i (@scope/pkg)</code> (@New)\n", format)).toContain(
+      '<code>npm i (@scope/pkg)</code> <span class="cudoc-badge">New</span>',
+    )
+  })
+})

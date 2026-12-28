@@ -787,7 +787,7 @@ describe("the rest of the shell", () => {
     // the same specificity.
     const print = siteStyles.slice(siteStyles.indexOf("@media print"))
     expect(print).toContain(
-      "  header,\n  .sidebar,\n  .cudoc-nav-toggle:checked ~ .layout > .sidebar,\n  .cudoc-nav-toggle,\n  .cudoc-nav-button,\n  .cudoc-nav-toggle:checked ~ .cudoc-nav-backdrop,\n  .toc,\n  .skip {\n    display: none;\n  }",
+      "  :where(body) > header,\n  .sidebar,\n  .cudoc-nav-toggle:checked ~ .layout > .sidebar,\n  .cudoc-nav-toggle,\n  .cudoc-nav-button,\n  .cudoc-nav-toggle:checked ~ .cudoc-nav-backdrop,\n  .toc,\n  .skip {\n    display: none;\n  }",
     )
     expect(print).toContain(
       "  html:has(.cudoc-nav-toggle:checked) {\n    overflow: visible;\n  }",

@@ -64,6 +64,8 @@ export const STRINGS = {
       `한 문서에 메모를 ${limit}개까지 둘 수 있어 더하지 않았습니다.`,
     notStored: (limit: number) =>
       `이 브라우저에 메모를 저장하지 못했습니다. 메모가 ${limit}개를 넘거나 글이 너무 많으면 일부를 지우고, 아니면 메모를 내려받으세요.`,
+    tooLong: (limit: number) =>
+      `메모는 ${limit.toLocaleString("ko")}자까지 쓸 수 있어 저장하지 않았습니다.`,
     gone: "다른 탭에서 지운 메모라 저장하지 않았습니다.",
     storageOff:
       "이 브라우저는 로컬 파일의 저장을 허용하지 않습니다. 떠나기 전에 메모를 내려받으세요.",
@@ -140,6 +142,8 @@ export const STRINGS = {
       `A document holds at most ${limit} notes, so nothing was added.`,
     notStored: (limit: number) =>
       `This browser did not store the notes. Delete some if there are more than ${limit} or their text is very long; otherwise download them.`,
+    tooLong: (limit: number) =>
+      `A note holds at most ${limit.toLocaleString("en")} characters, so it was not saved.`,
     gone: "This note was deleted in another tab, so nothing was saved.",
     storageOff:
       "This browser does not let a local file store anything. Download your notes before leaving.",

@@ -45,16 +45,19 @@ const writtenAddress = (token: Token) => {
 
 /**
  * A fence's language and meta, from its info as written. VitePress also
- * reads line ranges joined to the language, `js{4}`; they become meta.
+ * reads line ranges and line numbers joined to the language, `js{4}` and
+ * `js:line-numbers=2`; they become meta, where it reads them as well.
  */
 const fenceInfo = (token: Token) => {
   const written = token.meta?.[WRITTEN_INFO]
   const info = typeof written === "string" ? written : token.info
   const [first = "", ...words] = info.trim().split(/\s+/)
   const joined = first.match(/^(.+?)(\{[\d,\s-]+\})$/)
+  const language = joined?.[1] ?? first
+  const numbers = language.match(/^(.+?)(:(?:no-)?line-numbers(?:=\d*)?)$/)
   return {
-    lang: (joined ? joined[1] : first) || null,
-    meta: [joined?.[2], ...words].filter(Boolean).join(" "),
+    lang: (numbers?.[1] ?? language) || null,
+    meta: [numbers?.[2], joined?.[2], ...words].filter(Boolean).join(" "),
   }
 }
 

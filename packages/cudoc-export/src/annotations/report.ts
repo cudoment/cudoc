@@ -232,7 +232,7 @@ function locateNote(
       startLine,
       endLine,
       sourceLines: text
-        .split("\n")
+        .split(/\r?\n/)
         .slice(startLine - 1, endLine)
         .join("\n"),
       heading,

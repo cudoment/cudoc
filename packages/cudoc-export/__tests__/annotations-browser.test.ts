@@ -596,6 +596,55 @@ suite("review notes in the browser", () => {
     expect(message).toMatch(/did not store the notes/)
   }, 60_000)
 
+  it("keeps a text too long for a note in its editor", async () => {
+    await openFresh()
+    const [added, left, message] = await page.evaluate(() => {
+      const notes = window.cudocAnnotations
+      const refused = notes.create("First paragraph", "x".repeat(10_241))
+      notes.create("installer before anything", "One.")
+      document
+        .querySelector<HTMLElement>('.cudoc-ann-item [aria-label="Edit"]')!
+        .click()
+      const editor = document.querySelector(".cudoc-ann-inline")!
+      editor.querySelector("textarea")!.value = "y".repeat(10_241)
+      editor.querySelector<HTMLElement>(".cudoc-ann-primary")!.click()
+      return [
+        refused === undefined,
+        document.querySelector<HTMLTextAreaElement>(
+          ".cudoc-ann-inline textarea",
+        )?.value.length,
+        document.querySelector(".cudoc-ann-message")?.textContent,
+      ] as const
+    })
+    expect(added).toBe(true)
+    expect(left).toBe(10_241)
+    expect(message).toMatch(/at most 10,240 characters/)
+    await open()
+    expect(
+      await page.evaluate(() =>
+        window.cudocAnnotations.list().map((note) => note.body[0]?.value),
+      ),
+    ).toEqual(["One."])
+  }, 60_000)
+
+  it("keeps the notes of a page whose block has a very long id", async () => {
+    await openFresh()
+    const kinds = await page.evaluate(() => {
+      const id = `${"x".repeat(320)}:12345678`
+      document
+        .querySelector("[data-cudoc-block]")!
+        .setAttribute("data-cudoc-block", id)
+      return window.cudocAnnotations
+        .createOnBlock(id, "Long.")!
+        .target.selector.map(({ type }) => type)
+    })
+    expect(kinds).toEqual(["TextQuoteSelector", "TextPositionSelector"])
+    await open()
+    expect(
+      await page.evaluate(() => window.cudocAnnotations.list().length),
+    ).toBe(1)
+  }, 60_000)
+
   it("refuses a note past the limit it could read back", async () => {
     await openFresh()
     const counts = await page.evaluate(() => {

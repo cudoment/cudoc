@@ -283,7 +283,15 @@ function start(): void {
         : `${Date.now().toString(16)}-${Math.random().toString(16).slice(2)}`
     }`
 
+  /** Whether a note's text could be read back; one that is not stays in its editor. */
+  const fits = (body: string): boolean => {
+    if (body.length <= LIMITS.body) return true
+    ui.notify(t.tooLong(LIMITS.body))
+    return false
+  }
+
   const add = (described: Described, body: string, scope: AnnotationScope) => {
+    if (!fits(body)) return undefined
     const created = now()
     const note: Annotation = {
       "@context": ANNOTATION_CONTEXT,
@@ -430,7 +438,7 @@ function start(): void {
     onEdit: (id, body) => {
       const note = find(id)
       if (!note) ui.notify(t.gone)
-      if (!note || !body) return false
+      if (!note || !body || !fits(body)) return false
       note.body = [
         {
           type: "TextualBody",
@@ -491,7 +499,7 @@ function start(): void {
 
   const reply = (id: string, body: string): Annotation | undefined => {
     const root = find(id)
-    if (!root || !body) return undefined
+    if (!root || !body || !fits(body)) return undefined
     const created = now()
     const note: Annotation = {
       "@context": ANNOTATION_CONTEXT,

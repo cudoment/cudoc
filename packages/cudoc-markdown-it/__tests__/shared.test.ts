@@ -331,7 +331,7 @@ describe("code block titles on a markdown-it host", () => {
     installHostPlugin(md, {}, host)
     const env: { cudoc?: { tree: Root } } = {}
     const html = md.render(
-      '# Guide\n\n```js title="retry.js" {2}\na\nb\n```\n\n```ts{1,3}\nx\n```\n',
+      '# Guide\n\n```js title="retry.js" {2}\na\nb\n```\n\n```ts{1,3}\nx\n```\n\n```ts:line-numbers=5{2}\ny\n```\n\n```ts:no-line-numbers\nz\n```\n',
       env,
     )
     const codes = (env.cudoc!.tree.children as DocumentNode[]).filter(
@@ -346,6 +346,8 @@ describe("code block titles on a markdown-it host", () => {
         { kind: "code", title: "retry.js", lines: [2] },
       ],
       ["ts", "{1,3}", { kind: "code", lines: [1, 3] }],
+      ["ts", ":line-numbers=5 {2}", { kind: "code", lines: [2] }],
+      ["ts", ":no-line-numbers", undefined],
     ])
     expect(html).toContain(
       '<div class="cudoc-code">\n<div class="cudoc-code-title">retry.js</div>\n<pre data-info="js title="retry.js"">a\nb\n</pre>',
