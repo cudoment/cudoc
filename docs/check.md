@@ -730,7 +730,9 @@ When the editor connects, and after every save, it collects the library incremen
 
 With `translations` or `translationGroups` configured, the request `cudoc/counterpart` returns the other languages' versions of a document, for a command that opens the translation beside it.
 
-An editor that watches files for the server, as VS Code does, also starts a pass when a file changes on disk, as a checkout changes it. A file the server writes itself, in `outDir`, starts none.
+An editor that watches files for the server, as VS Code does, also starts a pass when a file changes on disk, as a checkout changes it. A file the server writes itself, in `outDir`, starts none, and neither does a build folder such as `.next` or `_site`.
+
+A document that does not compile, or an embed whose source is gone, stops the collection. The editor then shows the reason as an error on that line, and the other documents keep the issues of the last check.
 
 Give it the configuration the site collects with, compiler included. Every host guide's `cudoc.config.mjs` is that configuration: its default export is the collector's whole configuration, with the `check` options beside it. It names `compiler` and `compilerId` on every host but Next.js, whose `host: "next"` collects without them.
 
@@ -738,7 +740,7 @@ The server writes the library to `outDir` as collection always does, so a site's
 
 ### In VS Code
 
-The cudoc extension, `cudoment.cudoc`, runs this server for you; it has no server of its own. Its package, `cudoc-<version>.vsix`, is attached to each `vscode-v<version>` [release](https://github.com/cudoment/cudoc/releases). Install it with **Extensions: Install from VSIX…** or `code --install-extension cudoc-1.10.0.vsix`, and in Cursor the same way.
+The cudoc extension, `cudoment.cudoc`, runs this server for you; it has no server of its own. Its package, `cudoc-<version>.vsix`, is attached to each `vscode-v<version>` [release](https://github.com/cudoment/cudoc/releases). Install it with **Extensions: Install from VSIX…** or `code --install-extension cudoc-1.10.1.vsix`.
 
 It starts one server for each workspace folder that holds the configuration file, from that file's folder, with the `@cudoment/cudoc` the project installs. That package has to be 1.2.0 or later, and Node.js 22 or later runs it. Two settings say where to look:
 

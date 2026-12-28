@@ -730,7 +730,9 @@ cudoc lsp --config cudoc.config.mjs
 
 `translations`나 `translationGroups`를 설정하면 `cudoc/counterpart` 요청이 문서의 다른 언어 버전을 반환하므로, 번역본을 옆에 여는 명령을 만들 수 있습니다.
 
-VS Code처럼 서버 대신 파일을 감시하는 편집기에서는 체크아웃처럼 디스크의 파일이 바뀔 때에도 회차를 실행합니다. 서버가 `outDir`에 직접 쓰는 파일로는 회차를 실행하지 않습니다.
+VS Code처럼 서버 대신 파일을 감시하는 편집기에서는 체크아웃처럼 디스크의 파일이 바뀔 때에도 회차를 실행합니다. 서버가 `outDir`에 직접 쓰는 파일과 `.next`나 `_site` 같은 빌드 폴더의 변경으로는 회차를 실행하지 않습니다.
+
+컴파일되지 않는 문서나 원본이 없는 임베드는 수집을 멈춥니다. 이때 편집기는 그 이유를 해당 줄의 오류로 표시하고, 다른 문서에는 마지막 검사의 문제를 그대로 둡니다.
 
 설정으로는 사이트가 수집할 때 쓰는 설정을 컴파일러까지 그대로 넘깁니다. 모든 호스트 가이드의 `cudoc.config.mjs`가 그 설정입니다. 기본 export는 수집기의 설정 전체이며, 그 옆에 `check` 옵션을 둡니다. Next.js를 뺀 모든 호스트에서 `compiler`와 `compilerId`를 적고, Next.js는 `host: "next"`가 둘 없이 수집합니다.
 
@@ -738,7 +740,7 @@ VS Code처럼 서버 대신 파일을 감시하는 편집기에서는 체크아�
 
 ### VS Code에서
 
-cudoc 확장 프로그램 `cudoment.cudoc`은 프로젝트에 설치된 언어 서버를 실행합니다. 패키지 `cudoc-<version>.vsix`는 `vscode-v<version>` [릴리스](https://github.com/cudoment/cudoc/releases)마다 붙어 있습니다. **Extensions: Install from VSIX…** 명령이나 `code --install-extension cudoc-1.10.0.vsix`로 설치하며, Cursor에서도 같은 방법으로 설치합니다.
+cudoc 확장 프로그램 `cudoment.cudoc`은 프로젝트에 설치된 언어 서버를 실행합니다. 패키지 `cudoc-<version>.vsix`는 `vscode-v<version>` [릴리스](https://github.com/cudoment/cudoc/releases)마다 붙어 있습니다. **Extensions: Install from VSIX…** 명령이나 `code --install-extension cudoc-1.10.1.vsix`로 설치합니다.
 
 설정 파일이 있는 작업 영역 폴더마다 서버를 하나씩, 그 파일의 폴더에서 프로젝트가 설치한 `@cudoment/cudoc`로 실행합니다. 이 패키지는 1.2.0 이상이어야 하며, 서버는 Node.js 22 이상으로 실행합니다. 찾을 위치는 두 설정이 정합니다.
 

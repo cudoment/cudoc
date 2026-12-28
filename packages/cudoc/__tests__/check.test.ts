@@ -23,7 +23,10 @@ afterEach(() => {
   for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true })
 })
 
-const collected = (files: Record<string, string>) => {
+const collected = (
+  files: Record<string, string>,
+  options: Partial<Parameters<typeof buildDocuments>[0]> = {},
+) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cudoc-check-"))
   roots.push(root)
   const docs = path.join(root, "docs")
@@ -32,7 +35,11 @@ const collected = (files: Record<string, string>) => {
     fs.mkdirSync(path.dirname(file), { recursive: true })
     fs.writeFileSync(file, content)
   }
-  return buildDocuments({ sourceRoot: docs, outDir: path.join(root, ".cudoc") })
+  return buildDocuments({
+    ...options,
+    sourceRoot: docs,
+    outDir: path.join(root, ".cudoc"),
+  })
 }
 
 const check = (files: Record<string, string>) =>
@@ -756,6 +763,26 @@ describe("components an embed would copy", () => {
 })
 
 describe("anchors a document declares", () => {
+  it("reads {#id} as an anchor only where the host does", () => {
+    const repeated = {
+      "dup.md":
+        "# Dup\n\n## Alpha {#same}\n\nOne.\n\n## Beta {#same}\n\nTwo.\n",
+    }
+    const found = (host: string) =>
+      codes(
+        checkReferences(
+          collected(repeated, {
+            host: host as never,
+            syntax: { headingAnchor: "both" },
+            compiler: (content) => compileDocument(content, {}),
+            compilerId: "host",
+          }),
+        ),
+      )
+    expect(found("docusaurus")).toEqual(["duplicate-anchor"])
+    expect(found("starlight")).toEqual([])
+  })
+
   it("reports a duplicate explicit anchor at the later declaration", () => {
     const result = check({
       "dup.md":
@@ -804,6 +831,32 @@ describe("anchors a document declares", () => {
     const result = check({ "empty.md": "# Guide (#)\n\ntext\n" })
 
     expect(codes(result)).toEqual(["empty-anchor"])
+  })
+
+  it("points at each heading whose marker carries no id", () => {
+    const result = check({
+      "empty.md":
+        "# Guide\n\nAn empty (#) in prose.\n\n## One (#)\n\nx\n\n## Two (#)\n\ny\n",
+    })
+
+    expect(
+      result.issues.map(({ code, position }) => [
+        code,
+        position?.start.line,
+        position?.start.column,
+      ]),
+    ).toEqual([
+      ["empty-anchor", 5, 8],
+      ["empty-anchor", 9, 8],
+    ])
+  })
+
+  it("reads no marker in a link's text", () => {
+    const result = check({
+      "link.md": "# Guide\n\n## [Empty (#)](#a) (#a)\n\nx\n",
+    })
+
+    expect(result.issues).toEqual([])
   })
 
   it("accepts repeated headings, which hosts disambiguate the same way", () => {

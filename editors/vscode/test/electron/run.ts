@@ -11,7 +11,8 @@
  * `@cudoment/cudoc` from this repository's `packages/cudoc`, so
  * `npm run build` at the root comes first.
  *
- * VS Code is downloaded into `.vscode-test/`; when that fails the run skips,
+ * VS Code is downloaded into `.vscode-test/`, which keeps only the version
+ * the last run used, as each takes about 1 GB; when that fails the run skips,
  * and with `CUDOC_STRICT` set it fails instead, as every other skip in this
  * repository does.
  */
@@ -53,6 +54,16 @@ function workspace(root: string) {
     }),
   )
   return file
+}
+
+/** Removes the downloaded VS Code versions other than the one in use. */
+function removeOthers(executable: string, cache: string) {
+  for (const name of fs.readdirSync(cache))
+    if (
+      name.startsWith("vscode-") &&
+      !executable.startsWith(path.join(cache, name) + path.sep)
+    )
+      fs.rmSync(path.join(cache, name), { recursive: true, force: true })
 }
 
 /** Installs the packaged extension into the runs' extensions folder. */
@@ -134,10 +145,11 @@ async function main(): Promise<number> {
     return 1
   }
   let executable: string
+  const cache = path.join(extensionRoot, ".vscode-test")
   try {
     executable = await downloadAndUnzipVSCode({
       version: process.env.CUDOC_VSCODE_VERSION ?? "stable",
-      cachePath: path.join(extensionRoot, ".vscode-test"),
+      cachePath: cache,
     })
   } catch (error) {
     const message = `VS Code could not be downloaded: ${error instanceof Error ? error.message : String(error)}`
@@ -150,6 +162,7 @@ async function main(): Promise<number> {
     )
     return 0
   }
+  removeOthers(executable, cache)
   // VS Code listens on a socket in the user data folder, whose path has to
   // stay under 104 characters, which macOS's temporary folder exceeds.
   const base = process.platform === "win32" ? os.tmpdir() : "/tmp"

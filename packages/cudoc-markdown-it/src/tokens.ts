@@ -528,6 +528,15 @@ export function tokensToAst(
         node.checked = null
       }
     }
+    // markdown-it hides the paragraphs of a tight list, and only those.
+    if (token.type === "paragraph_open" && !token.hidden) {
+      const item = parent()
+      const list = stack.at(-2)
+      if (item.type === "listItem" && list?.type === "list") {
+        list.spread = true
+        if (item.children?.length) item.spread = true
+      }
+    }
     add(node)
     if (token.nesting === 1) stack.push(node)
     return true

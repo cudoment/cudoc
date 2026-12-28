@@ -28,9 +28,11 @@ import {
 } from "./watch.js"
 import {
   checkReferences,
+  embedFences,
   type CheckOptions,
   type ReferenceIssue,
 } from "./check.js"
+import { failurePlaces } from "./failures.js"
 import {
   readSources,
   hasSourceChecks,
@@ -38,6 +40,7 @@ import {
   withCommandCache,
 } from "./source-rules.js"
 import { resolveRoots, sourceFileOf, type ResolvedRoot } from "./roots.js"
+import { contained, realPath } from "./storage.js"
 import {
   resolveTranslationGroups,
   translationId,
@@ -167,6 +170,63 @@ const positionOf = (text: string, offset: number): Position => {
   return { line, character: offset - (before.lastIndexOf("\n") + 1) }
 }
 
+/**
+ * Folders a development server or a tool writes to all the time, which hold
+ * nothing a collection reads.
+ */
+const BUILD_FOLDERS = new Set([
+  "node_modules",
+  ".git",
+  ".next",
+  ".astro",
+  ".docusaurus",
+  ".vite",
+  ".cache",
+  ".turbo",
+])
+
+/**
+ * Folders a host builds into, beside the configuration. A site may keep its
+ * documents or images in one, so the name alone does not decide.
+ */
+const OUTPUT_FOLDERS = new Set(["_site", "build", "dist", "out"])
+
+/**
+ * The folders an editor opened, as spelled and as they are, in the order a
+ * file is looked for in them. An editor with several folders names them all
+ * to each folder's server and gives that server's own as `rootUri`, so it
+ * comes first, and then the innermost.
+ */
+const foldersOf = (params: Record<string, unknown>) => {
+  const resolved = (uris: string[]) =>
+    uris.flatMap((uri) => {
+      try {
+        const spelled = path.resolve(fileURLToPath(uri))
+        return [{ spelled, real: realPath(spelled) }]
+      } catch {
+        // A folder that is no file here holds none of this site's.
+        return []
+      }
+    })
+  const given =
+    (params.workspaceFolders as { uri: string }[] | null | undefined) ?? []
+  return [
+    ...resolved(typeof params.rootUri === "string" ? [params.rootUri] : []),
+    ...resolved(given.map(({ uri }) => uri)).sort(
+      (a, b) => b.real.length - a.real.length,
+    ),
+  ]
+}
+
+/** A file through its real path, as a root may be spelled another way. */
+const realFile = (file: string): string => {
+  try {
+    return fs.realpathSync(file)
+  } catch {
+    return path.resolve(file)
+  }
+}
+
 /** The compiler a configuration without one collects with. */
 const STANDALONE_COMPILER = "cudoc-markdown-v1"
 
@@ -253,18 +313,121 @@ export function serveLanguageServer(
         )
     return tests
   })()
+  /**
+   * Whether a pass reads this file of an output folder: the folder holds a
+   * root or an asset directory, or the file is a document of a root around it.
+   */
+  const readsInto = (folder: string, file: string) => {
+    const output = realPath(folder)
+    const read = [
+      ...resolveRoots(collectConfig).map((root) => root.dir),
+      ...(checkOptions.assetDirs ?? []),
+    ]
+    return read
+      .map(realPath)
+      .some(
+        (root) =>
+          contained(output, root) ||
+          (/\.mdx?$/i.test(file) && contained(root, file)),
+      )
+  }
   /** Whether a change on disk is one a pass should read. */
   const readable = (uri: string) => {
     if (!uri.startsWith("file:")) return false
-    const file = fileURLToPath(uri)
-    if (written.some((owns) => owns(file))) return false
-    return !file
+    // A folder the editor opened through a link is reported as spelled there,
+    // while this process knows its real path, so both are compared.
+    const spelled = fileURLToPath(uri)
+    const real = realPath(spelled)
+    if (written.some((owns) => owns(spelled) || owns(real))) return false
+    const working = realPath(process.cwd())
+    const file = contained(working, real) ? real : spelled
+    // Read from the configuration's folder down, so a checkout under a
+    // folder of one of these names is read. Other dot folders are too: a
+    // root may be one, and a page may show an image in one.
+    const relative = path
+      .relative(file === real ? working : process.cwd(), file)
       .split(path.sep)
-      .some((segment) => segment === ".git" || segment === "node_modules")
+    if (OUTPUT_FOLDERS.has(relative[0]!) && !readsInto(relative[0]!, real))
+      return false
+    return !relative.some(
+      (segment, index) =>
+        BUILD_FOLDERS.has(segment) ||
+        (segment === ".vitepress" &&
+          /^(?:cache|dist|\.temp)$/.test(relative[index + 1] ?? "")),
+    )
+  }
+  /**
+   * Whether an address is a folder. A folder changes when an entry of it
+   * does, which is reported on its own, and the one `outDir` is in changes
+   * with every pass: read as a change, each pass would start the next.
+   */
+  const isFolder = (uri: string) => {
+    try {
+      return fs.statSync(fileURLToPath(uri)).isDirectory()
+    } catch {
+      return false
+    }
+  }
+  /** Whether the last pass collected and checked, so its texts are current. */
+  let settled = false
+  /**
+   * What changed since the last pass started, by URI, and whether the editor
+   * saved it rather than its watcher reporting it; `undefined` asks for a
+   * pass whatever the files hold.
+   */
+  let changed: Map<string, boolean> | undefined = new Map()
+  /** The text of each changed file as the last pass started. */
+  let begun = new Map<string, string | undefined>()
+  const textOf = (uri: string) => {
+    try {
+      const file = realFile(fileURLToPath(uri))
+      return { file, text: fs.readFileSync(file, "utf8") }
+    } catch {
+      return { file: uri, text: undefined }
+    }
+  }
+  /**
+   * Whether the changes still say something the last pass did not read. An
+   * editor reports one save twice, as saved and as changed on disk, and the
+   * second report often arrives while the pass of the first runs. After a
+   * pass that failed, a save always asks for another.
+   */
+  const unread = () => {
+    if (!changed) return true
+    const read = settled ? new Map<string, string | undefined>() : begun
+    if (settled)
+      for (const doc of state.library?.documents ?? []) {
+        const file =
+          state.library!.roots &&
+          sourceFileOf(state.library!.roots, doc.sourcePath)
+        if (file) read.set(realFile(file), doc.source?.text)
+      }
+    return [...changed].some(([uri, saved]) => {
+      if (saved && !settled) return true
+      const { file, text } = textOf(uri)
+      return text === undefined || read.get(file) !== text
+    })
+  }
+  let folders: { spelled: string; real: string }[] = []
+  /**
+   * A file's address as the editor spells it. This process runs in the real
+   * folder, and an editor that opened a link to it matches no other spelling
+   * with the document it shows.
+   */
+  const addressOf = (file: string) => {
+    // As the roots spell it first: a root may itself be a link inside the
+    // folder. Its target is looked for when that is what the editor opened.
+    for (const target of [file, realPath(file)]) {
+      const folder = folders.find(({ real }) => contained(real, target))
+      if (folder)
+        return pathToFileURL(
+          path.join(folder.spelled, path.relative(folder.real, target)),
+        ).href
+    }
+    return pathToFileURL(file).href
   }
   let watchFiles = false
   let running: Promise<void> | undefined
-  let again = false
   let shutdown = false
   let resolve!: (code: number) => void
   const done = new Promise<number>((settle) => (resolve = settle))
@@ -326,14 +489,19 @@ export function serveLanguageServer(
       /** The text the check read of each document, which a fix edits. */
       texts: ReadonlyMap<string, string | undefined>
     }[],
+    failed: { file: string; diagnostic: Diagnostic }[] = [],
   ) => {
     const byFile = new Map<string, Diagnostic[]>()
+    for (const { file, diagnostic } of failed) {
+      const uri = addressOf(file)
+      byFile.set(uri, [...(byFile.get(uri) ?? []), diagnostic])
+    }
     for (const { issues, roots, texts } of groups)
       for (const issue of issues) {
         const file = fileOf(issue, roots)
         if (!file) continue
         const checked = issue.fix ? texts.get(issue.documentId) : undefined
-        const uri = pathToFileURL(file).href
+        const uri = addressOf(file)
         const list = byFile.get(uri) ?? []
         list.push({
           range: rangeOf(issue),
@@ -366,8 +534,69 @@ export function serveLanguageServer(
     published = new Set(byFile.keys())
   }
 
+  /**
+   * What stopped a collection, on the line it is on, so the editor shows it
+   * where the author is: a document its compiler refuses, or an embed block
+   * whose source is gone.
+   */
+  const failureDiagnostics = (error: unknown) =>
+    failurePlaces(error).flatMap((place) => {
+      const roots = resolveRoots(collectConfig)
+      const file = sourceFileOf(roots, place.sourcePath)
+      if (!file) return []
+      let start = { line: place.line ?? 1, column: place.column ?? 1 }
+      let end = {
+        line: place.endLine ?? start.line,
+        column: place.endColumn ?? start.column,
+      }
+      if (place.embed) {
+        const { text, mdx, values, number } = place.embed
+        const fence = embedFences(text, mdx, values)[number - 1]
+        if (fence) {
+          const line = text.split(/\r?\n/)[fence.line - 1] ?? ""
+          start = { line: fence.line, column: fence.column }
+          end = { line: fence.line, column: line.trimEnd().length + 1 }
+        }
+      }
+      const diagnostic: Diagnostic = {
+        range: rangeOf({
+          position: { start, end } as ReferenceIssue["position"],
+        }),
+        severity: 1,
+        code: "collection-failed",
+        source: "cudoc",
+        message: `${place.message} (collection stopped here, so the other documents show the last check)`,
+        data: { reference: "", suggestions: [] },
+      }
+      return [{ file, diagnostic }]
+    })
+
+  /** The pass, shown in the editor's own progress where it can show one. */
+  let progress = false
+  let progressId = 0
   const pass = async () => {
+    const token = `cudoc/pass-${++progressId}`
+    if (progress) {
+      send({
+        id: token,
+        method: "window/workDoneProgress/create",
+        params: { token },
+      })
+      notify("$/progress", {
+        token,
+        value: { kind: "begin", title: "cudoc: checking documents" },
+      })
+    }
     try {
+      await check()
+    } finally {
+      if (progress) notify("$/progress", { token, value: { kind: "end" } })
+    }
+  }
+
+  const check = async () => {
+    try {
+      settled = false
       refuseOtherCompiler(collectConfig)
       const result = await collectDocuments(collectConfig, state)
       state = { library: result.library, prepared: result.prepared }
@@ -385,6 +614,7 @@ export function serveLanguageServer(
         3,
         `cudoc: checked ${result.documentCount} documents (${result.compiled.length} compiled), ${checked.issues.length} issues`,
       )
+      settled = true
     } catch (error) {
       // The last library stays on disk, so the diagnostics that describe it
       // stay too; the rules that read source text run over the files as
@@ -392,10 +622,18 @@ export function serveLanguageServer(
       // where they are wanted.
       const message = error instanceof Error ? error.message : String(error)
       log(1, message.startsWith("cudoc") ? message : `cudoc: ${message}`)
+      const failed = failureDiagnostics(error)
+      // A failure no document caused may pass by itself, so the next report
+      // of the same text asks for another pass.
+      if (!failurePlaces(error).length) begun = new Map()
+      const last = { issues: lastIssues, texts: lastTexts }
       try {
         // Without anything that reads source text the last diagnostics
         // stay as they were and the files are not read again.
-        if (!hasSourceChecks(checkOptions)) return
+        if (!hasSourceChecks(checkOptions)) {
+          publish([last], failed)
+          return
+        }
         const { result: source, texts } = readSources(
           collectConfig,
           checkOptions,
@@ -405,26 +643,30 @@ export function serveLanguageServer(
           checkOptions.sourceRoot !== undefined
             ? resolveRoots(checkOptions)
             : resolveRoots(collectConfig)
-        publish([
-          {
-            issues: lastIssues.filter(
-              (issue) => !isSourceStageIssue(issue, checkOptions),
-            ),
-            texts: lastTexts,
-          },
-          {
-            issues: source.issues,
-            roots,
-            texts: new Map(
-              [...texts].map(([id, { text }]) => [id, text] as const),
-            ),
-          },
-        ])
+        publish(
+          [
+            {
+              issues: lastIssues.filter(
+                (issue) => !isSourceStageIssue(issue, checkOptions),
+              ),
+              texts: lastTexts,
+            },
+            {
+              issues: source.issues,
+              roots,
+              texts: new Map(
+                [...texts].map(([id, { text }]) => [id, text] as const),
+              ),
+            },
+          ],
+          failed,
+        )
         log(
           3,
           `cudoc: collection failed; ${source.issues.length} source-rule issues in ${source.documentCount} documents`,
         )
       } catch (sourceError) {
+        publish([last], failed)
         log(
           1,
           `cudoc: ${sourceError instanceof Error ? sourceError.message : String(sourceError)}`,
@@ -432,18 +674,34 @@ export function serveLanguageServer(
       }
     }
   }
-  /** One pass at a time; saves during a pass ask for one more after it. */
-  const schedule = () => {
-    if (running) {
-      again = true
-      return running
-    }
-    running = (async () => {
-      do {
-        again = false
-        await pass()
-      } while (again)
-      running = undefined
+  /**
+   * One pass at a time. The files given are what changed, and a change
+   * during a pass asks for one more after it; without them a pass runs
+   * whatever the files hold.
+   */
+  const schedule = (uris?: string[], saved = false) => {
+    if (!uris) changed = undefined
+    else
+      for (const uri of uris)
+        changed?.set(uri, saved || changed.get(uri) === true)
+    running ??= (async () => {
+      try {
+        // The reports of one save arrive together; they are one change.
+        await new Promise((settle) => setTimeout(settle, 50))
+        while ((!changed || changed.size) && unread()) {
+          begun = new Map(
+            [...(changed?.keys() ?? [])].map((uri) => {
+              const { file, text } = textOf(uri)
+              return [file, text] as const
+            }),
+          )
+          changed = new Map()
+          await pass()
+        }
+      } finally {
+        changed = new Map()
+        running = undefined
+      }
     })()
     return running
   }
@@ -536,11 +794,10 @@ export function serveLanguageServer(
     const uri = (params.textDocument as { uri: string }).uri
     const library = state.library
     if (!translationSets.length || !library?.roots) return []
-    const file = fileURLToPath(uri)
+    const file = realPath(fileURLToPath(uri))
     const document = library.documents.find(
       (doc) =>
-        path.resolve(sourceFileOf(library.roots!, doc.sourcePath) ?? "") ===
-        path.resolve(file),
+        realPath(sourceFileOf(library.roots!, doc.sourcePath) ?? "") === file,
     )
     if (!document) return []
     const languages = translationSets.find((set) =>
@@ -554,9 +811,7 @@ export function serveLanguageServer(
       const id = translationId(found.key, language.code, languages)
       const other = library.documents.find((doc) => doc.id === id)
       const target = other && sourceFileOf(library.roots!, other.sourcePath)
-      return target
-        ? [{ language: language.code, uri: pathToFileURL(target).href }]
-        : []
+      return target ? [{ language: language.code, uri: addressOf(target) }] : []
     })
   }
 
@@ -583,6 +838,7 @@ export function serveLanguageServer(
     const reply = (result: unknown) => send({ id, result })
     switch (method) {
       case "initialize":
+        folders = foldersOf(params)
         watchFiles =
           (
             params.capabilities as {
@@ -591,6 +847,12 @@ export function serveLanguageServer(
               }
             }
           )?.workspace?.didChangeWatchedFiles?.dynamicRegistration === true
+        progress =
+          (
+            params.capabilities as {
+              window?: { workDoneProgress?: boolean }
+            }
+          )?.window?.workDoneProgress === true
         return reply({
           capabilities: {
             textDocumentSync: {
@@ -622,8 +884,14 @@ export function serveLanguageServer(
         void schedule()
         return
       case "workspace/didChangeWatchedFiles": {
-        const changes = (params.changes as { uri: string }[] | undefined) ?? []
-        if (changes.some((change) => readable(change.uri))) void schedule()
+        const changes =
+          (params.changes as { uri: string; type?: number }[] | undefined) ?? []
+        const uris = changes
+          .filter(
+            ({ uri, type }) => readable(uri) && !(type === 2 && isFolder(uri)),
+          )
+          .map(({ uri }) => uri)
+        if (uris.length) void schedule(uris)
         return
       }
       case "textDocument/didOpen": {
@@ -641,9 +909,16 @@ export function serveLanguageServer(
       case "textDocument/didClose":
         open.delete((params.textDocument as { uri: string }).uri)
         return
-      case "textDocument/didSave":
-        void schedule()
+      case "textDocument/didSave": {
+        const { uri } = params.textDocument as { uri: string }
+        // Without a watcher a save is the only word of any change, an image
+        // added or a branch checked out, so it always asks for a pass.
+        void schedule(
+          watchFiles && uri.startsWith("file:") ? [uri] : undefined,
+          true,
+        )
         return
+      }
       case "textDocument/codeAction":
         return reply(quickFixes(params))
       case "cudoc/counterpart":

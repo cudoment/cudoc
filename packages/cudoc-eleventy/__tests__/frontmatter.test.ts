@@ -1,3 +1,5 @@
+import { parse as parseYaml } from "yaml"
+import { compileFailure } from "../../cudoc/src/node/failures.js"
 import { describe, it, expect } from "vitest"
 import { splitFrontmatter } from "../src/frontmatter.js"
 
@@ -80,6 +82,16 @@ const CASES: [string, string, string, Record<string, unknown>][] = [
   ["an empty JavaScript block", "---js\n---\nBody\n", "Body\n", {}],
 ]
 
+/** The line the YAML parser names for text that starts on its first line. */
+const parseYamlLine = (text: string): number | undefined => {
+  try {
+    parseYaml(text)
+  } catch (error) {
+    return (error as { linePos?: { line: number }[] }).linePos?.[0]?.line
+  }
+  return undefined
+}
+
 describe("front matter split the way Eleventy splits it", () => {
   for (const [name, source, body, data] of CASES)
     it(`leaves the body Eleventy renders: ${name}`, () => {
@@ -111,6 +123,30 @@ describe("front matter split the way Eleventy splits it", () => {
       ),
     ).toThrow(
       "cudoc-eleventy: docs/guide.md has js front matter; collection reads YAML and JSON front matter, and does not run code",
+    )
+  })
+
+  it.each([
+    ["---", "\n"],
+    ["---", "\r\n"],
+    ["---  ", "\n"],
+    ["---yaml", "\n"],
+    ["\uFEFF---", "\n"],
+  ])("names the file's line for a YAML error below %j", (opening, eol) => {
+    const source = [opening, "title: A", "tags: [x", "---", "Body", ""].join(
+      eol,
+    )
+    let thrown: unknown
+    try {
+      splitFrontmatter(source, "docs/guide.md")
+    } catch (error) {
+      thrown = error
+    }
+    // The parser names the line after the one the sequence opens on.
+    const line = Number(/at line (\d+)/.exec((thrown as Error).message)?.[1])
+    expect(line).toBe(parseYamlLine("title: A\ntags: [x"))
+    expect(compileFailure(thrown, "docs/guide.md", source).message).toMatch(
+      new RegExp(`^cudoc: docs/guide\\.md:${line + 1}:`),
     )
   })
 

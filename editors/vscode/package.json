@@ -2,7 +2,7 @@
   "name": "cudoc",
   "displayName": "cudoc",
   "description": "Find broken links, anchors, images, embeds and variables in Markdown and MDX documentation as you save, with quick fixes.",
-  "version": "1.10.0",
+  "version": "1.10.1",
   "publisher": "cudoment",
   "license": "MIT",
   "author": "cudoment",
@@ -94,6 +94,13 @@
       }
     ],
     "menus": {
+      "editor/context": [
+        {
+          "command": "cudoc.openCounterpart",
+          "when": "resourceScheme == file && (editorLangId == markdown || editorLangId == mdx)",
+          "group": "navigation@100"
+        }
+      ],
       "commandPalette": [
         {
           "command": "cudoc.openCounterpart",

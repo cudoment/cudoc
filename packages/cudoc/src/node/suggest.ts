@@ -157,6 +157,18 @@ export function inAuthorStyle(
       : target
   if (origin || pathname.startsWith("/"))
     return `${origin}${base}/${asUrlPath(file)}${suffix}`
+  // The author's own way to the target's folder stays: `../login/Api` is
+  // corrected to `../login/api`, also from a page of that folder.
+  const written = pathname.slice(0, pathname.lastIndexOf("/") + 1)
+  if (
+    written.startsWith("../") &&
+    path.posix.join(
+      path.posix.dirname(documentSourcePath),
+      decodeComponent(written),
+      ".",
+    ) === path.posix.join(path.posix.dirname(file), ".")
+  )
+    return `${written}${asUrlPath(path.posix.basename(file))}${suffix}`
   let relative = asUrlPath(
     path.posix.relative(path.posix.dirname(documentSourcePath), file),
   )

@@ -20,6 +20,7 @@ import {
 import { applyFixes, formatFixes, type AppliedFixes } from "./fix.js"
 import type { ReferenceIssue } from "./check.js"
 import {
+  describeError as describeFailure,
   formatCheckResult,
   formatGithubAnnotations,
   selectDocuments,
@@ -35,6 +36,19 @@ import readline from "node:readline/promises"
 export const USAGE =
   "Usage: cudoc <collect|check|dataset|lsp> --config config.mjs [--watch] [--format text|json|github] [--strict] [--only <glob>] [--source] [--fix] | cudoc dev --config config.mjs [--check] [--restart] -- <command> | cudoc init [--host <host>] [--agents [file]] [--dry-run] [--yes]"
 
+/** Every option of the commands but `init`, which reads its own. */
+const KNOWN_FLAGS = new Set([
+  "--config",
+  "--watch",
+  "--format",
+  "--strict",
+  "--only",
+  "--source",
+  "--fix",
+  "--check",
+  "--restart",
+])
+
 /** Where the command writes: standard output and standard error. */
 export type CommandOutput = {
   out(text: string): void
@@ -43,32 +57,11 @@ export type CommandOutput = {
   confirm?(question: string): Promise<boolean>
 }
 
-/**
- * What the process prints for a failure. cudoc's own errors describe the
- * document and are printed as they read; anything else keeps its stack, since
- * it is a fault rather than a finding.
- */
-export const describeError = (value: unknown): unknown => {
-  if (
-    !(value instanceof Error) ||
-    !(/^cudoc[\w-]*: /.test(value.message) || value.message === USAGE)
-  )
-    return value
-  // A finding may wrap what caused it, a parser's message for instance. A
-  // cause the message already repeats, as a block's names its resolver's,
-  // adds nothing.
-  let text = value.message
-  for (
-    let cause: unknown = value.cause;
-    cause !== undefined;
-    cause = cause instanceof Error ? cause.cause : undefined
-  ) {
-    const reason = cause instanceof Error ? cause.message : String(cause)
-    if (!text.includes(reason.replace(/^cudoc[\w-]*: /, "")))
-      text += `\n  caused by: ${reason}`
-  }
-  return text
-}
+/** What this command prints for a failure, its own usage line included. */
+export const describeError = (value: unknown): unknown =>
+  value instanceof Error && value.message === USAGE
+    ? USAGE
+    : describeFailure(value)
 
 const processOutput: CommandOutput = {
   out: (text) => console.log(text),
@@ -131,10 +124,19 @@ export async function runCommand(
       (command === "dev") !== rest.length > 0
     )
       throw new Error(USAGE)
+    // A mistyped `--strict` would otherwise pass in silence what it was to
+    // stop. It stays a warning, since an unread argument never failed a run.
+    for (const flag of flags)
+      if (!KNOWN_FLAGS.has(flag))
+        io.error(`cudoc: unknown option ${flag} is ignored`)
     const configPath = own[configIndex + 1]!
     const loaded = configPath.endsWith(".json")
       ? JSON.parse(fs.readFileSync(configPath, "utf8"))
       : (await import(pathToFileURL(path.resolve(configPath)).href)).default
+    if (typeof loaded !== "object" || loaded === null || Array.isArray(loaded))
+      throw new Error(
+        `cudoc: ${configPath} ${configPath.endsWith(".json") ? "holds no configuration object" : "has no default export object"}`,
+      )
     // A rule may close over a constant of the file, which the rule's own
     // text does not show, so the content rules' cache keys its findings by
     // the file's text too.

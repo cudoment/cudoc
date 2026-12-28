@@ -196,6 +196,20 @@ describe("parseCollection", () => {
     }
   })
 
+  it("cuts a quote longer than the limit between characters", () => {
+    const exact = (quote: string) => {
+      const input = minimal()
+      input.items[0].target.selector[0].exact = quote
+      return (
+        parseCollection(input).items[0]!.target.selector[0] as { exact: string }
+      ).exact
+    }
+    expect(exact("x".repeat(LIMITS.exact + 1))).toBe("x".repeat(LIMITS.exact))
+    // An emoji across the limit goes whole.
+    const before = "x".repeat(LIMITS.exact - 1)
+    expect(exact(`${before}🎉`)).toBe(before)
+  })
+
   it("refuses oversized and out-of-range values", () => {
     const tooMany = collection(
       Array.from({ length: LIMITS.items + 1 }, (_, i) => note({ id: `n${i}` })),

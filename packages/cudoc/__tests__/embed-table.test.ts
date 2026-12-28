@@ -504,6 +504,54 @@ describe("column definitions", () => {
     expect(links("list.md")).toEqual([["/b", "/b"]])
   })
 
+  it("writes a summary as plain text, without the paragraph's raw HTML", () => {
+    const library = build(undefined, {
+      "api.md":
+        "# A\n\n## One\n\nA <b>bold **claim**</b><br>and `<i>`\\\nmore.<!-- note -->\n",
+      "index.md": "# Index\n",
+    })
+    const [, row] = rowsOf(
+      resolveEmbed(
+        library,
+        parseEmbedSpec(
+          "sources: [api.md]\nselect: { depth: 2 }\nrender:\n  type: table\n  columns: [summary]\n",
+        ),
+        { documentId: "index" },
+      ),
+    )
+    expect(row!.map((cell) => cell.text)).toEqual([
+      "A bold claim and <i> more.",
+    ])
+  })
+
+  it("keeps a brace a summary holds as its reference", () => {
+    const library = build(undefined, {
+      "api.md": "# A\n\n## One\n\nUse it here.\n",
+      "index.md": "# Index\n",
+    })
+    const paragraph = walk(
+      library.documents.find((doc) => doc.id === "api")!
+        .tree as unknown as DocumentNode,
+    ).find((n) => n.type === "paragraph")!
+    // As a VitePress library stores it, so that Vue does not read the brace.
+    paragraph.children = [
+      { type: "text", value: "Use " },
+      { type: "html", value: "&#123;" },
+      { type: "text", value: "id" },
+      { type: "html", value: "&#125;" },
+    ]
+    const [, row] = rowsOf(
+      resolveEmbed(
+        library,
+        parseEmbedSpec(
+          "sources: [api.md]\nselect: { depth: 2 }\nrender:\n  type: table\n  columns: [summary]\n",
+        ),
+        { documentId: "index" },
+      ),
+    )
+    expect(row!.map((cell) => cell.text)).toEqual(["Use &#123;id&#125;"])
+  })
+
   it("refuses an extractor the collection did not register", () => {
     const library = build()
     expect(() =>

@@ -4,6 +4,28 @@
 
 This page lists each version's changes, newest first. All nine packages share one version; [Supported versions](./README.md#supported-versions) says what each kind of release may change.
 
+## 1.10.1
+
+This version fixes defects, and adds no option or syntax.
+
+- Fixed: a note on a block or a selection longer than 2,048 characters no longer makes the page drop every stored note at the next load. The quote is cut to that length, and a notes file written earlier with a longer one loads again.
+- Fixed: stored notes that cannot be read are reported and set aside, not written over. → [Annotations](./api-reference/adapters.md#annotations)
+- Fixed: choosing a note after clearing the stored notes no longer stores them again.
+- Fixed: the report finds a note above the first heading as `exact`, not `moved`.
+- Fixed: on VitePress and Eleventy, a list whose items hold several paragraphs keeps them apart, as the host alone draws it.
+- Fixed: a pipe written `\|` in code reads as `|` in a table cell's list too.
+- Fixed: the `summary` column of a heading table leaves out the paragraph's raw HTML tags.
+- Fixed: in Word, `<br>` and other raw HTML in a cell of a `.md` table no longer split its text into paragraphs, and `<sub>`, `<sup>` and `<u>` in MDX are no longer bold.
+- Fixed: a `>>` cell beside a `^^` cell is reported as `UNEVEN_CELL_SPAN`. → [Merged table cells](./syntax.md#merged-table-cells)
+- Fixed: the language server no longer starts one check after another without end, and checks once for each save. A check of a large site takes less time.
+- Fixed: a folder opened through a symbolic link shows its issues and opens its translations in the editor.
+- Fixed: a document that does not compile, or an embed whose source is gone, is an error on its line in the editor, and the command names the file and the line. On Eleventy a front matter error names the right line.
+- Fixed: `cudoc dev` and the language server wait for each other instead of failing when both collect after one save.
+- Fixed: `empty-anchor` points at each empty marker and passes over `(#)` in a link's text, `duplicate-anchor` reads `{#id}` only on a host that does, and a suggestion for a link keeps the way the author wrote its path.
+- Fixed: a configuration without a default export, and a `cudoc-export` command that fails, say what is wrong without a stack. An option no `cudoc` command has is named on stderr.
+
+VitePress and Eleventy sites with such lists get `<p>` in their items, so check a stylesheet that sets list spacing. The README is shorter, and the comparison of shared components moved to [Document embedding](./embedding.md).
+
 ## 1.10.0
 
 An exported site says what its header and footer hold.

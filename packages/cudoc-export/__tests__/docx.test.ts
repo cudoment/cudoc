@@ -1371,6 +1371,47 @@ describe("what the HTML shows that Word keeps too", () => {
     expect(instanceOf.get("one again")).not.toBe(instanceOf.get("one"))
   })
 
+  it("keeps a cell's raw HTML in its line of text, a break included", async () => {
+    const warnings: string[] = []
+    const { document: xml } = await archive(
+      [
+        document({
+          tree: compile("| A |\n| - |\n| one<br>two |\n| H<sub>2</sub>O |\n"),
+        }),
+      ],
+      { onDiagnostic: ({ message }) => warnings.push(message) },
+    )
+    const cells = xml.match(/<w:tc>[\s\S]*?<\/w:tc>/g)!
+    expect(cells.slice(1).map((cell) => paragraphs(cell).length)).toEqual([
+      1, 1,
+    ])
+    expect(cells[1]).toMatch(/one<\/w:t><\/w:r><w:r><w:br\/><\/w:r>/)
+    // The break is written; only the tags Word has nothing for are reported.
+    expect(warnings).toHaveLength(2)
+    expect(warnings.join()).not.toContain("<br>")
+  })
+
+  it("sets a subscript as one, and an element without a Word format plain", async () => {
+    const { document: xml } = await archive([
+      document({
+        tree: compile(
+          "H<sub>2</sub>O x<sup>3</sup> <u>under</u> <small>small</small> <b>bold</b>\n",
+          "mdx",
+        ),
+      }),
+    ])
+    const run = (text: string) =>
+      xml
+        .match(/<w:r>(?:(?!<\/w:r>)[\s\S])*<\/w:r>/g)!
+        .find((r) => r.includes(`>${text}<`))!
+    expect(run("2")).toContain('<w:vertAlign w:val="subscript"/>')
+    expect(run("3")).toContain('<w:vertAlign w:val="superscript"/>')
+    expect(run("under")).toContain("<w:u ")
+    for (const text of ["2", "3", "under", "small"])
+      expect(run(text)).not.toContain("<w:b/>")
+    expect(run("bold")).toContain("<w:b/>")
+  })
+
   it("marks a task item's state and keeps a line break written as HTML", async () => {
     const { document: xml } = await archive([
       document({ tree: compile("# Tasks\n\n- [x] Done\n- [ ] Open\n") }),

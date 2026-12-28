@@ -193,7 +193,21 @@ function locateNote(
   const text = doc.source.text
   // A heading's own text ends where its first subsection starts; a quote
   // under a subsection names that subsection's heading instead.
-  const section = doc.source.sections[note.cudoc.heading]
+  const sections = doc.source.sections
+  const section = note.cudoc.heading
+    ? sections[note.cudoc.heading]
+    : // A note above the first heading names none. The front matter, which
+      // may repeat the first paragraph as its description, is not the page.
+      {
+        start:
+          /^\uFEFF?---[ \t]*\w*[ \t]*\r?\n(?:[^\n]*\n)*?---[ \t]*(?:\r?\n|$)/.exec(
+            text,
+          )?.[0].length ?? 0,
+        ownEnd: Object.values(sections).reduce(
+          (first, { start }) => Math.min(first, start),
+          text.length,
+        ),
+      }
   const passes: [
     readonly [number, number] | undefined,
     NormalizeMode,

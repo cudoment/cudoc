@@ -980,7 +980,7 @@ type AnnotateOptions = {
 
 그 아래에 패널은 이 문서의 메모를 카드로 나열합니다. 상태, 위치 알약 표식, 작성자와 UTC 시각, 인용 구절(블록 경계는 공백으로 접고 최대 세 줄), 본문, 답글, 그리고 이동, 답글, 수정, 해결(또는 다시 열기), 삭제의 아이콘 버튼(도구 설명 포함)이 들어갑니다. 패널 머리의 조작 버튼도 아이콘입니다. 하이라이트는 CSS Custom Highlight API(`::highlight(cudoc-note)`, `-resolved`, `-active`)로 칠하고 DOM을 바꾸지 않습니다. 이 API가 없는 브라우저에서는 블록에 클래스 하나를 붙이며, 저장한 사본에서는 그 클래스를 제거합니다.
 
-메모는 내장 블록에서, 그다음 이 브라우저의 저장소(`localStorage`, 키 `cudoc-annotations:<site>:<document>`, 최선 노력이며 Firefox는 `file://`에서 거부)에서 들어오고, 같은 id는 `modified`가 늦은 쪽이 남습니다. 손으로 고쳤거나 잘린 사본처럼 내장 블록을 읽을 수 없으면 패널의 메시지 줄에 알리고(_Could not load:_, 한국어 문구로는 _불러오지 못했습니다:_와 이유) 메모가 없는 것으로 보므로, 저장소의 메모는 그대로 들어옵니다.
+메모는 내장 블록에서, 그다음 이 브라우저의 저장소(`localStorage`, 키 `cudoc-annotations:<site>:<document>`, 최선 노력이며 Firefox는 `file://`에서 거부)에서 들어오고, 같은 id는 `modified`가 늦은 쪽이 남습니다. 손으로 고쳤거나 잘린 사본처럼 내장 블록을 읽을 수 없으면 패널의 메시지 줄에 알리고(_Could not load:_, 한국어 문구로는 _불러오지 못했습니다:_와 이유) 메모가 없는 것으로 보므로, 저장소의 메모는 그대로 들어옵니다. 저장소의 메모를 읽을 수 없을 때도 같은 방법으로 알리고, 독자가 저장된 메모를 지울 때까지 키 뒤에 `:unread`를 붙인 자리에 보관합니다.
 
 `#cudoc-notes=<토큰>` 조각은 해독하되 "검증되지 않음"으로 막대에 제안만 하고, 독자가 수락해야 병합합니다. 수락 여부와 무관하게 조각은 주소에서 지워집니다. 잘못된 `%` 이스케이프를 포함해 해독되지 않는 토큰은 제안하지 않고 패널에 알립니다. 토큰은 `z.` 뒤에 deflate-raw로 압축한 JSON의 base64url(압축을 못 하는 브라우저에서는 `j.` 뒤에 평문 base64url)이며 최대 64KiB, 해독 결과는 최대 1MiB입니다. `file://` 페이지에서는 로컬 경로가 드러나는 전체 주소 대신 `#cudoc-notes=…` 부분만 제공합니다.
 
@@ -1000,7 +1000,9 @@ type AnnotateOptions = {
 
 셀렉터는 `TextQuoteSelector`(`exact`와 32자 `prefix`, `suffix`), `TextPositionSelector`(`main` 텍스트의 오프셋, 블록 경계는 줄 바꿈 하나로 셈), `CssSelector`(`[data-cudoc-block="…"]`)입니다. 항목마다 `cudoc` 확장으로 `document`, `astHash`, `sourceHash`, `block`, `heading`, `scope`(`text` 또는 `block`), `state`(`open` 또는 `resolved`), 답글이면 `parent`를 갖습니다.
 
-바깥에서 읽는 모든 것(파일, 토큰, 내장 블록, 저장소)은 `parseCollection`이 필드별로 새 객체에 복사합니다. 모르는 셀렉터 타입은 버리고 모르는 필드는 무시합니다. `@context`, `type`, `motivation`, `purpose`, `format`이 위 값이 아니거나, 인용문이 없거나, 오프셋이 음수이거나 뒤집혔거나, 날짜가 ISO 8601이 아니거나, 상한을 넘으면 입력 전체를 거부합니다. 상한은 파일 2MiB와 메모 500개입니다. 메모 본문은 10,240자, 인용문은 2,048자, 앞뒤 문맥은 64자, 이름과 id는 200자까지이며 글자 수는 UTF-16 코드 단위로 셉니다.
+바깥에서 읽는 모든 것(파일, 토큰, 내장 블록, 저장소)은 `parseCollection`이 필드별로 새 객체에 복사합니다. 모르는 셀렉터 타입은 버리고 모르는 필드는 무시합니다. `@context`, `type`, `motivation`, `purpose`, `format`이 위 값이 아니거나, 인용문이 없거나, 오프셋이 음수이거나 뒤집혔거나, 날짜가 ISO 8601이 아니거나, 상한을 넘으면 입력 전체를 거부합니다.
+
+상한은 파일 2MiB와 메모 500개입니다. 메모 본문은 10,240자, 인용문은 2,048자, 앞뒤 문맥은 64자, 이름과 id는 200자까지이며 글자 수는 UTF-16 코드 단위로 셉니다. 더 긴 인용문은 거부하지 않고 상한에 맞춰 자르며, 페이지가 쓰는 인용문도 같습니다.
 
 저장한 `.annotated.html`은 최대 32MiB(`LIMITS.htmlBytes`)이며, 그 안의 메모 블록에는 메모 파일과 같은 2MiB 상한을 적용합니다.
 
@@ -1014,7 +1016,9 @@ type AnnotateOptions = {
 
 문서는 `loadLibrary`가 돌려준 라이브러리에서 id로 찾고, 파일의 문자열을 경로에 이어 붙이는 일은 없습니다.
 
-메모마다 인용문을 먼저 그 제목의 절(라이브러리의 `sections` 오프셋) 안에서 렌더링된 글자 그대로 찾습니다. 두 번째 단계는 Markdown 서식(`*`, `_`, `` ` ``, `~`, `\`, 괄호, 링크 대상, 줄머리 `>`, `#`, `|`, 목록 표식)을 제외하고 찾습니다. 같은 두 단계를 문서 전체에 반복합니다. 결과는 `exact`, `loose`, `moved`, `not-found` 중 하나와 1부터 세는 줄 번호입니다. `cudoc-embed`로 끌어온 글은 임베드한 문서의 Markdown에 없으므로 그 위의 메모는 `not-found`가 됩니다.
+메모마다 인용문을 먼저 그 제목의 절(라이브러리의 `sections` 오프셋) 안에서 렌더링된 글자 그대로 찾습니다. 두 번째 단계는 Markdown 서식(`*`, `_`, `` ` ``, `~`, `\`, 괄호, 링크 대상, 줄머리 `>`, `#`, `|`, 목록 표식)을 제외하고 찾습니다. 같은 두 단계를 문서 전체에 반복합니다. 결과는 `exact`, `loose`, `moved`, `not-found` 중 하나와 1부터 세는 줄 번호입니다.
+
+첫 제목 앞의 메모는 머리말이 끝난 곳부터 그 제목 앞까지에서 찾습니다. `cudoc-embed`로 끌어온 글은 임베드한 문서의 Markdown에 없으므로 그 위의 메모는 `not-found`가 됩니다.
 
 Markdown 보고서는 사실만 적고 지시문을 담지 않습니다. 저자가 자기 프롬프트 아래에 붙이는 자료이기 때문입니다. 머리에는 파일, 라이브러리, 개수가 옵니다. 라이브러리가 작업 디렉터리 안에 있으면 붙여 넣은 보고서에 저자의 홈 경로가 담기지 않도록 상대 경로로 적고, 밖에 있으면 절대 경로로 적습니다.
 
@@ -1089,4 +1093,4 @@ cudoc-export install-browser
 
 CLI 기본값은 `docs`, `site`입니다. ESM 설정은 객체를 기본 export하며 JSON과 YAML(`.json`, `.yml`, `.yaml`)도 지원하되, 함수 콜백은 ESM 또는 코드 API가 필요합니다. 명시적인 소스, `--out-dir`, `--library`, `--links`, `--host-url`, `--site-url`, `--granularity`는 설정보다 우선합니다. 설정에 `roots`가 있으면 그대로 쓰되, 명령줄에 소스 루트를 주면 그것이 `roots`를 대체합니다. 상대 경로는 실행 디렉터리 기준입니다.
 
-성공하면 빌드 결과 JSON을 표준 출력에 출력하고, 표준 오류에는 진단마다 `cudoc-export: <document>: <message>`를, 단일 페이지의 의존 항목마다 `cudoc-export: <document>: needs a page beside it: <url>`(또는 `a file beside it`, `a remote resource`)을 출력합니다. 모르는 플래그나 값이 없는 값 플래그를 포함해 오류가 나면 종료 코드는 1입니다.
+성공하면 빌드 결과 JSON을 표준 출력에 출력하고, 표준 오류에는 진단마다 `cudoc-export: <document>: <message>`를, 단일 페이지의 의존 항목마다 `cudoc-export: <document>: needs a page beside it: <url>`(또는 `a file beside it`, `a remote resource`)을 출력합니다. 오류가 나면 종료 코드는 1입니다. 모르는 플래그나 값이 없는 값 플래그는 메시지만 출력합니다. cudoc의 오류는 [`cudoc` 명령](./node.ko.md#cli)과 같이 메시지와 원인의 `caused by:` 줄을 출력하고, 그 밖의 오류는 스택과 함께 출력합니다.

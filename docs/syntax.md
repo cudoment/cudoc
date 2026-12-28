@@ -123,6 +123,8 @@ A table cell holds a list, nested or ordered, when `<br>` separates its lines an
 
 `<br>` and `<br />` separate lines in `.md`; in `.mdx`, use the self-closing `<br />` form the MDX parser requires. `-` or `*` starts a list, and `--` or `**` nests an item. Ordered nesting uses `1.`, `1..`, `1...`, and indentation is also supported. Invalid list fragments stay as written. This syntax creates lists **inside existing table cells**, not tables from an ordinary document list.
 
+A `--` needs no space after it, so write an option such as `--verbose` in code: as text, it becomes a list item.
+
 For a wide list column, configure a layout rule:
 
 ```js
@@ -169,7 +171,7 @@ A cell holding only `^^` or `>>` merges into the cell above it or on its left, s
 | Note |   >>   | >>                |
 ```
 
-A cell holding only `^^` joins the cell above it, and one holding only `>>` joins the cell on its left: above, `E400` and `400` span two rows and `Note` spans the whole last row. A block that spans both ways is marked with `>>` across its first row and `^^` under each of its cells, and a merged block that is not a rectangle is reported as `UNEVEN_CELL_SPAN`.
+A cell holding only `^^` joins the cell above it, and one holding only `>>` joins the cell on its left: above, `E400` and `400` span two rows and `Note` spans the whole last row. A block that spans both ways is marked with `>>` across its first row and `^^` under each of its cells, and a merged block that is not a rectangle, or a `>>` beside a `^^`, is reported as `UNEVEN_CELL_SPAN`.
 
 The header row can merge across columns but nothing merges into it, so `^^` in the first body row stays text, as does `>>` in the first column. To show either mark as text, escape it (`\^\^`) or put it in code, and set `tableCellSpan: "host"` to turn the marks off.
 

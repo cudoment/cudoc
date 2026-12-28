@@ -4,7 +4,7 @@ cudoc for VitePress lets you reuse a section of one page in another; check links
 
 The reused section stays in step with its source, and `cudoc check` checks every link between the documents, every anchor and every embed. Merged table cells, lists inside cells, tabs and variables are plain Markdown. VitePress keeps rendering its own code blocks, `<script setup>` blocks, `[[toc]]` and containers such as `code-group`. The same documents export to HTML, PDF and Word with `cudoc-export`.
 
-An embed is not an `@include`: it takes one section of a real page by its heading, with no region marked in the source, and puts that section's own text into the page at build time. → [Why not a shared component?](https://github.com/cudoment/cudoc#cant-i-just-import-a-shared-component)
+An embed is not an `@include`: it takes one section of a real page by its heading, with no region marked in the source, and puts that section's own text into the page at build time. → [Why not a shared component?](https://github.com/cudoment/cudoc/tree/main/docs/embedding.md#embed-or-shared-component)
 
 ESM, Node.js 22+
 

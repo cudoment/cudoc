@@ -203,6 +203,88 @@ suite("review notes in the browser", () => {
     expect(result.after).toBe(before)
   }, 60_000)
 
+  it("keeps every note when one quotes a long block, across a reload", async () => {
+    await openFresh()
+    const long = "가나다라 ".repeat(700)
+    // The runtime reads the page's text as it loads, so it is long by then.
+    fs.writeFileSync(
+      path.join(root, "site", "long.html"),
+      fs
+        .readFileSync(path.join(root, "site", "index.html"), "utf8")
+        .replaceAll("First paragraph of the page.", long),
+    )
+    const openLong = async () => {
+      await page.goto("about:blank")
+      await page.goto(url.replace("index.html", "long.html"))
+      await page.waitForFunction(
+        () => typeof window.cudocAnnotations === "object",
+      )
+    }
+    await openLong()
+    const made = await page.evaluate(() => {
+      const api = window.cudocAnnotations
+      api.create("installer before anything", "Short.")
+      const id = document
+        .querySelector("main p[data-cudoc-block]")!
+        .getAttribute("data-cudoc-block")!
+      return api.createOnBlock(id, "Long.")!.target.selector[0]
+    })
+    expect((made as { exact: string }).exact.length).toBe(2048)
+    await openLong()
+    expect(
+      await page.evaluate(() => ({
+        count: window.cudocAnnotations.list().length,
+        anchors: Object.values(window.cudocAnnotations.anchors()),
+      })),
+    ).toEqual({ count: 2, anchors: ["text", "block"] })
+  }, 60_000)
+
+  it("stores nothing after a clear until a note changes", async () => {
+    await openFresh()
+    const stored = () =>
+      page.evaluate(
+        () =>
+          Object.keys(localStorage).filter((key) =>
+            key.startsWith("cudoc-annotations:"),
+          ).length,
+      )
+    await page.evaluate(() =>
+      window.cudocAnnotations.create("installer before anything", "Mine."),
+    )
+    expect(await stored()).toBe(1)
+    await page.evaluate(() => {
+      document.querySelector<HTMLElement>(".cudoc-ann-clear")!.click()
+      document.querySelector<HTMLElement>(".cudoc-ann-card")?.click()
+    })
+    expect(await stored()).toBe(0)
+    await page.evaluate(() =>
+      window.cudocAnnotations.create("First paragraph", "Another."),
+    )
+    expect(await stored()).toBe(1)
+  }, 60_000)
+
+  it("sets notes it cannot read aside instead of writing over them", async () => {
+    await openFresh()
+    await page.evaluate(() =>
+      window.cudocAnnotations.create("installer before anything", "Keep."),
+    )
+    const stored = () =>
+      page.evaluate(() =>
+        Object.fromEntries(
+          Object.entries(localStorage).filter(([key]) =>
+            key.startsWith("cudoc-annotations:"),
+          ),
+        ),
+      )
+    const [key] = Object.keys(await stored())
+    await page.evaluate((key) => localStorage.setItem(key, "{broken"), key!)
+    await open()
+    expect(await stored()).toEqual({
+      [key!]: "{broken",
+      [`${key}:unread`]: "{broken",
+    })
+  }, 60_000)
+
   it("hands the notes over as a file and as a copy of the page", async () => {
     await openFresh()
     await page.evaluate(() => {

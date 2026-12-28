@@ -4,6 +4,7 @@ import path from "node:path"
 import { spawnSync } from "node:child_process"
 import { pathToFileURL } from "node:url"
 import { parse as parseYaml } from "yaml"
+import { describeError } from "@cudoment/cudoc/node/report"
 import {
   buildExport,
   type ExportFormat,
@@ -30,6 +31,9 @@ cudoc-export annotations [notes.json|page.annotated.html]... [--token token]...
   [--library directory] [--out report.md] [--json] [--separator text]
 
 cudoc-export install-browser`
+
+/** A command line that cannot be read, as opposed to a build that failed. */
+class UsageError extends Error {}
 
 const VALUE_FLAGS = [
   "--out-dir",
@@ -76,7 +80,7 @@ try {
       if (VALUE_FLAGS.includes(argument)) {
         const next = args[i + 1]
         if (!next || next.startsWith("--"))
-          throw new Error(`Missing value for ${argument}`)
+          throw new UsageError(`Missing value for ${argument}`)
         i += 1
         // Repeatable flags replace the config's array rather than adding to it.
         if (argument === "--asset-dir") assetDirs.push(next)
@@ -85,12 +89,12 @@ try {
         else if (argument === "--document") documents.push(next)
         else options[argument] = next
       } else if (argument === "--annotations")
-        throw new Error(
+        throw new UsageError(
           "--annotations was replaced by --mode annotate, which writes one page per document carrying the review-note runtime",
         )
       else if (BOOLEAN_FLAGS.includes(argument)) flags.add(argument)
       else if (!argument.startsWith("-") && !sourceRoot) sourceRoot = argument
-      else throw new Error(`Unknown argument: ${argument}`)
+      else throw new UsageError(`Unknown argument: ${argument}`)
     }
     const configPath = options["--config"]
     const config = configPath
@@ -100,6 +104,10 @@ try {
           ? parseYaml(fs.readFileSync(configPath, "utf8"))
           : (await import(pathToFileURL(path.resolve(configPath)).href)).default
       : {}
+    if (typeof config !== "object" || config === null || Array.isArray(config))
+      throw new Error(
+        `cudoc-export: ${configPath} ${/\.(?:json|ya?ml)$/i.test(configPath!) ? "holds no configuration object" : "has no default export object"}`,
+      )
     const page = {
       ...config.page,
       ...(options["--paper"] ? { paper: options["--paper"] as PaperSize } : {}),
@@ -156,8 +164,12 @@ try {
         `cudoc-export: ${dependency.document}: needs ${dependency.kind === "remote" ? "a remote resource" : dependency.kind === "file" ? "a file beside it" : "a page beside it"}: ${dependency.url}`,
       )
     console.log(JSON.stringify(result))
-  } else throw new Error(USAGE)
+  } else throw new UsageError(USAGE)
 } catch (error) {
-  console.error(error)
+  // Printed as the `cudoc` command prints one: cudoc's own errors as they
+  // read, anything else with its stack.
+  console.error(
+    error instanceof UsageError ? error.message : describeError(error),
+  )
   process.exitCode = 1
 }

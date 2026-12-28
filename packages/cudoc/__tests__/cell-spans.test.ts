@@ -71,6 +71,16 @@ describe("table cell spans", () => {
     expect(diagnostics.map((entry) => entry.code)).toEqual(["UNEVEN_CELL_SPAN"])
   })
 
+  it("warns about a >> beside a cell merged from above, once", () => {
+    const codes = (rows: string) =>
+      compile(`| A | B |\n| - | - |\n${rows}`).diagnostics.map(
+        (entry) => entry.code,
+      )
+    expect(codes("| a | b |\n| ^^ | >> |\n")).toEqual(["UNEVEN_CELL_SPAN"])
+    // The block above is uneven already, which is what this mark shows.
+    expect(codes("| a | >> |\n| ^^ | >> |\n")).toEqual(["UNEVEN_CELL_SPAN"])
+  })
+
   it("merges nothing when the syntax is the host's only", () => {
     const { tree } = compile(TABLE, { syntax: { tableCellSpan: "host" } })
     expect(renderDocument(tree)).not.toContain("rowspan")

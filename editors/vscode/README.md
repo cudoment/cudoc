@@ -9,8 +9,9 @@ The extension is a client for `cudoc lsp`, the language server in [`@cudoment/cu
 The server collects and checks the whole documentation set, not just the open file, when the editor opens the folder, after every save and when files change on disk, as a checkout does.
 
 - **Diagnostics on the line.** Each issue appears on its line as an error or a warning. Among them are links to a missing page or heading, images with no file, embeds whose source is gone, undefined `(=variables)`, broken tables and wrong letter case.
+- **What stops a collection.** A document that does not compile, or an embed whose source is gone, is an error on its line, with `@cudoment/cudoc` 1.10.1 or later.
 - **Quick fixes.** When a near document name, variable or letter case exists, the light bulb offers it as a fix that replaces just the reference.
-- **Translations.** With `check.translations` or `check.translationGroups` configured, missing translations and anchors that differ between languages are reported, and **cudoc: Open Translation** opens the active document's counterpart beside it.
+- **Translations.** With `check.translations` or `check.translationGroups` configured, missing translations and anchors that differ between languages are reported, and **cudoc: Open Translation**, also in the editor's context menu, opens the active document's counterpart beside it.
 - **Your site's own rules.** The check options in your configuration, such as required titles, image alternative text, anchor patterns and embed policies, apply in the editor as they do in `cudoc check`.
 
 The [diagnostic list](https://github.com/cudoment/cudoc/blob/main/docs/check.md#what-it-reports) names every code the server reports.
@@ -56,11 +57,11 @@ The server runs in the configuration file's folder, so the configuration's relat
 
 Three commands are in the Command Palette under **cudoc**.
 
-| Command                            | Effect                                                          |
-| ---------------------------------- | --------------------------------------------------------------- |
-| **cudoc: Restart Language Server** | Stops every server and starts them again from the settings      |
-| **cudoc: Open Translation**        | Opens the active document's translation beside it               |
-| **cudoc: Show Output**             | Shows the output channel with the server's log and its messages |
+| Command                            | Effect                                                                                 |
+| ---------------------------------- | -------------------------------------------------------------------------------------- |
+| **cudoc: Restart Language Server** | Stops every server and starts them again from the settings                             |
+| **cudoc: Open Translation**        | Opens the active document's translation beside it, or goes to the editor that shows it |
+| **cudoc: Show Output**             | Shows the output channel with the server's log and its messages                        |
 
 ## Multi-root workspaces
 
