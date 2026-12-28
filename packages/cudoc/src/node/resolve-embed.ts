@@ -1336,6 +1336,14 @@ function rebase(
       node.identifier
     )
       node.identifier = `${prefix}${node.identifier}`
+    // An SVG written on one line is a paragraph, where the style's text is a
+    // node between the two tags.
+    let styling = false
+    for (const child of node.children ?? [])
+      if (child.type === "html")
+        styling = /<style\b[^>]*>(?![\s\S]*<\/style)/i.test(child.value ?? "")
+      else if (styling && child.type === "text" && child.value)
+        child.value = painted(child.value)
     if (node.type === "html" && node.value)
       node.value = node.value
         .replace(/<!--[\s\S]*?-->|<(?:[^"'<>]|"[^"]*"|'[^']*')*>/g, (tag) =>

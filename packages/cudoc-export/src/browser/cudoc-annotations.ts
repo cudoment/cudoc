@@ -216,9 +216,9 @@ function start(): void {
   // notes only this page has.
   let stored = true
   const persist = () => {
-    if (storage) stored = writeLocal(key, items, generator)
-    // Reached only by a saved copy opened over other stored notes.
-    if (items.length > LIMITS.items) ui.notify(t.overLimit(LIMITS.items))
+    if (!storage) return
+    stored = writeLocal(key, items, generator)
+    if (!stored) ui.notify(t.notStored(LIMITS.items))
   }
 
   /**
@@ -456,7 +456,10 @@ function start(): void {
       if (!find(id)) ui.notify(t.gone)
       return reply(id, body) !== undefined
     },
-    onEditorClosed: () => refresh(),
+    // Another note may have a text of its own half written.
+    onEditorClosed: () => {
+      if (!ui.writing) refresh()
+    },
     onLanguage: (next) => {
       if (next === lang) return
       lang = next
@@ -754,9 +757,12 @@ function start(): void {
     try {
       theirs = parseText(event.newValue).items
     } catch {
+      stored = false
       return
     }
     items = stored ? theirs : mergeAnnotations(items, theirs)
+    // Nothing is left that only this page has, so the next list is whole.
+    stored = items.length === theirs.length
     // Drawing the list again would take a half-written edit with it; the
     // notes are in place for the next change either way.
     if (!ui.writing) refresh()

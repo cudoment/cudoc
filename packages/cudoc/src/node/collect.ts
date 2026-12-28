@@ -530,9 +530,9 @@ export function collectLibrary(
       id,
       sourcePath,
       // An own entry: `constructor.md` would find the object's own members.
-      route: Object.hasOwn(routes, id)
-        ? routes[id]!
-        : defaultRoute(id, routeBase, routeSuffix),
+      route:
+        (Object.hasOwn(routes, id) ? routes[id] : undefined) ??
+        defaultRoute(id, routeBase, routeSuffix),
       tree,
       source,
       frontmatter: compiled.frontmatter,

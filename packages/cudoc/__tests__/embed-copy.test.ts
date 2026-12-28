@@ -111,13 +111,15 @@ describe("ids a copy's raw HTML names", () => {
           "<style>.a{fill:url(#arrow)} .b{fill:url(#none)}</style>",
           "</svg>",
           "",
+          '<svg viewBox="0 0 1 1"><style>.c{fill:url(#line)}</style><linearGradient id="line"></linearGradient></svg>',
+          "",
           '<label for="field">F</label><input id="field">',
           "",
         ].join("\n"),
       }),
       "a.md#s",
     )
-      .filter((node) => node.type === "html")
+      .filter((node) => node.type === "html" || node.type === "text")
       .map((node) => node.value)
       .join("\n")
     expect(html).toContain('aria-labelledby="copy-1-t other"')
@@ -126,6 +128,7 @@ describe("ids a copy's raw HTML names", () => {
     expect(html).toContain('href="#copy-1-arrow"')
     expect(html).toContain('for="copy-1-field"')
     expect(html).toContain(".a{fill:url(#copy-1-arrow)} .b{fill:url(#none)}")
+    expect(html).toContain(".c{fill:url(#copy-1-line)}")
     // An id the copy does not have is not its own to rename.
     expect(html).toContain('fill="url(#none)"')
   })

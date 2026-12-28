@@ -258,7 +258,9 @@ export function writeLocal(
   try {
     // An empty list is written too: another tab tells the last note's
     // deletion from a cleared storage by it.
-    localStorage.setItem(key, JSON.stringify(collection(items, generator)))
+    const text = JSON.stringify(collection(items, generator))
+    if (text.length > LIMITS.fileBytes) return false
+    localStorage.setItem(key, text)
     return true
   } catch {
     return false

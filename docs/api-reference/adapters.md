@@ -1004,7 +1004,9 @@ The selector is a `TextQuoteSelector` (`exact`, 32-character `prefix` and `suffi
 
 Everything read from outside (a file, a token, the embedded block, storage) is copied field by field into fresh objects by `parseCollection`. Unknown selector types are dropped and unknown fields ignored. The input is refused when `@context`, `type`, `motivation`, `purpose` or `format` are not the values above, a quote is missing, an offset is negative or reversed, a date is not ISO 8601, or a limit is exceeded.
 
-The limits are 2 MiB per file, 500 notes, and in UTF-16 code units 10,240 per note text, 2,048 per quote, 64 per prefix or suffix and 200 per name or id. A longer quote is cut to its limit instead, as the page cuts the one it writes. A page refuses a note, a file or a token that would take it past 500 notes, and says so; a saved copy opened over other stored notes may pass it, and stores nothing until notes are deleted.
+The limits are 2 MiB per file, 500 notes, and in UTF-16 code units 10,240 per note text, 2,048 per quote, 64 per prefix or suffix and 200 per name or id. A longer quote is cut to its limit instead, as the page cuts the one it writes.
+
+A page refuses a note, a file or a token that would take it past 500 notes, and says so; a saved copy opened over other stored notes may pass it, and stores nothing until notes are deleted. Notes longer than a file may be are not stored either, and the page says so.
 
 A saved `.annotated.html` may be up to 32 MiB (`LIMITS.htmlBytes`), and the notes block inside it is held to the 2 MiB of a notes file.
 

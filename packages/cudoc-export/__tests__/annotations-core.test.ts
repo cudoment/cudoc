@@ -108,6 +108,9 @@ describe("findQuote", () => {
       undefined,
     )
     expect(loosely("Plain words.", "***")).toBe(undefined)
+    expect(loosely("The default of `a` is `[]` here.", "of a is []")).toBe(
+      "of `a` is",
+    )
     // The characters set aside must stand in the source, or a short quote
     // would be found inside another word.
     expect(loosely("The width is 10.", "_id")).toBe(undefined)
@@ -141,6 +144,20 @@ describe("findQuote", () => {
     expect(loosely("> | a | b |\n> | - | - |\n> | **1** | 2 |", "1\n2")).toBe(
       "1** | 2",
     )
+    // Another block ends a table without a blank line between them.
+    expect(
+      loosely(
+        "| a | b |\n| --- | --- |\n| 1 | 2 |\n- item **one**\n- item two",
+        "item one\nitem two",
+      ),
+    ).toBe("item **one**\n- item two")
+    // A cell whose code holds nothing but markup characters.
+    expect(
+      loosely(
+        "| key | value |\n| - | - |\n| `exclude` | `[]` |\n| x | y |",
+        "exclude\n[]",
+      ),
+    ).toBe("exclude")
     // A pipe outside a table is text.
     expect(loosely("|x| is **absolute**.", "|x| is absolute.")).toBe(
       "|x| is **absolute**.",

@@ -15,6 +15,13 @@ import type { Library, StoredDocument } from "./library.js"
 import type { Replacement } from "./resolve-embed.js"
 import { sourceFileOf } from "./roots.js"
 
+/** An anchor's own range: `constructor` would find the object's members. */
+const sectionRange = (
+  source: NonNullable<StoredDocument["source"]>,
+  anchor: string,
+) =>
+  Object.hasOwn(source.sections, anchor) ? source.sections[anchor] : undefined
+
 /** Hosts whose Markdown the standalone compiler reads as the host does. */
 const PORTABLE_HOSTS = ["markdown", "next", "html"]
 
@@ -61,7 +68,7 @@ const dedent = (line: string, column: number): string => {
  */
 const headingPlace = (document: StoredDocument, anchor: string) => {
   const source = document.source
-  const range = source?.sections[anchor]
+  const range = source && sectionRange(source, anchor)
   if (!source || !range) return undefined
   const root = document.tree as unknown as DocumentNode
   let found: { parent: DocumentNode; index: number } | undefined
@@ -135,7 +142,7 @@ export function sectionText(
   includeChildren = true,
 ): string {
   const source = document.source!
-  const range = anchor ? source.sections[anchor] : undefined
+  const range = anchor ? sectionRange(source, anchor) : undefined
   if (!range) return source.text
   const text = source.text.slice(
     range.start,
@@ -263,7 +270,7 @@ export function replacedSectionSource(
     const problem = unreplaceableSection(document, anchor, includeChildren)
     if (problem) throw new Error(`cudoc: ${problem}`)
   }
-  const range = anchor ? document.source.sections[anchor] : undefined
+  const range = anchor ? sectionRange(document.source, anchor) : undefined
   if (anchor && !range)
     throw new Error(
       `cudoc: missing source range for ${document.id}#${anchor}; rebuild documents`,

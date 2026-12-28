@@ -26,27 +26,32 @@ const MARKDOWN_INLINE = new Set(["*", "_", "`", "~", "\\", "[", "]"])
 /** A table's delimiter row, which renders nothing. */
 const DELIMITER_ROW = /^\|?[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*\|?$/
 
+/** What ends a table without a blank line: a heading, a list or a fence. */
+const BLOCK_START = /^(?:#{1,6}|[-+*]|\d{1,9}[.)])[ \t]|^(?:```|~~~)/
+
 /**
  * The lines of a source that belong to a table, by the offset they start at.
- * A delimiter row under a line with a pipe makes one, and it lasts to the
- * next blank line; a pipe anywhere else is text.
+ * A delimiter row under a line with a pipe makes one, and it lasts to a
+ * blank line or the start of another block; a pipe anywhere else is text.
  */
 function tableLines(raw: string): Map<number, "row" | "delimiter"> {
   const kinds = new Map<number, "row" | "delimiter">()
   if (!raw.includes("|")) return kinds
   let at = 0
-  let above: { at: number; piped: boolean } | undefined
+  let above: { at: number; piped: boolean; quoted: boolean } | undefined
   let inTable = false
   for (const line of raw.split("\n")) {
     const bare = line.replace(/^[ \t>]*/, "").trimEnd()
-    if (!bare) inTable = false
-    else if (inTable) kinds.set(at, "row")
+    const quoted = /^[ \t]*>/.test(line)
+    if (!bare || quoted !== above?.quoted || BLOCK_START.test(bare))
+      inTable = false
+    if (inTable) kinds.set(at, "row")
     else if (above?.piped && bare.includes("|") && DELIMITER_ROW.test(bare)) {
       kinds.set(above.at, "row")
       kinds.set(at, "delimiter")
       inTable = true
     }
-    above = { at, piped: bare.includes("|") }
+    above = { at, piped: bare.includes("|"), quoted }
     at += line.length + 1
   }
   return kinds
@@ -130,7 +135,7 @@ export function normalizeText(
         // Block markers: quote, heading and list bullets, and ordered-list
         // numbers, each followed by a space or another marker.
         const rest = raw.slice(index, index + 12)
-        const marker = /^(?:[>#|]+|[-+*]|\d{1,9}\.)(?=\s|$)/.exec(rest)
+        const marker = /^(?:[>#]+|[-+*]|\d{1,9}\.)(?=\s|$)/.exec(rest)
         if (marker) {
           index += marker[0].length
           continue
@@ -240,7 +245,13 @@ export function findQuote(
         holdsInOrder(
           raw.slice(
             at ? haystack.offsets[at - 1]! + 1 : 0,
-            haystack.offsets[at + needle.length],
+            // Past a space, whose offset is before the markup that ends the
+            // match: `[]` in a code span leaves no word of its own.
+            haystack.offsets[
+              haystack.text[at + needle.length] === " "
+                ? at + needle.length + 1
+                : at + needle.length
+            ],
           ),
           aside,
         ))

@@ -62,8 +62,8 @@ export const STRINGS = {
     importFailed: (why: string) => `불러오지 못했습니다: ${why}`,
     tooMany: (limit: number) =>
       `한 문서에 메모를 ${limit}개까지 둘 수 있어 더하지 않았습니다.`,
-    overLimit: (limit: number) =>
-      `메모가 ${limit}개를 넘어 이 브라우저에 저장되지 않습니다. 필요 없는 메모를 지워 주세요.`,
+    notStored: (limit: number) =>
+      `이 브라우저에 메모를 저장하지 못했습니다. 메모가 ${limit}개를 넘거나 글이 너무 많으면 일부를 지우고, 아니면 메모를 내려받으세요.`,
     gone: "다른 탭에서 지운 메모라 저장하지 않았습니다.",
     storageOff:
       "이 브라우저는 로컬 파일의 저장을 허용하지 않습니다. 떠나기 전에 메모를 내려받으세요.",
@@ -138,8 +138,8 @@ export const STRINGS = {
     importFailed: (why: string) => `Could not load: ${why}`,
     tooMany: (limit: number) =>
       `A document holds at most ${limit} notes, so nothing was added.`,
-    overLimit: (limit: number) =>
-      `There are more than ${limit} notes, so this browser does not store them. Delete the ones you do not need.`,
+    notStored: (limit: number) =>
+      `This browser did not store the notes. Delete some if there are more than ${limit} or their text is very long; otherwise download them.`,
     gone: "This note was deleted in another tab, so nothing was saved.",
     storageOff:
       "This browser does not let a local file store anything. Download your notes before leaving.",
