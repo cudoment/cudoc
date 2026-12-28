@@ -23,7 +23,7 @@ This version fixes defects, and adds no option or syntax.
 - Fixed: one note longer than 10,240 characters, or on a block with a very long id, no longer makes every stored note of a review page unreadable.
 - Fixed: a PDF or a print page made from a Docusaurus library shows the page title, which Docusaurus wraps in a `<header>`. An authored `<header>` was hidden the same way, and stuck to the top of the site page.
 - Fixed: `private` and `exclude` match a folder whose Korean or accented name macOS keeps decomposed. The documents in it were collected as public.
-- Fixed: on Docusaurus, a page that has an embed and a `{#id}` heading, a `:::note Title` or a byte order mark builds. It failed as stale.
+- Fixed: on Docusaurus, a page that has an embed and a `{#id}` heading, a `:::note Title` or a byte order mark builds. It failed as stale. A copy still shows `:::note Title` as text, and collection still refuses `{#id}` in `.mdx`. → [Docusaurus specifics](./docusaurus.md#docusaurus-specifics)
 - Fixed: on Starlight, links and embeds name the address Astro serves, `/faq/` for `FAQ.md` and `/v12/` for `v1.2/`, and a heading such as `Styling :hover` keeps its id `styling-hover`.
 - Fixed: on Eleventy, a page whose file name starts with a date, `2026-12-01-release.md`, shows its embeds.
 - Fixed: an embed or a link finds a document whose Korean or accented file name macOS keeps decomposed.
@@ -39,6 +39,17 @@ This version fixes defects, and adds no option or syntax.
 - Fixed: under an asynchronous compiler, a replacement that does not compile names its document.
 - Fixed: `constructor.md` and other names every JavaScript object has are collected.
 - Fixed: two tabs of one review page keep each other's notes and follow a deletion, and a page refuses a note past the 500 it can read back.
+- Fixed: on VitePress, a copy and an export of a section with a `<<<` snippet import hold the file's code. The block was empty. → [VitePress specifics](./vitepress.md#vitepress-specifics)
+- Fixed: in VS Code, two cudoc sites in one workspace no longer start each other's checks without end.
+- Fixed: `cudoc check` with a configuration that sets only `outDir` checks the library. It failed asking for `sourceRoot`.
+- Fixed: `routes`, the `documents` and `scopes` of a dataset, and the editor's diagnostics and Open Translation find a document whose Korean or accented file name macOS keeps decomposed.
+- Fixed: a file that starts with a byte order mark has its callouts checked, and its findings on the right line.
+- Fixed: a copy of a section in MDX keeps `aria-labelledby`, `headers` and the like pointing inside the copy.
+- Fixed: text such as `<draft>` in a PDF `header` or `footer` is printed. It vanished, though Word showed it.
+- Fixed: on Eleventy, a document with its folder's name, `api/api.md`, has the route `/api/`, where Eleventy serves it.
+- Fixed: a collection stopped in a container no longer blocks the next one when both have the same process id.
+- Fixed: a JSON configuration may start with a byte order mark, and a missing configuration file is named without a stack. `cudoc-export build --help` prints the usage.
+- Changed: the packages no longer carry source maps, which pointed at files they do not include.
 - Fixed: the review report puts a document or heading name that is not an id in a fence.
 - Fixed: an inline SVG keeps its arrowheads and gradients in an embedded copy, a bound volume and its PDF.
 - Changed: the Homepage link of each package on npm opens the documentation site, at the host's guide for a host package.

@@ -1,4 +1,7 @@
-import { describe, it, expect, afterEach } from "vitest"
+import { describe, it, expect, afterEach, onTestFinished } from "vitest"
+import fs from "node:fs"
+import os from "node:os"
+import path from "node:path"
 import type MarkdownIt from "markdown-it"
 import {
   createMarkdownRenderer,
@@ -38,6 +41,54 @@ describe("actual VitePress Markdown compiler", () => {
     expect(
       await lists((md) => asMarkdownIt(md).use(cudocVitePress, {})),
     ).toEqual(native)
+  })
+
+  it("collects the code a snippet import names", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cudoc-snippet-"))
+    onTestFinished(() => fs.rmSync(dir, { recursive: true, force: true }))
+    fs.writeFileSync(
+      path.join(dir, "a.js"),
+      "// #region one\nconst one = 1\n// #endregion one\nconst two = 2\n",
+    )
+    const md = await createMarkdownRenderer(dir, {
+      config(md) {
+        asMarkdownIt(md).use(cudocVitePress, {})
+      },
+    })
+    const compile = createDocumentCompiler(asMarkdownIt(md))
+    const code = (source: string) =>
+      compile(source, {
+        id: "a",
+        filePath: path.join(dir, "a.md"),
+        options: {},
+      }).tree.children.find(({ type }) => type === "code")
+    expect(code("<<< @/a.js\n")).toMatchObject({
+      lang: "js",
+      value: "// #region one\nconst one = 1\n// #endregion one\nconst two = 2",
+    })
+    expect(code("<<< @/a.js#one\n")).toMatchObject({ value: "const one = 1" })
+    expect(() => code("<<< @/none.js\n")).toThrow(/ENOENT/)
+    // Lines and a name the author gives, which VitePress shows in a tab alone.
+    expect(code("<<< @/a.js{2 ts:line-numbers} [My name]\n")).toMatchObject({
+      lang: "ts",
+      meta: ":line-numbers {2}",
+    })
+    const labels = JSON.stringify(
+      compile("::: code-group\n\n<<< @/a.js\n\n<<< @/a.js [Mine]\n\n:::\n", {
+        id: "a",
+        filePath: path.join(dir, "a.md"),
+        options: { syntax: { tabs: "both" } },
+      }).tree,
+    )
+    expect(labels).toContain("a.js")
+    expect(labels).toContain("Mine")
+    expect(labels).not.toContain("js[")
+    // The page itself is drawn as VitePress draws it.
+    const page = () =>
+      md.render("<<< @/a.js#one\n", { relativePath: "a.md", path: "a.md" })
+    const own = page()
+    expect(own).toContain("one")
+    disposeMdItInstance()
   })
 
   it("normalizes both native and cudoc anchors and callouts from native tokens", async () => {

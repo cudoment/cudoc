@@ -40,7 +40,7 @@ npx @cudoment/cudoc init
 
 각 가이드는 설치부터 첫 빌드까지 복사해서 쓸 수 있는 파일로 안내하며, 각 데모는 그 생성기가 빌드한 사이트입니다.
 
-| 사이트 생성기  | 지원 버전          | 가이드                                              | 데모                                                        | 설치할 패키지                                   |
+| 사이트 생성기  | 지원 버전          | 가이드                                              | 데모                                                        | cudoc 패키지                                    |
 | -------------- | ------------------ | --------------------------------------------------- | ----------------------------------------------------------- | ----------------------------------------------- |
 | **Next.js**    | 16.4+              | [Next.js 설정](./docs/next.ko.md)                   | [데모](https://cudoment.github.io/cudoc/demos/next/)        | `@cudoment/cudoc cudoc-remark`                  |
 | **Docusaurus** | 3.10+              | [Docusaurus 설정](./docs/docusaurus.ko.md)          | [데모](https://cudoment.github.io/cudoc/demos/docusaurus/)  | `@cudoment/cudoc cudoc-remark cudoc-docusaurus` |

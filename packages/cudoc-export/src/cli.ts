@@ -94,12 +94,16 @@ try {
         )
       else if (BOOLEAN_FLAGS.includes(argument)) flags.add(argument)
       else if (!argument.startsWith("-") && !sourceRoot) sourceRoot = argument
-      else throw new UsageError(`Unknown argument: ${argument}`)
+      else if (argument === "--help" || argument === "-h")
+        throw new UsageError(USAGE)
+      else throw new UsageError(`Unknown argument: ${argument}\n\n${USAGE}`)
     }
     const configPath = options["--config"]
+    if (configPath && !fs.existsSync(configPath))
+      throw new Error(`cudoc-export: no configuration file at ${configPath}`)
     const config = configPath
       ? configPath.endsWith(".json")
-        ? JSON.parse(fs.readFileSync(configPath, "utf8"))
+        ? JSON.parse(fs.readFileSync(configPath, "utf8").replace(/^\uFEFF/, ""))
         : /\.ya?ml$/i.test(configPath)
           ? parseYaml(fs.readFileSync(configPath, "utf8"))
           : (await import(pathToFileURL(path.resolve(configPath)).href)).default

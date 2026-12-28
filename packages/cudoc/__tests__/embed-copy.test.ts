@@ -332,3 +332,57 @@ describe("a document named like a member of every object", () => {
     ).toEqual(["/constructor", "/toString"])
   })
 })
+
+it("follows ids a native MDX element names in an attribute", () => {
+  const html = JSON.stringify(
+    copy(
+      collected({
+        "page.md": "# Page\n",
+        "a.mdx":
+          '# A\n\n## S (#s)\n\n<section aria-labelledby="plan other">\n\n<p id="plan">Plan</p>\n\n</section>\n\n<a href="#plan" aria-describedby="plan">P</a>\n',
+      }),
+      "a.mdx#s",
+    ),
+  )
+  expect(html).toContain('"aria-labelledby":"copy-1-plan other"')
+  expect(html).toContain('"aria-describedby":"copy-1-plan"')
+})
+
+it("gives a decomposed file name the route its composed name sets", () => {
+  const { sourceRoot, outDir } = project({
+    [`${"가이드".normalize("NFD")}.md`]: "# G\n",
+  })
+  buildDocuments({ sourceRoot, outDir, routes: { 가이드: "/guide" } })
+  expect(loadLibrary(outDir).documents.map(({ route }) => route)).toEqual([
+    "/guide",
+  ])
+})
+
+it("serves a document its folder's name repeats where Eleventy does", () => {
+  const { sourceRoot, outDir } = project({
+    "api/api.md": "# A\n",
+    "api/b.md": "# B\n",
+    "guide/api/api.md": "# C\n",
+    "index.md": "# D\n",
+  })
+  const routes = (routeSuffix: string) => {
+    buildDocuments({
+      sourceRoot,
+      outDir,
+      host: "eleventy",
+      routeSuffix,
+      compiler: (text) => compileDocument(text, { host: "eleventy" }),
+      compilerId: "test",
+    })
+    return loadLibrary(outDir)
+      .documents.map(({ route }) => route)
+      .sort()
+  }
+  expect(routes("/")).toEqual(["/", "/api/", "/api/b/", "/guide/api/"])
+  expect(routes(".html")).toEqual([
+    "/api/api.html",
+    "/api/b.html",
+    "/guide/api/api.html",
+    "/index.html",
+  ])
+})

@@ -47,10 +47,21 @@ const writtenAddress = (token: Token) => {
  * A fence's language and meta, from its info as written. VitePress also
  * reads line ranges and line numbers joined to the language, `js{4}` and
  * `js:line-numbers=2`; they become meta, where it reads them as well.
+ *
+ * A `<<<` import joins a name to the language too, `js[a.js]`, which is the
+ * file's unless the author gives one. VitePress shows it as the label of a
+ * tab alone, so it is meta in a code group and left out elsewhere, where it
+ * would read as a title the page does not show.
  */
-const fenceInfo = (token: Token) => {
+const fenceInfo = (token: Token, inGroup: boolean) => {
   const written = token.meta?.[WRITTEN_INFO]
-  const info = typeof written === "string" ? written : token.info
+  let info = typeof written === "string" ? written : token.info
+  if ("src" in token)
+    info = info.replace(
+      /^([^\s[]*)(\[.*?\])/,
+      (_, language: string, name: string) =>
+        inGroup ? `${language || "txt"} ${name}` : language,
+    )
   const [first = "", ...words] = info.trim().split(/\s+/)
   const joined = first.match(/^(.+?)(\{[\d,\s-]+\})$/)
   const language = joined?.[1] ?? first
@@ -366,16 +377,16 @@ export function tokensToAst(
     else if (token.type === "code_inline")
       node = { type: "inlineCode", value: token.content }
     else if (["fence", "code_block"].includes(token.type)) {
+      const inGroup = hostContainers.includes("container_code-group_close")
       node = {
         type: "code",
         value: token.content.replace(/\n$/, ""),
-        ...fenceInfo(token),
+        ...fenceInfo(token, inGroup),
         ...common,
       }
       // VitePress's code group labels each fence's tab with its `[name]`,
       // which is then no code title; normalization reads the mark and drops it.
-      if (hostContainers.includes("container_code-group_close"))
-        node.data = { ...node.data, cudocCodeGroup: true }
+      if (inGroup) node.data = { ...node.data, cudocCodeGroup: true }
       conversion.origins?.set(node, token)
     } else if (token.type === "image") {
       node = {

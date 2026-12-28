@@ -1,6 +1,6 @@
 # cudoc-export
 
-`cudoc-export` exports the documents of a Next.js, Docusaurus, Nextra, VitePress or Eleventy site, or hostless Markdown, as HTML, PDF and Word with one look.
+`cudoc-export` exports the documents of a Next.js, Docusaurus, Nextra, VitePress, Eleventy or Starlight site, or plain Markdown, as HTML, PDF and Word.
 
 The export reuses the host's collected content and prepared embeds and leaves the primary site and the document sources unchanged. All three formats read one set of design tokens. The generated directory can be deployed or shared as local files.
 

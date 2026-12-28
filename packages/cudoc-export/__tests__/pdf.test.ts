@@ -75,6 +75,17 @@ describe("running header and footer templates", () => {
     expect(template).toContain('class="totalPages"')
   })
 
+  it("writes the text around the fields as text", () => {
+    const template = runningTemplate(
+      { left: "R&D <초안>", right: "{page}" },
+      "T",
+      "",
+      geometry,
+    )
+    expect(template).toContain("<span>R&amp;D &lt;초안&gt;</span>")
+    expect(template).toContain('<span class="pageNumber"></span>')
+  })
+
   it("writes the title as literal text rather than a Chrome field", () => {
     // `class="title"` would hand Chrome the document title; escaping our own
     // keeps it under our control.

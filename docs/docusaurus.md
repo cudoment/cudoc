@@ -332,6 +332,8 @@ cudocRemarkPlugins({ syntax: { headingAnchor: "both", callout: "both" } })
 
 Supported native forms are listed in the [syntax guide](./syntax.md).
 
+**Two native forms are the site's alone.** Docusaurus rewrites `:::note Title` and, in `.mdx`, `{#id}` before its own compiler reads the file, and collection reads the file as written. The page draws both. A copy or an export of that section shows `:::note Title` as text, and a `{#id}` heading in `.mdx` stops collection. Write `:::note[Title]` and `## Limits (#limits)`, which work in both.
+
 **Heading IDs are kept as written.** The adapter hands a heading ID that Docusaurus's slugger would change to Docusaurus as a trailing `{#id}`, which Docusaurus keeps rather than slugging again, so `## Version (#v1.2)` stays `v1.2` in the page and in its table of contents. Other IDs stay on the heading, where the slugger leaves them as they are and numbers a later heading that slugs to the same value past them.
 
 The reverse order differs between hosts. An ID that an earlier heading's text already produced, `## Setup` followed by `## Intro (#setup)`, comes out as `setup-1` here and on Nextra, where VitePress, Eleventy and the standalone export keep `setup` on the explicit one and number the earlier heading. Write the heading with the explicit ID first, or give the other heading its own ID.

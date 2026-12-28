@@ -31,6 +31,7 @@
   },
   "files": [
     "dist",
+    "!dist/**/*.map",
     "theme",
     "README.md",
     "LICENSE"

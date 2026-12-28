@@ -1322,3 +1322,54 @@ describe("cudoc dev", () => {
       },
     )
 })
+
+describe("configuration files", () => {
+  it("checks with the library alone when no root is configured", async () => {
+    const { root, outDir, configFile } = project(SOURCES)
+    await run(["collect", "--config", configFile])
+    const alone = path.join(root, "check.json")
+    fs.writeFileSync(alone, JSON.stringify({ outDir }))
+    const result = await run(["check", "--config", alone])
+    expect(result.errors).toBe("")
+    expect(result.code).toBe(0)
+    expect(result.out).toMatch(/^checked \d+ references in 2 documents/)
+    // A fix is written into a file, which only a root finds.
+    expect((await run(["check", "--config", alone, "--fix"])).errors).toContain(
+      "sourceRoot or a non-empty roots list is required",
+    )
+  })
+
+  it("reads JSON that starts with a byte order mark", async () => {
+    const { configFile } = project(SOURCES)
+    fs.writeFileSync(configFile, `\uFEFF${fs.readFileSync(configFile, "utf8")}`)
+    expect((await run(["collect", "--config", configFile])).code).toBe(0)
+  })
+
+  it.each(["json", "mjs"])("names a missing .%s file", async (extension) => {
+    const file = path.join(os.tmpdir(), `cudoc-none.${extension}`)
+    expect((await run(["collect", "--config", file])).errors).toBe(
+      `Error: cudoc: no configuration file at ${file}`,
+    )
+  })
+
+  it("finds dataset documents whose file names are decomposed", async () => {
+    const { root, outDir, configFile } = project({
+      [`${"가이드".normalize("NFD")}.md`]: "# G\n",
+    })
+    await run(["collect", "--config", configFile])
+    const dataset = path.join(root, "dataset.json")
+    fs.writeFileSync(
+      dataset,
+      JSON.stringify({
+        inputDir: path.join(outDir, "documents"),
+        outDir: path.join(root, "dataset"),
+        documents: ["가이드"],
+        scopes: ["가이드"],
+        requireVersion: false,
+      }),
+    )
+    const result = await run(["dataset", "--config", dataset])
+    expect(result.errors).toBe("")
+    expect(result.code).toBe(0)
+  })
+})

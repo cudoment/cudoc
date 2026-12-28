@@ -326,7 +326,10 @@ const parse = (
   const titled = admonitions
     ? admonitionLabels(written, admonitions)
     : undefined
-  const text = titled?.text ?? written
+  // micromark reads a file without its byte order mark and counts from after
+  // it, so the mark is taken off here and counted back below.
+  const mark = written.startsWith("\uFEFF") ? 1 : 0
+  const text = (titled?.text ?? written).slice(mark)
   const processor = (withMdx: boolean, frontMatter = true) => {
     const processor = unified().use(remarkParse).use(remarkGfm)
     if (frontMatter) processor.use(remarkFrontmatter)
@@ -342,7 +345,7 @@ const parse = (
     return tree
   }
   const back = (tree: Root) => {
-    if (titled) mapPositions(tree, written, titled.origin)
+    if (titled || mark) mapPositions(tree, written, titled?.origin, mark)
     return tree
   }
   try {
@@ -421,10 +424,16 @@ const admonitionLabels = (
 
 /**
  * Moves every position in a tree parsed from a rewrite that keeps the
- * lines back to the text as written: offsets through `origin`, columns
+ * lines back to the text as written: offsets through `origin`, when there
+ * is one, past the `skipped` characters the parse did not see, and columns
  * from the offset on the same line.
  */
-const mapPositions = (tree: Root, text: string, origin: number[]) => {
+const mapPositions = (
+  tree: Root,
+  text: string,
+  origin: number[] | undefined,
+  skipped: number,
+) => {
   const starts = [0]
   for (let at = 0; at < text.length; at++)
     if (text[at] === "\n") starts.push(at + 1)
@@ -432,7 +441,8 @@ const mapPositions = (tree: Root, text: string, origin: number[]) => {
   const point = (value: { line: number; column: number; offset?: number }) => {
     if (seen.has(value) || value.offset === undefined) return
     seen.add(value)
-    const offset = origin[value.offset] ?? text.length
+    const at = value.offset + skipped
+    const offset = origin ? (origin[at] ?? text.length) : at
     value.offset = offset
     value.column = offset - starts[value.line - 1]! + 1
   }

@@ -98,6 +98,24 @@ const holderOf = (lock: string): number => {
   }
 }
 
+/**
+ * Whether the process a lock names still holds it. This process's own id in
+ * a lock older than the process is another's: a container hands out the same
+ * ids at every start, and one stopped during a build leaves its lock behind.
+ */
+const holds = (lock: string, holder: number): boolean => {
+  if (!Number.isInteger(holder) || holder <= 0 || !processAlive(holder))
+    return false
+  if (holder !== process.pid) return true
+  try {
+    const started = Date.now() - process.uptime() * 1000
+    return fs.statSync(lock).mtimeMs >= started
+  } catch {
+    // Gone since it was read, so the next attempt settles it.
+    return false
+  }
+}
+
 const heldByAnother = new WeakSet<Error>()
 
 const busy = (output: string, holder: number) => {
@@ -146,8 +164,7 @@ function acquireLock(lock: string, output: string): void {
       if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error
     }
     const holder = holderOf(lock)
-    if (Number.isInteger(holder) && holder > 0 && processAlive(holder))
-      throw busy(output, holder)
+    if (holds(lock, holder)) throw busy(output, holder)
     const claimed = `${lock}.stale-${process.pid}-${crypto.randomUUID()}`
     try {
       fs.renameSync(lock, claimed)
@@ -158,12 +175,7 @@ function acquireLock(lock: string, output: string): void {
       continue
     }
     const moved = holderOf(claimed)
-    if (
-      moved !== holder &&
-      Number.isInteger(moved) &&
-      moved > 0 &&
-      processAlive(moved)
-    ) {
+    if (moved !== holder && holds(claimed, moved)) {
       try {
         fs.linkSync(claimed, lock)
       } catch {

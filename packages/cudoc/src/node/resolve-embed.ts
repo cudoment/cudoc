@@ -1064,6 +1064,12 @@ const ID_LISTS = new Set([
   "aria-owns",
 ])
 
+/** The name HTML gives a property, for the attributes `ID_LISTS` holds. */
+const attributeName = (property: string): string =>
+  property.replace(/^aria([A-Z]\w*)$/, (_, rest: string) =>
+    `aria-${rest}`.toLowerCase(),
+  )
+
 /** The raw HTML attributes that name a path: a link and every resource. */
 const REBASED_ATTRIBUTES = new Set([
   "href",
@@ -1371,6 +1377,10 @@ function rebase(
     ))
       attribute.value = url(value)
     const attrs = node.data?.hProperties
+    // An element MDX or a host made a node of names ids as raw HTML does.
+    for (const [key, value] of Object.entries(attrs ?? {}))
+      if (key !== "id" && typeof value === "string")
+        attrs![key] = reference(attributeName(key), value) ?? value
     for (const key of ["href", "src", "poster", "data", "xLinkHref"])
       if (typeof attrs?.[key] === "string") attrs[key] = url(attrs[key])
     for (const key of ["srcSet", "srcset"])

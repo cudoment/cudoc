@@ -48,7 +48,9 @@ const escapeText = (value: string) =>
   )
 
 const fill = (text: string, title: string, date: string) =>
-  text.replace(/\{(page|pages|title|date)\}/g, (_, key: string) =>
+  // The text around the fields is text too, as Word writes it: `<draft>`
+  // would be an element of the template, which draws nothing.
+  escapeText(text).replace(/\{(page|pages|title|date)\}/g, (_, key: string) =>
     key === "title"
       ? escapeText(title)
       : key === "date"

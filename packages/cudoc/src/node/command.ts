@@ -130,8 +130,10 @@ export async function runCommand(
       if (!KNOWN_FLAGS.has(flag))
         io.error(`cudoc: unknown option ${flag} is ignored`)
     const configPath = own[configIndex + 1]!
+    if (!fs.existsSync(configPath))
+      throw new Error(`cudoc: no configuration file at ${configPath}`)
     const loaded = configPath.endsWith(".json")
-      ? JSON.parse(fs.readFileSync(configPath, "utf8"))
+      ? JSON.parse(fs.readFileSync(configPath, "utf8").replace(/^\uFEFF/, ""))
       : (await import(pathToFileURL(path.resolve(configPath)).href)).default
     if (typeof loaded !== "object" || loaded === null || Array.isArray(loaded))
       throw new Error(
@@ -225,7 +227,9 @@ export async function runCommand(
         checkOptions.roots !== undefined ||
         checkOptions.sourceRoot !== undefined
           ? resolveRoots(checkOptions)
-          : (library?.roots ?? resolveRoots(sourceConfig))
+          : library
+            ? library.roots
+            : resolveRoots(sourceConfig)
       let result = only.length ? selectDocuments(checked, only, roots) : checked
       let fixes: AppliedFixes | undefined
       if (flags.has("--fix")) {
@@ -235,7 +239,9 @@ export async function runCommand(
         // into a file the configuration lists now, whatever a stored
         // library names.
         const listed = new Map(
-          listSources(roots, sourceConfig).map((entry) => [entry.id, entry]),
+          listSources(roots ?? resolveRoots(sourceConfig), sourceConfig).map(
+            (entry) => [entry.id, entry],
+          ),
         )
         const documentOf = (issue: ReferenceIssue) => {
           const doc = read.get(issue.documentId)

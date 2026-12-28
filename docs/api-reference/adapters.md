@@ -756,7 +756,7 @@ One geometry drives every format: the `@page` rule, the print call's margins, th
 
 Every length (the paper's `width`, its `height` and each margin) is a number in `mm`, `cm`, `in`, `pt` or `px`, a bare number meaning millimetres. It is converted once to millimetres rounded to 0.01mm, because the browser's print call takes only `px`, `in`, `cm` and `mm` and reads a bare number as pixels. Anything else fails with `cudoc-export: unusable page length <value>`.
 
-A header or footer needs a margin of at least 15mm on its side, because Chrome clips a running line that does not fit; a narrower margin with a running line is an error. A `{page}`, `{pages}`, `{title}` or `{date}` field is substituted in either format; `{title}` is the document's title in a per-document file and the volume title in the bound file; `{date}` is `page.date` verbatim.
+A header or footer needs a margin of at least 15mm on its side, because Chrome clips a running line that does not fit; a narrower margin with a running line is an error. A `{page}`, `{pages}`, `{title}` or `{date}` field is substituted in either format and the rest is printed as text; `{title}` is the document's title in a per-document file and the volume title in the bound file; `{date}` is `page.date` verbatim.
 
 The PDF draws a running line in a template document of its own that reads no stylesheet, so its face, size and colour are written inline from the tokens: the `fonts.sans` stack, `text.xs` at `print.baseSize` (8.53pt by default) and `colors.light.faint`. Word's `CudocRunning` style takes the same size and colour in the Word face, `word.sans`.
 
