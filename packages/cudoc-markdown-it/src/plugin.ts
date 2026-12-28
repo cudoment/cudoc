@@ -383,7 +383,9 @@ export function installHostPlugin(
       (source) => {
         const inline: Token[] = []
         const env = { ...state.env, links: [] }
-        md.inline.parse(source, md, env, inline)
+        // A cell's own text, as markdown-it hands it over: the backslash that
+        // keeps a pipe in the cell is the row's.
+        md.inline.parse(source.replace(/\\\|/g, "|"), md, env, inline)
         if (options.variables && !state.src.includes(ESCAPED_VARIABLE_PAREN))
           markEscapedMarkers(inline)
         for (const token of inline) {

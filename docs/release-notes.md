@@ -15,6 +15,7 @@ This version fixes defects, and adds no option or syntax.
 - Fixed: the review report finds a quote with `_`, `[` or another markup character in code, and a table row with several cells. → [Annotations](./api-reference/adapters.md#annotations)
 - Fixed: when several embeds fail, each says why, in the command and in the editor, for a replacement that does not compile, a regular expression or an extractor's source.
 - Fixed: in a list inside a table cell, an item keeps what it opens with. `- > 100MB` lost its sign, and `- 2024. ` before code stopped the build. → [Lists inside table cells](./syntax.md#lists-inside-table-cells)
+- Fixed: on VitePress and Eleventy, a table cell that escapes a pipe, such as `` - `a \| b` ``, makes its list. Everywhere, a list ending in `\|` keeps the pipe.
 - Fixed: a footnote and a reference link work in a list inside a table cell. They stayed as written, and the footnote was lost.
 - Fixed: in the bound volume, a link to `guide-advanced.md` no longer lands on the heading "Advanced" of `guide.md`.
 - Fixed: Word writes the caption of a table written as HTML in MDX, and an element alone on its line as text, not as a quote.

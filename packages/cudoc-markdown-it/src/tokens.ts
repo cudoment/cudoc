@@ -313,10 +313,10 @@ export function tokensToAst(
     if (token.type === "inline") {
       if (parent().type === "tableCell") {
         const row = [...stack].reverse().find((n) => n.type === "tableRow")
-        const start = source.indexOf(
-          token.content,
-          row?.position?.start.offset ?? 0,
-        )
+        // markdown-it takes the backslash off a pipe the cell escapes, and
+        // every pipe left in a cell is one.
+        const written = token.content.replace(/\|/g, "\\|")
+        const start = source.indexOf(written, row?.position?.start.offset ?? 0)
         if (start >= 0)
           parent().position = {
             start: {
@@ -327,7 +327,7 @@ export function tokensToAst(
             end: {
               line: row?.position?.start.line ?? 1,
               column: 1,
-              offset: start + token.content.length,
+              offset: start + written.length,
             },
           }
       }

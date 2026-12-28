@@ -3242,7 +3242,8 @@ function normalizeContent(
       const raw = source
         .slice(node.position.start.offset, node.position.end.offset)
         .replace(/^\s*\|\s*/, "")
-        .replace(/\s*\|\s*$/, "")
+        // The row's closing pipe, not one the cell's last word escapes.
+        .replace(/(?<!(?:^|[^\\])(?:\\\\)*\\)\s*\|\s*$/, "")
       if (hasTableCellListPattern(raw) && raw.trim() !== "-") {
         const format = options.format ?? "md"
         const parse =

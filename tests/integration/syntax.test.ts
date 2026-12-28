@@ -312,7 +312,7 @@ for (const host of HOST_CASES) {
       const compile = await host.compiler!()
       const br = host.format === "mdx" ? "<br/>" : "<br>"
       const { tree } = await compile(
-        `# T\n\n| h |\n| - |\n| - > 5 \`ms\`${br}- 2024. \`a\`${br}- # of \`b\` |\n| - a[^n]${br}- [b][r] |\n\n[^n]: The note.\n\n[r]: https://example.com/\n`,
+        `# T\n\n| h |\n| - |\n| - > 5 \`ms\`${br}- 2024. \`a\`${br}- # of \`b\` |\n| - a[^n]${br}- [b][r] |\n| - \`x \\| y\`${br}- z \\| |\n\n[^n]: The note.\n\n[r]: https://example.com/\n`,
         {
           id: "cells",
           filePath: "cells.md",
@@ -327,6 +327,12 @@ for (const host of HOST_CASES) {
           .filter((node) => node.type === "listItem")
           .map(nodeText),
       ).toEqual(["> 5 ms", "2024. a", "# of b"])
+      // A pipe the cell escapes, in code and as its last word.
+      expect(
+        walk(cells[3]!)
+          .filter((node) => node.type === "listItem")
+          .map(nodeText),
+      ).toEqual(["x | y", "z |"])
       const html = renderDocument(tree)
       expect(html).toMatch(/<a href="https:\/\/example\.com\/"[^>]*>b<\/a>/)
       // Every host but those whose Markdown has no footnotes.
