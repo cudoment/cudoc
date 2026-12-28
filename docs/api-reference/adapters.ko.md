@@ -102,7 +102,7 @@ Docusaurus는 `@site/static/img/logo.png`를 사이트 디렉터리에서 읽어
 
 플러그인이 페이지 자신의 링크를 경로로 바꿨는데 원문에 로더의 표식이 없으면, 페이지 경로와 함께 `libraryLoader(outDir, { localLinks: true })`를 넘기라는 `console.warn`을 프로세스마다 한 번 호출합니다. `localLinks` 없는 로더가 `cudoc-embed` 펜스 때문에 표식을 붙인 페이지는 경고하지 않습니다. 플러그인은 그 페이지의 링크도 바꾸지만 그 로더는 `embeds.json`에만 묶으므로, 경로만 바꾼 재수집 뒤에도 링크는 컴파일한 그대로 남습니다. `libraryLoader(outDir, { localLinks: true })`는 그 페이지를 경로에도 묶습니다.
 
-접합 자체는 `@cudoment/cudoc/node/prepare-embeds`의 `planPreparedEmbeds`가 수행하며, markdown-it 어댑터와 `cudoc-export`는 그 계획을 적용하는 `expandPreparedEmbeds`를 씁니다([준비된 임베드](./node.ko.md#준비된-임베드)). 블록 번호를 매기며 로더의 표식을 뗀 `file.value`로 준비 데이터의 최신 상태를 검사하고, 각 코드 블록을 `embeds.json`에서 읽은 준비 블록의 자식 노드로 바꿉니다. 복제한 노드를 코드 블록이 있던 자리에 접합합니다.
+접합 자체는 `@cudoment/cudoc/node/prepare-embeds`의 `planPreparedEmbeds`가 수행하며, markdown-it 어댑터와 `cudoc-export`는 그 계획을 적용하는 `expandPreparedEmbeds`를 씁니다([준비된 임베드](./node.ko.md#준비된-임베드)). 블록 번호를 매기며 로더의 표식을 뗀 `file.value`로, 호스트가 글을 바꿨으면 디스크의 파일로 준비 데이터의 최신 상태를 검사하고, 각 코드 블록을 `embeds.json`에서 읽은 준비 블록의 자식 노드로 바꿉니다. 복제한 노드를 코드 블록이 있던 자리에 접합합니다.
 
 코드 블록이 있는 문서만 준비 데이터를 읽습니다.
 
@@ -357,10 +357,10 @@ createMarkdownRenderer( // cudoc-eleventy 전용
 ): MarkdownIt
 ```
 
-| 호스트    | 사이트와 수집기가 공유하는 렌더러           | 문서 ID                                        | 호스트 정의                                                                     |
-| --------- | ------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------- |
-| VitePress | `vitepress`의 `createMarkdownRenderer`      | 읽은 파일. `env.realPath`, `path`에서 구합니다 | `<Badge>` 토큰 변환, `resolveInlineAttributes`, `textReferences`, `compilerEnv` |
-| Eleventy  | `cudoc-eleventy`의 `createMarkdownRenderer` | `env.page.filePathStem`                        | gray-matter 규칙에 따른 frontmatter 분리, 재작성 소스 검사                      |
+| 호스트    | 사이트와 수집기가 공유하는 렌더러           | 문서 ID                                               | 호스트 정의                                                                     |
+| --------- | ------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------- |
+| VitePress | `vitepress`의 `createMarkdownRenderer`      | 읽은 파일. `env.realPath`, `path`에서 구합니다        | `<Badge>` 토큰 변환, `resolveInlineAttributes`, `textReferences`, `compilerEnv` |
+| Eleventy  | `cudoc-eleventy`의 `createMarkdownRenderer` | `env.page.filePathStem`, 날짜가 든 이름은 `inputPath` | gray-matter 규칙에 따른 frontmatter 분리, 재작성 소스 검사                      |
 
 VitePress는 제공하는 페이지 경로를 `env.relativePath`에 넣는데, `rewrites`와 동적 라우트에서는 이 값이 페이지를 읽은 파일과 다르고, 수집은 문서를 파일 기준으로 이름 붙입니다. 그래서 어댑터는 두 값이 다르면 원본 디렉터리(`env.path`에서 `env.relativePath`를 뺀 부분) 아래의 `env.realPath`에서, 같으면 `env.relativePath`에서 `.md`를 뗀 값을 ID로 씁니다. 경로가 바뀐 페이지도 수집된 문서 기준으로 임베드를 해석합니다.
 
@@ -1004,7 +1004,7 @@ type AnnotateOptions = {
 
 바깥에서 읽는 모든 것(파일, 토큰, 내장 블록, 저장소)은 `parseCollection`이 필드별로 새 객체에 복사합니다. 모르는 셀렉터 타입은 버리고 모르는 필드는 무시합니다. `@context`, `type`, `motivation`, `purpose`, `format`이 위 값이 아니거나, 인용문이 없거나, 오프셋이 음수이거나 뒤집혔거나, 날짜가 ISO 8601이 아니거나, 상한을 넘으면 입력 전체를 거부합니다.
 
-상한은 파일 2MiB와 메모 500개입니다. 메모 본문은 10,240자, 인용문은 2,048자, 앞뒤 문맥은 64자, 이름은 200자, id는 1,024자까지이며 글자 수는 UTF-16 코드 단위로 셉니다. 더 긴 인용문은 거부하지 않고 상한에 맞춰 자르며, 페이지가 쓰는 인용문도 같습니다. 더 긴 메모 본문은 편집 상자에 남습니다.
+상한은 파일 2MiB와 메모 500개입니다. 메모 본문은 10,240자, 인용문은 2,048자, 앞뒤 문맥은 64자, 이름은 200자, id는 1,024자까지이며 글자 수는 UTF-16 코드 단위로 셉니다. 더 긴 인용문은 거부하지 않고 상한에 맞춰 자르며, 페이지가 쓰는 인용문도 같습니다. 더 긴 메모 본문은 편집 상자에 남습니다. 파일에서 읽을 때는 더 긴 본문도 받고, 300자를 넘는 블록과 제목 이름은 뺍니다.
 
 메모가 500개를 넘게 되는 메모, 파일, 토큰은 페이지가 받지 않고 알립니다. 저장한 사본을 다른 메모가 저장된 브라우저에서 열면 넘을 수 있으며, 이때는 메모를 지울 때까지 저장하지 않습니다. 파일 상한보다 긴 메모도 저장하지 않고 알립니다.
 

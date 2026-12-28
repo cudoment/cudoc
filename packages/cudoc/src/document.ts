@@ -3576,12 +3576,16 @@ function normalizeContent(
     }
   }
   // `:hover` is a directive until the host writes back the ones nothing
-  // handles, and its words are in the heading then.
+  // handles, and it is a word of the heading then. One with a label or an
+  // attribute is meant for a plugin of the site, which draws its label.
   const written = (node: DocumentNode): string => {
     const [from, to] = [node.position?.start.offset, node.position?.end.offset]
+    const { attributes } = node as { attributes?: object | null }
     if (
       node.type === "textDirective" &&
       !node.data?.hName &&
+      !node.children?.length &&
+      !Object.keys(attributes ?? {}).length &&
       typeof from === "number"
     )
       return source.slice(from, to)

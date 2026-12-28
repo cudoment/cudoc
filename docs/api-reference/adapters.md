@@ -102,7 +102,7 @@ The page's own addresses are resolved from `file.path`, so a page outside every 
 
 When the plugin points one of a page's own links at a route and the source holds no loader marker, it calls `console.warn` once per process with the page's path and the advice to pass `libraryLoader(outDir, { localLinks: true })`. A page that a loader without `localLinks` marks for its `cudoc-embed` fence is not warned about. The plugin still rewrites its links, but that loader ties it to `embeds.json` alone, so a recollection that changes only routes leaves its links as compiled; `libraryLoader(outDir, { localLinks: true })` ties it to the routes too.
 
-The splicing itself is `planPreparedEmbeds` from `@cudoment/cudoc/node/prepare-embeds`, whose plan `expandPreparedEmbeds` applies for the markdown-it adapters and `cudoc-export` too ([prepared embeds](./node.md#prepared-embeds)). It numbers fences, validates prepared data against `file.value` without the loader's marker, and replaces each fence with the children of the prepared block from `embeds.json`, cloned and spliced into the tree where the fence was.
+The splicing itself is `planPreparedEmbeds` from `@cudoment/cudoc/node/prepare-embeds`, whose plan `expandPreparedEmbeds` applies for the markdown-it adapters and `cudoc-export` too ([prepared embeds](./node.md#prepared-embeds)). It numbers fences, validates prepared data against `file.value` without the loader's marker, and replaces each fence with the children of the prepared block from `embeds.json`, cloned and spliced into the tree where the fence was. Where the host changed the text, the file on disk is what it validates against.
 
 Only documents with fences read prepared data.
 
@@ -357,10 +357,10 @@ createMarkdownRenderer( // cudoc-eleventy only
 ): MarkdownIt
 ```
 
-| Host      | Renderer the site and collector share          | Document ID                               | Host definition                                                                        |
-| --------- | ---------------------------------------------- | ----------------------------------------- | -------------------------------------------------------------------------------------- |
-| VitePress | `createMarkdownRenderer` from `vitepress`      | The file read, from `env.realPath`/`path` | `<Badge>` token conversion, `resolveInlineAttributes`, `textReferences`, `compilerEnv` |
-| Eleventy  | `createMarkdownRenderer` from `cudoc-eleventy` | `env.page.filePathStem`                   | front-matter split by gray-matter's rules, rewritten-source check                      |
+| Host      | Renderer the site and collector share          | Document ID                                               | Host definition                                                                        |
+| --------- | ---------------------------------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| VitePress | `createMarkdownRenderer` from `vitepress`      | The file read, from `env.realPath`/`path`                 | `<Badge>` token conversion, `resolveInlineAttributes`, `textReferences`, `compilerEnv` |
+| Eleventy  | `createMarkdownRenderer` from `cudoc-eleventy` | `env.page.filePathStem`, and `inputPath` for a dated name | front-matter split by gray-matter's rules, rewritten-source check                      |
 
 VitePress puts the served page in `env.relativePath`, which `rewrites` and dynamic routes make differ from the file the page was read from, and collection names documents by file. The adapter therefore takes the id from `env.realPath` under the source directory (`env.path` without `env.relativePath`) when the two differ, and from `env.relativePath` otherwise, without `.md`; a rewritten page resolves its embeds against the document it was collected as.
 
@@ -1004,7 +1004,7 @@ The selector is a `TextQuoteSelector` (`exact`, 32-character `prefix` and `suffi
 
 Everything read from outside (a file, a token, the embedded block, storage) is copied field by field into fresh objects by `parseCollection`. Unknown selector types are dropped and unknown fields ignored. The input is refused when `@context`, `type`, `motivation`, `purpose` or `format` are not the values above, a quote is missing, an offset is negative or reversed, a date is not ISO 8601, or a limit is exceeded.
 
-The limits are 2 MiB per file, 500 notes, and in UTF-16 code units 10,240 per note text, 2,048 per quote, 64 per prefix or suffix, 200 per name and 1,024 per id. A longer quote is cut to its limit instead, as the page cuts the one it writes, and a longer note text stays in its editor.
+The limits are 2 MiB per file, 500 notes, and in UTF-16 code units 10,240 per note text, 2,048 per quote, 64 per prefix or suffix, 200 per name and 1,024 per id. A longer quote is cut to its limit instead, as the page cuts the one it writes, and a longer note text stays in its editor. Read from a file, a longer text is kept, and a block or heading name over 300 is left out.
 
 A page refuses a note, a file or a token that would take it past 500 notes, and says so; a saved copy opened over other stored notes may pass it, and stores nothing until notes are deleted. Notes longer than a file may be are not stored either, and the page says so.
 

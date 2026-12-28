@@ -324,7 +324,9 @@ describe("pages written with \\r\\n line endings", () => {
       path.join(docs, "reference.md"),
       "# Reference\n\n## Limits (#limits)\n\nSixty.\n",
     )
-    fs.writeFileSync(path.join(docs, "blog/2026-12-01-news.md"), text)
+    const names = ["2026-12-01-news", "release-2026-12-01-news"]
+    for (const name of names)
+      fs.writeFileSync(path.join(docs, `blog/${name}.md`), text)
     try {
       const library = buildDocuments({
         sourceRoot: docs,
@@ -336,14 +338,15 @@ describe("pages written with \\r\\n line endings", () => {
         compilerId: "eleventy-test",
       })
       const md = createMarkdownRenderer({ syntax: {}, library }, native)
-      expect(
-        md.render(text, {
-          page: {
-            inputPath: "./docs/blog/2026-12-01-news.md",
-            filePathStem: "/blog/news",
-          },
-        }),
-      ).toContain("Sixty.")
+      for (const name of names)
+        expect(
+          md.render(text, {
+            page: {
+              inputPath: `./docs/blog/${name}.md`,
+              filePathStem: "/blog/news",
+            },
+          }),
+        ).toContain("Sixty.")
     } finally {
       fs.rmSync(root, { recursive: true, force: true })
     }
