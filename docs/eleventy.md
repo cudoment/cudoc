@@ -4,7 +4,7 @@
 
 Set up cudoc in an Eleventy site: the Markdown extensions first, then document embedding, and an optional HTML export at the end.
 
-**See it first:** the [Eleventy demo](https://cudoment.github.io/cudoc/demos/eleventy/) is the `eleventy-base-blog` starter with this guide's setup, built by Eleventy 3.1.7, with [its source](../demos/eleventy/eleventy.config.js) beside it. → [Host demos](./README.md#host-demos)
+**See it first:** the [Eleventy demo](https://cudoment.github.io/cudoc/demos/eleventy/) is the `eleventy-base-blog` starter with this guide's setup, built by Eleventy 3.2.0, with [its source](../demos/eleventy/eleventy.config.js) beside it. → [Host demos](./README.md#host-demos)
 
 Follow the steps in order. Steps 1–4 enable the Markdown extensions; steps 5–7 add document embedding, which lets one document reuse another; step 8 is optional.
 
@@ -239,7 +239,7 @@ The syntax rows below work after step 4, and the embedding rows after step 7:
 
 ## Eleventy specifics
 
-**Routes are directory URLs.** The collector uses `routeSuffix: "/"` to match Eleventy's default, so `reference.md` is collected as `/reference/`. Change the collected routes when you change `permalink` or output extensions, and for a `pathPrefix` unless Eleventy's `HtmlBasePlugin` is added, which puts the prefix in front of every root-relative address in the built pages, the ones an embed draws included.
+**Routes are directory URLs.** The collector uses `routeSuffix: "/"` to match Eleventy's default, so `reference.md` is collected as `/reference/` and `api/api.md`, whose folder has its name, as `/api/`. Change the collected routes when you change `permalink` or output extensions, and for a `pathPrefix` unless Eleventy's `HtmlBasePlugin` is added, which puts the prefix in front of every root-relative address in the built pages, the ones an embed draws included.
 
 **Links to `.md` files need a plugin.** Eleventy keeps a link's address as written, so `[Limits](reference.md#limits)` points at a file the site does not serve. Eleventy's `InputPathToUrlTransformPlugin`, which `eleventy-base-blog` adds, turns such links into page URLs. Without it, link to the page's URL, `/reference/#limits`, in documents and in `linkReferences` alike; the links an embed draws already use the collected routes.
 

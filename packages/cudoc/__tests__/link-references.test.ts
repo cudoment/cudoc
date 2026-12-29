@@ -525,8 +525,8 @@ describe("shared link references", () => {
     expect(
       html("| h |\n| - |\n| - [t][a\\*b]<br>- two |\n", { "a*b": "/plain" }),
     ).toContain("<li>[t][a*b]</li>")
-    // A piece is parsed without the document's definitions, which a
-    // shared label never overrides.
+    // A piece names the document's definitions as the page does, and a
+    // shared label never overrides one.
     for (const [lineBreak, format] of [
       ["<br>", "md"],
       ["<br/>", "mdx"],
@@ -537,7 +537,7 @@ describe("shared link references", () => {
         format,
       )
       expect(page).toContain('<a href="/own">a</a>')
-      expect(page).toContain("<li>[a]</li>")
+      expect(page).toContain('<li><a href="/own">a</a></li>')
       expect(page).toContain('<li><a href="/b">b</a></li>')
       expect(page).not.toContain("/shared")
     }
@@ -795,15 +795,15 @@ describe("shared link references", () => {
           expect.stringContaining("[r]"),
         )
       }
-    // A cell's piece reads its images without the page's definitions too.
+    // A cell's piece reads its images beside the page's definitions too,
     const cell = "| h |\n| - |\n| - ![a [own]](i)<br>- [own] |\n\n[own]: /o\n"
-    expect(alts(cell, unused)).toEqual(["a [own]"])
+    expect(alts(cell, unused)).toEqual(["a own"])
     // so a shared label beside one the page defines resolves there.
     expect(
       alts("| h |\n| - |\n| - ![a [own] [s]](i)<br>- two |\n\n[own]: /o\n", {
         s: "/s",
       }),
-    ).toEqual(["a [own] s"])
+    ).toEqual(["a own s"])
   })
 
   it("reads images again in time however many definitions or levels", () => {

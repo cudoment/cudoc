@@ -6,6 +6,7 @@ import { projectAst, type ProjectionOptions } from "../dataset.js"
 import { LIBRARY_SCHEMA_VERSION } from "./reader.js"
 import { expandPreparedEmbeds } from "./prepare-embeds.js"
 import { snapshotText } from "./snapshot-text.js"
+import { nfc } from "./tree.js"
 import {
   hash,
   sourceFiles,
@@ -127,12 +128,14 @@ export function generateDataset({
   const facts = source
     ? readLibraryFacts(source)
     : { bases: [""], privateIds: new Set<string>() }
-  // A library's own `manifest.json`, or a `meta.json` beside the documents,
-  // sits at the top of the input; a document of that name deeper down is
-  // still a document.
-  const entries = sourceFiles(inputDir, [".json"])
+  // A `manifest.json` or `meta.json` at the top of a directory of trees is
+  // about them; deeper down, and in a library's own documents, it is the
+  // document of that name.
+  const ownDocuments = enclosingLibrary(inputDir) !== undefined
+  const found = sourceFiles(inputDir, [".json"])
     .filter(
       (file) =>
+        ownDocuments ||
         !["manifest.json", "meta.json"].includes(
           posix(path.relative(inputDir, file)),
         ),
@@ -142,16 +145,21 @@ export function generateDataset({
       id: posix(path.relative(inputDir, file)).replace(/\.json$/, ""),
     }))
     .filter((entry) => !facts.privateIds.has(entry.id))
-    .filter(
-      (entry) =>
-        (!documents || documents.includes(entry.id)) &&
-        (!scopes || scopes.includes(scopeOf(entry.id, facts.bases))),
-    )
+  // macOS may keep a Korean or accented file name decomposed.
+  const named = (names: readonly string[], name: string) =>
+    names.some((given) => nfc(given) === nfc(name))
+  const entries = found.filter(
+    (entry) =>
+      (!documents || named(documents, entry.id)) &&
+      (!scopes || named(scopes, scopeOf(entry.id, facts.bases))),
+  )
   for (const id of documents ?? []) {
-    if (facts.privateIds.has(id))
+    if (named([...facts.privateIds], id))
       throw new Error(`cudoc: dataset document is private: ${id}`)
-    if (!entries.some((e) => e.id === id))
+    if (!found.some((e) => nfc(e.id) === nfc(id)))
       throw new Error(`cudoc: dataset document missing: ${id}`)
+    if (!entries.some((e) => nfc(e.id) === nfc(id)))
+      throw new Error(`cudoc: dataset document is in none of scopes: ${id}`)
   }
   const inputs: { id: string; hash: string; outputHash: string }[] = []
   publishDirectory(inputDir, outDir, (staging) => {

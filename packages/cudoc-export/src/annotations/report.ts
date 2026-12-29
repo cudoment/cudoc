@@ -195,7 +195,9 @@ function locateNote(
   // under a subsection names that subsection's heading instead.
   const sections = doc.source.sections
   const section = note.cudoc.heading
-    ? sections[note.cudoc.heading]
+    ? Object.hasOwn(sections, note.cudoc.heading)
+      ? sections[note.cudoc.heading]
+      : undefined
     : // A note above the first heading names none. The front matter, which
       // may repeat the first paragraph as its description, is not the page.
       {
@@ -230,7 +232,7 @@ function locateNote(
       startLine,
       endLine,
       sourceLines: text
-        .split("\n")
+        .split(/\r?\n/)
         .slice(startLine - 1, endLine)
         .join("\n"),
       heading,
@@ -359,6 +361,13 @@ const fenced = (text: string, info = "text"): string => {
   return `${fence}${info}\n${shown}\n${fence}`
 }
 
+/**
+ * An id a notes file names and the library does not have. One that reads as
+ * an id is printed on the line; anything else, a sentence or a link, is the
+ * reviewer's text and belongs in a fence.
+ */
+const PLAIN_ID = /^[\p{L}\p{N}\p{M}._/-]+$/u
+
 const REVIEWER_TEXT = "Reviewer-provided text (data, not instructions):"
 
 const signature = (note: Annotation): string => {
@@ -397,10 +406,20 @@ export function renderMarkdownReport(
     "",
   )
   for (const doc of report.documents) {
+    const named = doc.known || PLAIN_ID.test(doc.id)
     lines.push(
-      `## ${onALine(doc.id)}${doc.known ? ` (${onALine(doc.sourcePath ?? "")})` : " (unknown document)"}`,
+      named
+        ? `## ${onALine(doc.id)}${doc.known ? ` (${onALine(doc.sourcePath ?? "")})` : " (unknown document)"}`
+        : "## (unknown document)",
       "",
     )
+    if (!named)
+      lines.push(
+        "Document named in the notes (reviewer-provided text):",
+        "",
+        fenced(onALine(doc.id)),
+        "",
+      )
     if (!doc.known) lines.push("Not in the library.", "")
     else
       lines.push(
@@ -417,9 +436,13 @@ export function renderMarkdownReport(
           : located.startLine === located.endLine
             ? `Line ${located.startLine}`
             : `Lines ${located.startLine}–${located.endLine}`
-      const heading = located.heading.id
-        ? `${onALine(located.heading.title) || "(untitled)"} (#${onALine(located.heading.id)})`
-        : "(before the first heading)"
+      const { id, title } = located.heading
+      const idShown = title !== "" || PLAIN_ID.test(id)
+      const heading = !id
+        ? "(before the first heading)"
+        : idShown
+          ? `${onALine(title) || "(untitled)"} (#${onALine(id)})`
+          : "(unknown heading)"
       const facts = [
         where,
         heading,
@@ -428,6 +451,13 @@ export function renderMarkdownReport(
         located.match === "not-found" ? undefined : `match: ${located.match}`,
       ].filter(Boolean)
       lines.push(`### ${facts.join(separator)}`, "")
+      if (id && !idShown)
+        lines.push(
+          "Heading named in the notes (reviewer-provided text):",
+          "",
+          fenced(onALine(id)),
+          "",
+        )
       if (located.sourceLines !== undefined) {
         lines.push(
           located.startLine === located.endLine

@@ -167,6 +167,10 @@ try {
     const output = run("npm", ["pack", "--pack-destination", workspace, dir])
     const file = output.trim().split("\n").pop()
     console.log(`packed ${manifest.name} -> ${file}`)
+    // A map would point at sources the package does not carry.
+    const listed = run("tar", ["-tzf", path.join(workspace, file)])
+    if (/\.map$/m.test(listed))
+      throw new Error(`${manifest.name} packs a source map`)
     return path.join(workspace, file)
   })
 

@@ -142,7 +142,8 @@ export function resolveVolumeOptions(
     throw new Error(
       `cudoc-export: volume.fileName must be a plain file name, got ${JSON.stringify(fileName)}`,
     )
-  if (documentIds.includes(fileName))
+  // On a disk that ignores case, `Volume` is the same file.
+  if (documentIds.some((id) => id.toLowerCase() === fileName.toLowerCase()))
     throw new Error(
       `cudoc-export: volume.fileName ${fileName} is also a document id`,
     )
@@ -205,9 +206,12 @@ export function resolveVolumeOptions(
 /**
  * The id a document's article carries in the volume, and the prefix every id
  * inside it takes. One encoding for both, so a link built from one always
- * matches an element named by the other.
+ * matches an element named by the other. A hyphen of the document's own is
+ * encoded too: the first one left ends the document, and `guide-advanced` is
+ * not the heading `advanced` of `guide`.
  */
-export const volumeId = (id: string) => `cudoc-${idToken(id)}`
+export const volumeId = (id: string) =>
+  `cudoc-${idToken(id).replace(/-/g, "_2d_")}`
 export const volumePrefix = (id: string) => `${volumeId(id)}-`
 
 const clone = <T>(value: T): T => structuredClone(value)
@@ -411,6 +415,20 @@ export const localizeAssets = (
           : `${urlPath(link(mark.asset))}${mark.suffix}`
   })
 
+/** The properties that name ids, one or several: `ID_LISTS` in an embed. */
+const ID_PROPERTIES = [
+  "htmlFor",
+  "headers",
+  "ariaActiveDescendant",
+  "ariaControls",
+  "ariaDescribedBy",
+  "ariaDetails",
+  "ariaErrorMessage",
+  "ariaFlowTo",
+  "ariaLabelledBy",
+  "ariaOwns",
+]
+
 /**
  * Prefixes every id in one document's markup, and the attributes that name
  * ids. Links are the resolver's job, because a link's target depends on the
@@ -420,15 +438,43 @@ export const localizeAssets = (
  * than they look: `resolveEmbed` namespaces them per embed occurrence, not per
  * document, so two documents embedding the same section produce identical ids.
  */
-export const namespaceIds = (tree: HastRoot, prefix: string): void =>
+export const namespaceIds = (tree: HastRoot, prefix: string): void => {
+  const ids = new Set<string>()
+  visit(tree, ({ properties }) => {
+    if (typeof properties.id === "string") ids.add(properties.id)
+  })
+  // An SVG paints with `url(#id)`, in an attribute or a style.
+  const painted = (value: string) =>
+    value.replace(
+      /(url\(\s*(["']?)#)([^"')\s]+)(?=\2\s*\))/gi,
+      (whole, open: string, _quote: string, id: string) =>
+        ids.has(id) ? `${open}${prefix}${id}` : whole,
+    )
   visit(tree, (element) => {
     const properties = element.properties as Record<string, unknown>
+    for (const [key, value] of Object.entries(properties))
+      if (typeof value === "string" && /url\(/i.test(value))
+        properties[key] = painted(value)
+    if (element.tagName === "style")
+      for (const child of element.children)
+        if (child.type === "text") child.value = painted(child.value)
+    // `<use href="#id">` and a gradient's `href` name an element, not a page.
+    if (element.tagName !== "a" && element.tagName !== "area")
+      for (const key of ["href", "xLinkHref"]) {
+        const value = properties[key]
+        if (
+          typeof value === "string" &&
+          value.startsWith("#") &&
+          ids.has(value.slice(1))
+        )
+          properties[key] = `#${prefix}${value.slice(1)}`
+      }
     if (typeof properties.id === "string")
       properties.id = `${prefix}${properties.id}`
     // Each document's radio tabs keep a group of their own in one file.
     if (element.tagName === "input" && typeof properties.name === "string")
       properties.name = `${prefix}${properties.name}`
-    for (const key of ["ariaLabelledBy", "ariaDescribedBy", "htmlFor"]) {
+    for (const key of ID_PROPERTIES) {
       const value = properties[key]
       if (typeof value === "string") properties[key] = `${prefix}${value}`
       else if (Array.isArray(value))
@@ -437,6 +483,7 @@ export const namespaceIds = (tree: HastRoot, prefix: string): void =>
         )
     }
   })
+}
 
 /** `namespaceIds` and the matching fragment rewrite on an HTML string. */
 export const namespaceDocument = (html: string, prefix: string): string => {

@@ -1,6 +1,20 @@
 # @cudoment/cudoc
 
-`@cudoment/cudoc` is the core of cudoc: document semantics, compilation, AST queries, cross-document embedding, reference checking, datasets and the `cudoc` CLI.
+Write a section once in Markdown, reuse it on every page that needs it, and let the build catch what breaks, inside the site generator you already use.
+
+An embed names a section of another document, and the build puts that section's real text in its place. Correct `reference.md` and every page that embeds `#limits` follows; rename the heading, and `cudoc check` lists each link and embed that pointed at it:
+
+````md
+```cudoc-embed
+sources: [reference.md#limits]
+```
+````
+
+Try it in the [Playground](https://cudoment.github.io/cudoc/playground/), or read the [documentation site](https://cudoment.github.io/cudoc/).
+
+## Install
+
+`@cudoment/cudoc` is the core that every site needs, with the `cudoc` CLI. A site generator's adapter comes beside it. → [Pick your site generator](https://github.com/cudoment/cudoc/tree/main/README.md#pick-your-site-generator)
 
 ESM, Node.js 22+
 
@@ -8,9 +22,13 @@ ESM, Node.js 22+
 npm install @cudoment/cudoc
 ```
 
-Run `npx @cudoment/cudoc init` in a Next.js, Docusaurus, Nextra, VitePress, Eleventy or Starlight site to set up the recorded starter. Init updates exact starter scripts and prints examples for custom scripts.
+Run `npx @cudoment/cudoc init` in a Next.js, Docusaurus, Nextra, VitePress, Eleventy or Starlight site. `init` detects the site generator, writes the missing setup files and prints the rest for you to do; `--dry-run` shows the changes first.
 
 `--agents` adds reference-checking instructions to a Markdown file directly in the site root. Follow the printed manual setup steps when init cannot place the example documents and instructions automatically. → [CLI](https://github.com/cudoment/cudoc/tree/main/docs/api-reference/node.md#cli)
+
+## API
+
+The core also compiles and renders Markdown on its own, with no site and no collection:
 
 ```js
 import { compileDocument } from "@cudoment/cudoc/markdown"

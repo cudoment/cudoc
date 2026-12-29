@@ -34,6 +34,25 @@ import {
 const LIBRARY_MARKER_LABEL = "cudoc-library"
 
 /**
+ * Takes the marker out of a tree. It is a definition, unless the page ends in
+ * a block its author left open, a code fence or a comment, which then holds
+ * it as text.
+ */
+const removeLibraryMarker = (tree: Root): void => {
+  tree.children = tree.children.filter(
+    (node) =>
+      node.type !== "definition" || node.identifier !== LIBRARY_MARKER_LABEL,
+  )
+  const last = tree.children.at(-1)
+  if (!last || !("value" in last)) return
+  const value = last.value.replace(/\n\n\[cudoc-library\]: #[0-9a-f]*\n?$/, "")
+  if (value === last.value) return
+  // A code block's value leaves out its last line ending, which is the
+  // author's own once the marker is gone.
+  last.value = last.type === "code" ? value.replace(/\n$/, "") : value
+}
+
+/**
  * The source text is needed to read list syntax out of table cells, which mdast
  * does not preserve. Without it that transform leaves cells untouched.
  */
@@ -109,10 +128,7 @@ const cudocPrepare: Plugin<[CudocRemarkOptions?], Root> = function (
     // The line `cudoc-remark/loader` appends only has to change the compiled
     // input; kept in the tree it would travel into every exported AST and
     // change it with each collection.
-    tree.children = tree.children.filter(
-      (node) =>
-        node.type !== "definition" || node.identifier !== LIBRARY_MARKER_LABEL,
-    )
+    removeLibraryMarker(tree)
     const format = options.format ?? (file.extname === ".md" ? "md" : "mdx")
     if (portable || format === "md") {
       // Front matter stays in the tree, as written, for the plugins that read

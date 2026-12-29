@@ -99,7 +99,8 @@ export const LIMITS = {
   exact: 2048,
   context: 64,
   name: 200,
-  id: 200,
+  /** A document's id is its path, which nested folders make long. */
+  id: 1024,
   hash: 128,
   selector: 300,
   date: 40,
@@ -222,6 +223,12 @@ function parseSelector(input: unknown): AnnotationSelector | undefined {
       return { type: "TextPositionSelector", start, end }
     }
     case "CssSelector":
+      // 1.10.1 wrote one of any length; the quote finds the place without it.
+      if (
+        typeof record.value === "string" &&
+        record.value.length > LIMITS.selector
+      )
+        return undefined
       return {
         type: "CssSelector",
         value: text(record.value, LIMITS.selector, "selector.value"),
@@ -241,7 +248,9 @@ function parseBody(input: unknown): AnnotationBody {
     fail("body.format must be text/plain")
   return {
     type: "TextualBody",
-    value: text(record.value, LIMITS.body, "body.value"),
+    // A page writes no longer than `LIMITS.body` since 1.10.2. A longer one,
+    // which the file's own size bounds, would refuse every note beside it.
+    value: text(record.value, LIMITS.fileBytes, "body.value"),
     format: "text/plain",
     purpose: oneOf(
       record.purpose ?? "commenting",
@@ -255,12 +264,17 @@ function parseExtension(input: unknown, source: string): CudocExtension {
   if (!isRecord(input)) fail("cudoc must be an object")
   const record = input as Record<string, unknown>
   const document = text(record.document ?? source, LIMITS.id, "cudoc.document")
+  /** A name longer than a page writes one says less than the quote does. */
+  const name = (value: unknown, field: string) =>
+    typeof value === "string" && value.length > LIMITS.selector
+      ? ""
+      : text(value ?? "", LIMITS.selector, field)
   const extension: CudocExtension = {
     document,
     astHash: text(record.astHash ?? "", LIMITS.hash, "cudoc.astHash"),
     sourceHash: text(record.sourceHash ?? "", LIMITS.hash, "cudoc.sourceHash"),
-    block: text(record.block ?? "", LIMITS.selector, "cudoc.block"),
-    heading: text(record.heading ?? "", LIMITS.selector, "cudoc.heading"),
+    block: name(record.block, "cudoc.block"),
+    heading: name(record.heading, "cudoc.heading"),
     scope: oneOf(record.scope ?? "text", ["text", "block"], "cudoc.scope"),
     state: oneOf(record.state ?? "open", ["open", "resolved"], "cudoc.state"),
   }

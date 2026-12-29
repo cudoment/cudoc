@@ -4,6 +4,11 @@
  * changes, and be undone exactly by the embed plugin's freshness check.
  */
 
+import type { Root } from "mdast"
+import remarkParse from "remark-parse"
+import { unified } from "unified"
+import { VFile } from "vfile"
+import cudocPrepare from "../src/prepare.js"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -226,5 +231,32 @@ it("renders nothing in Markdown and in MDX", async () => {
     expect(code).toContain("Body.")
     expect(code).not.toContain("cudoc-library")
     expect(code).not.toContain("abc123")
+  }
+})
+
+it("leaves no marker in a block the page never closes", async () => {
+  const tree = (source: string) => {
+    const file = new VFile({ value: source, path: "page.md" })
+    const processor = unified().use(remarkParse).use(cudocPrepare)
+    return processor.runSync(processor.parse(file), file) as Root
+  }
+  for (const end of [
+    "```sh\nnpm run build\n",
+    "```sh\nnpm run build",
+    "```sh\nnpm run build\n\n",
+    "<!-- open\n",
+    "```sh\nclosed\n```\n",
+  ]) {
+    const page = `# Page\n\n${end}`
+    const last = (source: string) => {
+      const { type, value } = tree(source).children.at(-1) as {
+        type: string
+        value?: string
+      }
+      return { type, value }
+    }
+    expect(last(`${page}\n\n[cudoc-library]: #0123abcd\n`), end).toEqual(
+      last(page),
+    )
   }
 })

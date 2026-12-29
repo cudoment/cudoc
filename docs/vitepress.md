@@ -202,7 +202,7 @@ The syntax rows below work after step 3, and the embedding rows after step 6:
 
 **VitePress keeps its own rendering.** cudoc replaces only what it normalizes, and the rest renders as VitePress renders it:
 
-- Code blocks keep their highlighting, line numbers and copy buttons, and snippet imports still work.
+- Code blocks keep their highlighting, line numbers and copy buttons, and a `<<<` snippet import still shows its file. Copies and exports take the file's code as it was when the importing page was collected.
 - `<script setup>` and `<style>` blocks still reach the page component.
 - `[[toc]]`, `::: code-group`, `::: raw` and emoji render as VitePress renders them, except that a code group becomes a cudoc tab group once `syntax.tabs` takes host syntax.
 

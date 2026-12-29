@@ -476,6 +476,22 @@ describe("node mapping", () => {
     expect(runs(xml)).toContain("defined link")
   })
 
+  it("takes the first of two definitions, as HTML does", async () => {
+    const { zip, footnotes } = await archive([
+      document({
+        tree: compile(
+          "[API][api] and a note[^n].\n\n[api]: https://first.example/\n[api]: https://second.example/\n\n[^n]: First note.\n\n[^n]: Second note.\n",
+        ),
+      }),
+    ])
+    const relationships =
+      (await zip.file("word/_rels/document.xml.rels")?.async("string")) ?? ""
+    expect(relationships).toContain("https://first.example/")
+    expect(relationships).not.toContain("https://second.example/")
+    expect(runs(footnotes).join(" ")).toContain("First note.")
+    expect(runs(footnotes).join(" ")).not.toContain("Second note.")
+  })
+
   it("writes a footnote into the footnotes part", async () => {
     const { document: body, footnotes } = await archive([document()])
     expect(body).toContain("<w:footnoteReference")
@@ -1327,6 +1343,74 @@ describe("what the HTML shows that Word keeps too", () => {
       ["A", "B"],
       ["C", "D"],
     ])
+  })
+
+  it("writes a table's caption above it and an element alone on its line as text", async () => {
+    const { document: xml } = await archive([
+      document({
+        tree: compile(
+          "# T\n\n<table>\n<caption>Table 1. *Limits*</caption>\n<tr><td>A</td></tr>\n</table>\n\n<kbd>Ctrl</kbd>\n\n<small>Fine</small>\n\n<u>\n\nPara\n\n</u>\n",
+          "mdx",
+        ),
+      }),
+    ])
+    expect(xml.indexOf("Table 1. ")).toBeGreaterThan(0)
+    expect(xml.indexOf("Table 1. ")).toBeLessThan(xml.indexOf("<w:tbl>"))
+    expect(xml).toMatch(/<w:pStyle w:val="CudocCaption"\/><w:keepNext\/>/)
+    expect(xml).not.toContain("CudocQuote")
+    expect(xml).toMatch(/<w:rStyle w:val="CudocCode"\/>.{0,80}Ctrl/)
+    for (const text of ["Fine", "Para"])
+      expect(
+        [...xml.matchAll(/<w:p>.*?<\/w:p>/g)].find(([p]) =>
+          p.includes(text),
+        )![0],
+      ).toContain('<w:pStyle w:val="CudocBody"/>')
+  })
+
+  it("draws nothing for an anchor alone on its line, and keeps a caption with a wide table", async () => {
+    const anchor = await archive(
+      [
+        document({
+          tree: compile('<a id="top"></a>\n\n# Title\n\nText.\n', "mdx"),
+        }),
+      ],
+      { page: resolvePageOptions({ breakBefore: 1 }) },
+    )
+    expect(paragraphs(anchor.document)).toHaveLength(2)
+    expect(anchor.document).not.toContain("w:pageBreakBefore")
+
+    const table =
+      "<table>\n<caption>Wide one</caption>\n<tr><td>A</td><td>B</td><td>C</td></tr>\n</table>\n"
+    const page = resolvePageOptions({ wideTables: { minColumns: 3 } })
+    const wide = await archive(
+      [document({ tree: compile(`# T\n\nBefore.\n\n${table}`, "mdx") })],
+      { page },
+    )
+    const [before, turned] = wide.document.split("<w:sectPr")
+    expect(before).toContain("Before.")
+    expect(before).not.toContain("Wide one")
+    expect(turned).toContain("Wide one")
+    expect(turned).toContain("<w:tbl>")
+    // The document's first block stays upright, with its caption or not.
+    const first = await archive([document({ tree: compile(table, "mdx") })], {
+      page,
+    })
+    expect(first.document).not.toContain('w:orient="landscape"')
+  })
+
+  it("asks a component inside an inline element for blocks", async () => {
+    const { document: xml } = await archive(
+      [
+        document({
+          tree: compile(
+            '# T\n\n<span>\n  <Custom kind="x" />\n</span>\n',
+            "mdx",
+          ),
+        }),
+      ],
+      { components: { Custom: () => [new Paragraph("drawn")] } },
+    )
+    expect(xml).toContain("drawn")
   })
 
   it("pads a short row beside a cell spanning into it without adding a column", async () => {

@@ -47,12 +47,19 @@ const eleventy: MarkdownItHost = {
   adapter: "cudoc-eleventy",
   host: "eleventy",
   documentId: (env) => {
-    const { filePathStem } = readPage(env)
+    const { filePathStem, inputPath } = readPage(env)
     if (typeof filePathStem !== "string")
       throw new Error(
         "cudoc-eleventy: page.filePathStem is required to identify the collected document",
       )
-    return filePathStem.replace(/^\//, "")
+    // Eleventy takes a date off the name, and what stands before it, while
+    // the document is collected by the name of its file.
+    const id = filePathStem.replace(/^\//, "")
+    const file =
+      typeof inputPath === "string"
+        ? /([^\\/]*\d{4}-\d{2}-\d{2}-[^\\/]*)\.md$/i.exec(inputPath)?.[1]
+        : undefined
+    return file ? `${id.slice(0, id.lastIndexOf("/") + 1)}${file}` : id
   },
   compilerEnv: ({ id, filePath }) => ({
     page: { inputPath: filePath, filePathStem: `/${id}` },

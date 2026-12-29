@@ -31,6 +31,7 @@ beforeAll(async () => {
   )
   write("src/content/docs/leaf.md", "# Leaf (#leaf)\n\nLEAF_BODY\n")
   write("src/content/docs/page.md", PAGE)
+  write(`src/content/docs/${"가이드".normalize("NFD")}.md`, "# Guide\n")
   const outDir = path.join(site, ".cudoc/documents")
   await prepareEmbeds(
     await buildDocumentsAsync({
@@ -62,6 +63,12 @@ describe("the integration", () => {
       frontmatter: {},
     })) as { code: string }
     expect(result.code).toContain("LEAF_BODY")
+    // A name typed composed finds the file the disk keeps decomposed.
+    const linked = (await renderer.render("[g](./가이드.md)\n", {
+      fileURL: pathToFileURL(page),
+      frontmatter: {},
+    })) as { code: string }
+    expect(linked.code).not.toContain(".md")
   })
 })
 
@@ -77,6 +84,25 @@ describe("createStarlightCompiler", () => {
         ReturnType<typeof createStarlightCompiler>
       >[1]),
     )
+
+  it("names a heading by the words a directive ends up as", async () => {
+    // A site plugin that runs after cudoc draws `:kbd[Esc]` as its label.
+    const compiled = await createStarlightCompiler()(
+      '# T\n\n## Styling :hover\n\n## Press :kbd[Esc] twice\n\n## New :badge[x]{variant="tip"}\n',
+      {
+        documentId: "text",
+        filePath: path.join(docs(), "text.md"),
+        options: { format: "md" },
+      } as unknown as Parameters<ReturnType<typeof createStarlightCompiler>>[1],
+    )
+    expect(
+      compiled.tree.children.map(
+        (node) =>
+          (node.data as { hProperties?: { id?: string } } | undefined)
+            ?.hProperties?.id,
+      ),
+    ).toEqual(["t", "styling-hover", "press-esc-twice", "new-x"])
+  })
 
   it("collects as the site's unified() renders with gfm and smartypants off", async () => {
     const plain = await collected({ gfm: false, smartypants: false })

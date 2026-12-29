@@ -212,8 +212,30 @@ function start(): void {
     }
   }
 
+  // The notes the storage last held as this page knows it, by when each was
+  // modified. A note on screen that differs from it exists only here.
+  let known = new Map<string, string>()
+  const knowAs = (list: readonly Annotation[]) => {
+    known = new Map(list.map((note) => [note.id, note.modified]))
+  }
   const persist = () => {
-    if (storage) writeLocal(key, items, generator)
+    if (!storage) return
+    if (writeLocal(key, items, generator)) knowAs(items)
+    else ui.notify(t.notStored(LIMITS.items))
+  }
+
+  /**
+   * Takes notes in, unless the page would then hold more than it could read
+   * back: the storage and a downloaded file are read under the same limit.
+   */
+  const take = (incoming: readonly Annotation[]): boolean => {
+    const merged = mergeAnnotations(items, incoming)
+    if (merged.length > LIMITS.items) {
+      ui.notify(t.tooMany(LIMITS.items))
+      return false
+    }
+    items = merged
+    return true
   }
 
   const view = (): NoteView[] => {
@@ -261,7 +283,15 @@ function start(): void {
         : `${Date.now().toString(16)}-${Math.random().toString(16).slice(2)}`
     }`
 
+  /** Whether a note's text could be read back; one that is not stays in its editor. */
+  const fits = (body: string): boolean => {
+    if (body.length <= LIMITS.body) return true
+    ui.notify(t.tooLong(LIMITS.body))
+    return false
+  }
+
   const add = (described: Described, body: string, scope: AnnotationScope) => {
+    if (!fits(body)) return undefined
     const created = now()
     const note: Annotation = {
       "@context": ANNOTATION_CONTEXT,
@@ -292,7 +322,7 @@ function start(): void {
       },
     }
     if (author) note.creator = { type: "Person", name: author }
-    items = mergeAnnotations(items, [note])
+    if (!take([note])) return undefined
     active = note.id
     changed()
     return note
@@ -378,9 +408,10 @@ function start(): void {
     onImport: async (file) => {
       try {
         const loaded = await readNotesFile(file)
-        items = mergeAnnotations(items, loaded.items)
-        changed()
+        if (!take(loaded.items)) return
+        // Before the change, which says so when the notes were not stored.
         ui.notify(t.imported(loaded.items.length))
+        changed()
       } catch (error) {
         ui.notify(
           t.importFailed(
@@ -391,6 +422,7 @@ function start(): void {
     },
     onClearStorage: () => {
       clearLocal(key)
+      knowAs([])
       ui.notify(t.cleared)
     },
     onSelect: (id) => {
@@ -405,7 +437,8 @@ function start(): void {
     },
     onEdit: (id, body) => {
       const note = find(id)
-      if (!note || !body) return
+      if (!note) ui.notify(t.gone)
+      if (!note || !body || !fits(body)) return false
       note.body = [
         {
           type: "TextualBody",
@@ -417,6 +450,7 @@ function start(): void {
       if (note.motivation === "highlighting") note.motivation = "commenting"
       note.modified = now()
       changed()
+      return true
     },
     onDelete: (id) => {
       items = items.filter((a) => a.id !== id && a.cudoc.parent !== id)
@@ -431,7 +465,12 @@ function start(): void {
       changed()
     },
     onReply: (id, body) => {
-      reply(id, body)
+      if (!find(id)) ui.notify(t.gone)
+      return reply(id, body) !== undefined
+    },
+    // Another note may have a text of its own half written.
+    onEditorClosed: () => {
+      if (!ui.writing) refresh()
     },
     onLanguage: (next) => {
       if (next === lang) return
@@ -460,7 +499,7 @@ function start(): void {
 
   const reply = (id: string, body: string): Annotation | undefined => {
     const root = find(id)
-    if (!root || !body) return undefined
+    if (!root || !body || !fits(body)) return undefined
     const created = now()
     const note: Annotation = {
       "@context": ANNOTATION_CONTEXT,
@@ -481,7 +520,7 @@ function start(): void {
       cudoc: { ...root.cudoc, state: "open", parent: root.id },
     }
     if (author) note.creator = { type: "Person", name: author }
-    items = mergeAnnotations(items, [note])
+    if (!take([note])) return undefined
     changed()
     return note
   }
@@ -514,7 +553,7 @@ function start(): void {
       ui.composer.open(
         rect,
         "",
-        (body) => add(target, body, "text"),
+        (body) => add(target, body, "text") !== undefined,
         target.selectors[0]?.type === "TextQuoteSelector"
           ? excerptOf(target)
           : undefined,
@@ -648,7 +687,7 @@ function start(): void {
       ui.composer.open(
         block.getBoundingClientRect(),
         "",
-        (body) => add(described, body, "block"),
+        (body) => add(described, body, "block") !== undefined,
         excerptOf(described),
       )
     })
@@ -711,9 +750,46 @@ function start(): void {
       t.importFailed(error instanceof Error ? error.message : String(error)),
     )
   const embedded = readEmbedded(document, unread)
-  items = mergeAnnotations(embedded, readLocal(key, unread))
+  const local = readLocal(key, unread)
+  knowAs(local)
+  items = mergeAnnotations(embedded, local)
   if (embedded.length) changed()
   else refresh()
+
+  // The same document open in another tab writes the same key. A note that
+  // was stored and is missing from what it wrote was deleted there; one that
+  // only this page has stays. After a cleared storage that is all of them,
+  // since a tab opened since then has never seen these notes.
+  window.addEventListener("storage", (event) => {
+    // A null key is every key, as `localStorage.clear()` removes them.
+    if (event.key !== key && event.key !== null) return
+    if (!event.newValue) {
+      knowAs([])
+      return
+    }
+    let theirs: Annotation[]
+    try {
+      theirs = parseText(event.newValue).items
+    } catch {
+      // A tab opened now starts empty, as after a cleared storage.
+      knowAs([])
+      return
+    }
+    // Only what was changed here since is weighed against theirs; the clock
+    // of another reviewer may run ahead, so theirs is not held to a time. A
+    // note known and not on screen was deleted here, by a write refused.
+    const here = new Set(items.map((note) => note.id))
+    items = mergeAnnotations(
+      items.filter((note) => known.get(note.id) !== note.modified),
+      theirs.filter(
+        (note) => here.has(note.id) || known.get(note.id) !== note.modified,
+      ),
+    )
+    knowAs(theirs)
+    // Drawing the list again would take a half-written edit with it; the
+    // notes are in place for the next change either way.
+    if (!ui.writing) refresh()
+  })
 
   // A token in the address is offered, never applied on its own. A token
   // pasted into the address of an open page arrives as a hash change.
@@ -725,8 +801,7 @@ function start(): void {
         ui.confirmToken(
           loaded.items.length,
           () => {
-            items = mergeAnnotations(items, loaded.items)
-            changed()
+            if (take(loaded.items)) changed()
             ui.setOpen(true)
             clearTokenFromLocation()
           },
@@ -782,7 +857,7 @@ function start(): void {
       const loaded = text.trimStart().startsWith("<")
         ? readAnnotatedHtml(text)
         : parseText(text)
-      items = mergeAnnotations(items, loaded.items)
+      if (!take(loaded.items)) throw new Error(t.tooMany(LIMITS.items))
       changed()
       return loaded.items.length
     },

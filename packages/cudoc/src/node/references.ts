@@ -7,6 +7,7 @@
 import { fromHtml } from "hast-util-from-html"
 import type { DocumentNode } from "../document.js"
 import type { Library, StoredDocument } from "./library.js"
+import { NameMap } from "./tree.js"
 
 /** A URL with a scheme, or protocol-relative: nothing in the library. */
 export const EXTERNAL_URL = /^(?:[a-z][\w+.-]*:|\/\/)/i
@@ -92,8 +93,8 @@ export const documentIndex = (library: Library): DocumentIndex => {
   if (cached && cached.size === library.documents.length) return cached
   const index: DocumentIndex = {
     size: library.documents.length,
-    byId: new Map(),
-    byPath: new Map(),
+    byId: new NameMap(),
+    byPath: new NameMap(),
   }
   for (const document of library.documents) {
     if (!index.byId.has(document.id)) index.byId.set(document.id, document)

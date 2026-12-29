@@ -41,6 +41,7 @@ import {
 } from "./source-rules.js"
 import { resolveRoots, sourceFileOf, type ResolvedRoot } from "./roots.js"
 import { contained, realPath } from "./storage.js"
+import { nfc } from "./tree.js"
 import {
   resolveTranslationGroups,
   translationId,
@@ -192,6 +193,24 @@ const BUILD_FOLDERS = new Set([
 const OUTPUT_FOLDERS = new Set(["_site", "build", "dist", "out"])
 
 /**
+ * What a pass of another site writes: a library is JSON files in a
+ * directory, with its marker, and the lock, the staging, backup and
+ * committed directories and the check's cache are named after it. A dot folder, `.cudoc` by
+ * default, holds nothing another site shows either.
+ */
+const LIBRARY_WRITES =
+  /^\.(?!\.?$)|\.json$|\.lock(?:\.|$)|\.(?:cudoc-staging|previous|committed)-|\.[0-9a-f]{16}\.tmp$/
+
+/** The path in a file's address, or `undefined` when it names none. */
+const pathOf = (uri: string): string | undefined => {
+  try {
+    return fileURLToPath(uri)
+  } catch {
+    return undefined
+  }
+}
+
+/**
  * The folders an editor opened, as spelled and as they are, in the order a
  * file is looked for in them. An editor with several folders names them all
  * to each folder's server and gives that server's own as `rootUri`, so it
@@ -275,8 +294,14 @@ export function serveLanguageServer(
   )
   /** The text of each document the editor has open, by URI. */
   const open = new Map<string, string>()
-  /** The files given diagnostics by the last pass, to clear the ones fixed. */
-  let published = new Set<string>()
+  /**
+   * The address of each file the editor opened, by the path in it, composed.
+   * macOS may keep a Korean or accented name decomposed, and an editor that
+   * composes it matches no other spelling with the document it shows.
+   */
+  const spelledBy = new Map<string, string>()
+  /** The diagnostics of the last pass by file, to clear the ones fixed. */
+  let published = new Map<string, Diagnostic[]>()
   /**
    * Where a pass writes: the library in `outDir` and the lock and the
    * staging, backup and committed directories beside it, all named after it,
@@ -285,13 +310,15 @@ export function serveLanguageServer(
    */
   const written = (() => {
     const outDir = path.resolve(collectConfig.outDir ?? ".cudoc/documents")
-    // The check's cache, wherever it is named, and its temporary files,
+    // Compared composed, as `readable` hands the files over. The check's cache, wherever it is named, and its temporary files,
     // which every pass may write too.
     const spellings = (file: string) => {
-      const names = new Set([file])
+      const names = new Set([nfc(file)])
       try {
         names.add(
-          path.join(fs.realpathSync(path.dirname(file)), path.basename(file)),
+          nfc(
+            path.join(fs.realpathSync(path.dirname(file)), path.basename(file)),
+          ),
         )
       } catch {
         // A parent that does not exist yet has no other spelling.
@@ -313,40 +340,58 @@ export function serveLanguageServer(
         )
     return tests
   })()
+  /** The folders a pass reads, as they are, composed. */
+  const inputs = () =>
+    [
+      ...resolveRoots(collectConfig).map((root) => root.dir),
+      ...(checkOptions.assetDirs ?? []),
+    ].map((dir) => nfc(realPath(dir)))
   /**
    * Whether a pass reads this file of an output folder: the folder holds a
    * root or an asset directory, or the file is a document of a root around it.
    */
   const readsInto = (folder: string, file: string) => {
-    const output = realPath(folder)
-    const read = [
-      ...resolveRoots(collectConfig).map((root) => root.dir),
-      ...(checkOptions.assetDirs ?? []),
-    ]
-    return read
-      .map(realPath)
-      .some(
-        (root) =>
-          contained(output, root) ||
-          (/\.mdx?$/i.test(file) && contained(root, file)),
-      )
+    const output = nfc(realPath(folder))
+    return inputs().some(
+      (root) =>
+        contained(output, root) ||
+        (/\.mdx?$/i.test(file) && contained(root, file)),
+    )
   }
   /** Whether a change on disk is one a pass should read. */
   const readable = (uri: string) => {
     if (!uri.startsWith("file:")) return false
     // A folder the editor opened through a link is reported as spelled there,
     // while this process knows its real path, so both are compared.
-    const spelled = fileURLToPath(uri)
-    const real = realPath(spelled)
+    const given = fileURLToPath(uri)
+    const spelled = nfc(given)
+    const real = nfc(realPath(given))
     if (written.some((owns) => owns(spelled) || owns(real))) return false
-    const working = realPath(process.cwd())
+    const working = nfc(realPath(process.cwd()))
+    const here = nfc(process.cwd())
     const file = contained(working, real) ? real : spelled
     // Read from the configuration's folder down, so a checkout under a
     // folder of one of these names is read. Other dot folders are too: a
     // root may be one, and a page may show an image in one.
     const relative = path
-      .relative(file === real ? working : process.cwd(), file)
+      .relative(file === real ? working : here, file)
       .split(path.sep)
+    // An editor with several folders reports each one's changes to every
+    // server. Another site's library, its lock and the directories beside
+    // it are no input here, and read as one, two servers would start each
+    // other's passes without end.
+    if (
+      ![working, here].some((dir) => contained(dir, file)) &&
+      !inputs().some((dir) => contained(dir, real)) &&
+      relative.some((segment) => LIBRARY_WRITES.test(segment))
+    )
+      return false
+    // A site inside this one keeps its library below its own folder.
+    if (
+      relative.lastIndexOf(".cudoc") > 0 &&
+      !inputs().some((dir) => dir.includes(`${path.sep}.cudoc`))
+    )
+      return false
     if (OUTPUT_FOLDERS.has(relative[0]!) && !readsInto(relative[0]!, real))
       return false
     return !relative.some(
@@ -381,7 +426,7 @@ export function serveLanguageServer(
   const textOf = (uri: string) => {
     try {
       const file = realFile(fileURLToPath(uri))
-      return { file, text: fs.readFileSync(file, "utf8") }
+      return { file: nfc(file), text: fs.readFileSync(file, "utf8") }
     } catch {
       return { file: uri, text: undefined }
     }
@@ -400,7 +445,7 @@ export function serveLanguageServer(
         const file =
           state.library!.roots &&
           sourceFileOf(state.library!.roots, doc.sourcePath)
-        if (file) read.set(realFile(file), doc.source?.text)
+        if (file) read.set(nfc(realFile(file)), doc.source?.text)
       }
     return [...changed].some(([uri, saved]) => {
       if (saved && !settled) return true
@@ -417,14 +462,45 @@ export function serveLanguageServer(
   const addressOf = (file: string) => {
     // As the roots spell it first: a root may itself be a link inside the
     // folder. Its target is looked for when that is what the editor opened.
-    for (const target of [file, realPath(file)]) {
-      const folder = folders.find(({ real }) => contained(real, target))
-      if (folder)
-        return pathToFileURL(
-          path.join(folder.spelled, path.relative(folder.real, target)),
-        ).href
+    const written = (() => {
+      for (const target of [file, realPath(file)])
+        for (const { spelled, real } of folders) {
+          if (!contained(nfc(real), nfc(target))) continue
+          const below = path.relative(nfc(real), nfc(target))
+          return below
+            ? path.join(
+                spelled,
+                ...target.split(path.sep).slice(-below.split(path.sep).length),
+              )
+            : spelled
+        }
+      return file
+    })()
+    const opened = spelledBy.get(nfc(written))
+    return opened && pathOf(opened) !== written
+      ? opened
+      : pathToFileURL(written).href
+  }
+  /**
+   * Notes how the editor spells a file it opened, and moves there what was
+   * published for the file under its name on disk.
+   */
+  const noteSpelling = (uri: string) => {
+    const file = pathOf(uri)
+    if (file === undefined) return
+    spelledBy.set(nfc(file), uri)
+    for (const [address, diagnostics] of [...published]) {
+      const known = address === uri ? undefined : pathOf(address)
+      if (known === undefined || known === file || nfc(known) !== nfc(file))
+        continue
+      published.delete(address)
+      published.set(uri, diagnostics)
+      notify("textDocument/publishDiagnostics", {
+        uri: address,
+        diagnostics: [],
+      })
+      notify("textDocument/publishDiagnostics", { uri, diagnostics })
     }
-    return pathToFileURL(file).href
   }
   let watchFiles = false
   let running: Promise<void> | undefined
@@ -526,12 +602,12 @@ export function serveLanguageServer(
         })
         byFile.set(uri, list)
       }
-    for (const uri of published)
+    for (const uri of published.keys())
       if (!byFile.has(uri))
         notify("textDocument/publishDiagnostics", { uri, diagnostics: [] })
     for (const [uri, diagnostics] of byFile)
       notify("textDocument/publishDiagnostics", { uri, diagnostics })
-    published = new Set(byFile.keys())
+    published = byFile
   }
 
   /**
@@ -794,10 +870,11 @@ export function serveLanguageServer(
     const uri = (params.textDocument as { uri: string }).uri
     const library = state.library
     if (!translationSets.length || !library?.roots) return []
-    const file = realPath(fileURLToPath(uri))
+    const file = nfc(realPath(fileURLToPath(uri)))
     const document = library.documents.find(
       (doc) =>
-        realPath(sourceFileOf(library.roots!, doc.sourcePath) ?? "") === file,
+        nfc(realPath(sourceFileOf(library.roots!, doc.sourcePath) ?? "")) ===
+        file,
     )
     if (!document) return []
     const languages = translationSets.find((set) =>
@@ -809,7 +886,7 @@ export function serveLanguageServer(
     return languages.flatMap((language) => {
       if (language.code === found.code) return []
       const id = translationId(found.key, language.code, languages)
-      const other = library.documents.find((doc) => doc.id === id)
+      const other = library.documents.find((doc) => nfc(doc.id) === nfc(id))
       const target = other && sourceFileOf(library.roots!, other.sourcePath)
       return target ? [{ language: language.code, uri: addressOf(target) }] : []
     })
@@ -897,6 +974,7 @@ export function serveLanguageServer(
       case "textDocument/didOpen": {
         const document = params.textDocument as { uri: string; text: string }
         open.set(document.uri, document.text)
+        noteSpelling(document.uri)
         return
       }
       case "textDocument/didChange": {

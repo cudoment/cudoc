@@ -1,5 +1,5 @@
 import type { List, PhrasingContent, Root } from "mdast"
-import { unified } from "unified"
+import { unified, type Processor } from "unified"
 import remarkParse from "remark-parse"
 import remarkGfm from "remark-gfm"
 import remarkMdx from "remark-mdx"
@@ -8,6 +8,53 @@ import { createTextNode, isTextNode } from "./nodes.js"
 
 const markdownProcessor = unified().use(remarkParse).use(remarkGfm)
 const inlineProcessor = unified().use(remarkParse).use(remarkMdx).use(remarkGfm)
+/**
+ * What starts a block. A cell's text is a line inside one, so there `> 5`,
+ * `# of users` and `2024. 1` are words, and dropping their first characters
+ * would change what the cell says.
+ */
+const BLOCKS = [
+  "blockQuote",
+  "codeFenced",
+  "codeIndented",
+  "headingAtx",
+  "htmlFlow",
+  "list",
+  "mdxFlowExpression",
+  "mdxJsxFlowTag",
+  "setextUnderline",
+  "table",
+  "thematicBreak",
+]
+const DEFINITIONS = ["definition", "gfmFootnoteDefinition"]
+function withoutConstructs(this: Processor, names: string[]) {
+  const data = this.data() as { micromarkExtensions?: unknown[] }
+  ;(data.micromarkExtensions ??= []).push({ disable: { null: names } })
+}
+const lineProcessors = {
+  md: {
+    line: unified()
+      .use(remarkParse)
+      .use(remarkGfm)
+      .use(withoutConstructs, BLOCKS),
+    label: unified()
+      .use(remarkParse)
+      .use(remarkGfm)
+      .use(withoutConstructs, [...BLOCKS, ...DEFINITIONS]),
+  },
+  mdx: {
+    line: unified()
+      .use(remarkParse)
+      .use(remarkMdx)
+      .use(remarkGfm)
+      .use(withoutConstructs, BLOCKS),
+    label: unified()
+      .use(remarkParse)
+      .use(remarkMdx)
+      .use(remarkGfm)
+      .use(withoutConstructs, [...BLOCKS, ...DEFINITIONS]),
+  },
+}
 // GFM inline syntax and autolink triggers that require remark re-parsing.
 const inlineMarkdownPattern =
   /[`*_~[\]<>{}\\&]|https?:\/\/|www\.|[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i
@@ -117,24 +164,40 @@ export const parseParagraph = (
   return first?.type === "paragraph" ? first.children : undefined
 }
 
-/** Re-parses inline markdown inside a cell back into phrasing nodes. */
+/**
+ * Re-parses inline markdown inside a cell back into phrasing nodes.
+ * `definitions` are the lines that define the labels it names, which make
+ * `[^1]` and `[text][label]` the references they are in the document.
+ */
 export const parseInlineContent = (
   content: string,
   format: "md" | "mdx" = "mdx",
+  definitions = "",
 ): PhrasingContent[] => {
   if (!content) return []
   if (!inlineMarkdownPattern.test(content)) return toTextNodes(content)
 
-  const processor = format === "md" ? markdownProcessor : inlineProcessor
-  const tree = processor.parse(content)
-  const processed = processor.runSync(tree) as Root
-  const rootChildren = Array.isArray(processed.children)
-    ? processed.children
-    : []
-  const first = rootChildren[0]
+  // Text that opens as a definition does is not one in a cell.
+  const label = /^\s*\[[^\]]*\]:/.test(content)
+  const processor = lineProcessors[format][label ? "label" : "line"]
+  // An `import` or `export` that opens a line is read as code in MDX, by a
+  // rule that cannot be turned off, so its first letter is put back after.
+  const opening =
+    format === "mdx"
+      ? /^\s*(?=(?:im|ex)port\s)/.exec(content)?.[0].length
+      : undefined
+  const text =
+    opening === undefined
+      ? content
+      : `${content.slice(0, opening)}x${content.slice(opening + 1)}`
+  const tree = processor.parse(
+    definitions && !label ? `${text}\n\n${definitions}\n` : text,
+  )
+  const first = (processor.runSync(tree) as Root).children[0]
   const children =
-    first && "children" in first && Array.isArray(first.children)
-      ? (first.children as PhrasingContent[])
-      : toTextNodes(content)
+    first?.type === "paragraph" ? first.children : toTextNodes(content)
+  const start = children[0]
+  if (opening !== undefined && start?.type === "text")
+    start.value = `${content[opening]}${start.value.slice(1)}`
   return normalizeInlineEmphasis(children)
 }

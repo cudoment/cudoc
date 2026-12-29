@@ -1,4 +1,5 @@
 import path from "node:path"
+import { NameMap } from "@cudoment/cudoc/node/resolve-embed"
 import type { Element, Root, RootContent } from "hast"
 import type { Library, StoredDocument } from "@cudoment/cudoc/node/library"
 
@@ -88,8 +89,10 @@ export const decodeComponent = (value: string): string => {
 export function createTargets(library: Library, base?: URL) {
   const key = (value: string) =>
     decodeComponent(value).replace(/\/$/, "") || "/"
-  const routes = new Map(library.documents.map((doc) => [key(doc.route), doc]))
-  const documents = new Map(library.documents.map((doc) => [doc.id, doc]))
+  const routes = new NameMap(
+    library.documents.map((doc) => [key(doc.route), doc]),
+  )
+  const documents = new NameMap(library.documents.map((doc) => [doc.id, doc]))
   const withoutBase = (pathname: string) => {
     const prefix = base?.pathname.replace(/\/$/, "")
     return prefix && (pathname === prefix || pathname.startsWith(`${prefix}/`))

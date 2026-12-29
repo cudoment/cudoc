@@ -523,6 +523,27 @@ describe("the bound volume", () => {
     ).toThrow(/PNG, JPEG, GIF or BMP/)
   })
 
+  it("tells a document's own name from another's with a heading after it", () => {
+    const { sourceRoot, outDir, libraryDir } = workspace({
+      "one.md": "# One\n\n## Two\n\n[there](one-two.md)\n",
+      "one-two.md": "# One two\n",
+    })
+    buildSite({ sourceRoot, outDir, libraryDir })
+    const volume = parse(read(outDir, VOLUME_FILE))
+    const ids = volume.querySelectorAll("[id]").map((node) => node.id)
+    expect(new Set(ids).size).toBe(ids.length)
+    const target = volume
+      .querySelectorAll("article a")
+      .find((link) => link.text === "there")!
+      .getAttribute("href")!
+      .slice(1)
+    const reached = volume
+      .querySelectorAll("[id]")
+      .find((n) => n.id === target)!
+    expect(reached.tagName).toBe("ARTICLE")
+    expect(reached.querySelector("h1")!.text).toBe("One two")
+  })
+
   it("refuses a volume name that a document already owns", () => {
     const { sourceRoot, outDir, libraryDir } = workspace()
     expect(() =>
@@ -565,6 +586,20 @@ describe("the bound volume", () => {
     expect(html).toContain('id="p-limits"')
     expect(html).toContain('href="#p-limits"')
     expect(html).toContain('href="https://x/#y"')
+  })
+
+  it("keeps an inline SVG painting with its own definitions", () => {
+    const html = namespaceDocument(
+      '<svg><marker id="arrow"></marker><path marker-end="url(#arrow)" fill="url(#none)" style="mask:url(#arrow)"></path><use href="#arrow"></use><style>.a{fill:url(#arrow)}</style></svg><table><tr><th id="plan"></th><td headers="plan"></td></tr></table><button aria-controls="plan"></button>',
+      "p-",
+    )
+    expect(html).toContain('marker-end="url(#p-arrow)"')
+    expect(html).toContain("mask:url(#p-arrow)")
+    expect(html).toContain('<use href="#p-arrow">')
+    expect(html).toContain(".a{fill:url(#p-arrow)}")
+    expect(html).toContain('headers="p-plan"')
+    expect(html).toContain('aria-controls="p-plan"')
+    expect(html).toContain('fill="url(#none)"')
   })
 })
 

@@ -18,7 +18,9 @@ import {
 } from "./parse-table-cell-list.js"
 
 const stripCellPipes = (raw: string): string =>
-  raw.replace(/^\s*\|\s*/, "").replace(/\s*\|\s*$/, "")
+  raw
+    .replace(/^\s*\|\s*/, "")
+    .replace(/(?<!(?:^|[^\\])(?:\\\\)*\\)\s*\|\s*$/, "")
 
 const getRawCellText = (source: string | null, node: Node): string | null => {
   if (!source || !node.position) return null

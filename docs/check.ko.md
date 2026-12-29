@@ -348,7 +348,7 @@ guide.md
         this embed copies <Chart> out of widget. Neither this host nor standalone HTML export can render them. Keep embedded sections to Markdown, or pass a renderer for each name.
 ```
 
-검사 대상은 소스 문서 전체가 아니라 임베드가 실제로 복사하게 될 범위입니다. `select`나 `includeChildren: false`로 그 컴포넌트가 빠지거나 `replace` 규칙이 그 컴포넌트를 글로 바꾸면 경고도 울리지 않고, `render: { type: table }` 임베드는 글자와 서식만 옮기므로 아예 건너뜁니다. 검사는 수집이 사이트 자체의 컴파일러로 만든 사본을 읽으므로, `{#id}` 제목이나 HTML 주석이 든 Docusaurus MDX도 사이트가 렌더링하는 대로 판정합니다.
+검사 대상은 소스 문서 전체가 아니라 임베드가 실제로 복사하게 될 범위입니다. `select`나 `includeChildren: false`로 그 컴포넌트가 빠지거나 `replace` 규칙이 그 컴포넌트를 글로 바꾸면 경고도 울리지 않고, `render: { type: table }` 임베드는 글자와 서식만 옮기므로 아예 건너뜁니다. 검사는 수집이 사이트 자체의 컴파일러로 만든 사본을 읽으므로, HTML 주석이 든 Docusaurus 문서도 사이트가 렌더링하는 대로 판정합니다.
 
 MDX 주석 `{/* … */}`은 컴포넌트가 아니며, 어느 렌더러도 그 자리에 아무것도 그리지 않습니다.
 
@@ -730,7 +730,7 @@ cudoc lsp --config cudoc.config.mjs
 
 `translations`나 `translationGroups`를 설정하면 `cudoc/counterpart` 요청이 문서의 다른 언어 버전을 반환하므로, 번역본을 옆에 여는 명령을 만들 수 있습니다.
 
-VS Code처럼 서버 대신 파일을 감시하는 편집기에서는 체크아웃처럼 디스크의 파일이 바뀔 때에도 회차를 실행합니다. 서버가 `outDir`에 직접 쓰는 파일과 `.next`나 `_site` 같은 빌드 폴더의 변경으로는 회차를 실행하지 않습니다.
+VS Code처럼 서버 대신 파일을 감시하는 편집기에서는 체크아웃처럼 디스크의 파일이 바뀔 때에도 회차를 실행합니다. 서버가 `outDir`에 직접 쓰는 파일, `.next`나 `_site` 같은 빌드 폴더, 같은 작업 공간에 열린 다른 사이트의 라이브러리가 바뀔 때에는 실행하지 않습니다.
 
 컴파일되지 않는 문서나 원본이 없는 임베드는 수집을 멈춥니다. 이때 편집기는 그 이유를 해당 줄의 오류로 표시하고, 다른 문서에는 마지막 검사의 문제를 그대로 둡니다.
 
@@ -740,7 +740,7 @@ VS Code처럼 서버 대신 파일을 감시하는 편집기에서는 체크아�
 
 ### VS Code에서
 
-cudoc 확장 프로그램 `cudoment.cudoc`은 프로젝트에 설치된 언어 서버를 실행합니다. 패키지 `cudoc-<version>.vsix`는 `vscode-v<version>` [릴리스](https://github.com/cudoment/cudoc/releases)마다 붙어 있습니다. **Extensions: Install from VSIX…** 명령이나 `code --install-extension cudoc-1.10.1.vsix`로 설치합니다.
+cudoc 확장 프로그램 `cudoment.cudoc`은 프로젝트에 설치된 언어 서버를 실행합니다. 패키지 `cudoc-<version>.vsix`는 `vscode-v<version>` [릴리스](https://github.com/cudoment/cudoc/releases)마다 붙어 있습니다. **Extensions: Install from VSIX…** 명령이나 `code --install-extension cudoc-1.10.2.vsix`로 설치합니다.
 
 설정 파일이 있는 작업 영역 폴더마다 서버를 하나씩, 그 파일의 폴더에서 프로젝트가 설치한 `@cudoment/cudoc`로 실행합니다. 이 패키지는 1.2.0 이상이어야 하며, 서버는 Node.js 22 이상으로 실행합니다. 찾을 위치는 두 설정이 정합니다.
 

@@ -2366,6 +2366,39 @@ export function makeCallout(
   }
 }
 
+/** `(@New)`. One without words, `(@)`, is read too and draws an empty badge. */
+const BADGE = /\(@([^)]*)\)/
+
+/** The elements whose text is an address's or code, as a link's and a code span's is. */
+const LITERAL_TAGS = ["a", "code", "kbd", "pre", "samp"]
+const keepsMarkers = (node: DocumentNode): boolean =>
+  ["link", "linkReference", "code", "inlineCode"].includes(node.type) ||
+  LITERAL_TAGS.includes(node.name ?? "")
+/** What stands between a raw HTML tag of those and its end, at any depth. */
+const literalNodes = new WeakSet<DocumentNode>()
+/** Notes it among siblings, which the two tags and the text are in Markdown. */
+const markCodeTags = (nodes: DocumentNode[]): void => {
+  const add = (node: DocumentNode) => {
+    literalNodes.add(node)
+    node.children?.forEach(add)
+  }
+  const tagOf = (node: DocumentNode) =>
+    node.type === "html"
+      ? /^<(\/?)(a|code|kbd|pre|samp)(?=[\s>])/i.exec(node.value ?? "")
+      : null
+  nodes.forEach((node, index) => {
+    const open = tagOf(node)
+    if (!open || open[1]) return
+    // One left open, as `<a id="x"/>` is meant to be empty, holds nothing.
+    const close = nodes.findIndex((other, at) => {
+      const tag = at > index ? tagOf(other) : null
+      return tag?.[1] && tag[2]!.toLowerCase() === open[2]!.toLowerCase()
+    })
+    if (/\/>$/.test(node.value!) || close < 0) return
+    nodes.slice(index + 1, close).forEach(add)
+  })
+}
+
 /** Split a paragraph at its first physical line break without flattening emphasis. */
 function splitLine(
   nodes: DocumentNode[],
@@ -2374,12 +2407,15 @@ function splitLine(
   const before: DocumentNode[] = []
   for (let i = 0; i < nodes.length; i++) {
     const node = nodes[i]
-    const offset = node.type === "text" ? node.value!.indexOf("\n") : -1
+    // A Windows file keeps its `\r\n` in the text.
+    const ending = node.type === "text" ? /\r\n|\r|\n/.exec(node.value!) : null
+    const offset = ending?.index ?? -1
     if (offset >= 0 || node.type === "break") {
       if (offset > 0) before.push(sliceText(node, 0, offset, source))
+      const rest = offset + (ending?.[0].length ?? 0)
       const after =
-        offset >= 0 && node.value!.slice(offset + 1)
-          ? [sliceText(node, offset + 1, undefined, source)]
+        offset >= 0 && node.value!.slice(rest)
+          ? [sliceText(node, rest, undefined, source)]
           : []
       return [before, [...after, ...nodes.slice(i + 1)]]
     }
@@ -2500,6 +2536,24 @@ function lowerNative(tree: Root, keepAnchors: boolean): void {
   ) as Root["children"]
 }
 
+/**
+ * micromark reads a file without its byte order mark and counts from after
+ * it, while the source kept beside the tree has the mark. markdown-it's
+ * places are found in the source itself.
+ */
+function countByteOrderMark(tree: Root): void {
+  const seen = new Set<object>()
+  const visit = (node: DocumentNode) => {
+    for (const point of [node.position?.start, node.position?.end])
+      if (point && typeof point.offset === "number" && !seen.has(point)) {
+        seen.add(point)
+        point.offset += 1
+      }
+    node.children?.forEach(visit)
+  }
+  visit(tree as unknown as DocumentNode)
+}
+
 /** Front matter nodes, which normalization leaves as written. */
 const FRONTMATTER_TYPES = new Set(["yaml", "toml"])
 
@@ -2517,6 +2571,7 @@ export function normalizeDocument(
   inlineParser?: (source: string) => PhrasingContent[],
   target: "mdast" | "mdx" = "mdast",
 ): DocumentDiagnostic[] {
+  if (!inlineParser && source.startsWith("\uFEFF")) countByteOrderMark(tree)
   const kept = tree.children.flatMap((node, index) =>
     FRONTMATTER_TYPES.has(node.type) ? [{ node, index }] : [],
   )
@@ -2608,9 +2663,8 @@ function normalizeContent(
       ? shared
       : undefined
   /**
-   * The shared references a cell's list resolves: a piece of it is parsed
-   * without the document's definitions, which a shared label never
-   * overrides, so a label the document defines is left out.
+   * The shared references a cell's list resolves. A shared label never
+   * overrides the document's own, so one the document defines is left out.
    */
   const cellReferences = references?.size
     ? (() => {
@@ -2642,14 +2696,15 @@ function normalizeContent(
     definitionLines ??= (() => {
       const lines: { label: string; line: string }[] = []
       const visit = (node: DocumentNode) => {
-        if (node.type === "definition") {
+        if (node.type === "definition" || node.type === "footnoteDefinition") {
           const { label, identifier } = node as {
             label?: string
             identifier?: string
           }
+          const note = node.type === "footnoteDefinition" ? "^" : ""
           lines.push({
-            label: normalizeLabel(identifier ?? label ?? ""),
-            line: `[${identifier ?? label}]: #`,
+            label: note + normalizeLabel(identifier ?? label ?? ""),
+            line: `[${note}${identifier ?? label}]: #`,
           })
         }
         node.children?.forEach(visit)
@@ -2668,14 +2723,13 @@ function normalizeContent(
    * made, which it keeps as `alt` alone. The description is found by
    * pairing its brackets in the source, past escapes and code spans, and
    * parsed again, between two `¡`, punctuation as the brackets around it
-   * are, with its later lines indented so they go on the paragraph, and,
-   * `withDefinitions`, with the document's definitions it may name after
-   * it, so code, links and references to those stay as the parser made
+   * are, with its later lines indented so they go on the paragraph, and
+   * with the document's definitions it may name after it, so code, links and references to those stay as the parser made
    * them. Only when that reads as the parser read it, the same alt, are its
    * shared references resolved and the alt read from the result; an image
    * whose text holds a link then keeps a link around it from forming.
    */
-  const imageReader = (withDefinitions: boolean) => {
+  const imageReader = () => {
     const known = new Map<string, { alt: string; holdsLink: boolean } | null>()
     /** How many image texts the one being read stands in. */
     let depth = 0
@@ -2721,7 +2775,7 @@ function normalizeContent(
       const text = `¡${description.replace(
         /\r\n|\r|\n/g,
         "$&    ",
-      )}¡\n\n${withDefinitions ? definitions(description) : ""}`
+      )}¡\n\n${definitions(description)}`
       let children: DocumentNode[] | undefined
       try {
         children = parseParagraph(text, options.format ?? "md") as
@@ -2758,9 +2812,7 @@ function normalizeContent(
     }
     return readImage
   }
-  const readImage = imageReader(true)
-  /** A cell piece's images, parsed without the document's definitions as the piece is. */
-  const readCellImage = imageReader(false)
+  const readImage = imageReader()
   /**
    * A title's text with its shared references resolved, for a tab's label
    * or the title a callout records, which are fixed before the document's
@@ -2808,7 +2860,7 @@ function normalizeContent(
     child: DocumentNode,
     written: string,
   ): DocumentNode[] | undefined => {
-    if (!/\(@[^)]*\)/.test(child.value!)) return undefined
+    if (!BADGE.test(child.value!)) return undefined
     const start = child.position?.start.offset
     const end = child.position?.end.offset
     const value =
@@ -2821,7 +2873,7 @@ function normalizeContent(
     })
     const split: DocumentNode[] = []
     let at = 0
-    for (const badge of value.matchAll(/\(@([^)]*)\)/g)) {
+    for (const badge of value.matchAll(new RegExp(BADGE, "g"))) {
       split.push(words(at, badge.index))
       // Its place too, so a label written across it is read as written.
       const place = sliceText(
@@ -2841,18 +2893,19 @@ function normalizeContent(
   }
 
   /** Nodes with the text outside links and code split at its badges. */
-  const badgesIn = (nodes: DocumentNode[], written: string): DocumentNode[] =>
-    nodes.flatMap((child) => {
+  const badgesIn = (nodes: DocumentNode[], written: string): DocumentNode[] => {
+    markCodeTags(nodes)
+    return nodes.flatMap((child) => {
       const split =
-        child.type === "text" ? badgeSplit(child, written) : undefined
+        child.type === "text" && !literalNodes.has(child)
+          ? badgeSplit(child, written)
+          : undefined
       if (split) return split
-      if (
-        child.children &&
-        !["link", "linkReference", "code", "inlineCode"].includes(child.type)
-      )
+      if (child.children && !keepsMarkers(child))
         child.children = badgesIn(child.children, written)
       return [child]
     })
+  }
 
   /** How many block quotes the source writes around a node's text. */
   const quotesAround = (node: DocumentNode, ancestors: DocumentNode[]) =>
@@ -3184,8 +3237,12 @@ function normalizeContent(
         }
     }
     // Set by the markdown-it conversion for the reading above only.
-    if (node.type === "code" && node.data?.cudocCodeGroup) {
-      const { cudocCodeGroup: _member, ...data } = node.data
+    if (
+      node.type === "code" &&
+      (node.data?.cudocCodeGroup || node.data?.cudocImported)
+    ) {
+      const { cudocCodeGroup: _member, cudocImported, ...data } = node.data
+      if (cudocImported) settle(settled, node, "value")
       node.data = Object.keys(data).length ? data : undefined
     }
     if (
@@ -3219,7 +3276,10 @@ function normalizeContent(
     if (node.data?.cudoc?.kind === "codeGroup" && isHost(syntax.tabs)) {
       const members = (node.children ?? []).map((child) => {
         const meta = typeof child.meta === "string" ? child.meta : ""
-        const name = meta.match(/(?:^|\s)\[([^\]]+)\](?=\s|$)/)
+        const name = meta.match(
+          // A file's name may hold brackets of its own, `[[id].vue]`.
+          /(?:^|\s)\[((?:[^[\]]|\[[^[\]]*\])+)\](?=\s|$)/,
+        )
         if (name)
           child.meta =
             meta.replace(name[0], " ").replace(/\s+/g, " ").trim() || null
@@ -3245,17 +3305,33 @@ function normalizeContent(
       const raw = source
         .slice(node.position.start.offset, node.position.end.offset)
         .replace(/^\s*\|\s*/, "")
-        .replace(/\s*\|\s*$/, "")
+        // The row's closing pipe, not one the cell's last word escapes.
+        .replace(/(?<!(?:^|[^\\])(?:\\\\)*\\)\s*\|\s*$/, "")
       if (hasTableCellListPattern(raw) && raw.trim() !== "-") {
         const format = options.format ?? "md"
+        let divided = false
         const parse =
-          inlineParser ?? ((text: string) => parseInlineContent(text, format))
+          inlineParser ??
+          ((text: string) => {
+            try {
+              return parseInlineContent(
+                text,
+                format,
+                text.includes("[") ? definitions(text) : "",
+              )
+            } catch {
+              // In MDX an element or an expression that a `<br />` divides
+              // is whole in the cell and not in its pieces.
+              divided = true
+              return []
+            }
+          })
         // Each piece of the list is parsed from its own text, so the places
         // it records are in that text: it is read there as the document's
         // own text is read, its badges split, the brackets it escapes
         // marked and its shared references resolved, and the places are
         // dropped before anything reads them against the document's source.
-        node.children = withoutPositions(
+        const list = withoutPositions(
           buildTableCellChildren(
             parseTableCellList(
               raw,
@@ -3277,7 +3353,7 @@ function normalizeContent(
                       piece as unknown as Root,
                       cellReferences!,
                       text,
-                      readCellImage,
+                      readImage,
                     )
                     return piece.children as unknown as PhrasingContent[]
                   }
@@ -3285,7 +3361,9 @@ function normalizeContent(
             ),
           ) as unknown as DocumentNode[],
         )
-        if (references?.size) resolvedCells.add(node)
+        // The cell stays as the compiler read it, its lines plain.
+        if (!divided) node.children = list
+        if (references?.size && !divided) resolvedCells.add(node)
         // Components the list was parsed into again, whose attributes the
         // pass before normalization never saw. The cell's own components
         // were read there, so a marker naming nothing is reported already,
@@ -3299,20 +3377,21 @@ function normalizeContent(
           )
       }
     }
-    if (node.children)
+    if (node.children) {
+      markCodeTags(node.children)
       node.children = node.children.flatMap((child) => {
         if (
           child.type === "text" &&
           isCudoc(syntax.badge) &&
-          ![...ancestors, node].some((p) =>
-            ["link", "linkReference", "code", "inlineCode"].includes(p.type),
-          )
+          !literalNodes.has(child) &&
+          ![...ancestors, node].some(keepsMarkers)
         ) {
           const split = badgeSplit(child, source)
           if (split) return split
         }
         return [normalize(child, [...ancestors, node])]
       })
+    }
     // A heading records the badge it shows, whichever way it was written.
     const shown =
       node.type === "heading"
@@ -3503,10 +3582,26 @@ function normalizeContent(
       ids.add(id)
     }
   }
+  // `:hover` is a directive until the host writes back the ones nothing
+  // handles, and it is a word of the heading then. One with a label or an
+  // attribute is meant for a plugin of the site, which draws its label.
+  const written = (node: DocumentNode): string => {
+    const [from, to] = [node.position?.start.offset, node.position?.end.offset]
+    const { attributes } = node as { attributes?: object | null }
+    if (
+      node.type === "textDirective" &&
+      !node.data?.hName &&
+      !node.children?.length &&
+      !Object.keys(attributes ?? {}).length &&
+      typeof from === "number"
+    )
+      return source.slice(from, to)
+    return node.value ?? node.children?.map(written).join("") ?? ""
+  }
   if (options.headingIds !== "host")
     for (const node of headings)
       if (!node.data?.hProperties?.id) {
-        const title = visibleHeadingText(node)
+        const title = visibleHeadingText(node, written)
         let id = slugger.slug(title)
         while (ids.has(id)) id = slugger.slug(title)
         ids.add(id)

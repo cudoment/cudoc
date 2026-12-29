@@ -4,7 +4,7 @@
 
 `cudoc-export` writes an HTML site, single HTML pages, review pages, PDF and Word from one collected document set and one set of design tokens.
 
-It is an optional output beside the site you have, for documents written with cudoc's Markdown extensions and document embedding. Keep Next.js, Docusaurus, Nextra, VitePress or Eleventy as the primary documentation host and run `cudoc-export` beside it on the same collected documents and prepared embeds: no second document set, and no change of host. It also runs on its own, with no application scaffold, and the output deploys to a static server or opens from disk.
+It is an optional output beside the site you have, for documents written with cudoc's Markdown extensions and document embedding. Keep Next.js, Docusaurus, Nextra, VitePress, Eleventy or Starlight as the primary documentation host and run `cudoc-export` beside it on the same collected documents and prepared embeds: no second document set, and no change of host. It also runs on its own, with no application scaffold, and the output deploys to a static server or opens from disk.
 
 To start from an empty directory, or from the Markdown folder of another tool, follow the quickstart: install, one command, and the site, PDF and Word it writes. → [Export quickstart](./export-quickstart.md)
 
@@ -588,6 +588,6 @@ Four checks before sharing, for what the exporter does not verify on its own:
 - Inspect host-specific widgets and assets. Dynamic React/Vue code needs an explicit HTML renderer. A `css` file's `url()` files are copied or carried inline, but its `@import` is refused: list each stylesheet in `css` instead.
 - Keep the primary build and HTML output separate. Recollect and prepare before exporting changed documents. Review what the navigation publishes and the result's `omitted` list before sharing; the navigation decides what is written, but it is not a publication-permission filter for what the documents themselves contain.
 
-The repository's [host-library export check](../tests/built/html-export.test.ts) verifies all three link policies against five real host libraries and hashes all source, library and primary output files to verify they remain unchanged.
+The repository's [host-library export check](../tests/built/html-export.test.ts) verifies all three link policies against six real host libraries and hashes all source, library and primary output files to verify they remain unchanged.
 
 The programmatic API is in [buildSite options and behavior](./api-reference/adapters.md#export).

@@ -41,7 +41,7 @@ describe("normalizeText", () => {
     const source =
       '> Run **the** [installer](https://example.com/x "t") `now`, see [docs][ref].\n\n## Title (#id)\n\n- item one\n1. item two'
     expect(normalizeText(source, "markdown").text).toBe(
-      "Run the installer now, see docsref. Title (#id) item one item two",
+      "Run the installer now, see docs. Title (#id) item one item two",
     )
     // Plain mode leaves the source alone apart from whitespace.
     expect(normalizeText(source).text).toContain("**the**")
@@ -87,6 +87,83 @@ describe("findQuote", () => {
     expect(source.slice(match.start, match.end)).toBe(
       "read the** [guide](./guide.md) first",
     )
+  })
+
+  const loosely = (source: string, exact: string) => {
+    const match = findQuote(source, { exact }, undefined, "markdown")
+    return match && source.slice(match.start, match.end)
+  }
+
+  it("finds a quote that holds markup characters as text", () => {
+    expect(loosely("Set `max_size` to 10.", "Set max_size to 10.")).toBe(
+      "Set `max_size` to 10.",
+    )
+    expect(loosely("Use `arr[0]` in `~/.config`.", "Use arr[0] in")).toBe(
+      "Use `arr[0]` in",
+    )
+    expect(loosely("Read [the docs][ref] first.", "the docs first")).toBe(
+      "the docs][ref] first",
+    )
+    expect(loosely("Set `max_size` to 10.", "Set min_size to 10.")).toBe(
+      undefined,
+    )
+    expect(loosely("Plain words.", "***")).toBe(undefined)
+    expect(loosely("The default of `a` is `[]` here.", "of a is []")).toBe(
+      "of `a` is",
+    )
+    // The characters set aside must stand in the source, or a short quote
+    // would be found inside another word.
+    expect(loosely("The width is 10.", "_id")).toBe(undefined)
+    expect(loosely("They contain a table.", "a[i]")).toBe(undefined)
+    expect(loosely("The width of `_id` is 10.", "_id")).toBe("id")
+    expect(loosely("Call `rows[0][1]` once.", "rows[0][1] once")).toBe(
+      "rows[0][1]` once",
+    )
+  })
+
+  it("finds a table row, whose cells the rendered text puts on lines", () => {
+    const table =
+      "| Name | Value |\n| :--- | ---: |\n| `a_b` | - |\n|c|x \\| y|\n| d | one<br>two |\n\nAfter | it."
+    expect(loosely(table, "Name\nValue")).toBe("Name | Value")
+    expect(loosely(table, "a_b\n-")).toBe("a_b` | -")
+    expect(loosely(table, "c\nx | y")).toBe("c|x \\| y")
+    expect(loosely(table, "d\none\ntwo")).toBe("d | one<br>two")
+    // A selection over the head and the first row passes the delimiter row.
+    expect(loosely(table, "Value\na_b")).toBe(
+      "Value |\n| :--- | ---: |\n| `a_b",
+    )
+    // A marker that would open a line is text in a cell, a long column's too.
+    const cells =
+      "| # of users | **10** |\n| --- | --- |\n| 1. Install | npm i |\n| -                 | none |\n| > 5 | x |"
+    expect(loosely(cells, "# of users\n10")).toBe("# of users | **10")
+    expect(loosely(cells, "1. Install\nnpm i")).toBe("1. Install | npm i")
+    expect(loosely(cells, "-\nnone")).toBe("-                 | none")
+    expect(loosely(cells, "> 5\nx")).toBe("> 5 | x")
+    // A table without outer pipes, and one in a block quote.
+    expect(loosely("a | b\n--- | ---\n**1** | 2", "1\n2")).toBe("1** | 2")
+    expect(loosely("> | a | b |\n> | - | - |\n> | **1** | 2 |", "1\n2")).toBe(
+      "1** | 2",
+    )
+    // Another block ends a table without a blank line between them.
+    expect(
+      loosely(
+        "| a | b |\n| --- | --- |\n| 1 | 2 |\n- item **one**\n- item two",
+        "item one\nitem two",
+      ),
+    ).toBe("item **one**\n- item two")
+    // A cell whose code holds nothing but markup characters.
+    expect(
+      loosely(
+        "| key | value |\n| - | - |\n| `exclude` | `[]` |\n| x | y |",
+        "exclude\n[]",
+      ),
+    ).toBe("exclude")
+    // A pipe outside a table is text.
+    expect(loosely("|x| is **absolute**.", "|x| is absolute.")).toBe(
+      "|x| is **absolute**.",
+    )
+    expect(loosely(table, "After | it.")).toBe("After | it.")
+    expect(loosely(table, "After it.")).toBe(undefined)
   })
 
   it("returns nothing for an empty or absent quote", () => {
@@ -219,8 +296,26 @@ describe("parseCollection", () => {
       /at most/,
     )
     const long = minimal()
-    long.items[0].body[0].value = "x".repeat(LIMITS.body + 1)
+    long.items[0].id = "x".repeat(LIMITS.id + 1)
     expect(() => parseCollection(long)).toThrow(/longer than/)
+    // 1.10.1 stored a text and a block's name of any length; refusing one
+    // would refuse every note beside it.
+    const older = minimal()
+    older.items[0].body[0].value = "x".repeat(LIMITS.body + 1)
+    older.items[0].target.selector.push({
+      type: "CssSelector",
+      value: "x".repeat(LIMITS.selector + 1),
+    })
+    older.items[0].cudoc = {
+      ...older.items[0].cudoc,
+      block: "x".repeat(LIMITS.selector + 1),
+    }
+    const [read] = parseCollection(older).items
+    expect(read!.body[0]!.value).toHaveLength(LIMITS.body + 1)
+    expect(read!.cudoc.block).toBe("")
+    expect(read!.target.selector.map(({ type }) => type)).not.toContain(
+      "CssSelector",
+    )
     const negative = minimal()
     negative.items[0].target.selector.push({
       type: "TextPositionSelector",

@@ -543,20 +543,50 @@ export function resolveNavigation(
     claim(key, entry.where)
     return key
   })
+  const excludesOf = (item: FolderItem) =>
+    item.exclude.map((pattern) => ({
+      pattern,
+      expression: globToRegExp(pattern),
+      used: false,
+    }))
+  /** Whether a folder's globs, read from the folder, match a document. */
+  const excludes = (
+    expressions: ReturnType<typeof excludesOf>,
+    folder: string,
+    key: string,
+  ) => {
+    let hit = false
+    for (const doc of members.get(key)?.values() ?? []) {
+      const relative = nfc(doc.sourcePath).slice(folder ? folder.length + 1 : 0)
+      const parts = relative.split("/")
+      const candidates = parts.map((_, index) =>
+        parts.slice(0, index + 1).join("/"),
+      )
+      for (const entry of expressions)
+        if (candidates.some((candidate) => entry.expression.test(candidate))) {
+          entry.used = true
+          hit = true
+        }
+    }
+    return hit
+  }
   // The page that stands for each listed folder, which no other entry lists.
+  // An `index` inside the folder answers to its excludes like any other page
+  // there; one that `page` names is asked for.
   const owners = new Map<FolderItem, string | undefined>()
   for (const { item, folder } of folderItems) {
+    const index = folder ? `${folder}/index` : "index"
+    const indexed =
+      members.has(index) &&
+      !explicit.has(index) &&
+      !excludes(excludesOf(item), folder, index)
+        ? index
+        : undefined
     const page = item.page
       ? fileKey(`${folder ? `${folder}/` : ""}${clean(item.page)}`, item.where)
-      : folder === ""
-        ? members.has("index") && !explicit.has("index")
-          ? "index"
-          : undefined
-        : members.has(folder) && !explicit.has(folder)
-          ? folder
-          : members.has(`${folder}/index`) && !explicit.has(`${folder}/index`)
-            ? `${folder}/index`
-            : undefined
+      : folder && members.has(folder) && !explicit.has(folder)
+        ? folder
+        : indexed
     owners.set(item, page)
   }
   const taken = new Set(
@@ -566,31 +596,8 @@ export function resolveNavigation(
   const unmatchedExcludes: { pattern: string; where: Where }[] = []
   const expandFolder = (item: FolderItem, folder: string): KeyEntry => {
     const own = owners.get(item)
-    const expressions = item.exclude.map((pattern) => ({
-      pattern,
-      expression: globToRegExp(pattern),
-      used: false,
-    }))
-    const excluded = (key: string) => {
-      let hit = false
-      for (const doc of members.get(key)?.values() ?? []) {
-        const relative = nfc(doc.sourcePath).slice(
-          folder ? folder.length + 1 : 0,
-        )
-        const parts = relative.split("/")
-        const candidates = parts.map((_, index) =>
-          parts.slice(0, index + 1).join("/"),
-        )
-        for (const entry of expressions)
-          if (
-            candidates.some((candidate) => entry.expression.test(candidate))
-          ) {
-            entry.used = true
-            hit = true
-          }
-      }
-      return hit
-    }
+    const expressions = excludesOf(item)
+    const excluded = (key: string) => excludes(expressions, folder, key)
     const deeper = folderItems
       .map((entry) => entry.folder)
       .filter(
@@ -680,7 +687,7 @@ export function resolveNavigation(
     const children = expand(folder, 1)
     if (!children.length && !own)
       throw new Error(
-        `cudoc-export: ${item.where}: the folder ${item.path} has no document left to list after exclude`,
+        `cudoc-export: ${item.where}: the folder ${item.path} has no document left to list after exclude; name its page with page if one should stay`,
       )
     if (folder === "")
       return {

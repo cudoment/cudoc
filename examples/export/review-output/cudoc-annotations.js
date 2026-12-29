@@ -24,7 +24,8 @@
     exact: 2048,
     context: 64,
     name: 200,
-    id: 200,
+    /** A document's id is its path, which nested folders make long. */
+    id: 1024,
     hash: 128,
     selector: 300,
     date: 40
@@ -102,6 +103,8 @@
         return { type: "TextPositionSelector", start: start2, end };
       }
       case "CssSelector":
+        if (typeof record.value === "string" && record.value.length > LIMITS.selector)
+          return void 0;
         return {
           type: "CssSelector",
           value: text(record.value, LIMITS.selector, "selector.value")
@@ -118,7 +121,9 @@
       fail("body.format must be text/plain");
     return {
       type: "TextualBody",
-      value: text(record.value, LIMITS.body, "body.value"),
+      // A page writes no longer than `LIMITS.body` since 1.10.2. A longer one,
+      // which the file's own size bounds, would refuse every note beside it.
+      value: text(record.value, LIMITS.fileBytes, "body.value"),
       format: "text/plain",
       purpose: oneOf(
         record.purpose ?? "commenting",
@@ -131,12 +136,13 @@
     if (!isRecord(input)) fail("cudoc must be an object");
     const record = input;
     const document2 = text(record.document ?? source, LIMITS.id, "cudoc.document");
+    const name = (value, field) => typeof value === "string" && value.length > LIMITS.selector ? "" : text(value ?? "", LIMITS.selector, field);
     const extension = {
       document: document2,
       astHash: text(record.astHash ?? "", LIMITS.hash, "cudoc.astHash"),
       sourceHash: text(record.sourceHash ?? "", LIMITS.hash, "cudoc.sourceHash"),
-      block: text(record.block ?? "", LIMITS.selector, "cudoc.block"),
-      heading: text(record.heading ?? "", LIMITS.selector, "cudoc.heading"),
+      block: name(record.block, "cudoc.block"),
+      heading: name(record.heading, "cudoc.heading"),
       scope: oneOf(record.scope ?? "text", ["text", "block"], "cudoc.scope"),
       state: oneOf(record.state ?? "open", ["open", "resolved"], "cudoc.state")
     };
@@ -236,12 +242,42 @@
   // src/annotations/core.ts
   var CONTEXT_LENGTH = 32;
   var MARKDOWN_INLINE = /* @__PURE__ */ new Set(["*", "_", "`", "~", "\\", "[", "]"]);
+  var DELIMITER_ROW = /^\|?[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*\|?$/;
+  var BLOCK_START = /^(?:#{1,6}|[-+*]|\d{1,9}[.)])[ \t]|^(?:```|~~~)/;
+  function tableLines(raw) {
+    const kinds = /* @__PURE__ */ new Map();
+    if (!raw.includes("|")) return kinds;
+    let at = 0;
+    let above;
+    let inTable = false;
+    for (const line of raw.split("\n")) {
+      const bare = line.replace(/^[ \t>]*/, "").trimEnd();
+      const quoted = /^[ \t]*>/.test(line);
+      if (!bare || quoted !== above?.quoted || BLOCK_START.test(bare))
+        inTable = false;
+      if (inTable) kinds.set(at, "row");
+      else if (above?.piped && bare.includes("|") && DELIMITER_ROW.test(bare)) {
+        kinds.set(above.at, "row");
+        kinds.set(at, "delimiter");
+        inTable = true;
+      }
+      above = { at, piped: bare.includes("|"), quoted };
+      at += line.length + 1;
+    }
+    return kinds;
+  }
   function normalizeText(raw, mode = "plain") {
     const text2 = [];
     const offsets = [];
     let pendingSpace = -1;
     let lineStart = true;
+    const tables = mode === "markdown" ? tableLines(raw) : void 0;
+    let row = false;
+    let opened = false;
     let index = 0;
+    const space = () => {
+      if (pendingSpace < 0) pendingSpace = index;
+    };
     const push = (char, at) => {
       if (pendingSpace >= 0 && text2.length) {
         text2.push(" ");
@@ -251,26 +287,54 @@
       text2.push(char);
       offsets.push(at);
     };
+    const beginLine = () => {
+      const kind = tables?.get(index);
+      lineStart = true;
+      row = kind === "row";
+      opened = false;
+      if (kind !== "delimiter") return;
+      const end = raw.indexOf("\n", index);
+      index = end < 0 ? raw.length : end;
+    };
+    beginLine();
     while (index < raw.length) {
       const char = raw[index];
       if (/\s/.test(char)) {
-        if (pendingSpace < 0) pendingSpace = index;
-        if (char === "\n") lineStart = true;
+        space();
         index += 1;
+        if (char === "\n") beginLine();
         continue;
       }
-      if (mode === "markdown") {
-        if (lineStart) {
+      if (mode !== "plain") {
+        if (row) {
+          if (char === "\\" && raw[index + 1] === "|") {
+            push("|", index + 1);
+            index += 2;
+            lineStart = false;
+            continue;
+          }
+          const gap = char === "|" ? char : char === "<" ? /^<br\s*\/?>/i.exec(raw.slice(index, index + 8))?.[0] : (
+            // A table in a block quote; `>` in a cell is its text.
+            char === ">" && lineStart && !opened ? char : void 0
+          );
+          if (gap) {
+            space();
+            if (char === "|") opened = true;
+            index += gap.length;
+            continue;
+          }
+        } else if (mode === "markdown" && lineStart) {
           const rest = raw.slice(index, index + 12);
-          const marker = /^(?:[>#|]+|[-+*]|\d{1,9}\.)(?=\s|$)/.exec(rest);
+          const marker = /^(?:[>#]+|[-+*]|\d{1,9}\.)(?=\s|$)/.exec(rest);
           if (marker) {
             index += marker[0].length;
             continue;
           }
         }
         if (MARKDOWN_INLINE.has(char)) {
-          if (char === "]" && raw[index + 1] === "(") {
-            const close = raw.indexOf(")", index + 2);
+          const opening = char === "]" ? raw[index + 1] : void 0;
+          if (opening === "(" || opening === "[") {
+            const close = raw.indexOf(opening === "(" ? ")" : "]", index + 2);
             index = close < 0 ? raw.length : close + 1;
             lineStart = false;
             continue;
@@ -297,12 +361,31 @@
       n += 1;
     return n;
   };
+  var setAside = (raw, kept) => {
+    const pushed = new Set(kept.offsets);
+    let aside = "";
+    for (let at = 0; at < raw.length; at += 1)
+      if (!pushed.has(at) && !/\s/.test(raw[at])) aside += raw[at];
+    return aside;
+  };
+  var holdsInOrder = (text2, characters) => {
+    let from = 0;
+    for (const char of characters) {
+      const at = text2.indexOf(char, from);
+      if (at < 0) return false;
+      from = at + char.length;
+    }
+    return true;
+  };
   function findQuote(raw, quote, window2 = [0, raw.length], mode = "plain") {
-    const needle = normalizeText(quote.exact).text;
+    const quoted = mode === "markdown" ? "quote" : "plain";
+    const kept = normalizeText(quote.exact, quoted);
+    const needle = kept.text;
     if (!needle) return void 0;
+    const aside = mode === "markdown" ? setAside(quote.exact, kept) : "";
     const haystack = normalizeText(raw, mode);
-    const prefix = normalizeText(quote.prefix ?? "").text;
-    const suffix = normalizeText(quote.suffix ?? "").text;
+    const prefix = normalizeText(quote.prefix ?? "", quoted).text;
+    const suffix = normalizeText(quote.suffix ?? "", quoted).text;
     const [from, to] = window2;
     let lo = 0;
     while (lo < haystack.text.length && haystack.offsets[lo] < from) lo += 1;
@@ -312,7 +395,17 @@
     let at = haystack.text.indexOf(needle, lo);
     while (at >= 0 && at + needle.length <= hi) {
       const score = commonSuffix(prefix, haystack.text.slice(0, at).trimEnd()) + commonPrefix(suffix, haystack.text.slice(at + needle.length).trimStart());
-      if (!best || score > best.score)
+      if ((!best || score > best.score) && // What was set aside in the quote stands in the source around the same
+      // words. Without it `_id` would be found in "width".
+      (!aside || holdsInOrder(
+        raw.slice(
+          at ? haystack.offsets[at - 1] + 1 : 0,
+          // Past a space, whose offset is before the markup that ends the
+          // match: `[]` in a code span leaves no word of its own.
+          haystack.offsets[haystack.text[at + needle.length] === " " ? at + needle.length + 1 : at + needle.length]
+        ),
+        aside
+      )))
         best = {
           start: haystack.offsets[at],
           end: haystack.offsets[at + needle.length - 1] + 1,
@@ -534,15 +627,14 @@
       quote,
       { type: "TextPositionSelector", start: start2, end }
     ];
-    if (blockId)
-      selectors.push({
-        type: "CssSelector",
-        value: `[data-cudoc-block="${blockId}"]`
-      });
+    const readable = (name) => name.length <= LIMITS.selector ? name : "";
+    const css = `[data-cudoc-block="${blockId}"]`;
+    if (blockId && css.length <= LIMITS.selector)
+      selectors.push({ type: "CssSelector", value: css });
     return {
       selectors,
-      block: blockId,
-      heading: headingBefore(index, start2),
+      block: readable(blockId),
+      heading: readable(headingBefore(index, start2)),
       start: start2,
       end
     };
@@ -721,10 +813,11 @@
     }
   }
   function writeLocal(key, items, generator) {
+    if (items.length > LIMITS.items) return false;
     try {
-      if (items.length)
-        localStorage.setItem(key, JSON.stringify(collection(items, generator)));
-      else localStorage.removeItem(key);
+      const text2 = JSON.stringify(collection(items, generator));
+      if (text2.length > LIMITS.fileBytes) return false;
+      localStorage.setItem(key, text2);
       return true;
     } catch {
       return false;
@@ -805,6 +898,10 @@ ${root.outerHTML}`;
       importFile: "\uBA54\uBAA8 \uBD88\uB7EC\uC624\uAE30 (.json, .html)",
       imported: (n) => `\uBA54\uBAA8 ${n}\uAC1C\uB97C \uBD88\uB7EC\uC654\uC2B5\uB2C8\uB2E4.`,
       importFailed: (why) => `\uBD88\uB7EC\uC624\uC9C0 \uBABB\uD588\uC2B5\uB2C8\uB2E4: ${why}`,
+      tooMany: (limit) => `\uD55C \uBB38\uC11C\uC5D0 \uBA54\uBAA8\uB97C ${limit}\uAC1C\uAE4C\uC9C0 \uB458 \uC218 \uC788\uC5B4 \uB354\uD558\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4.`,
+      notStored: (limit) => `\uC774 \uBE0C\uB77C\uC6B0\uC800\uC5D0 \uBA54\uBAA8\uB97C \uC800\uC7A5\uD558\uC9C0 \uBABB\uD588\uC2B5\uB2C8\uB2E4. \uBA54\uBAA8\uAC00 ${limit}\uAC1C\uB97C \uB118\uAC70\uB098 \uAE00\uC774 \uB108\uBB34 \uB9CE\uC73C\uBA74 \uC77C\uBD80\uB97C \uC9C0\uC6B0\uACE0, \uC544\uB2C8\uBA74 \uBA54\uBAA8\uB97C \uB0B4\uB824\uBC1B\uC73C\uC138\uC694.`,
+      tooLong: (limit) => `\uBA54\uBAA8\uB294 ${limit.toLocaleString("ko")}\uC790\uAE4C\uC9C0 \uC4F8 \uC218 \uC788\uC5B4 \uC800\uC7A5\uD558\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4.`,
+      gone: "\uB2E4\uB978 \uD0ED\uC5D0\uC11C \uC9C0\uC6B4 \uBA54\uBAA8\uB77C \uC800\uC7A5\uD558\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4.",
       storageOff: "\uC774 \uBE0C\uB77C\uC6B0\uC800\uB294 \uB85C\uCEEC \uD30C\uC77C\uC758 \uC800\uC7A5\uC744 \uD5C8\uC6A9\uD558\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4. \uB5A0\uB098\uAE30 \uC804\uC5D0 \uBA54\uBAA8\uB97C \uB0B4\uB824\uBC1B\uC73C\uC138\uC694.",
       empty: "\uC544\uC9C1 \uBA54\uBAA8\uAC00 \uC5C6\uC2B5\uB2C8\uB2E4. \uAE00\uC790\uB97C \uC120\uD0DD\uD558\uAC70\uB098 \uBE14\uB85D \uC67C\uCABD\uC758 + \uB97C \uB204\uB974\uC138\uC694.",
       others: (n) => `\uB2E4\uB978 \uBB38\uC11C\uC758 \uBA54\uBAA8 ${n}\uAC1C\uB294 \uC774 \uD398\uC774\uC9C0\uC5D0 \uD45C\uC2DC\uD558\uC9C0 \uC54A\uC9C0\uB9CC \uB0B4\uB824\uBC1B\uAE30\uC5D0\uB294 \uD3EC\uD568\uB429\uB2C8\uB2E4.`,
@@ -865,6 +962,10 @@ ${root.outerHTML}`;
       importFile: "Load notes (.json, .html)",
       imported: (n) => `Loaded ${n} notes.`,
       importFailed: (why) => `Could not load: ${why}`,
+      tooMany: (limit) => `A document holds at most ${limit} notes, so nothing was added.`,
+      notStored: (limit) => `This browser did not store the notes. Delete some if there are more than ${limit} or their text is very long; otherwise download them.`,
+      tooLong: (limit) => `A note holds at most ${limit.toLocaleString("en")} characters, so it was not saved.`,
+      gone: "This note was deleted in another tab, so nothing was saved.",
       storageOff: "This browser does not let a local file store anything. Download your notes before leaving.",
       empty: "No notes yet. Select text, or press + beside a block.",
       others: (n) => `${n} notes on other documents are not shown here but are included in the download.`,
@@ -1340,9 +1441,8 @@ ${root.outerHTML}`;
     }
     saveComposer() {
       const body = this.composerText.value.trim();
-      const save = this.composerSave;
+      if (this.composerSave?.(body) === false) return;
       this.closeComposer();
-      if (save) save(body);
     }
     closeComposer() {
       this.composerRoot.hidden = true;
@@ -1398,6 +1498,10 @@ ${root.outerHTML}`;
         h("div", { className: "cudoc-ann-row" }, [accept, reject])
       );
       this.tokenBar.hidden = false;
+    }
+    /** Whether an edit or a reply is open in the list. */
+    get writing() {
+      return this.list.querySelector("textarea") !== null;
     }
     render(view) {
       const t = this.t;
@@ -1559,10 +1663,14 @@ ${root.outerHTML}`;
       editor.addEventListener("click", (event) => event.stopPropagation());
       save.addEventListener("click", () => {
         const body = text2.value.trim();
+        if (body && !onSave(body)) return;
         editor.remove();
-        if (body) onSave(body);
+        if (!body) this.handlers.onEditorClosed();
       });
-      cancel.addEventListener("click", () => editor.remove());
+      cancel.addEventListener("click", () => {
+        editor.remove();
+        this.handlers.onEditorClosed();
+      });
       item.append(editor);
       text2.focus();
     }
@@ -1671,8 +1779,23 @@ ${root.outerHTML}`;
           anchor.element.classList.add("cudoc-ann-marked");
       }
     };
+    let known = /* @__PURE__ */ new Map();
+    const knowAs = (list) => {
+      known = new Map(list.map((note) => [note.id, note.modified]));
+    };
     const persist = () => {
-      if (storage) writeLocal(key, items, generator);
+      if (!storage) return;
+      if (writeLocal(key, items, generator)) knowAs(items);
+      else ui.notify(t.notStored(LIMITS.items));
+    };
+    const take = (incoming) => {
+      const merged = mergeAnnotations(items, incoming);
+      if (merged.length > LIMITS.items) {
+        ui.notify(t.tooMany(LIMITS.items));
+        return false;
+      }
+      items = merged;
+      return true;
     };
     const view = () => {
       const byThread = threads(
@@ -1706,7 +1829,13 @@ ${root.outerHTML}`;
     };
     const now = () => (/* @__PURE__ */ new Date()).toISOString();
     const newId = () => `urn:uuid:${typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now().toString(16)}-${Math.random().toString(16).slice(2)}`}`;
+    const fits = (body) => {
+      if (body.length <= LIMITS.body) return true;
+      ui.notify(t.tooLong(LIMITS.body));
+      return false;
+    };
     const add = (described, body, scope) => {
+      if (!fits(body)) return void 0;
       const created = now();
       const note = {
         "@context": ANNOTATION_CONTEXT,
@@ -1735,7 +1864,7 @@ ${root.outerHTML}`;
         }
       };
       if (author) note.creator = { type: "Person", name: author };
-      items = mergeAnnotations(items, [note]);
+      if (!take([note])) return void 0;
       active = note.id;
       changed();
       return note;
@@ -1802,9 +1931,9 @@ ${root.outerHTML}`;
       onImport: async (file) => {
         try {
           const loaded = await readNotesFile(file);
-          items = mergeAnnotations(items, loaded.items);
-          changed();
+          if (!take(loaded.items)) return;
           ui.notify(t.imported(loaded.items.length));
+          changed();
         } catch (error) {
           ui.notify(
             t.importFailed(
@@ -1815,6 +1944,7 @@ ${root.outerHTML}`;
       },
       onClearStorage: () => {
         clearLocal(key);
+        knowAs([]);
         ui.notify(t.cleared);
       },
       onSelect: (id) => {
@@ -1829,7 +1959,8 @@ ${root.outerHTML}`;
       },
       onEdit: (id, body) => {
         const note = find(id);
-        if (!note || !body) return;
+        if (!note) ui.notify(t.gone);
+        if (!note || !body || !fits(body)) return false;
         note.body = [
           {
             type: "TextualBody",
@@ -1841,6 +1972,7 @@ ${root.outerHTML}`;
         if (note.motivation === "highlighting") note.motivation = "commenting";
         note.modified = now();
         changed();
+        return true;
       },
       onDelete: (id) => {
         items = items.filter((a) => a.id !== id && a.cudoc.parent !== id);
@@ -1855,7 +1987,12 @@ ${root.outerHTML}`;
         changed();
       },
       onReply: (id, body) => {
-        reply(id, body);
+        if (!find(id)) ui.notify(t.gone);
+        return reply(id, body) !== void 0;
+      },
+      // Another note may have a text of its own half written.
+      onEditorClosed: () => {
+        if (!ui.writing) refresh();
       },
       onLanguage: (next) => {
         if (next === lang) return;
@@ -1880,7 +2017,7 @@ ${root.outerHTML}`;
     };
     const reply = (id, body) => {
       const root = find(id);
-      if (!root || !body) return void 0;
+      if (!root || !body || !fits(body)) return void 0;
       const created = now();
       const note = {
         "@context": ANNOTATION_CONTEXT,
@@ -1901,7 +2038,7 @@ ${root.outerHTML}`;
         cudoc: { ...root.cudoc, state: "open", parent: root.id }
       };
       if (author) note.creator = { type: "Person", name: author };
-      items = mergeAnnotations(items, [note]);
+      if (!take([note])) return void 0;
       changed();
       return note;
     };
@@ -1929,7 +2066,7 @@ ${root.outerHTML}`;
         ui.composer.open(
           rect2,
           "",
-          (body) => add(target, body, "text"),
+          (body) => add(target, body, "text") !== void 0,
           target.selectors[0]?.type === "TextQuoteSelector" ? excerptOf(target) : void 0
         );
       });
@@ -2027,7 +2164,7 @@ ${root.outerHTML}`;
         ui.composer.open(
           block.getBoundingClientRect(),
           "",
-          (body) => add(described, body, "block"),
+          (body) => add(described, body, "block") !== void 0,
           excerptOf(described)
         );
       });
@@ -2073,9 +2210,34 @@ ${root.outerHTML}`;
       t.importFailed(error instanceof Error ? error.message : String(error))
     );
     const embedded = readEmbedded(document, unread);
-    items = mergeAnnotations(embedded, readLocal(key, unread));
+    const local = readLocal(key, unread);
+    knowAs(local);
+    items = mergeAnnotations(embedded, local);
     if (embedded.length) changed();
     else refresh();
+    window.addEventListener("storage", (event) => {
+      if (event.key !== key && event.key !== null) return;
+      if (!event.newValue) {
+        knowAs([]);
+        return;
+      }
+      let theirs;
+      try {
+        theirs = parseText(event.newValue).items;
+      } catch {
+        knowAs([]);
+        return;
+      }
+      const here = new Set(items.map((note) => note.id));
+      items = mergeAnnotations(
+        items.filter((note) => known.get(note.id) !== note.modified),
+        theirs.filter(
+          (note) => here.has(note.id) || known.get(note.id) !== note.modified
+        )
+      );
+      knowAs(theirs);
+      if (!ui.writing) refresh();
+    });
     const offerToken = () => {
       const token = tokenFromLocation();
       if (!token) return;
@@ -2083,8 +2245,7 @@ ${root.outerHTML}`;
         ui.confirmToken(
           loaded.items.length,
           () => {
-            items = mergeAnnotations(items, loaded.items);
-            changed();
+            if (take(loaded.items)) changed();
             ui.setOpen(true);
             clearTokenFromLocation();
           },
@@ -2130,7 +2291,7 @@ ${root.outerHTML}`;
       ),
       load: (text2) => {
         const loaded = text2.trimStart().startsWith("<") ? readAnnotatedHtml(text2) : parseText(text2);
-        items = mergeAnnotations(items, loaded.items);
+        if (!take(loaded.items)) throw new Error(t.tooMany(LIMITS.items));
         changed();
         return loaded.items.length;
       },

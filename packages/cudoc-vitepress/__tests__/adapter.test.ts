@@ -1,4 +1,7 @@
-import { describe, it, expect, afterEach } from "vitest"
+import { describe, it, expect, afterEach, onTestFinished } from "vitest"
+import fs from "node:fs"
+import os from "node:os"
+import path from "node:path"
 import type MarkdownIt from "markdown-it"
 import {
   createMarkdownRenderer,
@@ -38,6 +41,99 @@ describe("actual VitePress Markdown compiler", () => {
     expect(
       await lists((md) => asMarkdownIt(md).use(cudocVitePress, {})),
     ).toEqual(native)
+  })
+
+  it("collects the code a snippet import names", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cudoc-snippet-"))
+    onTestFinished(() => fs.rmSync(dir, { recursive: true, force: true }))
+    fs.writeFileSync(
+      path.join(dir, "a.js"),
+      "// #region one\nconst one = 1\n// #endregion one\nconst two = 2\n",
+    )
+    const md = await createMarkdownRenderer(dir, {
+      config(md) {
+        asMarkdownIt(md).use(cudocVitePress, {})
+      },
+    })
+    const compile = createDocumentCompiler(asMarkdownIt(md))
+    const code = (source: string) =>
+      compile(source, {
+        id: "a",
+        filePath: path.join(dir, "a.md"),
+        options: {},
+      }).tree.children.find(({ type }) => type === "code")
+    expect(code("<<< @/a.js\n")).toMatchObject({
+      lang: "js",
+      value: "// #region one\nconst one = 1\n// #endregion one\nconst two = 2",
+    })
+    expect(code("<<< @/a.js#one\n")).toMatchObject({ value: "const one = 1" })
+    expect(() => code("<<< @/none.js\n")).toThrow(/ENOENT/)
+    // Lines and a name the author gives, which VitePress shows in a tab alone.
+    expect(code("<<< @/a.js{2 ts:line-numbers} [My name]\n")).toMatchObject({
+      lang: "ts",
+      meta: ":line-numbers {2}",
+    })
+    fs.writeFileSync(path.join(dir, "[id].vue"), "<a />\n")
+    expect(code("<<< @/[id].vue\n")).toMatchObject({ lang: "vue" })
+    disposeMdItInstance()
+  })
+
+  it("leaves a page with snippet imports as VitePress draws it", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cudoc-snippet-"))
+    onTestFinished(() => fs.rmSync(dir, { recursive: true, force: true }))
+    fs.writeFileSync(path.join(dir, "a.js"), "const a = '(=name) (=none)'\n")
+    const source =
+      "<<< @/a.js{1}\n\n::: code-group\n\n<<< @/a.js\n\n<<< @/a.js [Mine]\n\n:::\n"
+    const page = async (config: (md: MarkdownRenderer) => void) => {
+      const md = await createMarkdownRenderer(dir, { config })
+      const env = { relativePath: "a.md", path: "a.md", includes: [] }
+      const html = md.render(source, env)
+      disposeMdItInstance()
+      // VitePress names each group at random, and cudoc ends each block's
+      // line.
+      return {
+        html: html
+          .replace(/(name|id|for)="[\w-]+"/g, "$1")
+          .replace(/\s*\n\s*/g, ""),
+        includes: env.includes,
+      }
+    }
+    const native = await page(() => {})
+    expect(native.html).toContain("(=name)")
+    expect(native.includes).toHaveLength(3)
+    const variables = { name: "X" }
+    expect(
+      await page((md) => asMarkdownIt(md).use(cudocVitePress, { variables })),
+    ).toEqual(native)
+  })
+
+  it("labels a tab group's imported files, their code as it is", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cudoc-snippet-"))
+    fs.writeFileSync(path.join(dir, "[id].vue"), "<a />\n")
+    onTestFinished(() => fs.rmSync(dir, { recursive: true, force: true }))
+    fs.writeFileSync(path.join(dir, "a.js"), "const a = '(=name) (=none)'\n")
+    const md = await createMarkdownRenderer(dir, {
+      config(md) {
+        asMarkdownIt(md).use(cudocVitePress, {
+          syntax: { tabs: "both" },
+          variables: { name: "X" },
+        })
+      },
+    })
+    const { tree, diagnostics } = createDocumentCompiler(asMarkdownIt(md))(
+      "::: code-group\n\n<<< @/a.js\n\n<<< @/a.js [Mine]\n\n<<< @/[id].vue\n\n:::\n",
+      { id: "a", filePath: path.join(dir, "a.md"), options: {} },
+    )
+    const stored = JSON.stringify(tree)
+    expect(stored.match(/"title":"[^"]*"/g)).toEqual([
+      '"title":"a.js"',
+      '"title":"Mine"',
+      '"title":"[id].vue"',
+    ])
+    expect(stored).toContain("const a = '(=name) (=none)'")
+    expect(stored).not.toContain("cudocImported")
+    expect(diagnostics).toEqual([])
+    disposeMdItInstance()
   })
 
   it("normalizes both native and cudoc anchors and callouts from native tokens", async () => {

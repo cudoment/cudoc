@@ -887,3 +887,106 @@ describe("a pass that fails", () => {
     await editor.served
   })
 })
+
+describe("another folder of the workspace", () => {
+  const WATCHES = {
+    workspace: { didChangeWatchedFiles: { dynamicRegistration: true } },
+  }
+  it("starts no pass when a library is written there", async () => {
+    const space = workspace()
+    const other = workspace()
+    const editor = client(space.config)
+    await editor.request("initialize", { capabilities: WATCHES })
+    const checked = () =>
+      editor.wait((m) =>
+        String((m.params as { message?: string })?.message).startsWith(
+          "cudoc: checked",
+        ),
+      )
+    editor.notify("initialized")
+    await checked()
+    let passes = 0
+    void (async () => {
+      for (;;) {
+        await checked()
+        passes++
+      }
+    })()
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 800))
+    const cwd = vi.spyOn(process, "cwd").mockReturnValue(space.root)
+    try {
+      const report = async (...files: string[]) => {
+        editor.notify("workspace/didChangeWatchedFiles", {
+          changes: files.map((file) => ({ uri: other.uri(file), type: 3 })),
+        })
+        await settle()
+        return passes
+      }
+      expect(
+        await report(
+          ".cudoc/documents.lock",
+          "library.lock",
+          "library.lock.12-ab",
+          "library.cudoc-staging-a1b2c3/manifest.json",
+          "library.previous-12ab/embeds.json",
+          "library/documents/a.json",
+          "library.check-cache.json.0123456789abcdef.tmp",
+        ),
+      ).toBe(0)
+      // Nor does a site inside this one, whose library is below its folder.
+      editor.notify("workspace/didChangeWatchedFiles", {
+        changes: [
+          { uri: space.uri("sites/b/.cudoc/documents.lock"), type: 3 },
+          { uri: space.uri("sites/b/.cudoc/documents/a.json"), type: 1 },
+        ],
+      })
+      await settle()
+      expect(passes).toBe(0)
+      // A page may show an image from beside the site.
+      expect(await report("assets/logo.png")).toBe(1)
+    } finally {
+      cwd.mockRestore()
+    }
+    editor.notify("exit")
+    await editor.served
+  })
+})
+
+describe("a file name the disk keeps decomposed", () => {
+  it("is spoken of as the editor that opened it spells it", async () => {
+    const space = workspace()
+    const disk = "가이드".normalize("NFD")
+    space.write(`docs/en/${disk}.md`, "# G\n\n[x](./none.md)\n")
+    space.write(`docs/ko/${disk}.md`, "# G\n")
+    const editor = client(space.config)
+    await editor.request("initialize", { rootUri: space.uri("") })
+    const stored = editor.diagnostics(space.uri(`docs/en/${disk}.md`))
+    editor.notify("initialized")
+    const { diagnostics } = (await stored).params!
+    expect(diagnostics).toHaveLength(1)
+    const uri = space.uri("docs/en/가이드.md")
+    expect(uri).not.toBe(space.uri(`docs/en/${disk}.md`))
+    const moved = editor.diagnostics(uri)
+    const cleared = editor.diagnostics(space.uri(`docs/en/${disk}.md`))
+    editor.notify("textDocument/didOpen", {
+      textDocument: { uri, text: "# G\n\n[x](./none.md)\n" },
+    })
+    expect((await moved).params!.diagnostics).toEqual(diagnostics)
+    expect((await cleared).params!.diagnostics).toEqual([])
+    // Where the file system takes either spelling, as macOS does.
+    if (fs.existsSync(path.join(space.root, "docs/en/가이드.md"))) {
+      const { result } = await editor.request("cudoc/counterpart", {
+        textDocument: { uri },
+      })
+      expect(result).toEqual([
+        { language: "ko", uri: space.uri(`docs/ko/${disk}.md`) },
+      ])
+    }
+    // The next pass keeps to that spelling.
+    const again = editor.diagnostics(uri)
+    editor.notify("textDocument/didSave", { textDocument: { uri } })
+    expect((await again).params!.diagnostics).toHaveLength(1)
+    editor.notify("exit")
+    await editor.served
+  })
+})

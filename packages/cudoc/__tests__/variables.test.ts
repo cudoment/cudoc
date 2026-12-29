@@ -3,7 +3,7 @@
  * an author can write it, and a marker naming nothing left and reported.
  */
 
-import { describe, it, expect, afterEach } from "vitest"
+import { describe, it, expect, afterEach, onTestFinished } from "vitest"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -667,5 +667,44 @@ describe("undefined variables in the checker", () => {
         issue.position?.start.line,
       ]),
     ).toEqual([["undefined-variable", "(=sdk.versoin)", 3]])
+  })
+})
+
+describe("the code a page shows from another file", () => {
+  const found = (name: string, text: string) => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "cudoc-variables-"))
+    onTestFinished(() => fs.rmSync(root, { recursive: true, force: true }))
+    fs.mkdirSync(path.join(root, "docs"))
+    fs.writeFileSync(path.join(root, "docs", name), text)
+    const library = buildDocuments({
+      sourceRoot: path.join(root, "docs"),
+      outDir: path.join(root, "library"),
+      variables: { sdk: "1" },
+      // As a host fills in an import the document names.
+      compiler: (source, { options }) => {
+        const compiled = compileDocument(
+          source.replace("<<< a.js", "```js\nconst a = 1\n```"),
+          options,
+        )
+        for (const node of walk(compiled.tree as unknown as DocumentNode))
+          if (node.value === "const a = 1") node.value = "(=imported)"
+        return compiled
+      },
+      compilerId: "importing",
+    })
+    return checkReferences(library)
+      .issues.filter((issue) => issue.code === "undefined-variable")
+      .map((issue) => issue.reference)
+  }
+
+  it("is not checked for markers, while the page's own is", () => {
+    expect(found("a.md", "# A\n\n<<< a.js\n\n(=text)\n")).toEqual(["(=text)"])
+  })
+
+  it.each([
+    ["a.mdx", '# A\n\n```js\nimport a from "b"\nconst x = "(=own)"\n```\n'],
+    ["a.md", "# A\n\n````md\n```cudoc-embed\n(=own)\n```\n````\n"],
+  ])("is told from an example the page %s writes", (name, text) => {
+    expect(found(name, text)).toEqual(["(=own)"])
   })
 })

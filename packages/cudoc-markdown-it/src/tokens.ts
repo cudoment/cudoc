@@ -45,16 +45,30 @@ const writtenAddress = (token: Token) => {
 
 /**
  * A fence's language and meta, from its info as written. VitePress also
- * reads line ranges joined to the language, `js{4}`; they become meta.
+ * reads line ranges and line numbers joined to the language, `js{4}` and
+ * `js:line-numbers=2`; they become meta, where it reads them as well.
+ *
+ * A `<<<` import joins a name to the language too, `js[a.js]`, which is the
+ * file's unless the author gives one. VitePress shows it as the label of a
+ * tab alone, so it is meta in a code group and left out elsewhere, where it
+ * would read as a title the page does not show.
  */
-const fenceInfo = (token: Token) => {
+const fenceInfo = (token: Token, inGroup: boolean) => {
   const written = token.meta?.[WRITTEN_INFO]
-  const info = typeof written === "string" ? written : token.info
+  let info = typeof written === "string" ? written : token.info
+  if ("src" in token)
+    info = info.replace(
+      /^([^\s[]*)(\[.*\])(?=\s|$)/,
+      (_, language: string, name: string) =>
+        inGroup ? `${language || "txt"} ${name}` : language,
+    )
   const [first = "", ...words] = info.trim().split(/\s+/)
   const joined = first.match(/^(.+?)(\{[\d,\s-]+\})$/)
+  const language = joined?.[1] ?? first
+  const numbers = language.match(/^(.+?)(:(?:no-)?line-numbers(?:=\d*)?)$/)
   return {
-    lang: (joined ? joined[1] : first) || null,
-    meta: [joined?.[2], ...words].filter(Boolean).join(" "),
+    lang: (numbers?.[1] ?? language) || null,
+    meta: [numbers?.[2], joined?.[2], ...words].filter(Boolean).join(" "),
   }
 }
 
@@ -313,10 +327,10 @@ export function tokensToAst(
     if (token.type === "inline") {
       if (parent().type === "tableCell") {
         const row = [...stack].reverse().find((n) => n.type === "tableRow")
-        const start = source.indexOf(
-          token.content,
-          row?.position?.start.offset ?? 0,
-        )
+        // markdown-it takes the backslash off a pipe the cell escapes, and
+        // every pipe left in a cell is one.
+        const written = token.content.replace(/\|/g, "\\|")
+        const start = source.indexOf(written, row?.position?.start.offset ?? 0)
         if (start >= 0)
           parent().position = {
             start: {
@@ -327,7 +341,7 @@ export function tokensToAst(
             end: {
               line: row?.position?.start.line ?? 1,
               column: 1,
-              offset: start + token.content.length,
+              offset: start + written.length,
             },
           }
       }
@@ -363,16 +377,22 @@ export function tokensToAst(
     else if (token.type === "code_inline")
       node = { type: "inlineCode", value: token.content }
     else if (["fence", "code_block"].includes(token.type)) {
+      const inGroup = hostContainers.includes("container_code-group_close")
       node = {
         type: "code",
         value: token.content.replace(/\n$/, ""),
-        ...fenceInfo(token),
+        ...fenceInfo(
+          token,
+          inGroup || stack.at(-1)?.data?.cudoc?.kind === "codeGroup",
+        ),
         ...common,
       }
       // VitePress's code group labels each fence's tab with its `[name]`,
       // which is then no code title; normalization reads the mark and drops it.
-      if (hostContainers.includes("container_code-group_close"))
-        node.data = { ...node.data, cudocCodeGroup: true }
+      if (inGroup) node.data = { ...node.data, cudocCodeGroup: true }
+      // The page shows an imported file as it is, so no variable in it is
+      // replaced here either.
+      if ("src" in token) node.data = { ...node.data, cudocImported: true }
       conversion.origins?.set(node, token)
     } else if (token.type === "image") {
       node = {

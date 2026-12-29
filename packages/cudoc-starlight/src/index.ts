@@ -158,7 +158,12 @@ const documentLinks: Plugin<[{ sourceRoot: string; outDir: string }]> = ({
       const { pages: listed } = JSON.parse(fs.readFileSync(pages, "utf8")) as {
         pages: { id: string; route: string }[]
       }
-      cached = { key, routes: new Map(listed.map((p) => [p.id, p.route])) }
+      // By the composed name, as `cudoc check` finds a document: macOS may
+      // keep a Korean or accented file name decomposed.
+      cached = {
+        key,
+        routes: new Map(listed.map((p) => [p.id.normalize("NFC"), p.route])),
+      }
     }
     return cached.routes
   }
@@ -179,7 +184,8 @@ const documentLinks: Plugin<[{ sourceRoot: string; outDir: string }]> = ({
           written && !written.startsWith("/") && /\.mdx?$/i.test(written)
             ? documentIdOf(roots, target)
             : undefined
-        const route = id === undefined ? undefined : known.get(id)
+        const route =
+          id === undefined ? undefined : known.get(id.normalize("NFC"))
         if (route !== undefined) node.url = `${route}${suffix}`
       }
       node.children?.forEach(visit)

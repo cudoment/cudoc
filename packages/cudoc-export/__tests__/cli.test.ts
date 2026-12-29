@@ -86,7 +86,12 @@ suite("cudoc-export build", () => {
     )
     for (const [args, message] of [
       [["--config", "empty.yml"], /empty\.yml holds no configuration object/],
-      [["docs", "--nope"], /^Unknown argument: --nope/],
+      [["docs", "--nope"], /^Unknown argument: --nope\n\nUsage: cudoc-export/],
+      [["--help"], /^Usage: cudoc-export/],
+      [
+        ["--config", "none.mjs"],
+        /^cudoc-export: no configuration file at none/,
+      ],
       [["docs", "--out-dir", "out"], /gone/],
     ] as const) {
       const result = p.run(...args)
@@ -94,6 +99,15 @@ suite("cudoc-export build", () => {
       expect(result.stderr).toMatch(message)
       expect(result.stderr).not.toMatch(/^\s+at /m)
     }
+  }, 60_000)
+
+  it("reads a JSON configuration with a byte order mark", () => {
+    const p = project()
+    fs.writeFileSync(
+      path.join(p.root, "bom.json"),
+      '\uFEFF{"sourceRoot":"docs","outDir":"out"}',
+    )
+    expect(p.run("--config", "bom.json").status).toBe(0)
   }, 60_000)
 
   it("says why, when only the cause of an error does", () => {

@@ -60,6 +60,13 @@ export const STRINGS = {
     importFile: "메모 불러오기 (.json, .html)",
     imported: (n: number) => `메모 ${n}개를 불러왔습니다.`,
     importFailed: (why: string) => `불러오지 못했습니다: ${why}`,
+    tooMany: (limit: number) =>
+      `한 문서에 메모를 ${limit}개까지 둘 수 있어 더하지 않았습니다.`,
+    notStored: (limit: number) =>
+      `이 브라우저에 메모를 저장하지 못했습니다. 메모가 ${limit}개를 넘거나 글이 너무 많으면 일부를 지우고, 아니면 메모를 내려받으세요.`,
+    tooLong: (limit: number) =>
+      `메모는 ${limit.toLocaleString("ko")}자까지 쓸 수 있어 저장하지 않았습니다.`,
+    gone: "다른 탭에서 지운 메모라 저장하지 않았습니다.",
     storageOff:
       "이 브라우저는 로컬 파일의 저장을 허용하지 않습니다. 떠나기 전에 메모를 내려받으세요.",
     empty: "아직 메모가 없습니다. 글자를 선택하거나 블록 왼쪽의 + 를 누르세요.",
@@ -131,6 +138,13 @@ export const STRINGS = {
     importFile: "Load notes (.json, .html)",
     imported: (n: number) => `Loaded ${n} notes.`,
     importFailed: (why: string) => `Could not load: ${why}`,
+    tooMany: (limit: number) =>
+      `A document holds at most ${limit} notes, so nothing was added.`,
+    notStored: (limit: number) =>
+      `This browser did not store the notes. Delete some if there are more than ${limit} or their text is very long; otherwise download them.`,
+    tooLong: (limit: number) =>
+      `A note holds at most ${limit.toLocaleString("en")} characters, so it was not saved.`,
+    gone: "This note was deleted in another tab, so nothing was saved.",
     storageOff:
       "This browser does not let a local file store anything. Download your notes before leaving.",
     empty: "No notes yet. Select text, or press + beside a block.",
@@ -270,10 +284,13 @@ export type Handlers = {
   onImport: (file: File) => void
   onClearStorage: () => void
   onSelect: (id: string) => void
-  onEdit: (id: string, body: string) => void
+  /** False when nothing was saved, and the text stays in its editor. */
+  onEdit: (id: string, body: string) => boolean
   onDelete: (id: string) => void
   onToggleState: (id: string) => void
-  onReply: (id: string, body: string) => void
+  onReply: (id: string, body: string) => boolean
+  /** An edit or a reply was given up; the list may be behind the notes. */
+  onEditorClosed: () => void
   onLanguage: (lang: Lang) => void
   onLayout: (layout: Layout) => void
 }
@@ -282,7 +299,7 @@ export type Composer = {
   open: (
     rect: DOMRect,
     initial: string,
-    onSave: (body: string) => void,
+    onSave: (body: string) => boolean,
     label?: string,
   ) => void
   close: () => void
@@ -309,7 +326,7 @@ export class Ui {
   private readonly composerText: HTMLTextAreaElement
   private readonly composerEyebrow: HTMLElement
   private readonly composerQuote: HTMLElement
-  private composerSave: ((body: string) => void) | undefined
+  private composerSave: ((body: string) => boolean) | undefined
   private messageTimer: number | undefined
   private opened = false
   private layout: Layout
@@ -742,9 +759,9 @@ export class Ui {
 
   private saveComposer(): void {
     const body = this.composerText.value.trim()
-    const save = this.composerSave
+    // The text stays in the box when the note was not taken.
+    if (this.composerSave?.(body) === false) return
     this.closeComposer()
-    if (save) save(body)
   }
 
   private closeComposer(): void {
@@ -810,6 +827,11 @@ export class Ui {
       h("div", { className: "cudoc-ann-row" }, [accept, reject]),
     )
     this.tokenBar.hidden = false
+  }
+
+  /** Whether an edit or a reply is open in the list. */
+  get writing(): boolean {
+    return this.list.querySelector("textarea") !== null
   }
 
   render(view: View): void {
@@ -944,7 +966,7 @@ export class Ui {
   private inlineEditor(
     item: HTMLElement,
     initial: string,
-    onSave: (body: string) => void,
+    onSave: (body: string) => boolean,
   ): void {
     item.querySelector(".cudoc-ann-inline")?.remove()
     const text = h("textarea", {
@@ -974,10 +996,14 @@ export class Ui {
     editor.addEventListener("click", (event) => event.stopPropagation())
     save.addEventListener("click", () => {
       const body = text.value.trim()
+      if (body && !onSave(body)) return
       editor.remove()
-      if (body) onSave(body)
+      if (!body) this.handlers.onEditorClosed()
     })
-    cancel.addEventListener("click", () => editor.remove())
+    cancel.addEventListener("click", () => {
+      editor.remove()
+      this.handlers.onEditorClosed()
+    })
     item.append(editor)
     text.focus()
   }

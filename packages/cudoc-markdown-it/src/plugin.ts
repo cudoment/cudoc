@@ -54,6 +54,27 @@ const cloneToken = (token: Token): Token =>
   })
 
 /**
+ * The code of a fence whose content its host's rule fills in from a file, as
+ * VitePress's snippet import does from the token's `src`, region and all. A
+ * file that is not there fails here as it does when the page renders.
+ */
+const importedCode = (
+  md: MarkdownIt,
+  token: Token,
+  env: Record<string, unknown>,
+): string => {
+  const copy = cloneToken(token)
+  md.renderer.rules.fence?.(
+    [copy],
+    0,
+    { ...md.options, highlight: null },
+    { ...env, includes: undefined },
+    md.renderer,
+  )
+  return copy.content
+}
+
+/**
  * Marks the `(` of each variable marker an inline token list escapes,
  * `\(=name)`: markdown-it reads the escape as a `text_special` token, which
  * `text_join` would merge into the text around it. The token becomes an
@@ -328,6 +349,11 @@ export function installHostPlugin(
       },
       origins,
     }
+    // VitePress reads the file of a `<<<` import when it renders the fence,
+    // so the tree takes the code from a rendering of its own, unhighlighted.
+    for (const token of tokens)
+      if (token.type === "fence" && !token.content && "src" in token)
+        token.content = importedCode(md, token, state.env)
     const tree = tokensToAst(tokens, state.src, options, conversion)
     // The host renders its code and HTML blocks from its own tokens, so a
     // variable in one is replaced there too. The tree was read from them
@@ -383,7 +409,9 @@ export function installHostPlugin(
       (source) => {
         const inline: Token[] = []
         const env = { ...state.env, links: [] }
-        md.inline.parse(source, md, env, inline)
+        // A cell's own text, as markdown-it hands it over: the backslash that
+        // keeps a pipe in the cell is the row's.
+        md.inline.parse(source.replace(/\\\|/g, "|"), md, env, inline)
         if (options.variables && !state.src.includes(ESCAPED_VARIABLE_PAREN))
           markEscapedMarkers(inline)
         for (const token of inline) {

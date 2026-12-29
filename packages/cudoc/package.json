@@ -1,6 +1,6 @@
 {
   "name": "@cudoment/cudoc",
-  "version": "1.10.1",
+  "version": "1.10.2",
   "description": "Write each fact once in Markdown and reuse its source section: cross-document embedding, reference checking with JSON output for coding agents, section-addressed datasets for retrieval, syntax extensions and the cudoc CLI.",
   "keywords": [
     "cudoc",
@@ -22,7 +22,7 @@
     "eleventy",
     "starlight"
   ],
-  "homepage": "https://github.com/cudoment/cudoc#readme",
+  "homepage": "https://cudoment.github.io/cudoc/",
   "bugs": {
     "url": "https://github.com/cudoment/cudoc/issues"
   },

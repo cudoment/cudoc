@@ -4,6 +4,63 @@
 
 This page lists each version's changes, newest first. All nine packages share one version; [Supported versions](./README.md#supported-versions) says what each kind of release may change.
 
+## 1.10.2
+
+This version fixes defects, and adds no option or syntax.
+
+- Fixed: a link in an embedded section reaches a document whose file name the address percent-encodes, one with a space, or on Eleventy one in Korean. It pointed at the file. → [Document embedding](./embedding.md)
+- Fixed: `exclude: [index.md]` on a `navigation` folder leaves that page out. It was published as the folder's page. → [Export](./export.md)
+- Fixed: on Docusaurus, a table row for a whole document takes the page's title, not its first section's.
+- Fixed: in Word, the first of two definitions with one label is used, as in HTML.
+- Fixed: the review report finds a quote with `_`, `[` or another markup character in code, and a table row with several cells. → [Annotations](./api-reference/adapters.md#annotations)
+- Fixed: when several embeds fail, each says why, in the command and in the editor, for a replacement that does not compile, a regular expression or an extractor's source.
+- Fixed: in a list inside a table cell, an item keeps what it opens with. `- > 100MB` lost its sign, and `- 2024. ` before code stopped the build. → [Lists inside table cells](./syntax.md#lists-inside-table-cells)
+- Fixed: on VitePress and Eleventy, a table cell that escapes a pipe, such as `` - `a \| b` ``, makes its list. Everywhere, a list ending in `\|` keeps the pipe.
+- Fixed: a footnote and a reference link work in a list inside a table cell. They stayed as written, and the footnote was lost.
+- Fixed: a callout in a file with Windows line endings keeps its default title, such as NOTE, which was blank on every host but VitePress and Eleventy.
+- Fixed: `(@scope/pkg)` in a `<code>`, `<kbd>` or `<a>` element is no longer a badge.
+- Fixed: in MDX, a table cell whose list a `<br />` inside an element divides is left as written instead of stopping the build.
+- Fixed: one note longer than 10,240 characters, or on a block with a very long id, no longer makes every stored note of a review page unreadable.
+- Fixed: a PDF or a print page made from a Docusaurus library shows the page title, which Docusaurus wraps in a `<header>`. An authored `<header>` was hidden the same way, and stuck to the top of the site page.
+- Fixed: `private` and `exclude` match a folder whose Korean or accented name macOS keeps decomposed. The documents in it were collected as public.
+- Fixed: on Docusaurus, a page that has an embed and a `{#id}` heading, a `:::note Title` or a byte order mark builds. It failed as stale. A copy still shows `:::note Title` as text, and collection still refuses `{#id}` in `.mdx`. → [Docusaurus specifics](./docusaurus.md#docusaurus-specifics)
+- Fixed: on Starlight, links and embeds name the address Astro serves, `/faq/` for `FAQ.md` and `/v12/` for `v1.2/`, and a heading such as `Styling :hover` keeps its id `styling-hover`.
+- Fixed: on Eleventy, a page whose file name starts with a date, `2026-12-01-release.md`, shows its embeds.
+- Fixed: an embed or a link finds a document whose Korean or accented file name macOS keeps decomposed.
+- Fixed: a file that starts with a byte order mark reads `\(=name)` and `replace` as any other, and `find` over several lines works in a file with Windows line endings.
+- Fixed: `cudoc check` no longer takes a link to `Dockerfile` for `dockerfile.md` in other letter case.
+- Fixed: `cudoc dataset` includes the documents `meta.md` and `manifest.md`.
+- Fixed: an exported VitePress block such as `ts:line-numbers` keeps its colours.
+- Fixed: in the bound volume, a link to `guide-advanced.md` no longer lands on the heading "Advanced" of `guide.md`.
+- Fixed: Word writes the caption of a table written as HTML in MDX, and an element alone on its line as text, not as a quote.
+- Fixed: a page with an embed whose last code block is not closed no longer shows cudoc's own marker on Next.js.
+- Fixed: a link to a document with `%` in its name is escaped.
+- Fixed: a table header such as `constructor` takes no width from `tableColumnWidths`.
+- Fixed: under an asynchronous compiler, a replacement that does not compile names its document.
+- Fixed: `constructor.md` and other names every JavaScript object has are collected.
+- Fixed: two tabs of one review page keep each other's notes and follow a deletion, and a page refuses a note past the 500 it can read back.
+- Fixed: the review report puts a document or heading name that is not an id in a fence.
+- Fixed: an inline SVG keeps its arrowheads and gradients in an embedded copy, a bound volume and its PDF.
+- Fixed: on VitePress, a copy and an export of a section with a `<<<` snippet import hold the file's code. The block was empty. → [VitePress specifics](./vitepress.md#vitepress-specifics)
+- Fixed: in VS Code, two cudoc sites in one workspace no longer start each other's checks without end.
+- Fixed: `cudoc check` with a configuration that sets only `outDir` checks the library. It failed asking for `sourceRoot`.
+- Fixed: `routes`, the `documents` and `scopes` of a dataset, and the editor's diagnostics and Open Translation find a document whose Korean or accented file name macOS keeps decomposed.
+- Fixed: a file that starts with a byte order mark has its callouts checked, and its findings on the right line.
+- Fixed: in a copy of a section in MDX, an HTML element keeps `aria-labelledby`, `htmlFor` and the like pointing inside the copy.
+- Fixed: text such as `<draft>` in a PDF `header` or `footer` is printed. It vanished, though Word showed it.
+- Fixed: on Eleventy, a document with its folder's name, `api/api.md`, has the route `/api/`, where Eleventy serves it.
+- Fixed: a collection stopped in a container no longer blocks the next one when both have the same process id.
+- Fixed: a JSON configuration may start with a byte order mark, and a missing configuration file is named without a stack. `cudoc-export build --help` prints the usage.
+- The Eleventy example and demo are tested on Eleventy 3.2.0, which clears the published advisories in its dependencies. Eleventy 3.1 stays supported.
+- Changed: the packages no longer carry source maps, which pointed at files they do not include.
+- Changed: the Homepage link of each package on npm opens the documentation site, at the host's guide for a host package.
+
+A `navigation` folder with an `exclude` that matches its `index.md`, `*.md` and `*` included, stops publishing that page, and the build fails when no document is left. Set the folder's `page` to `index.md` to keep it.
+
+`Index.md` and `Volume.md` are refused, as `volume.md` is, since a disk that ignores case writes a generated file over them. Rename the document, or for the volume set `volume.fileName`.
+
+In a cell with a list, a `>`, `#` or number that opens a line now shows. Remove one that was hidden and not meant.
+
 ## 1.10.1
 
 This version fixes defects, and adds no option or syntax.

@@ -1688,3 +1688,34 @@ describe("the language server", () => {
     }
   })
 })
+
+describe("a file that starts with a byte order mark", () => {
+  const found = (text: string, name: string) => {
+    const root = workspace({ [name]: text })
+    return checkSources(
+      {
+        sourceRoot: path.join(root, "docs"),
+        host: "docusaurus",
+        syntax: { callout: "both" },
+      },
+      {
+        allowedCallouts: { exact: ["note"] },
+        forbiddenComponents: ["Legacy"],
+      },
+    ).issues.map(({ code, position, fix }) => [
+      code,
+      position?.start.line,
+      position?.start.column,
+      fix?.text,
+    ])
+  }
+
+  it.each([
+    ["a.md", "# T\n\n:::danger[Stop]\nx\n:::\n\n> [!Note]\n> y\n"],
+    ["b.mdx", "# T\n\n<Legacy />\n\n:::danger Stop\nx\n:::\n"],
+  ])("has the findings %s has without it", (name, text) => {
+    const plain = found(text, name)
+    expect(plain.length).toBe(2)
+    expect(found(`\uFEFF${text}`, name)).toEqual(plain)
+  })
+})

@@ -102,7 +102,7 @@ The page's own addresses are resolved from `file.path`, so a page outside every 
 
 When the plugin points one of a page's own links at a route and the source holds no loader marker, it calls `console.warn` once per process with the page's path and the advice to pass `libraryLoader(outDir, { localLinks: true })`. A page that a loader without `localLinks` marks for its `cudoc-embed` fence is not warned about. The plugin still rewrites its links, but that loader ties it to `embeds.json` alone, so a recollection that changes only routes leaves its links as compiled; `libraryLoader(outDir, { localLinks: true })` ties it to the routes too.
 
-The splicing itself is `planPreparedEmbeds` from `@cudoment/cudoc/node/prepare-embeds`, whose plan `expandPreparedEmbeds` applies for the markdown-it adapters and `cudoc-export` too ([prepared embeds](./node.md#prepared-embeds)). It numbers fences, validates prepared data against `file.value` without the loader's marker, and replaces each fence with the children of the prepared block from `embeds.json`, cloned and spliced into the tree where the fence was.
+The splicing itself is `planPreparedEmbeds` from `@cudoment/cudoc/node/prepare-embeds`, whose plan `expandPreparedEmbeds` applies for the markdown-it adapters and `cudoc-export` too ([prepared embeds](./node.md#prepared-embeds)). It numbers fences, validates prepared data against `file.value` without the loader's marker, and replaces each fence with the children of the prepared block from `embeds.json`, cloned and spliced into the tree where the fence was. Where the host changed the text, the file on disk is what it validates against.
 
 Only documents with fences read prepared data.
 
@@ -299,6 +299,8 @@ A heading names its id the host's way only with `{#id}` at the end outside code 
 
 A code block's language and meta come from the fence's info as written, which a core rule right after `block` keeps in the token's `meta` before any plugin rewrites the info. The markdown-it-attrs plugin, which VitePress enables, takes `{2,4-5}` off it as an attribute, and a site that allows only `id` drops it. Line ranges written onto the language, VitePress's `js{4}`, become meta.
 
+A VitePress `<<<` import has no content until the host renders it, so the core rule renders a copy of the token without highlighting and takes the code from it. The name VitePress joins to the language, `js[a.js]`, is kept as meta in a code group, whose tab it labels, and dropped elsewhere. The code keeps its variable markers, as the page does. A file that is missing fails the compile.
+
 A token nothing here maps, other than a container opened and closed the host's way, is kept as an `html` node holding `conversion.render(tokens, start, end, inline)`, together with its matching close when it opens a block. `start` and `end` are indexes into `tokens` and `inline` says whether they are an inline token's children. Without `render` such a token fails with `conversion.adapter` in the message rather than disappearing. When `origins` is given, it is filled with the block token each `code` and `html` node came from.
 
 With `textReferences`, a `text` token and a container's or an alert's title are taken to hold character references as written and are decoded with [`decodeCharacterReferences`](./document.md#components-and-rendering). The exception is a reference that stands for `{` or `}` (`&#123;`, `&#x7B;`, `&lbrace;` and the like), which stays one as an inline `html` node, `&#123;` or `&#125;`.
@@ -357,10 +359,10 @@ createMarkdownRenderer( // cudoc-eleventy only
 ): MarkdownIt
 ```
 
-| Host      | Renderer the site and collector share          | Document ID                               | Host definition                                                                        |
-| --------- | ---------------------------------------------- | ----------------------------------------- | -------------------------------------------------------------------------------------- |
-| VitePress | `createMarkdownRenderer` from `vitepress`      | The file read, from `env.realPath`/`path` | `<Badge>` token conversion, `resolveInlineAttributes`, `textReferences`, `compilerEnv` |
-| Eleventy  | `createMarkdownRenderer` from `cudoc-eleventy` | `env.page.filePathStem`                   | front-matter split by gray-matter's rules, rewritten-source check                      |
+| Host      | Renderer the site and collector share          | Document ID                                               | Host definition                                                                        |
+| --------- | ---------------------------------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| VitePress | `createMarkdownRenderer` from `vitepress`      | The file read, from `env.realPath`/`path`                 | `<Badge>` token conversion, `resolveInlineAttributes`, `textReferences`, `compilerEnv` |
+| Eleventy  | `createMarkdownRenderer` from `cudoc-eleventy` | `env.page.filePathStem`, and `inputPath` for a dated name | front-matter split by gray-matter's rules, rewritten-source check                      |
 
 VitePress puts the served page in `env.relativePath`, which `rewrites` and dynamic routes make differ from the file the page was read from, and collection names documents by file. The adapter therefore takes the id from `env.realPath` under the source directory (`env.path` without `env.relativePath`) when the two differ, and from `env.relativePath` otherwise, without `.md`; a rewritten page resolves its embeds against the document it was collected as.
 
@@ -573,7 +575,7 @@ A document is written with `.md` or `.mdx` and is found by its translation key, 
 
 Entries resolve in two passes. First every explicit entry claims its document: a file entry, a folder's `page` and a `hidden` file. A document claimed twice is an error naming both places, and a private one is an error.
 
-Then each folder lists what is left inside it: not a claimed document, not the page that stands for a listed folder, not what a more specific listed folder lists, and not what its `exclude` matches. An `exclude` entry is a glob tested against the path inside the folder and each of its parent folders, so `drafts` leaves out a subfolder.
+Then each folder lists what is left inside it: not a claimed document, not the page that stands for a listed folder, not what a more specific listed folder lists, and not what its `exclude` matches. An `exclude` entry is a glob tested against the path inside the folder and each of its parent folders, so `drafts` leaves out a subfolder and `index.md` leaves out the page that would stand for the folder.
 
 Inside a folder, `X.md` stands for the folder `X/`, else `X/index.md` does, as [`resolveTree`](./node.md#embedding) reads a tree, and the collection's own `index.md` stands for `.`; a `README.md` stands for nothing unless `page` names it. A folder nothing stands for is kept as a group named after the folder, since a menu that dissolved its folders would lose the reader's bearings.
 
@@ -756,7 +758,7 @@ One geometry drives every format: the `@page` rule, the print call's margins, th
 
 Every length (the paper's `width`, its `height` and each margin) is a number in `mm`, `cm`, `in`, `pt` or `px`, a bare number meaning millimetres. It is converted once to millimetres rounded to 0.01mm, because the browser's print call takes only `px`, `in`, `cm` and `mm` and reads a bare number as pixels. Anything else fails with `cudoc-export: unusable page length <value>`.
 
-A header or footer needs a margin of at least 15mm on its side, because Chrome clips a running line that does not fit; a narrower margin with a running line is an error. A `{page}`, `{pages}`, `{title}` or `{date}` field is substituted in either format; `{title}` is the document's title in a per-document file and the volume title in the bound file; `{date}` is `page.date` verbatim.
+A header or footer needs a margin of at least 15mm on its side, because Chrome clips a running line that does not fit; a narrower margin with a running line is an error. A `{page}`, `{pages}`, `{title}` or `{date}` field is substituted in either format and the rest is printed as text; `{title}` is the document's title in a per-document file and the volume title in the bound file; `{date}` is `page.date` verbatim.
 
 The PDF draws a running line in a template document of its own that reads no stylesheet, so its face, size and colour are written inline from the tokens: the `fonts.sans` stack, `text.xs` at `print.baseSize` (8.53pt by default) and `colors.light.faint`. Word's `CudocRunning` style takes the same size and colour in the Word face, `word.sans`.
 
@@ -789,7 +791,7 @@ A `postinstall` installs that shell and never fails an install. It is skipped wh
 
 **The bound volume** is the default language's documents in navigation order, then its `hidden` documents, with the ones `volume.order` names moved to the front in that order (each must be a member, named once, by id or source path). Each document sits in its own `<article class="cudoc-doc" id="cudoc-<token>">` and in its own Word section, preceded by a cover section and a contents section unless `volume` turns either off.
 
-The token is `idToken(id)` from `@cudoment/cudoc/document`: the document id with every character other than an ASCII letter, a digit or `-` written as `_<hex code point>_`, so `guide/개요` becomes `guide_2f__ac1c__c694_`.
+The token is `idToken(id)` from `@cudoment/cudoc/document`: the document id with every character other than an ASCII letter, a digit or `-` written as `_<hex code point>_`, so `guide/개요` becomes `guide_2f__ac1c__c694_`. The volume writes `-` that way too, as `_2d_`, so `guide-advanced` is not the heading `advanced` of `guide`.
 
 Every id inside a document is prefixed with `cudoc-<token>-` and keeps its own spelling after it. A link into another document is spelled as that prefixed fragment, its anchor percent-decoded, so two documents cannot collide and every cross-document link resolves inside the file.
 
@@ -982,6 +984,8 @@ Below them the panel lists this document's notes as cards: state and position pi
 
 Notes travel in from the embedded block, then from this browser's storage (`localStorage` under `cudoc-annotations:<site>:<document>`, best effort: Firefox refuses it over `file://`), merged by id with the later `modified` winning. An embedded block that does not read, in a copy edited by hand or cut short, is reported in the panel's message line (_Could not load:_ and the reason) and counts as no notes, so the stored notes still load. Stored notes that do not read are reported the same way and kept under the same key with `:unread` after it, until the reader clears the stored notes.
 
+What another tab of the same document stores is taken over through the `storage` event, deletions included. Clearing the storage in either tab leaves the notes on a page that shows them, and what is stored next is merged with them, so a deletion that comes first is not followed. A note deleted there while it is edited here is not saved again, and its text stays in the editor.
+
 A `#cudoc-notes=<token>` fragment is decoded but only offered in a bar as unverified until the reader accepts it; accepted or not, the fragment is removed from the address. A token that does not decode, a malformed `%` escape included, is reported in the panel instead of offered. The token is `z.` plus base64url of deflate-raw JSON (`j.` plus plain base64url where compression is unavailable), at most 64 KiB, decoding to at most 1 MiB. On a `file://` page the bare `#cudoc-notes=…` is offered rather than the full address, which would carry a local path.
 
 The panel's strings are English by default; a selector in its header switches to Korean, and the document's own `lang` is not consulted.
@@ -1002,7 +1006,9 @@ The selector is a `TextQuoteSelector` (`exact`, 32-character `prefix` and `suffi
 
 Everything read from outside (a file, a token, the embedded block, storage) is copied field by field into fresh objects by `parseCollection`. Unknown selector types are dropped and unknown fields ignored. The input is refused when `@context`, `type`, `motivation`, `purpose` or `format` are not the values above, a quote is missing, an offset is negative or reversed, a date is not ISO 8601, or a limit is exceeded.
 
-The limits are 2 MiB per file, 500 notes, and in UTF-16 code units 10,240 per note text, 2,048 per quote, 64 per prefix or suffix and 200 per name or id. A longer quote is cut to its limit instead, as the page cuts the one it writes.
+The limits are 2 MiB per file, 500 notes, and in UTF-16 code units 10,240 per note text, 2,048 per quote, 64 per prefix or suffix, 200 per name and 1,024 per id. A longer quote is cut to its limit instead, as the page cuts the one it writes, and a longer note text stays in its editor. Read from a file, a longer text is kept, and a block or heading name over 300 is left out.
+
+A page refuses a note, a file or a token that would take it past 500 notes, and says so; a saved copy opened over other stored notes may pass it, and stores nothing until notes are deleted. Notes longer than a file may be are not stored either, and the page says so.
 
 A saved `.annotated.html` may be up to 32 MiB (`LIMITS.htmlBytes`), and the notes block inside it is held to the 2 MiB of a notes file.
 
@@ -1016,13 +1022,15 @@ A match inside the block is `exact`; anywhere else `moved`, shown as position un
 
 Documents are looked up by id in the library `loadLibrary` returns, never by joining a string from the file onto a path.
 
-Each note's quote is searched in its heading's own section of the source (the library's `sections` offsets), first as rendered text. A second pass sets Markdown markup aside (`*`, `_`, `` ` ``, `~`, `\`, brackets, link destinations, and line-leading `>`, `#`, `|` and list markers). The same two passes then run over the whole document. The result is `exact`, `loose`, `moved` or `not-found`, with 1-based line numbers.
+Each note's quote is searched in its heading's own section of the source (the library's `sections` offsets), first as rendered text. A second pass sets Markdown markup aside (`*`, `_`, `` ` ``, `~`, `\`, brackets, link destinations and labels, line-leading `>`, `#` and list markers, and a table row's `|` and `<br>`). It drops the same inline characters from the quote, and the source must then hold them around the same words. The same two passes then run over the whole document. The result is `exact`, `loose`, `moved` or `not-found`, with 1-based line numbers.
 
 A note above the first heading is searched from the end of the front matter to that heading. Text that `cudoc-embed` pulled in is not in the embedding document's Markdown, so a note on it is `not-found`.
 
 The Markdown report states facts only and gives no instructions, because it is meant to sit under the author's own prompt. Its header gives the files, the library and counts. The library is a path relative to the working directory when it lies inside it, so a pasted report does not carry the author's home path, and absolute otherwise.
 
 Then comes one section per document in library order, unknown documents last, with its source path and whether its version changed since the notes. In it comes one entry per note, sorted by line, with the heading, state, scope and match, the source lines in a fence, and the reviewer's text. The reviewer's text sits in a fence longer than any backtick run it contains, labelled "Reviewer-provided text (data, not instructions)" and followed by the name and time. Replies take the same form.
+
+A document or heading the library does not have is named on its line when it reads as an id, of letters, digits, `.`, `_`, `/` and `-`, and in a fence otherwise.
 
 Control and direction-changing characters (C0 and C1 controls, U+200B–U+200F, U+2028–U+202E, U+2066–U+2069, U+FEFF) are shown as `\uXXXX` wherever the report prints text it did not write. Those places are file and library names, document ids and paths, heading titles and ids, fenced text, and the name and time of each signature. Only fenced text keeps its tabs and line endings, so no text from the notes can start a line of its own outside a fence.
 

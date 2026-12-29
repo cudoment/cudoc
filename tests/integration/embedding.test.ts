@@ -234,6 +234,17 @@ for (const host of HOST_CASES)
               .readFileSync(path.join(FIXTURES, name), "utf8")
               .replace(/\n/g, ending),
           )
+        fs.mkdirSync(path.join(source, "names"))
+        for (const [name, text] of Object.entries({
+          "linking.md":
+            "# Linking\n\n## Links (#links)\n\n[Space](./my%20page.md) and [Korean](./설치.md)\n",
+          "my page.md": "# Mine\n",
+          "설치.md": "# 설치\n",
+        }))
+          fs.writeFileSync(
+            path.join(source, "names", name),
+            text.replace(/\n/g, ending),
+          )
         const compile = await host.compiler!()
         library = await buildDocumentsAsync({
           ...OPTIONS,
@@ -304,6 +315,41 @@ for (const host of HOST_CASES)
             expect(link.data.hProperties.href).toBe(link.url)
         }
         expect(JSON.stringify(library.documents)).toBe(before)
+      })
+
+      it("titles a whole document by the page's own heading", async () => {
+        // Docusaurus wraps that heading in a header element; the first
+        // section under it is not the document's title.
+        const table = await resolveEmbedAsync(
+          library,
+          parseEmbedSpec(
+            "sources: [reference.md]\nrender: { type: table, columns: [title] }\n",
+          ),
+          { documentId: "showcase" },
+        )
+        expect(
+          textsOf(walk(table as unknown as DocumentNode), "tableCell"),
+        ).toEqual(["title", "Deep reference"])
+      })
+
+      it("reaches a document whose file name an address encodes", async () => {
+        const copied = await resolveEmbedAsync(
+          library,
+          parseEmbedSpec("sources: [names/linking.md#links]\n"),
+          { documentId: "showcase" },
+        )
+        const urls = walk(copied as unknown as DocumentNode)
+          .filter((n) => n.type === "link")
+          .map((n) => decodeURI(String(n.url)))
+          // A markdown-it host puts a permalink in the heading.
+          .filter((url) => !url.startsWith("#"))
+          // Routes differ in their base and suffix from host to host.
+          .map((url) => url.replace(/^\.?\//, "").replace(/\.html$/, ""))
+        // Astro serves a slug of the name.
+        expect(urls).toEqual([
+          host.name === "starlight" ? "names/my-page" : "names/my page",
+          "names/설치",
+        ])
       })
 
       it("leaves the source document untouched", async () => {

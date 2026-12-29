@@ -9,6 +9,7 @@
  * calls; it is not a package entry point.
  */
 
+import { slug } from "github-slugger"
 import fs from "node:fs"
 import { compileFailure } from "./failures.js"
 import { createRequire } from "node:module"
@@ -49,6 +50,7 @@ import { documentDescription, documentTitle } from "../metadata.js"
 import { capturedImage } from "../document.js"
 import { imageSize, type ImageInfo } from "./image-size.js"
 import { resolveLocalTarget } from "./local-target.js"
+import { nfc } from "./tree.js"
 import type {
   AsyncDocumentCompiler,
   BuildDocumentsOptions,
@@ -183,13 +185,25 @@ export function defaultRoute(
   id: string,
   routeBase: string,
   routeSuffix: string,
+  host?: string,
 ): string {
+  // Astro's content loader slugs each part of the path: `FAQ.md` is `/faq/`.
+  if (host === "starlight")
+    id = id
+      .split("/")
+      .map((part) => slug(part))
+      .join("/")
   const base = routeBase.replace(/\/$/, "")
   const directory =
     routeSuffix === "" || routeSuffix === "/"
       ? id.match(/^(?:(.*)\/)?index$/)
       : null
   if (directory) return `${base}/${directory[1] ? `${directory[1]}/` : ""}`
+  // Eleventy leaves out a name its folder repeats: `api/api.md` is `/api/`.
+  if (host === "eleventy" && routeSuffix === "/") {
+    const parts = id.split("/")
+    if (parts.at(-1) === parts.at(-2)) id = parts.slice(0, -1).join("/")
+  }
   return `${base}/${id}${routeSuffix}`
 }
 
@@ -377,7 +391,8 @@ function snapshotSource(
   tree: Root,
   format: "md" | "mdx",
 ): SourceSnapshot {
-  const sections: SourceSnapshot["sections"] = {}
+  // Without a prototype, so a heading `__proto__` keeps its range too.
+  const sections: SourceSnapshot["sections"] = Object.create(null)
   visit(tree, "heading", (node, index, parent) => {
     const heading = node as Heading
     const anchorId = getHeadingAnchorId(heading)
@@ -489,6 +504,10 @@ export function collectLibrary(
   const incremental: Library["incremental"] = previous
     ? { compiled: [], reused: [] }
     : undefined
+  // macOS may keep a Korean or accented file name decomposed.
+  const composedRoutes = new Map(
+    Object.entries(routes).map(([id, route]) => [nfc(id), route] as const),
+  )
   const documents: StoredDocument[] = []
   for (const entry of listSources(roots, {
     exclude,
@@ -529,7 +548,11 @@ export function collectLibrary(
     documents.push({
       id,
       sourcePath,
-      route: routes[id] ?? defaultRoute(id, routeBase, routeSuffix),
+      // An own entry: `constructor.md` would find the object's own members.
+      route:
+        (Object.hasOwn(routes, id) ? routes[id] : undefined) ??
+        composedRoutes.get(nfc(id)) ??
+        defaultRoute(id, routeBase, routeSuffix, options.host),
       tree,
       source,
       frontmatter: compiled.frontmatter,

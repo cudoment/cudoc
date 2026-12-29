@@ -4,6 +4,7 @@ import path from "node:path"
 import type { Root } from "mdast"
 import type { DocumentNode } from "../document.js"
 import type { Library } from "./library.js"
+import { causeOf } from "./report.js"
 import { hash, safePath } from "./storage.js"
 import { snapshotText } from "./snapshot-text.js"
 import { embedTraces, type EmbedProvenance } from "./embed-trace.js"
@@ -185,10 +186,18 @@ export async function prepareEmbeds(
       /^cudoc: /,
       "",
     )
+  // An editor shows the message alone, and a list of failures has room for one
+  // cause each, so both say why themselves. A single failure keeps its cause
+  // on the error, which the command prints after it.
+  const why = (error: unknown) => {
+    const text = reason(error)
+    const cause = causeOf(error)
+    return cause && !text.includes(cause) ? `${text}: ${cause}` : text
+  }
   const failed = failures.map(({ sourcePath, embed, error }) => ({
     sourcePath,
     embed,
-    message: reason(error),
+    message: why(error),
   }))
   if (failures.length === 1) {
     const [{ block, error }] = failures as [(typeof failures)[number]]
@@ -202,7 +211,7 @@ export async function prepareEmbeds(
       new AggregateError(
         failures.map((failure) => failure.error),
         `cudoc: ${failures.length} embeds could not be prepared:\n${failures
-          .map(({ block, error }) => `  ${block}: ${reason(error)}`)
+          .map(({ block, error }) => `  ${block}: ${why(error)}`)
           .join("\n")}`,
       ),
       failed,

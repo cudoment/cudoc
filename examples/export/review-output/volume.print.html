@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Northlight Weather API</title><link rel="stylesheet" href="cudoc-print.css"></head><body class="cudoc-print cudoc-volume"><div class="layout"><main id="main-content"><section class="cudoc-cover"><div class="cudoc-cover-title"><h1>Northlight Weather API</h1></div></section><nav class="cudoc-contents" aria-label="Contents"><h2>Contents</h2><ol class="cudoc-contents-list"><li data-depth="1"><a href="#cudoc-index"><span class="cudoc-contents-label">Northlight Weather API</span><span class="cudoc-contents-fill"></span><span class="cudoc-contents-page" data-document="cudoc-index">&nbsp;</span></a></li><li data-depth="1"><a href="#cudoc-getting-started"><span class="cudoc-contents-label">Getting started</span><span class="cudoc-contents-fill"></span><span class="cudoc-contents-page" data-document="cudoc-getting-started">&nbsp;</span></a></li><li data-depth="1"><a href="#cudoc-reference_2f_endpoints"><span class="cudoc-contents-label">Endpoint reference</span><span class="cudoc-contents-fill"></span><span class="cudoc-contents-page" data-document="cudoc-reference_2f_endpoints">&nbsp;</span></a></li><li data-depth="1"><a href="#cudoc-reference_2f_limits"><span class="cudoc-contents-label">Rate limits</span><span class="cudoc-contents-fill"></span><span class="cudoc-contents-page" data-document="cudoc-reference_2f_limits">&nbsp;</span></a></li><li data-depth="1"><a href="#cudoc-reference_2f_errors"><span class="cudoc-contents-label">Error codes</span><span class="cudoc-contents-fill"></span><span class="cudoc-contents-page" data-document="cudoc-reference_2f_errors">&nbsp;</span></a></li><li data-depth="1"><a href="#cudoc-release-notes"><span class="cudoc-contents-label">Release notes</span><span class="cudoc-contents-fill"></span><span class="cudoc-contents-page" data-document="cudoc-release-notes">&nbsp;</span></a></li></ol></nav><article class="cudoc-doc" id="cudoc-index" data-document="cudoc-index"><h1 id="cudoc-index-northlight-weather-api">Northlight Weather API <span class="cudoc-badge">v1</span></h1>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Northlight Weather API</title><link rel="stylesheet" href="cudoc-print.css"></head><body class="cudoc-print cudoc-volume"><div class="layout"><main id="main-content"><section class="cudoc-cover"><div class="cudoc-cover-title"><h1>Northlight Weather API</h1></div></section><nav class="cudoc-contents" aria-label="Contents"><h2>Contents</h2><ol class="cudoc-contents-list"><li data-depth="1"><a href="#cudoc-index"><span class="cudoc-contents-label">Northlight Weather API</span><span class="cudoc-contents-fill"></span><span class="cudoc-contents-page" data-document="cudoc-index">&nbsp;</span></a></li><li data-depth="1"><a href="#cudoc-getting_2d_started"><span class="cudoc-contents-label">Getting started</span><span class="cudoc-contents-fill"></span><span class="cudoc-contents-page" data-document="cudoc-getting_2d_started">&nbsp;</span></a></li><li data-depth="1"><a href="#cudoc-reference_2f_endpoints"><span class="cudoc-contents-label">Endpoint reference</span><span class="cudoc-contents-fill"></span><span class="cudoc-contents-page" data-document="cudoc-reference_2f_endpoints">&nbsp;</span></a></li><li data-depth="1"><a href="#cudoc-reference_2f_limits"><span class="cudoc-contents-label">Rate limits</span><span class="cudoc-contents-fill"></span><span class="cudoc-contents-page" data-document="cudoc-reference_2f_limits">&nbsp;</span></a></li><li data-depth="1"><a href="#cudoc-reference_2f_errors"><span class="cudoc-contents-label">Error codes</span><span class="cudoc-contents-fill"></span><span class="cudoc-contents-page" data-document="cudoc-reference_2f_errors">&nbsp;</span></a></li><li data-depth="1"><a href="#cudoc-release_2d_notes"><span class="cudoc-contents-label">Release notes</span><span class="cudoc-contents-fill"></span><span class="cudoc-contents-page" data-document="cudoc-release_2d_notes">&nbsp;</span></a></li></ol></nav><article class="cudoc-doc" id="cudoc-index" data-document="cudoc-index"><h1 id="cudoc-index-northlight-weather-api">Northlight Weather API <span class="cudoc-badge">v1</span></h1>
 <p>Northlight serves current conditions, short-range forecasts and observation
 history for a network of weather stations along the Nordic coast. This handbook
 is one set of Markdown documents that cudoc publishes three ways: as the site
@@ -230,7 +230,7 @@ conversion can be exact.</p>
 <p>The path prefix <code>/v1</code> names the version. Additive changes, such as a new field,
 a new optional parameter or a new endpoint, ship within <code>/v1</code> without notice,
 so a client must ignore fields it does not know. Any change to an existing
-shape is announced in the <a href="#cudoc-release-notes-upcoming">release notes</a> at least
+shape is announced in the <a href="#cudoc-release_2d_notes-upcoming">release notes</a> at least
 ninety days before it takes effect, and the previous behaviour stays available
 for that period.</p>
 <h2 id="cudoc-index-conventions">Conventions</h2>
@@ -272,13 +272,13 @@ text around it talks about. Every JSON sample is a real response for the
 station <code>OSL-01</code>.</p>
 <h2 id="cudoc-index-start">Where to start</h2>
 <ol>
-<li>Read <a href="#cudoc-getting-started">Getting started</a> for a key, a
+<li>Read <a href="#cudoc-getting_2d_started">Getting started</a> for a key, a
 first request and a polling schedule.</li>
 <li>Keep <a href="#cudoc-reference_2f_limits-windows">Rate limits</a> open while you design that
 schedule; the request costs table tells you what each call weighs.</li>
 <li>Handle every code in <a href="#cudoc-reference_2f_errors">Error codes</a> before you
 switch to a live key.</li>
-<li>Check the <a href="#cudoc-release-notes">release notes</a> before upgrading
+<li>Check the <a href="#cudoc-release_2d_notes">release notes</a> before upgrading
 a client.</li>
 </ol>
 <aside class="cudoc-callout cudoc-callout-tip" data-callout="tip">
@@ -286,13 +286,13 @@ a client.</li>
 <p>External links print their address after the text, and links between
 documents jump inside the bound file. The contents page at the front lists
 the page each document starts on.</p>
-</aside></article><article class="cudoc-doc" id="cudoc-getting-started" data-document="cudoc-getting-started"><h1 id="cudoc-getting-started-getting-started">Getting started</h1>
+</aside></article><article class="cudoc-doc" id="cudoc-getting_2d_started" data-document="cudoc-getting_2d_started"><h1 id="cudoc-getting_2d_started-getting-started">Getting started</h1>
 <p>Four steps take you from nothing to a first forecast in production: a key, a
 request, a look at the response, and a polling schedule that respects the
 cache. The whole flow is plain HTTPS with a key in a header; there is no SDK to
 install, and any HTTP client will do.</p>
 <p><img src="assets/request-flow.png" alt="A request travels from your service to the Northlight edge and, on a cache miss, to the forecast store"></p>
-<h2 id="cudoc-getting-started-key">Get a key</h2>
+<h2 id="cudoc-getting_2d_started-key">Get a key</h2>
 <p>Keys are issued per project and scoped to the stations a project may read. A
 project is created in the Northlight console, and every key it issues carries
 the project's plan and its station list. Two kinds of key exist:</p>
@@ -320,7 +320,7 @@ the project's plan and its station list. Two kinds of key exist:</p>
 <p>Start with a test key. <code>TEST-01</code> reports the same reading every ten minutes and
 a forecast that is always 12 °C and calm, so your parser can be checked against
 known values before a live key is involved.</p>
-<h5 id="cudoc-getting-started-requirements">Requirements</h5>
+<h5 id="cudoc-getting_2d_started-requirements">Requirements</h5>
 <table>
 <thead>
 <tr>
@@ -365,19 +365,19 @@ backend and pass results on; never ship the key in client-side code, a
 mobile app or a public repository. If a key leaks, revoke it in the console
 and issue a new one; requests with a revoked key fail with <code>key_revoked</code>.</p>
 </aside>
-<h2 id="cudoc-getting-started-request">Make a request  <span class="cudoc-badge">New</span></h2>
+<h2 id="cudoc-getting_2d_started-request">Make a request  <span class="cudoc-badge">New</span></h2>
 <p>Send the key in the <code>Authorization</code> header and ask for a station by its code.
 The same request is given for <code>curl</code>, a Node.js service and Python; pick the
 tab you need, and the highlighted lines are the ones that handle an error:</p>
 <div class="cudoc-tabs">
-<input type="radio" name="cudoc-getting-started-cudoc-tabs-1" id="cudoc-getting-started-cudoc-tabs-1-0" class="cudoc-tab-input cudoc-tab-default">
-<label for="cudoc-getting-started-cudoc-tabs-1-0" class="cudoc-tab-label">curl</label>
+<input type="radio" name="cudoc-getting_2d_started-cudoc-tabs-1" id="cudoc-getting_2d_started-cudoc-tabs-1-0" class="cudoc-tab-input cudoc-tab-default">
+<label for="cudoc-getting_2d_started-cudoc-tabs-1-0" class="cudoc-tab-label">curl</label>
 <div class="cudoc-tab">
 <pre><code class="hljs language-sh">curl -H <span class="hljs-string">"Authorization: Bearer <span class="hljs-variable">$NORTHLIGHT_KEY</span>"</span> \
   <span class="hljs-string">"https://api.northlight.example/v1/weather/current?station=OSL-01"</span></code></pre>
 </div>
-<input type="radio" name="cudoc-getting-started-cudoc-tabs-1" id="cudoc-getting-started-cudoc-tabs-1-1" class="cudoc-tab-input">
-<label for="cudoc-getting-started-cudoc-tabs-1-1" class="cudoc-tab-label">Node.js</label>
+<input type="radio" name="cudoc-getting_2d_started-cudoc-tabs-1" id="cudoc-getting_2d_started-cudoc-tabs-1-1" class="cudoc-tab-input">
+<label for="cudoc-getting_2d_started-cudoc-tabs-1-1" class="cudoc-tab-label">Node.js</label>
 <div class="cudoc-tab">
 <div class="cudoc-code">
 <div class="cudoc-code-title">current.js</div>
@@ -390,8 +390,8 @@ tab you need, and the highlighted lines are the ones that handle an error:</p>
 <span class="line"><span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(<span class="hljs-string">`<span class="hljs-subst">${body.station}</span>: <span class="hljs-subst">${body.temperature}</span> °<span class="hljs-subst">${body.units.temperature}</span>`</span>)</span></code></pre>
 </div>
 </div>
-<input type="radio" name="cudoc-getting-started-cudoc-tabs-1" id="cudoc-getting-started-cudoc-tabs-1-2" class="cudoc-tab-input">
-<label for="cudoc-getting-started-cudoc-tabs-1-2" class="cudoc-tab-label">Python</label>
+<input type="radio" name="cudoc-getting_2d_started-cudoc-tabs-1" id="cudoc-getting_2d_started-cudoc-tabs-1-2" class="cudoc-tab-input">
+<label for="cudoc-getting_2d_started-cudoc-tabs-1-2" class="cudoc-tab-label">Python</label>
 <div class="cudoc-tab">
 <div class="cudoc-code">
 <div class="cudoc-code-title">current.py</div>
@@ -430,8 +430,8 @@ tab you need, and the highlighted lines are the ones that handle an error:</p>
     <span class="hljs-attr">"precipitation"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"mm"</span>
   <span class="hljs-punctuation">}</span>
 <span class="hljs-punctuation">}</span></code></pre>
-<h2 id="cudoc-getting-started-response">Read the response</h2>
-<p>Every response carries <code>observedAt</code>, the instant the station reported<sup><a href="#cudoc-getting-started-user-content-fn-utc" id="cudoc-getting-started-user-content-fnref-utc" data-footnote-ref="" aria-describedby="cudoc-getting-started-footnote-label">1</a></sup>,
+<h2 id="cudoc-getting_2d_started-response">Read the response</h2>
+<p>Every response carries <code>observedAt</code>, the instant the station reported<sup><a href="#cudoc-getting_2d_started-user-content-fn-utc" id="cudoc-getting_2d_started-user-content-fnref-utc" data-footnote-ref="" aria-describedby="cudoc-getting_2d_started-footnote-label">1</a></sup>,
 and a <code>units</code> object naming the unit of every numeric field. The fields you
 will use most:</p>
 <table>
@@ -486,12 +486,12 @@ receive a <code>304</code> that does not count against any window:</p>
 <span class="hljs-attribute">Host</span><span class="hljs-punctuation">: </span>api.northlight.example
 <span class="hljs-attribute">Authorization</span><span class="hljs-punctuation">: </span>Bearer nlk_live_…
 <span class="hljs-attribute">If-None-Match</span><span class="hljs-punctuation">: </span>"obs-OSL-01-1758520800"</code></pre>
-<h2 id="cudoc-getting-started-limits">Stay within the limits</h2>
+<h2 id="cudoc-getting_2d_started-limits">Stay within the limits</h2>
 <p>Current conditions are cached at the edge for sixty seconds, so polling faster
 than that returns the same reading and spends your quota. The windows and the
 headers that report them are in <a href="#cudoc-reference_2f_limits-windows">Rate limits</a>; the short version
 is below.</p>
-<h2 id="cudoc-getting-started-embed-1-1-windows">Windows</h2>
+<h2 id="cudoc-getting_2d_started-embed-1-1-windows">Windows</h2>
 <p>As a new integrator you share one rule: a key has a rolling minute window on
 <code>/v1/weather/current</code> and a rolling hour window across all endpoints, the size
 of each depends on the plan, and both counters are reported on every response.
@@ -538,7 +538,7 @@ at five past the hour.</li>
 so a spike in one cannot starve the other, and so a leaked key can be revoked
 without stopping everything else.</p>
 </aside>
-<h2 id="cudoc-getting-started-production">Go to production</h2>
+<h2 id="cudoc-getting_2d_started-production">Go to production</h2>
 <p>Before switching from the test key to a live one, check that your client:</p>
 <ul>
 <li>reads <code>units</code> instead of assuming metric;</li>
@@ -555,12 +555,12 @@ without stopping everything else.</p>
 environment variable. Nothing else in the request changes between the two
 kinds of key.</p>
 </aside>
-<section data-footnotes="" class="footnotes"><h2 class="sr-only" id="cudoc-getting-started-footnote-label">Footnotes</h2>
+<section data-footnotes="" class="footnotes"><h2 class="sr-only" id="cudoc-getting_2d_started-footnote-label">Footnotes</h2>
 <ol>
-<li id="cudoc-getting-started-user-content-fn-utc">
+<li id="cudoc-getting_2d_started-user-content-fn-utc">
 <p>Always UTC, always with a <code>Z</code> suffix. Convert at the edge of your own
 system, not in the data layer; the station's IANA time zone is in its
-<a href="#cudoc-reference_2f_endpoints-station-detail">detail record</a>. <a href="#cudoc-getting-started-user-content-fnref-utc" data-footnote-backref="" aria-label="Back to reference 1" class="data-footnote-backref">↩</a></p>
+<a href="#cudoc-reference_2f_endpoints-station-detail">detail record</a>. <a href="#cudoc-getting_2d_started-user-content-fnref-utc" data-footnote-backref="" aria-label="Back to reference 1" class="data-footnote-backref">↩</a></p>
 </li>
 </ol>
 </section></article><article class="cudoc-doc" id="cudoc-reference_2f_endpoints" data-document="cudoc-reference_2f_endpoints"><h1 id="cudoc-reference_2f_endpoints-reference">Endpoint reference</h1>
@@ -706,7 +706,7 @@ with <code>503 upstream_delayed</code> instead.</p>
 <tr>
 <td><code>conditions</code></td>
 <td>string</td>
-<td>A summary word; see <a href="#cudoc-getting-started-response">Read the response</a>.</td>
+<td>A summary word; see <a href="#cudoc-getting_2d_started-response">Read the response</a>.</td>
 </tr>
 <tr>
 <td><code>stale</code></td>
@@ -1570,7 +1570,7 @@ the plan, and its <code>details.plan</code> names the lowest plan that allows it
 <p>A <code>503</code> is temporary by definition. <code>upstream_delayed</code> means the station has
 been silent for more than six hours; the station directory shows the same in
 <code>lastObservedAt</code>, and the station usually returns within a day. <code>maintenance</code>
-is rare and announced in the <a href="#cudoc-release-notes-upcoming">release notes</a>
+is rare and announced in the <a href="#cudoc-release_2d_notes-upcoming">release notes</a>
 beforehand, and it always carries <code>Retry-After</code>.</p>
 <p>A client that sorts codes into three groups covers every case:</p>
 <pre><code class="hljs language-js"><span class="hljs-keyword">switch</span> (body.<span class="hljs-property">error</span>?.<span class="hljs-property">code</span>) {
@@ -1590,12 +1590,12 @@ beforehand, and it always carries <code>Retry-After</code>.</p>
 <p>The synthetic station <code>TEST-01</code> accepts a <code>simulate</code> parameter naming any
 code in the table, so every branch of your error handling can be tested
 without waiting for the real thing.</p>
-</aside></article><article class="cudoc-doc" id="cudoc-release-notes" data-document="cudoc-release-notes"><h1 id="cudoc-release-notes-release-notes">Release notes</h1>
+</aside></article><article class="cudoc-doc" id="cudoc-release_2d_notes" data-document="cudoc-release_2d_notes"><h1 id="cudoc-release_2d_notes-release-notes">Release notes</h1>
 <p>Changes to the API, newest first. Dates are the day a change reached every
 region. Additive changes are listed for information; changes that alter an
-existing shape are announced under <a href="#cudoc-release-notes-upcoming">Upcoming changes</a> at least
+existing shape are announced under <a href="#cudoc-release_2d_notes-upcoming">Upcoming changes</a> at least
 ninety days before they take effect.</p>
-<h2 id="cudoc-release-notes-upcoming">Upcoming changes</h2>
+<h2 id="cudoc-release_2d_notes-upcoming">Upcoming changes</h2>
 <table>
 <thead>
 <tr>
@@ -1626,7 +1626,7 @@ ninety days before they take effect.</p>
 </tr>
 </tbody>
 </table>
-<h2 id="cudoc-release-notes-r-2026-09-15">2026-09-15  <span class="cudoc-badge">Latest</span></h2>
+<h2 id="cudoc-release_2d_notes-r-2026-09-15">2026-09-15  <span class="cudoc-badge">Latest</span></h2>
 <ul>
 <li><code>fields</code> on the hourly forecast accepts <code>precipitation</code>, returning
 probability and expected amount, and <code>cloudCover</code>.
@@ -1641,7 +1641,7 @@ plans. → <a href="#cudoc-reference_2f_endpoints-alerts">Weather alerts</a></li
 <li>The synthetic station <code>TEST-01</code> accepts <code>simulate</code> to reproduce any error
 code. → <a href="#cudoc-reference_2f_errors">Error codes</a></li>
 </ul>
-<h2 id="cudoc-release-notes-r-2026-07-02">2026-07-02</h2>
+<h2 id="cudoc-release_2d_notes-r-2026-07-02">2026-07-02</h2>
 <ul>
 <li>Readings older than fifteen minutes carry <code>stale: true</code> instead of being
 withheld.</li>
@@ -1651,7 +1651,7 @@ stopped reporting permanently.</li>
 minimum and maximum temperature.</li>
 <li>Station detail returns <code>timezone</code>, <code>sensors</code> and <code>since</code>.</li>
 </ul>
-<h2 id="cudoc-release-notes-r-2026-05-20">2026-05-20</h2>
+<h2 id="cudoc-release_2d_notes-r-2026-05-20">2026-05-20</h2>
 <ul>
 <li>Daily forecast endpoint added, up to seven days ahead.
 → <a href="#cudoc-reference_2f_endpoints-forecast-daily">Daily forecast</a></li>
@@ -1660,7 +1660,7 @@ no window. → <a href="#cudoc-reference_2f_limits-caching">Caching</a></li>
 <li>The station directory paginates with <code>limit</code> up to 200 rows and a
 <code>page.next</code> cursor.</li>
 </ul>
-<h2 id="cudoc-release-notes-r-2026-04-10">2026-04-10</h2>
+<h2 id="cudoc-release_2d_notes-r-2026-04-10">2026-04-10</h2>
 <ul>
 <li>First public release of <code>/v1</code>: current conditions, hourly forecast,
 observation history and the station directory.</li>

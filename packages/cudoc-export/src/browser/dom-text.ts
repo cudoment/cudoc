@@ -13,7 +13,7 @@ import {
   findQuote,
   normalizeText,
 } from "../annotations/core.js"
-import { fitQuote } from "../annotations/model.js"
+import { fitQuote, LIMITS } from "../annotations/model.js"
 import type {
   Annotation,
   AnnotationSelector,
@@ -327,15 +327,17 @@ export function describeSpan(
     quote,
     { type: "TextPositionSelector", start, end },
   ]
-  if (blockId)
-    selectors.push({
-      type: "CssSelector",
-      value: `[data-cudoc-block="${blockId}"]`,
-    })
+  // A name too long to be read back would cost every stored note, so it is
+  // left out; the quote finds the place without it.
+  const readable = (name: string) =>
+    name.length <= LIMITS.selector ? name : ""
+  const css = `[data-cudoc-block="${blockId}"]`
+  if (blockId && css.length <= LIMITS.selector)
+    selectors.push({ type: "CssSelector", value: css })
   return {
     selectors,
-    block: blockId,
-    heading: headingBefore(index, start),
+    block: readable(blockId),
+    heading: readable(headingBefore(index, start)),
     start,
     end,
   }

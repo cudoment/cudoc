@@ -332,6 +332,8 @@ cudocRemarkPlugins({ syntax: { headingAnchor: "both", callout: "both" } })
 
 지원하는 네이티브 형태는 [문법 가이드](./syntax.ko.md)에 정리되어 있습니다.
 
+**네이티브 형태 두 가지는 사이트에서만 동작합니다.** Docusaurus는 `:::note 제목`과 `.mdx`의 `{#id}`를 컴파일러가 읽기 전에 바꿔 쓰고, 수집은 파일을 쓴 그대로 읽습니다. 페이지는 둘 다 제대로 그립니다. 그 절의 사본과 내보낸 파일에는 `:::note 제목`이 글자로 나오고, `.mdx`의 `{#id}` 제목은 수집을 멈춥니다. 양쪽에서 동작하는 `:::note[제목]`과 `## 한도 (#limits)`로 써야 합니다.
+
 **제목 id는 쓴 그대로 유지됩니다.** 어댑터는 Docusaurus의 slugger가 바꿀 제목 id를 제목 끝의 `{#id}`로 Docusaurus에 넘기고, Docusaurus는 이 값을 다시 slug로 바꾸지 않고 그대로 쓰므로, `## 버전 (#v1.2)`은 페이지에서도 목차에서도 `v1.2`로 남습니다. 그 밖의 id는 제목에 그대로 두며, slugger는 이 id를 바꾸지 않고, 뒤에 오는 제목의 글자가 같은 값으로 slug되면 번호를 붙여 구분합니다.
 
 순서가 반대이면 호스트마다 달라집니다. 앞선 제목의 글자가 이미 만든 id를 뒤에서 명시하면(`## Setup` 다음 `## Intro (#setup)`) 여기와 Nextra에서는 명시한 쪽이 `setup-1`이 되지만, VitePress, Eleventy, 독립 내보내기는 명시한 id에 `setup`을 남기고 앞의 제목에 번호를 붙입니다. 명시한 id를 가진 제목을 앞에 쓰거나, 다른 제목에도 id를 직접 지정합니다.
@@ -346,7 +348,7 @@ Docusaurus 기본값 `format: "mdx"`를 그대로 쓰는 사이트는 `.md`도 M
 
 **테마 플러그인 불필요.** 이 구성에는 cudoc 테마 플러그인도, 컴포넌트 등록도 필요 없습니다. 작성자는 Markdown만 씁니다.
 
-**커스텀 슬러그.** 문서 id와 URL이 다르면 수집기에 `routes`를 넘기고, 컴파일에 영향을 주는 설정을 바꾸면 `compilerId`를 올립니다.
+**커스텀 슬러그.** 문서 id와 URL이 다르면 수집기에 `routes`를 넘기고, 컴파일에 영향을 주는 설정을 바꾸면 `compilerId`를 올립니다. Docusaurus의 기본 동작으로 달라지는 파일 이름은 셋입니다. `01-intro.md`는 `/docs/intro`로, `api/README.md`와 `api/api.md`는 `/docs/api/`로 제공됩니다. `routes`를 주지 않으면 임베드한 사본의 링크가 사이트에 없는 주소를 가리키고, 빌드가 깨진 링크로 알립니다.
 
 ## 다음으로
 

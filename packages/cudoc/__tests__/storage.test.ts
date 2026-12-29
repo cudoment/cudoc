@@ -897,3 +897,20 @@ describe("a restore", () => {
     ).toBeGreaterThanOrEqual(started - 1000)
   })
 })
+
+describe("a lock that names this process", () => {
+  it("is taken over when it is older than the process", () => {
+    const { input, output } = workspace()
+    const lock = `${output}.lock`
+    fs.writeFileSync(lock, String(process.pid))
+    const before = Date.now() / 1000 - process.uptime() - 60
+    fs.utimesSync(lock, before, before)
+    publishDirectory(input, output, (staging) =>
+      fs.writeFileSync(path.join(staging, "page.txt"), "written"),
+    )
+    expect(fs.readFileSync(path.join(output, "page.txt"), "utf8")).toBe(
+      "written",
+    )
+    expect(residue(output)).toEqual([])
+  })
+})

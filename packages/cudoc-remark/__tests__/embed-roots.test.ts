@@ -143,6 +143,20 @@ it("finds prepared blocks for a file under a based root and refuses one outside 
   expect(marked).toContain("A token.")
   expect(marked).not.toContain("cudoc-library")
 
+  // A host may change the page before it compiles it, as Docusaurus escapes
+  // `{#id}`; the file is still what was collected. A file that moved on is not.
+  const guide = path.join(root, "content/ko/guide.mdx")
+  const text = fs.readFileSync(guide, "utf8")
+  const build = () =>
+    compile(
+      { value: `${text}\nChanged by the host.\n`, path: guide },
+      { remarkPlugins: [remarkGfm, cudocPrepare, [embed, { outDir, roots }]] },
+    )
+  expect(String(await build())).toContain("A token.")
+  fs.writeFileSync(guide, `${text}\nEdited.\n`)
+  await expect(build()).rejects.toThrow(/stale prepared embeds/)
+  fs.writeFileSync(guide, text)
+
   await expect(
     compile(
       {

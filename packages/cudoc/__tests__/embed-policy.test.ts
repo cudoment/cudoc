@@ -299,6 +299,26 @@ describe("spliced blocks", () => {
     expect(manifest(expanded).embeds).toBe("expand")
   })
 
+  it("keep a document named as a directory of trees names its own files", async () => {
+    const { root, docs, outDir } = workspace({
+      "meta.md": "# Meta\n",
+      "manifest.md": "# Manifest\n",
+      "ko/a.md": "# A\n",
+    })
+    await collectDocuments({ sourceRoot: docs, outDir })
+    const run = (options: object) =>
+      generateDataset({
+        inputDir: path.join(outDir, "documents"),
+        outDir: path.join(root, "dataset"),
+        ...options,
+      }).documents.map(({ id }) => id)
+    expect(run({}).sort()).toEqual(["ko/a", "manifest", "meta"])
+    expect(run({ documents: ["meta"] })).toEqual(["meta"])
+    expect(() => run({ documents: ["ko/a"], scopes: ["en"] })).toThrow(
+      /in none of scopes: ko\/a/,
+    )
+  })
+
   it("cannot be expanded into a dataset without a library and its preparation", () => {
     const { root, docs, outDir } = workspace(files)
     buildDocuments({ sourceRoot: docs, outDir })

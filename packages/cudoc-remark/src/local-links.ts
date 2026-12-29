@@ -75,7 +75,11 @@ export function libraryRoutes(outDir: string): Map<string, string> {
   const { pages } = JSON.parse(fs.readFileSync(file, "utf8")) as {
     pages: { id: string; route: string }[]
   }
-  const routes = new Map(pages.map((page) => [page.id, page.route]))
+  // By the composed name, as `cudoc check` finds a document: macOS may keep
+  // a Korean or accented file name decomposed.
+  const routes = new Map(
+    pages.map((page) => [page.id.normalize("NFC"), page.route]),
+  )
   routesCache.set(file, { key, routes })
   return routes
 }
@@ -185,7 +189,8 @@ const documentRoute = (
   const target = path.resolve(path.dirname(context.file), decode(written))
   if (!/\.mdx?$/i.test(target)) return undefined
   const id = documentIdOf(context.roots, target)
-  const route = id === undefined ? undefined : context.routes.get(id)
+  const route =
+    id === undefined ? undefined : context.routes.get(id.normalize("NFC"))
   return route === undefined ? undefined : `${route}${suffix}`
 }
 

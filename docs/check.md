@@ -348,7 +348,7 @@ guide.md
         this embed copies <Chart> out of widget. Neither this host nor standalone HTML export can render them. Keep embedded sections to Markdown, or pass a renderer for each name.
 ```
 
-It inspects what the embed would actually copy, not the whole source document. A `select` or `includeChildren: false` that leaves the component out keeps the warning quiet, so does a `replace` rule that rewrites the component into prose, and a `render: { type: table }` embed is skipped entirely, because a table copies text and formatting alone. The check reads the copy that collection built with your site's own compiler, so Docusaurus MDX with a `{#id}` heading or an HTML comment is judged as the site renders it.
+It inspects what the embed would actually copy, not the whole source document. A `select` or `includeChildren: false` that leaves the component out keeps the warning quiet, so does a `replace` rule that rewrites the component into prose, and a `render: { type: table }` embed is skipped entirely, because a table copies text and formatting alone. The check reads the copy that collection built with your site's own compiler, so a Docusaurus document with an HTML comment is judged as the site renders it.
 
 An MDX comment, `{/* … */}`, is no component, and every renderer draws nothing for it.
 
@@ -730,7 +730,7 @@ When the editor connects, and after every save, it collects the library incremen
 
 With `translations` or `translationGroups` configured, the request `cudoc/counterpart` returns the other languages' versions of a document, for a command that opens the translation beside it.
 
-An editor that watches files for the server, as VS Code does, also starts a pass when a file changes on disk, as a checkout changes it. A file the server writes itself, in `outDir`, starts none, and neither does a build folder such as `.next` or `_site`.
+An editor that watches files for the server, as VS Code does, also starts a pass when a file changes on disk, as a checkout changes it. A file the server writes itself, in `outDir`, starts none, and neither does a build folder such as `.next` or `_site`, or the library of another site open in the same workspace.
 
 A document that does not compile, or an embed whose source is gone, stops the collection. The editor then shows the reason as an error on that line, and the other documents keep the issues of the last check.
 
@@ -740,7 +740,7 @@ The server writes the library to `outDir` as collection always does, so a site's
 
 ### In VS Code
 
-The cudoc extension, `cudoment.cudoc`, runs this server for you; it has no server of its own. Its package, `cudoc-<version>.vsix`, is attached to each `vscode-v<version>` [release](https://github.com/cudoment/cudoc/releases). Install it with **Extensions: Install from VSIX…** or `code --install-extension cudoc-1.10.1.vsix`.
+The cudoc extension, `cudoment.cudoc`, runs this server for you; it has no server of its own. Its package, `cudoc-<version>.vsix`, is attached to each `vscode-v<version>` [release](https://github.com/cudoment/cudoc/releases). Install it with **Extensions: Install from VSIX…** or `code --install-extension cudoc-1.10.2.vsix`.
 
 It starts one server for each workspace folder that holds the configuration file, from that file's folder, with the `@cudoment/cudoc` the project installs. That package has to be 1.2.0 or later, and Node.js 22 or later runs it. Two settings say where to look:
 

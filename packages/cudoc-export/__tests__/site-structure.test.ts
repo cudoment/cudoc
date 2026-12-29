@@ -283,6 +283,42 @@ describe("the navigation", () => {
     )
   })
 
+  it("leaves out an index a folder excludes, unless page names it", () => {
+    const files = {
+      "docs/index.md": doc("Home"),
+      "docs/guides/index.md": doc("Guides"),
+      "docs/guides/a.md": doc("A"),
+    }
+    const p = project(files)
+    const result = p.build({
+      navigation: ["index.md", { folder: "guides", exclude: ["index.md"] }],
+    })
+    expect(p.exists("guides/index.html")).toBe(false)
+    expect(p.exists("guides/a.html")).toBe(true)
+    expect(result.omitted).toEqual([
+      { document: "guides/index", reason: "not-in-navigation" },
+    ])
+    expect(result.diagnostics).toEqual([])
+
+    const root = project(files)
+    root.build({ navigation: [{ folder: ".", exclude: ["index.md"] }] })
+    // The site still opens with it; the menu no longer lists it.
+    expect(
+      root.sidebar("guides/a.html").filter((line) => /^Home\b/.test(line)),
+    ).toEqual([])
+    expect(root.exists("guides/a.html")).toBe(true)
+    expect(root.exists("guides/index.html")).toBe(false)
+
+    const named = project(files)
+    named.build({
+      navigation: [
+        "index.md",
+        { folder: "guides", page: "index.md", exclude: ["index.md"] },
+      ],
+    })
+    expect(named.exists("guides/index.html")).toBe(true)
+  })
+
   it("reports order and exclude entries that match nothing", () => {
     const p = project({ "docs/f/a.md": doc("A") })
     const result = p.build({
@@ -409,6 +445,42 @@ describe("the home page", () => {
     expect(() => p.build({ home: "README.md" })).toThrow(
       /index\.md would be written to index\.html, which is the site home's file/,
     )
+  })
+
+  it("refuses a name a disk that ignores case takes for a file it writes", () => {
+    const p = project({
+      "docs/Index.md": doc("Index"),
+      "docs/guide.md": doc("Guide"),
+    })
+    for (const home of ["guide.md", undefined])
+      expect(() => p.build({ home })).toThrow(
+        /Index\.md would be written to Index\.html/,
+      )
+    const portuguese = project({
+      "docs/README.md": doc("Home"),
+      "docs/README.pt-BR.md": doc("Casa"),
+      "docs/index.pt-BR.md": doc("Outra"),
+    })
+    expect(() =>
+      portuguese.build({
+        home: "README.md",
+        locales: { en: "English", "pt-BR": "Português" },
+      }),
+    ).toThrow(/index\.pt-BR\.md would be written to index\.pt-BR\.html/)
+    const volume = project({ "docs/Volume.md": doc("Volume") })
+    expect(() => volume.build()).toThrow(/volume is also a document id/)
+  })
+
+  it("escapes a document's name in every link to its page", () => {
+    const p = project({
+      "docs/index.md": doc("Home", "[a](50%25def.md) [b](a%20b.md#b)"),
+      "docs/50%def.md": doc("A"),
+      "docs/a b.md": doc("B"),
+    })
+    p.build()
+    expect(p.read("index.html")).toContain('href="50%25def.html"')
+    expect(p.read("index.html")).toContain('href="a%20b.html#b"')
+    expect(p.read("index.html")).not.toContain('href="50%def')
   })
 
   it("gives each language's landing page a menu of the other languages' homes", () => {
@@ -726,7 +798,7 @@ describe("the rest of the shell", () => {
     // the same specificity.
     const print = siteStyles.slice(siteStyles.indexOf("@media print"))
     expect(print).toContain(
-      "  header,\n  .sidebar,\n  .cudoc-nav-toggle:checked ~ .layout > .sidebar,\n  .cudoc-nav-toggle,\n  .cudoc-nav-button,\n  .cudoc-nav-toggle:checked ~ .cudoc-nav-backdrop,\n  .toc,\n  .skip {\n    display: none;\n  }",
+      "  :where(body) > header,\n  .sidebar,\n  .cudoc-nav-toggle:checked ~ .layout > .sidebar,\n  .cudoc-nav-toggle,\n  .cudoc-nav-button,\n  .cudoc-nav-toggle:checked ~ .cudoc-nav-backdrop,\n  .toc,\n  .skip {\n    display: none;\n  }",
     )
     expect(print).toContain(
       "  html:has(.cudoc-nav-toggle:checked) {\n    overflow: visible;\n  }",

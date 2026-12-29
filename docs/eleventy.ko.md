@@ -4,7 +4,7 @@
 
 Eleventy 사이트에 cudoc을 설정합니다. Markdown 문법 확장을 먼저 설정하고 문서 임베드를 추가합니다. HTML 내보내기도 선택해 설정할 수 있습니다.
 
-**먼저 보기:** [Eleventy 데모](https://cudoment.github.io/cudoc/demos/eleventy/)는 `eleventy-base-blog` 스타터에 이 가이드의 설정을 더해 Eleventy 3.1.7로 빌드한 사이트입니다. [소스](../demos/eleventy/eleventy.config.js)도 확인할 수 있습니다. → [호스트별 데모](./README.ko.md#호스트별-데모)
+**먼저 보기:** [Eleventy 데모](https://cudoment.github.io/cudoc/demos/eleventy/)는 `eleventy-base-blog` 스타터에 이 가이드의 설정을 더해 Eleventy 3.2.0으로 빌드한 사이트입니다. [소스](../demos/eleventy/eleventy.config.js)도 확인할 수 있습니다. → [호스트별 데모](./README.ko.md#호스트별-데모)
 
 단계를 차례대로 따라 합니다. 1단계부터 4단계는 Markdown 문법 확장을 켜고, 5단계부터 7단계는 다른 문서의 내용을 가져오는 문서 임베드를 추가합니다. 8단계는 선택 사항입니다.
 
@@ -239,7 +239,7 @@ Eleventy 빌드 결과와 수집 데이터는 변경되지 않습니다. → [�
 
 ## Eleventy에서 알아 둘 점
 
-**경로가 디렉터리 URL입니다.** 수집기는 Eleventy의 기본값에 맞춰 `routeSuffix: "/"`를 쓰므로 `reference.md`는 `/reference/`로 수집됩니다. `permalink`나 출력 확장자를 바꾸면 수집 경로도 바꿔야 합니다. `pathPrefix`도 마찬가지이지만, Eleventy의 `HtmlBasePlugin`을 추가했다면 바꾸지 않습니다. 이 플러그인이 임베드가 그리는 링크를 포함해 빌드된 페이지의 모든 루트 기준 주소 앞에 접두사를 붙이기 때문입니다.
+**경로가 디렉터리 URL입니다.** 수집기는 Eleventy의 기본값에 맞춰 `routeSuffix: "/"`를 쓰므로 `reference.md`는 `/reference/`로, 폴더와 이름이 같은 `api/api.md`는 `/api/`로 수집됩니다. `permalink`나 출력 확장자를 바꾸면 수집 경로도 바꿔야 합니다. `pathPrefix`도 마찬가지이지만, Eleventy의 `HtmlBasePlugin`을 추가했다면 바꾸지 않습니다. 이 플러그인이 임베드가 그리는 링크를 포함해 빌드된 페이지의 모든 루트 기준 주소 앞에 접두사를 붙이기 때문입니다.
 
 **`.md` 파일로 거는 링크에는 플러그인이 필요합니다.** Eleventy는 링크 주소를 쓴 그대로 두므로 `[Limits](reference.md#limits)`는 사이트가 제공하지 않는 파일을 가리킵니다. `eleventy-base-blog`가 추가하는 Eleventy의 `InputPathToUrlTransformPlugin`은 이런 링크를 페이지 URL로 바꿉니다. 이 플러그인이 없으면 문서와 `linkReferences` 모두 `/reference/#limits`처럼 페이지 URL로 링크합니다. 임베드가 그리는 링크는 이미 수집된 경로를 씁니다.
 

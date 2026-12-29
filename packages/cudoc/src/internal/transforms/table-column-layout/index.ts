@@ -268,7 +268,11 @@ export const createTableColumnWidthTransform =
     }
     const table = node as Table
     for (const cell of table.children[0]?.children ?? []) {
-      const width = options.widths[readHeaderText(cell, options)]
+      const header = readHeaderText(cell, options)
+      // `constructor` would otherwise find the object's own member.
+      const width = Object.hasOwn(options.widths, header)
+        ? options.widths[header]
+        : undefined
       if (!width) continue
       const data = (cell.data ?? {}) as {
         hProperties?: Record<string, unknown>

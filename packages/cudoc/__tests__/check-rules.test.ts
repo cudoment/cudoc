@@ -614,6 +614,14 @@ describe("table rows read as GFM reads them", () => {
       "",
     ])
     expect(sourceTableIssues("text\n<span>\n| - | - |\n")).toEqual([])
+    // A stray backtick opens no code in the next block.
+    for (const [first, next] of [
+      ["## The ` key", "See [a](b.md) and `code`."],
+      ["- Press ` to open", "- Run [a](b.md) `code`."],
+    ] as const)
+      expect(withoutCode(`${first}\n${next}\n`)).toBe(
+        `${first}\n${next.replace("`code`", " ".repeat(6))}\n`,
+      )
     expect(starts("text\n<span> x\n| - |\n")).toEqual([2])
     expect(starts("text\n<A />\n| - |\n", "micromark", true)).toEqual([])
     expect(starts("text\n<A /> x\n| - |\n", "micromark", true)).toEqual([2])
@@ -863,6 +871,15 @@ describe("letter case", () => {
     })
     expect(codes(result)).toEqual(["path-case-mismatch"])
     expect(result.issues[0]!.suggestions).toEqual(["Guide.md#guide"])
+  })
+
+  it("takes a file spelled as written over a document in other case", () => {
+    const result = check({
+      "page.md": "# Page\n\n[build](Dockerfile)\n",
+      "dockerfile.md": "# Dockerfile guide\n",
+      Dockerfile: "FROM node\n",
+    })
+    expect(codes(result)).toEqual([])
   })
 
   it("reports a file in other case whether or not the disk finds it", () => {

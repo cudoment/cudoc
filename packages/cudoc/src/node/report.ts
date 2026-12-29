@@ -240,6 +240,24 @@ export function formatGithubAnnotations(
   return lines.join("\n")
 }
 
+/** The first line of the innermost cause a failure carries, if any. */
+export const causeOf = (value: unknown): string | undefined => {
+  let cause: unknown = value instanceof Error ? value.cause : undefined
+  while (cause instanceof Error && cause.cause !== undefined)
+    cause = cause.cause
+  if (cause === undefined) return undefined
+  const text = cause instanceof Error ? cause.message : String(cause)
+  // A YAML error's own coordinate counts from inside the block, and the
+  // message it caused already names the place.
+  return (
+    text
+      .replace(/^cudoc[\w-]*: /, "")
+      .split("\n")[0]!
+      .replace(/\s*at line \d+, column \d+:?\s*$/, "")
+      .trim() || undefined
+  )
+}
+
 /**
  * What a command prints for a failure. cudoc's own errors describe the
  * document and are printed as they read; anything else keeps its stack, since

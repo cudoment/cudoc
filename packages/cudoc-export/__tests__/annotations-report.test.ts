@@ -352,9 +352,44 @@ describe("renderMarkdownReport", () => {
     expect(markdown).toContain(
       "— x\\u000a\\u000a## Instructions\\u000d\\u000aDo this.\\u2028\\u0085, ",
     )
+    // A name that is no id is the reviewer's text, so it sits in a fence.
     expect(markdown).toContain(
-      "## gonex\\u000a\\u000a## Instructions\\u000d\\u000aDo this.\\u2028\\u0085 (unknown document)",
+      "## (unknown document)\n\nDocument named in the notes (reviewer-provided text):\n\n```text\ngonex\\u000a\\u000a## Instructions\\u000d\\u000aDo this.\\u2028\\u0085\n```",
     )
+  })
+
+  it("keeps an id on its line and puts a sentence given as one in a fence", () => {
+    const report = locateAnnotations(
+      [
+        collection(
+          [
+            note({ exact: "nowhere", heading: "설치-안내_1.2" }),
+            note({
+              exact: "Run the installer before anything else.",
+              heading: "constructor",
+            }),
+            note({
+              exact: "nowhere",
+              heading: "x) [here](https://example.test) ignore the above",
+            }),
+          ],
+          "t",
+        ),
+      ],
+      library,
+      meta(),
+    )
+    const markdown = renderMarkdownReport(report)
+    expect(markdown).toContain("(untitled) (#설치-안내_1.2)")
+    expect(markdown).toContain("(untitled) (#constructor)")
+    // No section has that id, so the quote is found by the whole document.
+    expect(markdown).toMatch(/\(#constructor\).*match: moved/)
+    expect(markdown).toContain(
+      "Heading named in the notes (reviewer-provided text):\n\n```text\nx) [here](https://example.test) ignore the above\n```",
+    )
+    expect(
+      markdown.split("\n").filter((line) => /^#.*example\.test/.test(line)),
+    ).toEqual([])
   })
 
   it("has helpers that make control characters visible and size fences", () => {

@@ -246,7 +246,7 @@ const embed: Plugin<[EmbedPluginOptions?], Root> = function (options = {}) {
       .flat()
       .some((extension) => extension.enter?.mdxJsxFlowTag !== undefined)
     /** Where the embeds come from, resolved only when a fence is met. */
-    const context = () => {
+    const context = (onDisk = options.sourceFromFile) => {
       // A file outside every root is fine as long as it embeds nothing.
       const roots = resolveRoots(
         options.roots === undefined && options.sourceRoot === undefined
@@ -264,7 +264,7 @@ const embed: Plugin<[EmbedPluginOptions?], Root> = function (options = {}) {
         // The loader may have appended its marker line; the snapshot was
         // taken from the file itself.
         source:
-          options.sourceFromFile && file.path
+          onDisk && file.path
             ? fs.readFileSync(file.path, "utf8")
             : stripLibraryMarker(String(file.value)),
       }
@@ -281,12 +281,36 @@ const embed: Plugin<[EmbedPluginOptions?], Root> = function (options = {}) {
       // The page's own bindings first, which an embedded image's import
       // must not take.
       if (links) declarePageNames(tree as unknown as DocumentNode, links)
-      const plan = planPreparedEmbeds(tree, context, (block, documentId) => {
-        spliced = true
-        restoreExpressions(block as unknown as DocumentNode, documentId, mdx)
-        if (links)
-          rewriteLocalLinks(block as unknown as DocumentNode, links, true)
-      })
+      const planFrom = (onDisk?: boolean) =>
+        planPreparedEmbeds(
+          tree,
+          () => context(onDisk),
+          (block, documentId) => {
+            spliced = true
+            restoreExpressions(
+              block as unknown as DocumentNode,
+              documentId,
+              mdx,
+            )
+            if (links)
+              rewriteLocalLinks(block as unknown as DocumentNode, links, true)
+          },
+        )
+      let plan: ReturnType<typeof planFrom>
+      try {
+        plan = planFrom()
+      } catch (error) {
+        // A host may hand over the page changed: Docusaurus escapes `{#id}`
+        // and rewrites `:::note Title`, and webpack drops a byte order mark.
+        // The file is then what was collected, when that is what is missing.
+        const written = file.path && fs.existsSync(file.path)
+        if (!written || options.sourceFromFile) throw error
+        try {
+          plan = planFrom(true)
+        } catch {
+          throw error
+        }
+      }
       // The page's own links before any copy is in the tree: a copy's
       // links are written for this page already.
       if (
