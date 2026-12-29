@@ -3276,7 +3276,10 @@ function normalizeContent(
     if (node.data?.cudoc?.kind === "codeGroup" && isHost(syntax.tabs)) {
       const members = (node.children ?? []).map((child) => {
         const meta = typeof child.meta === "string" ? child.meta : ""
-        const name = meta.match(/(?:^|\s)\[([^\]]+)\](?=\s|$)/)
+        const name = meta.match(
+          // A file's name may hold brackets of its own, `[[id].vue]`.
+          /(?:^|\s)\[((?:[^[\]]|\[[^[\]]*\])+)\](?=\s|$)/,
+        )
         if (name)
           child.meta =
             meta.replace(name[0], " ").replace(/\s+/g, " ").trim() || null

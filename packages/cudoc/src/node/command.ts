@@ -227,9 +227,9 @@ export async function runCommand(
         checkOptions.roots !== undefined ||
         checkOptions.sourceRoot !== undefined
           ? resolveRoots(checkOptions)
-          : library
+          : library && !only.length && format !== "github"
             ? library.roots
-            : resolveRoots(sourceConfig)
+            : (library?.roots ?? resolveRoots(sourceConfig))
       let result = only.length ? selectDocuments(checked, only, roots) : checked
       let fixes: AppliedFixes | undefined
       if (flags.has("--fix")) {

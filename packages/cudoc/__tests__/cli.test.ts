@@ -1333,10 +1333,18 @@ describe("configuration files", () => {
     expect(result.errors).toBe("")
     expect(result.code).toBe(0)
     expect(result.out).toMatch(/^checked \d+ references in 2 documents/)
-    // A fix is written into a file, which only a root finds.
-    expect((await run(["check", "--config", alone, "--fix"])).errors).toContain(
-      "sourceRoot or a non-empty roots list is required",
-    )
+    // A fix, a pattern and an annotation name a file, which only a root finds.
+    for (const flags of [
+      ["--fix"],
+      ["--only", "docs/a.md"],
+      ["--format", "github"],
+    ]) {
+      const refused = await run(["check", "--config", alone, ...flags])
+      expect(refused.code).toBe(1)
+      expect(refused.errors).toContain(
+        "sourceRoot or a non-empty roots list is required",
+      )
+    }
   })
 
   it("reads JSON that starts with a byte order mark", async () => {

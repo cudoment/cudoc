@@ -109,6 +109,7 @@ describe("actual VitePress Markdown compiler", () => {
 
   it("labels a tab group's imported files, their code as it is", async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cudoc-snippet-"))
+    fs.writeFileSync(path.join(dir, "[id].vue"), "<a />\n")
     onTestFinished(() => fs.rmSync(dir, { recursive: true, force: true }))
     fs.writeFileSync(path.join(dir, "a.js"), "const a = '(=name) (=none)'\n")
     const md = await createMarkdownRenderer(dir, {
@@ -120,13 +121,14 @@ describe("actual VitePress Markdown compiler", () => {
       },
     })
     const { tree, diagnostics } = createDocumentCompiler(asMarkdownIt(md))(
-      "::: code-group\n\n<<< @/a.js\n\n<<< @/a.js [Mine]\n\n:::\n",
+      "::: code-group\n\n<<< @/a.js\n\n<<< @/a.js [Mine]\n\n<<< @/[id].vue\n\n:::\n",
       { id: "a", filePath: path.join(dir, "a.md"), options: {} },
     )
     const stored = JSON.stringify(tree)
     expect(stored.match(/"title":"[^"]*"/g)).toEqual([
       '"title":"a.js"',
       '"title":"Mine"',
+      '"title":"[id].vue"',
     ])
     expect(stored).toContain("const a = '(=name) (=none)'")
     expect(stored).not.toContain("cudocImported")

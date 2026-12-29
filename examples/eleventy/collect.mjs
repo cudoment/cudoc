@@ -19,5 +19,5 @@ await collectDocuments({
   variables,
   linkReferences,
   compiler: createDocumentCompiler(md),
-  compilerId: "eleventy-3.1.7-portable-v1",
+  compilerId: "eleventy-3.2.0-portable-v1",
 })
